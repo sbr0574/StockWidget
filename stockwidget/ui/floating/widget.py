@@ -56,10 +56,14 @@ from stockwidget.ui.menus import build_quote_menu
 HOTKEY_DEFAULTS = {
     "hotkey": "Ctrl+Alt+F",
     "hotkey_click_through": "Ctrl+Alt+C",
+    "hotkey_unicolor": "Ctrl+Alt+U",
+    "hotkey_prev_page": "Ctrl+Alt+[",
+    "hotkey_next_page": "Ctrl+Alt+]",
     "hotkey_taskbar": "Ctrl+Alt+T",
     "hotkey_chart_pin": "Ctrl+Alt+P",
     "hotkey_chart_close": "Ctrl+Alt+X",
     "hotkey_market_overview": "Ctrl+Alt+M",
+    "hotkey_settings": "Ctrl+Alt+S",
 }
 
 
@@ -780,6 +784,21 @@ class FloatLabel(DragBehaviorMixin, QWidget):
         self._defer_fit()
         self.display_flags_changed.emit()
 
+    def toggle_unicolor(self):
+        self.set_unicolor(not self.unicolor)
+
+    def open_settings(self):
+        if callable(self._open_settings_cb):
+            self._open_settings_cb()
+
+    def step_page(self, delta: int):
+        if not self.widget_visible:
+            return
+        if self.isVisible() and not self.position_controller.collapsed:
+            self.quotes.change_page("float", delta)
+        if self.taskbar_visible:
+            self.quotes.change_page("taskbar", delta)
+
     # ----- 鼠标穿透 / 浮窗置顶 / 强制置顶 / 快捷键开关 -----
     def set_display_mode(self, mode, *, taskbar_screen=None):
         if mode not in ("float", "taskbar", "both"):
@@ -1036,10 +1055,14 @@ class FloatLabel(DragBehaviorMixin, QWidget):
         actions = {
             "hotkey": self.hotkey_triggered.emit,
             "hotkey_click_through": self.click_through_hotkey_triggered.emit,
+            "hotkey_unicolor": self.toggle_unicolor,
+            "hotkey_prev_page": lambda: self.step_page(-1),
+            "hotkey_next_page": lambda: self.step_page(1),
             "hotkey_taskbar": lambda: self.set_view_options(taskbar_enabled=not self.view_options.taskbar_enabled),
             "hotkey_chart_pin": self.history.toggle_popup_pin,
             "hotkey_chart_close": self.history.close_popup,
             "hotkey_market_overview": self.history.open_market_overview,
+            "hotkey_settings": self.open_settings,
         }
         supported = hotkeys_supported()
         for key, action in actions.items():

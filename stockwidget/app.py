@@ -172,6 +172,8 @@ class App(QApplication):
         cx = screen.left() + (screen.width() - self.settings_dlg.width()) // 2
         cy = screen.top() + (screen.height() - self.settings_dlg.height()) // 2
         self.settings_dlg.move(QPoint(cx, cy))
+        if self.settings_dlg.isMinimized():
+            self.settings_dlg.showNormal()
         self.settings_dlg.show()
         self.settings_dlg.raise_()
         self.settings_dlg.activateWindow()

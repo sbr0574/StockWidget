@@ -293,7 +293,7 @@ class SettingsDialogTests(SettingsTestCase):
         self.assertEqual(window._hotkeys.register.call_args.args[0], "Ctrl+Alt+F")
         self.assertTrue(dialog.ui.cb_hotkey_hide.isChecked())
         self.assertTrue(dialog.ui.keyseq_hide.isEnabled())
-        self.assertEqual(len(dialog._hotkey_rows), 6)
+        self.assertEqual(len(dialog._hotkey_rows), 10)
         dialog.ui.cb_hotkey_hide.click()
         for index, (key, checkbox, editor) in enumerate(dialog._hotkey_rows[1:], start=1):
             self.assertFalse(checkbox.isChecked())
@@ -313,6 +313,95 @@ class SettingsDialogTests(SettingsTestCase):
         self.assertTrue(restored_dialog.ui.cb_hotkey_hide.isChecked())
         self.assertFalse(restored_dialog.ui.cb_hotkey_market_overview.isChecked())
         self.assertEqual(restored_dialog.ui.keyseq_market_overview.keySequence().toString(), "Ctrl+Alt+M")
+        self.assertEqual(restored_dialog.ui.keyseq_unicolor.keySequence().toString(), "Ctrl+Alt+U")
+        self.assertEqual(restored_dialog.ui.keyseq_prev_page.keySequence().toString(), "Ctrl+Alt+[")
+        self.assertEqual(restored_dialog.ui.keyseq_next_page.keySequence().toString(), "Ctrl+Alt+]")
+        self.assertEqual(restored_dialog.ui.keyseq_settings.keySequence().toString(), "Ctrl+Alt+S")
+
+    def test_settings_unicolor_and_paging_hotkeys_trigger_actions(self):
+        self.enable_windows_taskbar()
+        codes = {f"sh60000{i}": {"code": f"60000{i}", "market": "sh", "type": "沪", "name": f"股票{i}"}
+                 for i in range(6)}
+        watchlist = {key: {**value, "checked": True} for key, value in codes.items()}
+        callbacks = {}
+
+        def capture_register(sequence, callback):
+            callbacks[sequence] = callback
+            return HotkeyResult(True)
+
+        dialog, window = self._make_dialog(
+            watchlist=watchlist, codes=codes, unicolor=True,
+            float_paging_enabled=True, float_max_rows=2, float_page_mode="manual",
+            taskbar_enabled=False, taskbar_rows=2, taskbar_sync_paging=False, taskbar_page_mode="manual",
+            hotkey_unicolor_enabled=True, hotkey_prev_page_enabled=True,
+            hotkey_next_page_enabled=True, hotkey_settings_enabled=True,
+        )
+        window._hotkeys.register.side_effect = capture_register
+        window._register_current()
+        open_settings = Mock()
+        window.set_open_settings_callback(open_settings)
+
+        # Open settings hotkey calls callback even when widget is hidden.
+        window.hide_widget()
+        callbacks["Ctrl+Alt+S"]()
+        open_settings.assert_called_once_with()
+
+        # Unicolor hotkey toggles both window state and open settings checkbox.
+        self.assertTrue(window.unicolor)
+        self.assertTrue(dialog.ui.cb_unicolor.isChecked())
+        callbacks["Ctrl+Alt+U"]()
+        self.assertFalse(window.unicolor)
+        self.assertFalse(dialog.ui.cb_unicolor.isChecked())
+        callbacks["Ctrl+Alt+U"]()
+        self.assertTrue(window.unicolor)
+        self.assertTrue(dialog.ui.cb_unicolor.isChecked())
+
+        # Populate 6 rows -> 3 pages (2 rows per page) so reproject() keeps all rows.
+        full_rows = [{"名称": f"股票{i}"} for i in range(6)]
+        roles = [{} for _ in range(6)]
+        window.quotes._last_keys = list(codes)
+        window.quotes._last_full_rows = full_rows
+        window.quotes._last_color_roles = roles
+        window.quotes.project_rows(full_rows, roles)
+
+        # Hidden widget ignores page hotkeys.
+        callbacks["Ctrl+Alt+]"]()
+        self.assertEqual(window.quotes.float_page, 0)
+
+        # Visible float pages forward and backward with wrap-around.
+        window.set_widget_visible(True)
+        self.qt_app.processEvents()
+        callbacks["Ctrl+Alt+]"]()
+        self.assertEqual(window.quotes.float_page, 1)
+        callbacks["Ctrl+Alt+]"]()
+        self.assertEqual(window.quotes.float_page, 2)
+        callbacks["Ctrl+Alt+]"]()
+        self.assertEqual(window.quotes.float_page, 0)
+        callbacks["Ctrl+Alt+["]()
+        self.assertEqual(window.quotes.float_page, 2)
+
+        # Taskbar-only mode pages taskbar only; dual-open pages both surfaces independently.
+        window.set_taskbar_visibility_provider(lambda: True)
+        window.set_view_options(taskbar_enabled=True, taskbar_dual_open=False)
+        window.hide()
+        window.widget_visible = True
+        self.assertEqual(window.quotes.taskbar_page, 0)
+        callbacks["Ctrl+Alt+]"]()
+        self.assertEqual(window.quotes.taskbar_page, 1)
+        self.assertEqual(window.quotes.float_page, 2)
+
+        window.set_view_options(taskbar_enabled=True, taskbar_dual_open=True)
+        window.show()
+        self.qt_app.processEvents()
+        float_before, taskbar_before = window.quotes.float_page, window.quotes.taskbar_page
+        callbacks["Ctrl+Alt+]"]()
+        self.assertEqual(window.quotes.float_page, (float_before + 1) % 3)
+        self.assertEqual(window.quotes.taskbar_page, (taskbar_before + 1) % 3)
+
+        # Non-paging mode ("first") safely ignores page hotkeys.
+        window.set_view_options(float_page_mode="first", taskbar_page_mode="first")
+        callbacks["Ctrl+Alt+]"]()
+        self.assertEqual((window.quotes.float_page, window.quotes.taskbar_page), (0, 0))
 
     def test_shortcut_rows_respect_session_and_windows_taskbar_capabilities(self):
         with patch("sys.platform", "linux"), patch("stockwidget.platform.capabilities.session_type", return_value="wayland"):
