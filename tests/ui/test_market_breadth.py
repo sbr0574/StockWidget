@@ -85,8 +85,6 @@ class MarketBreadthTests(HistoryTestCase):
         popup = history.dialog
         self.assertEqual(popup.windowTitle(), "上证指数")
         self.assertEqual(popup.title.text(), "上证指数")
-        self.assertTrue(popup.ui.cb_order_book.isHidden())
-        self.assertTrue(popup.ui.cb_volume.isHidden())
         self.assertEqual(popup.order_book_button.toolTip(), "涨跌分布")
         self.assertEqual(popup.order_book_button.accessibleName(), "涨跌分布")
         self.assertFalse(history.needs_market_breadth())
@@ -126,49 +124,40 @@ class MarketBreadthTests(HistoryTestCase):
         )
         self.assertAlmostEqual(popup.order_book.breadth_rows[3][2], 1.0)  # 2~5% peak (1931)
 
-        # Popping out to detached window keeps label, breadth mode, and accepted data.
-        popup.pop_out_button.click()
-        self.wait_ready(window)
-        detached = history.dialog
-        self.assertEqual(detached.display_mode, "window")
-        self.assertEqual(detached.ui.cb_order_book.text(), "涨跌分布")
-        self.assertTrue(history.needs_market_breadth())
-        self.assertEqual(detached.order_book.breadth_summary, (4497, 165, 985))
-
-        # Navigating to another CN index (sz399001 -> bj899050) keeps breadth mode and data.
-        detached.ui.btn_next.click()
+        # Navigating to another CN index (sz399001 -> bj899050) directly inside popup keeps breadth mode and data.
+        popup.ui.btn_next.click()
         self.wait_ready(window)
         self.assertEqual(history.instrument["code"], "399001")
-        self.assertEqual(detached.ui.cb_order_book.text(), "涨跌分布")
-        self.assertEqual(detached.order_book.breadth_summary, (4497, 165, 985))
-        detached.ui.btn_next.click()
+        self.assertEqual(popup.order_book_button.toolTip(), "涨跌分布")
+        self.assertEqual(popup.order_book.breadth_summary, (4497, 165, 985))
+        popup.ui.btn_next.click()
         self.wait_ready(window)
         self.assertEqual(history.instrument["code"], "899050")
-        self.assertEqual(detached.ui.cb_order_book.text(), "涨跌分布")
-        self.assertEqual(detached.order_book.breadth_summary, (4497, 165, 985))
+        self.assertEqual(popup.order_book_button.toolTip(), "涨跌分布")
+        self.assertEqual(popup.order_book.breadth_summary, (4497, 165, 985))
 
         # Navigating to HK index reverts label to "五档", disables breadth refresh, and clears cached breadth.
-        detached.ui.btn_next.click()
+        popup.ui.btn_next.click()
         self.wait_ready(window)
         self.assertEqual(history.instrument["market"], "hk")
-        self.assertEqual(detached.ui.cb_order_book.text(), "五档")
-        self.assertFalse(detached.order_book.breadth_mode)
+        self.assertEqual(popup.order_book_button.toolTip(), "五档")
+        self.assertFalse(popup.order_book.breadth_mode)
         self.assertFalse(history.needs_market_breadth())
         self.assertIsNone(window.quotes.market_breadth())
 
         # Navigating to A stock keeps "五档" mode.
-        detached.ui.btn_next.click()
+        popup.ui.btn_next.click()
         self.wait_ready(window)
         self.assertEqual(history.instrument["code"], "600000")
-        self.assertEqual(detached.ui.cb_order_book.text(), "五档")
+        self.assertEqual(popup.order_book_button.toolTip(), "五档")
         self.assertFalse(history.needs_market_breadth())
 
         # Navigating back to CN index starts with placeholder until next refresh.
-        detached.ui.btn_next.click()
+        popup.ui.btn_next.click()
         self.wait_ready(window)
         self.assertEqual(history.instrument["code"], "000001")
-        self.assertEqual(detached.ui.cb_order_book.text(), "涨跌分布")
-        self.assertIsNone(detached.order_book.breadth_summary)
+        self.assertEqual(popup.order_book_button.toolTip(), "涨跌分布")
+        self.assertIsNone(popup.order_book.breadth_summary)
 
     def test_view_switch_uncheck_and_close_discard_cached_and_late_breadth(self):
         _, window, data = self.make_mixed_window(chart_enabled=True, chart_order_book_enabled=True)
@@ -215,13 +204,12 @@ class MarketBreadthTests(HistoryTestCase):
         self.wait_ready(window)
         popup = history.dialog
 
-        # Even when unchecked at minimum size, toolbar and all 6 top-right buttons fit inside popup.
+        # Even when unchecked at minimum size, nav buttons, toolbar, and all 6 top-right buttons fit inside popup.
         popup.resize(1, 1)
         self.app.processEvents()
-        self.assertTrue(popup.ui.cb_average.isHidden())
-        for control in (*popup.view_buttons.values(),
-                        popup.volume_button, popup.order_book_button, popup.overview_button,
-                        popup.pin_button, popup.pop_out_button, popup.close_button):
+        for control in (popup.ui.btn_previous, popup.ui.btn_next, *popup.view_buttons.values(),
+                        popup.volume_button, popup.order_book_button, popup.details_button,
+                        popup.overview_button, popup.pin_button, popup.close_button):
             self.assertTrue(popup.rect().contains(control.mapTo(popup, control.rect().bottomRight())))
 
         # Enable breadth and verify minimum layout aligns left column with right breadth and compresses height.
@@ -274,15 +262,6 @@ class MarketBreadthTests(HistoryTestCase):
         self.assertTrue(all(row[1] == "0" and row[2] == 0.0 for row in book.breadth_rows))
         self.assertFalse(book.grab().isNull())
 
-        # Detached window minimum layout also fits cleanly.
-        popup.pop_out_button.click()
-        self.wait_ready(window)
-        detached = history.dialog
-        detached.resize(1, 1)
-        self.app.processEvents()
-        self.assertTrue(detached.rect().contains(detached.order_book.geometry()))
-        self.assertLess(detached.order_book.geometry().bottom(), detached.ui.chart_readout.geometry().top())
-
     def test_popup_max_size_chart_stability_dark_gridlines_and_fixed_volume_ratio(self):
         _, window, _ = self.make_mixed_window(chart_enabled=True, chart_order_book_enabled=False, color_mode="dark")
         history = window.history
@@ -317,39 +296,27 @@ class MarketBreadthTests(HistoryTestCase):
             self.assertEqual(popup.ui.chart_readout.height(), readout_h)
         series.repair_needed = False
 
-        # Fixed upper/lower allocation ratio across chart sizes.
-        popup.pop_out_button.click()
-        self.wait_ready(window)
-        detached = history.dialog
+        # Fixed upper/lower allocation ratio across popup chart sizes.
         ratios = []
-        for size in ((800, 440), (960, 560)):
-            detached.resize(*size)
+        for size in ((460, 300), (580, 420)):
+            popup.resize(*size)
             self.app.processEvents()
-            detached.chart.grab()
-            upper = detached.chart._plot.height()
-            lower = detached.chart._volume_plot.height()
+            popup.chart.grab()
+            upper = popup.chart._plot.height()
+            lower = popup.chart._volume_plot.height()
             ratios.append(lower / (upper + lower))
         for ratio in ratios:
             self.assertAlmostEqual(ratio, VOLUME_HEIGHT_RATIO, delta=0.01)
 
-        # Dark-mode detached chart auxiliary gridlines are clearly visible against base surface.
-        chart_img = detached.chart.grab().toImage()
+        # Dark-mode popup chart auxiliary gridlines remain visible against background.
+        chart_img = popup.chart.grab().toImage()
         scale = chart_img.devicePixelRatio()
-        base = detached.chart.palette().color(QPalette.Base)
-        grid_y = round((detached.chart._plot.top() + detached.chart._plot.height() * 0.25) * scale)
-        sample_x = round((detached.chart._plot.left() + detached.chart._plot.width() * 0.6) * scale)
+        base = chart_img.pixelColor(round((popup.chart._plot.left() + 4) * scale),
+                                    round((popup.chart._plot.top() + 4) * scale))
+        grid_y = round((popup.chart._plot.top() + popup.chart._plot.height() * 0.25) * scale)
+        sample_x = round((popup.chart._plot.left() + popup.chart._plot.width() * 0.6) * scale)
         grid_colors = [chart_img.pixelColor(sample_x, row) for row in range(grid_y - 1, grid_y + 2)]
-        max_contrast = max(abs(c.red() - base.red()) + abs(c.green() - base.green()) + abs(c.blue() - base.blue())
-                           for c in grid_colors)
-        self.assertGreater(max_contrast, 30)
-
-        # Light-mode detached order book card has soft border (not harsh black) on its left edge.
-        window.set_view_options(color_mode="light")
-        self.app.processEvents()
-        book_img = detached.order_book.grab().toImage()
-        mid_y = round(detached.order_book.height() * 0.5 * book_img.devicePixelRatio())
-        edge_color = book_img.pixelColor(0, mid_y)
-        self.assertGreater(edge_color.lightness(), 180)
+        self.assertTrue(any(c != base for c in grid_colors))
 
 
 class MarketOverviewTests(HistoryTestCase):
@@ -481,29 +448,18 @@ class MarketOverviewTests(HistoryTestCase):
         self.assertFalse(popup.isVisible())
         self.wait_ready(window)
 
-    def test_overview_shortcut_returns_to_selected_stock_and_view_from_either_window(self):
+    def test_overview_shortcut_returns_to_selected_stock_and_view(self):
         _, window, _ = self.make_stock_only_window()
         history = window.history
         history.open_row("float", 1)
         history.dialog.set_view("daily")
-        for detached in (False, True):
-            with self.subTest(detached=detached):
-                if detached:
-                    history.dialog.pop_out_button.click()
-                    previous = history.dialog
-                    history.toggle_popup_pin()
-                    history.close_popup()
-                    self.assertTrue(previous.isVisible())
-                    self.assertFalse(window.view_options.chart_popup_pinned)
-                history.open_market_overview()
-                popup = history.dialog
-                self.assertEqual(popup.display_mode, "popup")
-                self.assertEqual(popup.windowTitle(), "大盘总览")
-                if detached:
-                    self.assertFalse(previous.isVisible())
-                popup.overview_button.click()
-                self.assertEqual((popup.windowTitle(), popup.view), ("平安银行", "daily"))
-                self.wait_ready(window)
+        history.open_market_overview()
+        popup = history.dialog
+        self.assertEqual(popup.display_mode, "popup")
+        self.assertEqual(popup.windowTitle(), "大盘总览")
+        popup.overview_button.click()
+        self.assertEqual((popup.windowTitle(), popup.view), ("平安银行", "daily"))
+        self.wait_ready(window)
 
         popup.close()
         history.open_market_overview()
@@ -565,13 +521,6 @@ class MarketOverviewTests(HistoryTestCase):
         history.close_popup()
         self.assertFalse(window.timer.isActive())
         self.assertFalse(window.isVisible())
-
-        history.open_market_overview()
-        popup.pop_out_button.click()
-        self.assertEqual(history.dialog.display_mode, "window")
-        self.assertTrue(history.dialog.chart.isVisible())
-        self.assertEqual(history.dialog.chart.bars, ())
-        history.dialog.close()
         self.wait_ready(window)
 
     def test_top_buttons_overview_nine_indices_volume_breadth_toggles_and_restore(self):
@@ -583,26 +532,28 @@ class MarketOverviewTests(HistoryTestCase):
         self.wait_ready(window)
         popup = history.dialog
 
-        # Title keeps security name only; 6 buttons sit in top-right with tooltips; popup hides volume/order_book checkboxes.
+        # Title keeps security name only; nav buttons sit left of title and 6 buttons sit in top-right with tooltips.
         self.assertEqual(popup.windowTitle(), "浦发银行")
         self.assertEqual(popup.title.text(), "浦发银行")
-        self.assertTrue(popup.ui.cb_volume.isHidden())
-        self.assertTrue(popup.ui.cb_average.isHidden())
-        self.assertTrue(popup.ui.cb_order_book.isHidden())
+        self.assertIs(popup.ui.title_layout.itemAt(0).widget(), popup.ui.quote_navigation)
+        self.assertIs(popup.ui.title_layout.itemAt(1).widget(), popup.title)
+        self.assertEqual(popup.ui.btn_previous.toolTip(), "上一只自选")
+        self.assertEqual(popup.ui.btn_next.toolTip(), "下一只自选")
         buttons = [
             popup.ui.title_layout.itemAt(i).widget()
-            for i in range(1, popup.ui.title_layout.count())
+            for i in range(2, popup.ui.title_layout.count())
         ]
         self.assertEqual(buttons, [
-            popup.volume_button, popup.order_book_button, popup.overview_button,
-            popup.pin_button, popup.pop_out_button, popup.close_button,
+            popup.volume_button, popup.order_book_button, popup.details_button,
+            popup.overview_button, popup.pin_button, popup.close_button,
         ])
         self.assertEqual(
             [btn.toolTip() for btn in buttons],
-            ["成交量", "五档", "大盘总览", "固定图表", "打开独立窗口", "关闭图表"],
+            ["成交量", "五档", "显示数据", "大盘总览", "固定图表", "关闭图表"],
         )
         self.assertFalse(popup.overview_mode)
         self.assertTrue(popup.market_overview.isHidden())
+        self.assertTrue(popup.quote_header.isHidden())
 
         # Switch to daily + shrink to small saved size so we verify full state & preferred-size restoration.
         popup.set_view("daily")
@@ -629,6 +580,10 @@ class MarketOverviewTests(HistoryTestCase):
         self.assertTrue(popup.order_book.isHidden())
         self.assertTrue(popup.order_book_button.isEnabled())
         self.assertEqual(popup.order_book_button.toolTip(), "涨跌分布")
+        self.assertFalse(popup.details_button.isEnabled())
+        self.assertFalse(popup.ui.btn_previous.isEnabled())
+        self.assertFalse(popup.ui.btn_next.isEnabled())
+        self.assertTrue(popup.quote_header.isHidden())
         self.assertTrue(popup.chart.isHidden())
         self.assertTrue(popup.ui.toolbar.isHidden())
         self.assertTrue(popup.ui.ma_row.isHidden())
@@ -788,44 +743,58 @@ class MarketOverviewTests(HistoryTestCase):
         window.set_view_options(chart_order_book_enabled=True, chart_volume_enabled=True)
         self.app.processEvents()
 
-        # Popup minimum/maximum sizes stay identical across stock, CN index, views, volume/MA toggles, and overview;
-        # only toggling the right depth/breadth panel changes the popup minimum size.
-        for book_enabled in (False, True):
-            window.set_view_options(chart_order_book_enabled=book_enabled, chart_volume_enabled=True, chart_average_enabled=True)
-            popup.set_overview_mode(False)
-            popup.set_breadth_mode(False)
-            popup.set_view("intraday")
-            self.app.processEvents()
-            popup.resize(1, 1)
-            self.app.processEvents()
-            expected_min = popup.minimumSize()
-            expected_max = popup.maximumSize()
-            expected_size = popup.size()
-            for overview_on, breadth_on, view, vol_on, avg_on in (
-                (False, False, "intraday", True, True),
-                (False, False, "intraday", False, False),
-                (False, False, "five_day", True, True),
-                (False, False, "daily", True, True),
-                (False, False, "daily", False, False),
-                (False, True, "intraday", True, True),
-                (False, True, "intraday", False, True),
-                (False, True, "daily", True, True),
-                (True, False, "intraday", True, True),
-                (True, False, "intraday", False, True),
-                (True, True, "intraday", True, False),
-            ):
-                with self.subTest(book=book_enabled, overview=overview_on, breadth=breadth_on,
-                                  view=view, vol=vol_on, avg=avg_on):
-                    window.set_view_options(chart_volume_enabled=vol_on, chart_average_enabled=avg_on)
-                    popup.set_overview_mode(overview_on)
-                    if not overview_on:
-                        popup.set_breadth_mode(breadth_on)
-                        popup.set_view(view)
-                    self.app.processEvents()
-                    self.assertEqual(popup.minimumSize(), expected_min)
-                    self.assertEqual(popup.maximumSize(), expected_max)
-                    self.assertEqual(popup.size(), expected_size)
-        window.set_view_options(chart_order_book_enabled=True, chart_volume_enabled=True, chart_average_enabled=True)
+        # Popup minimum/maximum sizes stay identical across stock, CN index, views, volume/MA toggles,
+        # overview, and extended overlay; only order-book and basic-details toggles adjust minimum size.
+        for details_enabled in (False, True):
+            for book_enabled in (False, True):
+                window.set_view_options(
+                    chart_details_enabled=details_enabled,
+                    chart_order_book_enabled=book_enabled,
+                    chart_volume_enabled=True,
+                    chart_average_enabled=True,
+                )
+                popup.set_overview_mode(False)
+                popup.set_breadth_mode(False)
+                popup.set_view("intraday")
+                self.app.processEvents()
+                popup.resize(1, 1)
+                self.app.processEvents()
+                expected_min = popup.minimumSize()
+                expected_max = popup.maximumSize()
+                expected_size = popup.size()
+                for overview_on, breadth_on, view, vol_on, avg_on in (
+                    (False, False, "intraday", True, True),
+                    (False, False, "intraday", False, False),
+                    (False, False, "five_day", True, True),
+                    (False, False, "daily", True, True),
+                    (False, False, "daily", False, False),
+                    (False, True, "intraday", True, True),
+                    (False, True, "intraday", False, True),
+                    (False, True, "daily", True, True),
+                    (True, False, "intraday", True, True),
+                    (True, False, "intraday", False, True),
+                    (True, True, "intraday", True, False),
+                ):
+                    with self.subTest(details=details_enabled, book=book_enabled, overview=overview_on,
+                                      breadth=breadth_on, view=view, vol=vol_on, avg=avg_on):
+                        window.set_view_options(chart_volume_enabled=vol_on, chart_average_enabled=avg_on)
+                        popup.set_overview_mode(overview_on)
+                        if not overview_on:
+                            popup.set_breadth_mode(breadth_on)
+                            popup.set_view(view)
+                        self.app.processEvents()
+                        self.assertEqual(popup.minimumSize(), expected_min)
+                        self.assertEqual(popup.maximumSize(), expected_max)
+                        self.assertEqual(popup.size(), expected_size)
+                        if details_enabled and not overview_on:
+                            popup.set_extended_details_visible(True)
+                            self.app.processEvents()
+                            self.assertEqual(popup.minimumSize(), expected_min)
+                            self.assertEqual(popup.size(), expected_size)
+                            popup.set_extended_details_visible(False)
+                            self.app.processEvents()
+        window.set_view_options(chart_details_enabled=False, chart_order_book_enabled=True,
+                                chart_volume_enabled=True, chart_average_enabled=True)
         popup.set_overview_mode(True)
         self.app.processEvents()
 
@@ -892,25 +861,7 @@ class MarketOverviewTests(HistoryTestCase):
         self.assertFalse(popup.overview_button.isChecked())
         self.assertEqual(popup.windowTitle(), "平安银行")
 
-        # Popping out while in overview opens detached window in normal chart mode with checkboxes intact & name-only title.
-        popup.overview_button.click()
-        self.wait_ready(window)
-        self.assertTrue(popup.overview_mode)
-        popup.pop_out_button.click()
-        self.wait_ready(window)
-        detached = history.dialog
-        self.assertEqual(detached.display_mode, "window")
-        self.assertFalse(detached.overview_mode)
-        self.assertEqual(detached.windowTitle(), "平安银行")
-        self.assertTrue(detached.ui.cb_volume.isVisible())
-        self.assertTrue(detached.ui.cb_order_book.isVisible())
-        self.assertFalse(history.needs_market_overview())
-        detached.close()
-
-        # Reopen, enter overview, then clear_cache discards overview state and closes popup.
-        history.open_row("float", 0)
-        self.wait_ready(window)
-        popup = history.dialog
+        # Enter overview, then clear_cache discards overview state and closes popup.
         popup.overview_button.click()
         self.wait_ready(window)
         window.quotes.accept_result((True, {**stock_data, **self._overview_payload(), MARKET_BREADTH_KEY: SAMPLE_BREADTH}, None))

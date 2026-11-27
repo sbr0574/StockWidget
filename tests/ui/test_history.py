@@ -155,7 +155,7 @@ class HistoryUITests(HistoryTestCase):
         popup = window.history.dialog
         popup.set_view("daily")
         self.wait_ready(window)
-        popup.ui.cb_average.setChecked(False)
+        popup.set_average_enabled(False)
         popup.volume_button.setChecked(False)
         popup.ui.cb_ma60.setChecked(False)
         sizes = []
@@ -462,10 +462,10 @@ class HistoryUITests(HistoryTestCase):
         observed_minute = next(i for i, bar in enumerate(chart.bars) if bar.time.endswith("09:41:00"))
         self.assertIn("均 10.50", chart.readout_text(observed_minute))
         with_average = chart.grab().toImage()
-        window.history.dialog.ui.cb_average.setChecked(False)
+        window.history.dialog.set_average_enabled(False)
         self.assertIn("均 10.50", chart.readout_text(observed_minute))
         self.assertNotEqual(with_average, chart.grab().toImage())
-        window.history.dialog.ui.cb_average.setChecked(True)
+        window.history.dialog.set_average_enabled(True)
         self.assertIn("均 10.50", chart.readout_text(observed_minute))
         minute_count = len(chart.bars)
         history.dialog.set_view("five_day")
@@ -571,39 +571,37 @@ class HistoryUITests(HistoryTestCase):
         self.wait_ready(window)
         self.assertEqual(history.cache.get.call_count, calls + 1)
 
-    def test_pop_out_preserves_view_and_preferences_and_disable_closes_chart(self):
+    def test_popup_preserves_view_and_preferences_and_disable_closes_chart(self):
         dialog, window = self.make_window()
         dialog.ui.cb_chart_enabled.setChecked(True)
         window.history.open_row("float", 0)
         self.wait_ready(window)
         popup = window.history.dialog
+        self.assertFalse(hasattr(popup, "pop_out_button"))
         popup.pin_button.click()
         popup.order_book_button.click()
+        popup.details_button.click()
         popup.set_view("daily")
         self.wait_ready(window)
         popup.ui.cb_ma60.setChecked(False)
-        calls = window.history.cache.get.call_count
-        QTest.mouseClick(popup.pop_out_button, Qt.LeftButton)
-        self.wait_ready(window)
-        detached = window.history.dialog
-        self.assertIsNot(detached, popup)
-        self.assertTrue(detached.isVisible())
-        self.assertEqual(detached.display_mode, "window")
-        self.assertEqual(detached.view, "daily")
-        self.assertNotIn(60, detached.chart.periods)
-        self.assertEqual(len(detached.chart.bars), 30)
-        self.assertEqual(window.history.cache.get.call_count, calls)
+        self.assertEqual(popup.view, "daily")
+        self.assertNotIn(60, popup.chart.periods)
+        self.assertEqual(len(popup.chart.bars), 30)
+        self.assertFalse(popup.quote_header.isHidden())
         self.assertIsNone(QApplication.activePopupWidget())
         dialog.ui.cb_chart_enabled.setChecked(False)
-        self.assertFalse(detached.isVisible())
+        self.assertFalse(popup.isVisible())
         self.assertTrue(window.current_config()["chart_order_book_enabled"])
+        self.assertTrue(window.current_config()["chart_details_enabled"])
         dialog.ui.cb_chart_enabled.setChecked(True)
         window.history.open_row("float", 0)
         self.assertTrue(window.history.dialog.order_book_button.isChecked())
+        self.assertTrue(window.history.dialog.details_button.isChecked())
         self.assertTrue(window.history.dialog.pin_button.isChecked())
         window.reset_settings()
         self.assertTrue(dialog.ui.cb_chart_enabled.isChecked())
         self.assertFalse(window.current_config()["chart_order_book_enabled"])
+        self.assertFalse(window.current_config()["chart_details_enabled"])
 
     def test_floating_view_buttons_outside_click_and_escape(self):
         _, window = self.make_window(chart_enabled=True, chart_display_mode="large")
@@ -940,46 +938,6 @@ class WindowsHistoryPopupTests(HistoryTestCase):
                 self.assertIsNone(self.app.overrideCursor())
         finally:
             controller.close()
-
-    def test_detached_window_has_taskbar_identity_and_minimizing_keeps_request_alive(self):
-        import ctypes
-        from ctypes import wintypes as w
-
-        original_icon = self.app.windowIcon()
-        self.addCleanup(self.app.setWindowIcon, original_icon)
-        icon = QPixmap(24, 24)
-        icon.fill(QColor("#2a9fd6"))
-        self.app.setWindowIcon(QIcon(icon))
-        _, window = self.make_window(chart_enabled=True)
-        history = window.history
-        with patch.object(history, "_start") as start:
-            history.open_row("float", 0)
-            request = start.call_args.args[0]
-            history._busy = True
-            history.dialog.pop_out_button.click()
-            detached = history.dialog
-            self.app.processEvents()
-            self.assertIsNone(detached.parentWidget())
-            self.assertIsNone(detached.windowHandle().transientParent())
-            self.assertFalse(detached.windowIcon().isNull())
-            self.assertEqual(detached.windowIcon().cacheKey(), self.app.windowIcon().cacheKey())
-            user32 = ctypes.WinDLL("user32", use_last_error=True)
-            user32.GetWindow.argtypes = (w.HWND, w.UINT)
-            user32.GetWindow.restype = w.HWND
-            get_style = user32.GetWindowLongPtrW if hasattr(user32, "GetWindowLongPtrW") else user32.GetWindowLongW
-            get_style.argtypes = (w.HWND, ctypes.c_int)
-            get_style.restype = ctypes.c_ssize_t
-            hwnd = int(detached.winId())
-            self.assertFalse(user32.GetWindow(hwnd, 4))  # No hidden owner suppressing the taskbar entry.
-            self.assertFalse(get_style(hwnd, -20) & 0x80)  # WS_EX_TOOLWINDOW
-            detached.showMinimized()
-            self.wait_until(detached.isMinimized)
-            self.assertEqual(history._generation, request[0])
-            history._accept((*request, BarResult(sample_bars(), "sina")))
-            detached.showNormal()
-            self.wait_until(lambda: detached.isVisible() and not detached.isMinimized())
-            self.assertTrue(detached.chart.bars)
-            self.assertEqual(detached.display_mode, "window")
 
     def test_native_outside_press_closes_popup_without_hiding_quotes(self):
         import ctypes

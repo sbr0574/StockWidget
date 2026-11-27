@@ -69,7 +69,7 @@ class StorageSettingsTests(SettingsTestCase):
         window.set_window_opacity_percent(0)
         self.assertEqual(round(window.bg.alpha() / 2.55), 1)
         self.assertEqual(window.current_config()["opacity_pct"], 10)
-        popup = HistoryDialog(None, "popup")
+        popup = HistoryDialog(None)
         self.addCleanup(delete, popup)
         window.history.dialog = popup
         window.history._apply_theme()

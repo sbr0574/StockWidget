@@ -141,12 +141,6 @@ class BackgroundBlurTests(SettingsTestCase):
             self.assertEqual(window.windowOpacity(), 1.0)
             self.assertEqual(popup.windowOpacity(), 1.0)
 
-            # Detached window never requests blur even when popup blur is enabled.
-            chart_blur_call.reset_mock()
-            popup.pop_out_button.click()
-            self.qt_app.processEvents()
-            chart_blur_call.assert_not_called()
-
     def test_float_blur_and_click_through_are_mutually_exclusive_bidirectionally(self):
         with patch("stockwidget.ui.floating.widget.background_blur_supported", return_value=True), \
                 patch("stockwidget.ui.settings.dialog.background_blur_supported", return_value=True), \

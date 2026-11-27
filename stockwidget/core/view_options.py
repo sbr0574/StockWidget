@@ -52,7 +52,7 @@ class ViewOptions:
     chart_opacity_pct: int = 90
     chart_popup_pinned: bool = False
     chart_popup_size: list[int] = field(default_factory=lambda: [480, 340])
-    chart_window_size: list[int] = field(default_factory=lambda: [900, 560])
+    chart_details_enabled: bool = False
     chart_order_book_enabled: bool = False
     chart_ma_periods: list[int] = field(default_factory=lambda: [5, 10, 20, 30, 60])
     chart_average_enabled: bool = True
@@ -106,18 +106,16 @@ class ViewOptions:
                                else defaults.accent_color)
         if result.mini_chart_type not in ("kline", "trend", "amplitude"):
             result.mini_chart_type = "kline"
-        # Old presets seed the initial size once; window mode is now opened
-        # directly from the chart instead of being a saved display preference.
+        # Old presets seed the initial popup size once; legacy window-mode keys are ignored.
         legacy_size = {"large": [560, 400], "floating": [560, 400],
                        "medium": [420, 300], "small": [320, 230]}
         if "chart_popup_size" not in cfg and isinstance(cfg.get("chart_display_mode"), str):
             result.chart_popup_size = legacy_size.get(cfg["chart_display_mode"], defaults.chart_popup_size)
-        for key in ("chart_popup_size", "chart_window_size"):
-            size, fallback = getattr(result, key), getattr(defaults, key)
-            if not isinstance(size, (list, tuple)) or len(size) != 2:
-                size = fallback
-            setattr(result, key, [bounded_int(value, default, 200, 16384)
-                                  for value, default in zip(size, fallback)])
+        size, fallback = result.chart_popup_size, defaults.chart_popup_size
+        if not isinstance(size, (list, tuple)) or len(size) != 2:
+            size = fallback
+        result.chart_popup_size = [bounded_int(value, default, 200, 16384)
+                                   for value, default in zip(size, fallback)]
         if not isinstance(result.chart_ma_periods, (list, tuple)):
             result.chart_ma_periods = defaults.chart_ma_periods
         result.chart_ma_periods = [period for period in (5, 10, 20, 30, 60) if period in result.chart_ma_periods]
@@ -147,7 +145,7 @@ class ViewOptions:
         if not isinstance(result.taskbar_color, str):
             result.taskbar_color = defaults.taskbar_color
         for key in ("chart_enabled", "float_bg_blur", "chart_sync_opacity", "chart_bg_blur", "chart_popup_pinned",
-                    "chart_average_enabled", "chart_volume_enabled", "chart_order_book_enabled",
+                    "chart_details_enabled", "chart_average_enabled", "chart_volume_enabled", "chart_order_book_enabled",
                     "accent_follow_system", "hide_tray_icon", "float_paging_enabled", "taskbar_enabled",
                     "taskbar_sync_metrics", "taskbar_sync_paging", "taskbar_auto_color", "taskbar_dual_open",
                     "float_split_enabled", "float_split_separator", "taskbar_sync_split",

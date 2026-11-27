@@ -221,7 +221,7 @@ class QuotePresenter(QObject):
         return merged
 
     def set_detail_instrument(self, instrument):
-        """One active detached chart; selection/close invalidates late results."""
+        """One active chart detail subscription; selection/close invalidates late results."""
         key = self._detail_key(instrument) if instrument else None
         old_key = self._detail_key(self._detail_instrument) if self._detail_instrument else None
         if old_key != key:

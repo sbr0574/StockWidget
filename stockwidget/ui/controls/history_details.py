@@ -1,10 +1,10 @@
-"""Live quote details shared by the chart popup and detached window."""
+"""Live quote details, order book/market breadth, and market overview widgets for the chart popup."""
 
 import math
 
 from PySide6.QtCore import QEvent, QPointF, QRectF, Qt
-from PySide6.QtGui import QColor, QFont, QFontInfo, QFontMetrics, QPainter, QPalette, QPen
-from PySide6.QtWidgets import QLabel, QWidget
+from PySide6.QtGui import QColor, QFont, QFontInfo, QFontMetrics, QPainter, QPalette, QPen, QPolygonF
+from PySide6.QtWidgets import QSizePolicy, QWidget
 
 from stockwidget.core.quote_presentation import (
     COLOR_ROLE_DOWN, COLOR_ROLE_NEUTRAL, COLOR_ROLE_UP, MARKET_BREADTH_BUCKETS,
@@ -15,11 +15,34 @@ from stockwidget.core.quote_presentation import (
 from stockwidget.ui.controls.quote_view import DEFAULT_DOWN_COLOR, DEFAULT_UP_COLOR
 
 
-def _set_color(label, role, up, down):
-    palette = QPalette(label.parentWidget().palette())
-    color = up if role == COLOR_ROLE_UP else down if role == COLOR_ROLE_DOWN else palette.windowText().color()
-    palette.setColor(QPalette.WindowText, QColor(color))
-    label.setPalette(palette)
+BASIC_QUOTE_METRICS = (
+    ("最高价", "高"),
+    ("最低价", "低"),
+    ("开盘价", "开"),
+    ("换手率", "换手"),
+    ("量比", "量比"),
+    ("成交额", "成交额"),
+)
+
+EXTENDED_QUOTE_METRICS = (
+    ("昨收", "昨收"),
+    ("均价", "均价"),
+    ("振幅", "振幅"),
+    ("成交量", "成交量"),
+    ("外盘", "外盘"),
+    ("内盘", "内盘"),
+    ("市盈（静）", "市盈（静）"),
+    ("市盈（动）", "市盈（动）"),
+    ("市盈（TTM）", "市盈（TTM）"),
+    ("市净率", "市净率"),
+    ("总市值", "总市值"),
+    ("流通市值", "流通市值"),
+    ("总股本", "总股本"),
+    ("流通股", "流通股"),
+)
+
+ALL_QUOTE_METRICS = BASIC_QUOTE_METRICS + EXTENDED_QUOTE_METRICS
+_ALL_METRIC_KEYS = ("现价", "涨跌", "涨幅", *(key for key, _ in ALL_QUOTE_METRICS))
 
 
 def _paint_card_surface(painter, rect, palette):
@@ -34,81 +57,398 @@ def _paint_card_surface(painter, rect, palette):
     painter.restore()
 
 
+def _resolve_role_color(role, text_color, up_color, down_color, neutral_color, palette):
+    if role == COLOR_ROLE_UP:
+        return up_color
+    if role == COLOR_ROLE_DOWN:
+        return down_color
+    if role == COLOR_ROLE_NEUTRAL:
+        if neutral_color is not None:
+            return QColor(neutral_color)
+        return palette.color(QPalette.PlaceholderText)
+    return text_color
+
+
+def compute_quote_header_data(instrument, quote, unit_mode, volume_ratio=None, details=None):
+    """Compute primary quote fields and all 20 detail metrics as (text, color_role) pairs."""
+    instrument = instrument or {}
+    code_text = f"{instrument.get('market', '').upper()}{instrument.get('code', '').upper()}"
+    items = {key: ("—", "") for key in _ALL_METRIC_KEYS}
+    if not quote:
+        return code_text, items
+    market, kind = instrument.get("market", ""), instrument.get("type")
+    precision = price_precision(kind, market)
+    formatted, roles, values = format_quote(
+        quote, kind, instrument.get("code", ""), market=market,
+        options=QuoteDisplayOptions(unit_mode=unit_mode),
+    )
+    for key in ("现价", "涨跌", "涨幅", "成交额", "成交量", "均价"):
+        metric = "均值" if key == "均价" else key
+        text = formatted[metric]
+        if key == "现价":
+            current = values["现价"]
+            text = f"{current:.{precision}f}" if current else "—"
+        elif key in {"涨跌", "涨幅"} and not quote.get("prev_close"):
+            text = "—"
+        elif key == "均价" and (not quote.get("deals_amt") or not quote.get("deals_vol") or kind == "期"):
+            text = "—"
+        role = roles[metric] if text not in {"—", "-"} else ""
+        items[key] = (text, role)
+    for key, field in (("最高价", "high_price"), ("最低价", "low_price"),
+                       ("开盘价", "opening_price"), ("昨收", "prev_close")):
+        price = quote.get(field, 0)
+        text = f"{price:.{precision}f}" if price else "—"
+        role = (direction_color_role(price - quote.get("prev_close", 0))
+                if key != "昨收" and price and quote.get("prev_close") else "")
+        items[key] = (text, role)
+    if volume_ratio is not None:
+        items["量比"] = (f"{volume_ratio:.2f}", direction_color_role(volume_ratio - 1))
+    numbers = quote_detail_values(quote, instrument, details)
+    english = should_use_english_units(unit_mode, market)
+    for caption, field in (
+        ("内盘", "inside_volume"), ("外盘", "outside_volume"),
+        ("换手率", "turnover_rate"), ("振幅", "amplitude"),
+        ("市盈（TTM）", "pe_ttm"), ("市盈（静）", "pe_static"),
+        ("市盈（动）", "pe_dynamic"), ("市净率", "pb"),
+        ("总市值", "market_cap"), ("总股本", "total_shares"),
+        ("流通市值", "float_market_cap"), ("流通股", "float_shares"),
+    ):
+        value = numbers[field]
+        if value is None:
+            text = "—"
+        elif field in {"inside_volume", "outside_volume", "market_cap", "float_market_cap",
+                       "total_shares", "float_shares"}:
+            lot = volume_lot_size(kind, market) if field in {"inside_volume", "outside_volume"} else 1
+            text = format_value(value, lot, not english)
+        else:
+            text = f"{value:.2f}" + ("%" if field in {"turnover_rate", "amplitude"} else "")
+        role = (COLOR_ROLE_DOWN if field == "inside_volume"
+                else COLOR_ROLE_UP if field == "outside_volume" else "") if value is not None else ""
+        items[caption] = (text, role)
+    return code_text, items
+
+
 class HistoryQuoteHeader(QWidget):
-    """Consume the presenter's accepted quote; never issue a quote request."""
+    """Compact clickable basic-data bar above the chart; click toggles extended data overlay."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.flat = True
+        self.neutral_color = None
+        self.up_color, self.down_color = QColor(DEFAULT_UP_COLOR), QColor(DEFAULT_DOWN_COLOR)
+        self.code_text = ""
+        self.metric_data = {key: ("—", "") for key in _ALL_METRIC_KEYS}
+        self.expanded = False
+        self._hovered = False
+        self.setMouseTracking(True)
+        self.setCursor(Qt.PointingHandCursor)
+        self.setAccessibleName("基础行情数据")
+        self.setToolTip("点击展开扩展数据")
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        self._sync_size()
+
+    def _fonts(self):
+        base = self.font()
+        return {
+            "price": _scaled_font(base, 1.16, bold=True),
+            "change": _scaled_font(base, 0.94, bold=True),
+            "code": _scaled_font(base, 0.84, bold=False),
+            "caption": _scaled_font(base, 0.86, bold=False),
+            "value": _scaled_font(base, 0.90, bold=True),
+        }
+
+    def basic_height(self) -> int:
+        fonts = self._fonts()
+        top_h = max(QFontMetrics(fonts["price"]).height(), QFontMetrics(fonts["change"]).height())
+        row_h = max(QFontMetrics(fonts["caption"]).height(), QFontMetrics(fonts["value"]).height())
+        return max(54, 8 + top_h + 5 + row_h * 2 + 2)
+
+    def _sync_size(self):
+        self.setMinimumWidth(200)
+        self.setFixedHeight(self.basic_height())
+
+    def set_expanded(self, expanded: bool):
+        state = bool(expanded)
+        if self.expanded != state:
+            self.expanded = state
+            self.setToolTip("点击收起扩展数据" if state else "点击展开扩展数据")
+            self.update()
+
+    def set_quote(self, instrument, quote, unit_mode, up, down, volume_ratio=None, details=None):
+        self.up_color, self.down_color = QColor(up), QColor(down)
+        self.code_text, self.metric_data = compute_quote_header_data(
+            instrument, quote, unit_mode, volume_ratio=volume_ratio, details=details,
+        )
+        self.update()
+
+    def metric_text(self, key: str) -> str:
+        return self.metric_data[key][0]
+
+    def metric_role(self, key: str) -> str:
+        return self.metric_data[key][1]
+
+    def enterEvent(self, event):
+        super().enterEvent(event)
+        self._hovered = True
+        self.update()
+
+    def leaveEvent(self, event):
+        super().leaveEvent(event)
+        self._hovered = False
+        self.update()
+
+    def changeEvent(self, event):
+        super().changeEvent(event)
+        if event.type() in {QEvent.FontChange, QEvent.DevicePixelRatioChange}:
+            self._sync_size()
+
+    def _role_color(self, role, text_color):
+        return _resolve_role_color(role, text_color, self.up_color, self.down_color,
+                                   self.neutral_color, self.palette())
 
     def paintEvent(self, event):
         painter = QPainter(self)
-        _paint_card_surface(painter, self.rect(), self.palette())
+        text_color = self.palette().text().color()
+        muted = QColor(text_color)
+        muted.setAlpha(round(text_color.alpha() * 0.68))
 
-    def bind_fields(self):
-        self.name = self.findChild(QLabel, "quote_name")
-        self.code = self.findChild(QLabel, "quote_code")
-        self.values = {key: self.findChild(QLabel, f"quote_{field}") for key, field in (
-            ("现价", "current"), ("涨跌", "change"), ("涨幅", "change_pct"),
-            ("最高价", "high"), ("最低价", "low"), ("开盘价", "open"),
-            ("成交额", "amount"), ("成交量", "volume"), ("均价", "average"), ("量比", "volume_ratio"),
-            ("昨收", "prev_close"), ("内盘", "inside"), ("外盘", "outside"),
-            ("换手率", "turnover"), ("振幅", "amplitude"), ("市盈（TTM）", "pe_ttm"),
-            ("市盈（静）", "pe_static"), ("市盈（动）", "pe_dynamic"), ("市净率", "pb"),
-            ("总市值", "market_cap"), ("总股本", "total_shares"), ("流通市值", "float_market_cap"), ("流通股", "float_shares"),
-        )}
+        card = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        fill = QColor(text_color)
+        fill.setAlpha(26 if self._hovered else 22 if self.expanded else 15)
+        border = QColor(text_color)
+        border.setAlpha(72 if (self._hovered or self.expanded) else 38)
+        painter.save()
+        painter.setRenderHint(QPainter.Antialiasing, True)
+        painter.setBrush(fill)
+        painter.setPen(QPen(border, 1.0))
+        painter.drawRoundedRect(card, 8.0, 8.0)
+        painter.restore()
 
-    def set_quote(self, instrument, quote, unit_mode, up, down, volume_ratio=None, details=None):
-        self._name_text = instrument.get('name') or (quote or {}).get('name') or instrument.get('code', '')
-        self.name.setText(self.name.fontMetrics().elidedText(self._name_text, Qt.ElideRight, self.name.width()))
-        self.code.setText(f"{instrument.get('market', '').upper()}{instrument.get('code', '').upper()}")
-        if not quote:
-            for key, label in self.values.items():
-                label.setText("—")
-                _set_color(label, "", up, down)
+        inner = QRectF(self.rect()).adjusted(8.0, 4.0, -8.0, -4.0)
+        if inner.width() <= 8 or inner.height() <= 8:
             return
-        market, kind = instrument.get("market", ""), instrument.get("type")
-        precision = price_precision(kind, market)
-        formatted, roles, values = format_quote(quote, kind, instrument.get("code", ""), market=market,
-                                                options=QuoteDisplayOptions(unit_mode=unit_mode))
-        for key in ("现价", "涨跌", "涨幅", "成交额", "成交量", "均价"):
-            metric = "均值" if key == "均价" else key
-            text = formatted[metric]
-            if key == "现价":
-                current = values["现价"]
-                text = f"{current:.{precision}f}" if current else "—"
-            elif key in {"涨跌", "涨幅"} and not quote.get("prev_close"):
-                text = "—"
-            elif key == "均价" and (not quote.get("deals_amt") or not quote.get("deals_vol") or kind == "期"):
-                text = "—"
-            self.values[key].setText(text)
-            _set_color(self.values[key], roles[metric] if text not in {"—", "-"} else "", up, down)
-        for key, field in (("最高价", "high_price"), ("最低价", "low_price"), ("开盘价", "opening_price"), ("昨收", "prev_close")):
-            price = quote.get(field, 0)
-            self.values[key].setText(f"{price:.{precision}f}" if price else "—")
-            role = direction_color_role(price - quote.get("prev_close", 0)) if price and quote.get("prev_close") else ""
-            _set_color(self.values[key], role, up, down)
-        self.values["量比"].setText(f"{volume_ratio:.2f}" if volume_ratio is not None else "—")
-        _set_color(self.values["量比"], direction_color_role(volume_ratio - 1) if volume_ratio is not None else "", up, down)
-        numbers = quote_detail_values(quote, instrument, details)
-        english = should_use_english_units(unit_mode, market)
-        for caption, field in (("内盘", "inside_volume"), ("外盘", "outside_volume"),
-                               ("换手率", "turnover_rate"), ("振幅", "amplitude"),
-                               ("市盈（TTM）", "pe_ttm"), ("市盈（静）", "pe_static"), ("市盈（动）", "pe_dynamic"), ("市净率", "pb"),
-                               ("总市值", "market_cap"), ("总股本", "total_shares"),
-                               ("流通市值", "float_market_cap"), ("流通股", "float_shares")):
-            value = numbers[field]
-            if value is None:
-                text = "—"
-            elif field in {"inside_volume", "outside_volume", "market_cap", "float_market_cap", "total_shares", "float_shares"}:
-                lot = volume_lot_size(kind, market) if field in {"inside_volume", "outside_volume"} else 1
-                text = format_value(value, lot, not english)
-            else:
-                text = f"{value:.2f}" + ("%" if field in {"turnover_rate", "amplitude"} else "")
-            self.values[caption].setText(text)
-            role = (COLOR_ROLE_DOWN if field == "inside_volume" else COLOR_ROLE_UP if field == "outside_volume" else "") if value is not None else ""
-            _set_color(self.values[caption], role, up, down)
+        fonts = self._fonts()
+        price_m = QFontMetrics(fonts["price"])
+        change_m = QFontMetrics(fonts["change"])
+        code_m = QFontMetrics(fonts["code"])
+        cap_m = QFontMetrics(fonts["caption"])
+        val_m = QFontMetrics(fonts["value"])
 
-    def resizeEvent(self, event):
-        super().resizeEvent(event)
-        if hasattr(self, "_name_text"):
-            self.name.setText(self.name.fontMetrics().elidedText(self._name_text, Qt.ElideRight, self.name.width()))
+        top_h = float(max(price_m.height(), change_m.height()))
+        row_h = float(max(cap_m.height(), val_m.height()))
+
+        # Right side of top row: code + expand/collapse chevron.
+        chevron_w = 10.0
+        chevron_cx = inner.right() - chevron_w / 2.0
+        chevron_cy = inner.top() + top_h / 2.0
+        painter.save()
+        painter.setRenderHint(QPainter.Antialiasing, True)
+        chevron_pen = QPen(text_color if (self._hovered or self.expanded) else muted, 1.5)
+        chevron_pen.setCapStyle(Qt.RoundCap)
+        chevron_pen.setJoinStyle(Qt.RoundJoin)
+        painter.setPen(chevron_pen)
+        if self.expanded:
+            chevron = QPolygonF([
+                QPointF(chevron_cx - 3.5, chevron_cy + 1.5),
+                QPointF(chevron_cx, chevron_cy - 2.0),
+                QPointF(chevron_cx + 3.5, chevron_cy + 1.5),
+            ])
+        else:
+            chevron = QPolygonF([
+                QPointF(chevron_cx - 3.5, chevron_cy - 1.5),
+                QPointF(chevron_cx, chevron_cy + 2.0),
+                QPointF(chevron_cx + 3.5, chevron_cy - 1.5),
+            ])
+        painter.drawPolyline(chevron)
+        painter.restore()
+
+        code_w = float(code_m.horizontalAdvance(self.code_text)) if self.code_text else 0.0
+        right_reserved = chevron_w + (code_w + 5.0 if code_w > 0 else 0.0)
+        if self.code_text:
+            painter.setFont(fonts["code"])
+            painter.setPen(muted)
+            painter.drawText(
+                QRectF(inner.right() - right_reserved, inner.top(), code_w + 1.0, top_h),
+                Qt.AlignVCenter | Qt.AlignLeft, self.code_text,
+            )
+
+        # Left side of top row: price, change, change_pct.
+        price_text, price_role = self.metric_data["现价"]
+        change_text, change_role = self.metric_data["涨跌"]
+        pct_text, pct_role = self.metric_data["涨幅"]
+        available_primary = max(20.0, inner.width() - right_reserved - 8.0)
+        p_font, c_font = fonts["price"], fonts["change"]
+        total_w = (price_m.horizontalAdvance(price_text)
+                   + 6.0 + change_m.horizontalAdvance(change_text)
+                   + 5.0 + change_m.horizontalAdvance(pct_text))
+        if total_w > available_primary and total_w > 0:
+            scale = max(0.65, available_primary / total_w)
+            p_font = _scaled_font(p_font, scale, bold=True)
+            c_font = _scaled_font(c_font, scale, bold=True)
+        pm, cm = QFontMetrics(p_font), QFontMetrics(c_font)
+        x = inner.left()
+        painter.setFont(p_font)
+        painter.setPen(self._role_color(price_role, text_color))
+        pw = float(pm.horizontalAdvance(price_text))
+        painter.drawText(QRectF(x, inner.top(), pw + 1.0, top_h), Qt.AlignVCenter | Qt.AlignLeft, price_text)
+        x += pw + 6.0
+
+        painter.setFont(c_font)
+        painter.setPen(self._role_color(change_role, text_color))
+        cw = float(cm.horizontalAdvance(change_text))
+        painter.drawText(QRectF(x, inner.top(), cw + 1.0, top_h), Qt.AlignVCenter | Qt.AlignLeft, change_text)
+        x += cw + 5.0
+
+        painter.setPen(self._role_color(pct_role, text_color))
+        painter.drawText(
+            QRectF(x, inner.top(), max(0.0, inner.right() - right_reserved - 4.0 - x), top_h),
+            Qt.AlignVCenter | Qt.AlignLeft, pct_text,
+        )
+
+        # Subtle separator between primary quote line and 2x3 core metrics.
+        divider_y = inner.top() + top_h + 2.5
+        divider = QColor(text_color)
+        divider.setAlpha(30)
+        painter.setPen(divider)
+        painter.drawLine(QPointF(inner.left(), divider_y), QPointF(inner.right(), divider_y))
+
+        # 2 rows x 3 columns of basic metrics.
+        col_gap = 10.0
+        col_w = max(0.0, (inner.width() - col_gap * 2.0) / 3.0)
+        grid_top = inner.top() + top_h + 5.0
+        for index, (key, caption) in enumerate(BASIC_QUOTE_METRICS):
+            row, col = divmod(index, 3)
+            cx = inner.left() + col * (col_w + col_gap)
+            cy = grid_top + row * (row_h + 2.0)
+            value_text, role = self.metric_data[key]
+            painter.setFont(fonts["caption"])
+            painter.setPen(muted)
+            cap_w = float(cap_m.horizontalAdvance(caption))
+            painter.drawText(QRectF(cx, cy, cap_w + 1.0, row_h), Qt.AlignVCenter | Qt.AlignLeft, caption)
+            val_x = cx + cap_w + 3.0
+            val_w = max(8.0, cx + col_w - val_x)
+            painter.setFont(_fit_font(fonts["value"], value_text, val_w))
+            painter.setPen(self._role_color(role, text_color))
+            painter.drawText(QRectF(val_x, cy, val_w, row_h), Qt.AlignVCenter | Qt.AlignRight, value_text)
+
+
+class QuoteExtendedOverlay(QWidget):
+    """Floating overlay below HistoryQuoteHeader showing the remaining 14 quote metrics."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.neutral_color = None
+        self.up_color, self.down_color = QColor(DEFAULT_UP_COLOR), QColor(DEFAULT_DOWN_COLOR)
+        self.metric_data = {key: ("—", "") for key in _ALL_METRIC_KEYS}
+        self.setAccessibleName("扩展行情数据")
+        self.hide()
+
+    def _fonts(self):
+        base = self.font()
+        return {
+            "caption": _scaled_font(base, 0.86, bold=False),
+            "value": _scaled_font(base, 0.90, bold=True),
+        }
+
+    def set_data(self, metric_data, up, down, neutral_color=None):
+        self.metric_data = dict(metric_data)
+        self.up_color, self.down_color = QColor(up), QColor(down)
+        self.neutral_color = neutral_color
+        self.update()
+
+    def metric_text(self, key: str) -> str:
+        return self.metric_data[key][0]
+
+    def metric_role(self, key: str) -> str:
+        return self.metric_data[key][1]
+
+    def column_count(self, width: int | None = None) -> int:
+        target_w = self.width() if width is None else width
+        if target_w >= 540:
+            return 4
+        if target_w >= 390:
+            return 3
+        return 2
+
+    def preferred_height(self, width: int) -> int:
+        cols = self.column_count(width)
+        rows = math.ceil(len(EXTENDED_QUOTE_METRICS) / cols)
+        fonts = self._fonts()
+        row_h = max(QFontMetrics(fonts["caption"]).height(), QFontMetrics(fonts["value"]).height()) + 2
+        return 12 + rows * row_h + max(0, rows - 1) * 3
+
+    def _role_color(self, role, text_color):
+        return _resolve_role_color(role, text_color, self.up_color, self.down_color,
+                                   self.neutral_color, self.palette())
+
+    def paintEvent(self, event):
+        painter = QPainter(self)
+        text_color = self.palette().text().color()
+        muted = QColor(text_color)
+        muted.setAlpha(round(text_color.alpha() * 0.68))
+
+        # Fully opaque lifted backdrop prevents underlying toolbar/chart/order-book from bleeding through.
+        bg = QColor(self.palette().window().color())
+        bg.setAlpha(255)
+        tint = QColor(text_color)
+        tint.setAlpha(14)
+        border = QColor(text_color)
+        border.setAlpha(72)
+        card = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        painter.save()
+        painter.setRenderHint(QPainter.Antialiasing, True)
+        painter.setPen(Qt.NoPen)
+        painter.setBrush(bg)
+        painter.drawRoundedRect(card, 6.0, 6.0)
+        painter.setBrush(tint)
+        painter.setPen(QPen(border, 1.0))
+        painter.drawRoundedRect(card, 6.0, 6.0)
+        painter.restore()
+
+        inner = QRectF(self.rect()).adjusted(8.0, 6.0, -8.0, -6.0)
+        if inner.width() <= 8 or inner.height() <= 8:
+            return
+        cols = self.column_count()
+        rows = math.ceil(len(EXTENDED_QUOTE_METRICS) / cols)
+        fonts = self._fonts()
+        cap_font, val_font = fonts["caption"], fonts["value"]
+        cap_m, val_m = QFontMetrics(cap_font), QFontMetrics(val_font)
+        row_gap = 3.0
+        ideal_row_h = float(max(cap_m.height(), val_m.height()) + 2)
+        total_ideal_h = rows * ideal_row_h + max(0, rows - 1) * row_gap
+        if total_ideal_h > inner.height() and total_ideal_h > 0:
+            v_scale = max(0.68, inner.height() / total_ideal_h)
+            cap_font = _scaled_font(cap_font, v_scale, bold=False)
+            val_font = _scaled_font(val_font, v_scale, bold=True)
+            cap_m = QFontMetrics(cap_font)
+            row_gap = max(1.0, row_gap * v_scale)
+        row_h = max(8.0, (inner.height() - max(0, rows - 1) * row_gap) / rows)
+
+        col_gap = 12.0
+        col_w = max(0.0, (inner.width() - col_gap * (cols - 1)) / cols)
+
+        # Subtle vertical column separators.
+        sep_color = QColor(text_color)
+        sep_color.setAlpha(24)
+        painter.setPen(sep_color)
+        for col in range(1, cols):
+            sep_x = inner.left() + col * (col_w + col_gap) - col_gap / 2.0
+            painter.drawLine(QPointF(sep_x, inner.top() + 2.0), QPointF(sep_x, inner.bottom() - 2.0))
+
+        for index, (key, caption) in enumerate(EXTENDED_QUOTE_METRICS):
+            row, col = divmod(index, cols)
+            cx = inner.left() + col * (col_w + col_gap)
+            cy = inner.top() + row * (row_h + row_gap)
+            value_text, role = self.metric_data[key]
+            painter.setFont(cap_font)
+            painter.setPen(muted)
+            cap_w = float(cap_m.horizontalAdvance(caption))
+            painter.drawText(QRectF(cx, cy, cap_w + 1.0, row_h), Qt.AlignVCenter | Qt.AlignLeft, caption)
+            val_x = cx + cap_w + 4.0
+            val_w = max(8.0, cx + col_w - val_x)
+            painter.setFont(_fit_font(val_font, value_text, val_w))
+            painter.setPen(self._role_color(role, text_color))
+            painter.drawText(QRectF(val_x, cy, val_w, row_h), Qt.AlignVCenter | Qt.AlignRight, value_text)
 
 
 class OrderBookWidget(QWidget):

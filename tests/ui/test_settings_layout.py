@@ -51,21 +51,27 @@ class SettingsLayoutTests(SettingsTestCase):
         self.assertFalse(window.isVisible())
 
     def test_dock_policy_follows_all_visible_normal_windows(self):
+        from stockwidget.platform.window import sync_macos_dock_icon
+
         dialog, window = self._make_dialog()
-        detached = HistoryDialog(None, "window")
-        self.addCleanup(delete, detached)
+        extra = QWidget(None, Qt.Window)
+        popup = HistoryDialog(window)
+        self.addCleanup(delete, extra)
         with patch("stockwidget.platform.window.is_cocoa", return_value=True), \
                 patch("stockwidget.platform.window._set_macos_activation_policy") as policy:
             dialog.show()
             self.qt_app.processEvents()
             policy.assert_called_with(0)
-            detached.show()
+            extra.show()
+            popup.show()
             dialog.hide()
             self.qt_app.processEvents()
             policy.assert_called_with(0)
-            detached.hide()
-            self.qt_app.processEvents()
+            extra.hide()
+            sync_macos_dock_icon()
             policy.assert_called_with(1)
+            popup.hide()
+            self.qt_app.processEvents()
 
     def test_data_general_and_appearance_keep_controls_in_their_responsible_group(self):
         dialog, window = self._make_dialog(chart_enabled=True, name_length=2)

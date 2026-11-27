@@ -118,8 +118,12 @@ def settings_navigation_icon(index: int, device_pixel_ratio: float = 1.0, palett
 
 
 def navigation_arrow_icon(direction: int, device_pixel_ratio: float = 1.0, palette=None) -> QIcon:
-    path = 'M6 15l6-6 6 6' if direction < 0 else 'M6 9l6 6 6-6'
+    path = 'M15 6l-6 6 6 6' if direction < 0 else 'M9 6l6 6-6 6'
     return _line_icon(path, 14, device_pixel_ratio, palette)
+
+
+def details_icon(device_pixel_ratio: float = 1.0, palette=None) -> QIcon:
+    return _line_icon('M4 5h16v14H4zM4 10h16M12 10v9', 14, device_pixel_ratio, palette)
 
 
 def pin_icon(device_pixel_ratio: float = 1.0, palette=None) -> QIcon:

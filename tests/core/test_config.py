@@ -321,11 +321,13 @@ class PageMathTests(unittest.TestCase):
     def test_saved_chart_sizes_validate_and_override_legacy_preset(self):
         options = ViewOptions.from_config({"chart_popup_size": [530, 385], "chart_display_mode": "small",
                                            "chart_window_size": [1030, 650], "chart_order_book_enabled": True,
-                                           "chart_popup_pinned": True})
+                                           "chart_details_enabled": True, "chart_popup_pinned": True})
         self.assertEqual(options.chart_popup_size, [530, 385])
-        self.assertEqual(options.chart_window_size, [1030, 650])
+        self.assertNotIn("chart_window_size", options.to_config())
         self.assertTrue(options.chart_order_book_enabled)
+        self.assertTrue(options.chart_details_enabled)
         self.assertTrue(options.chart_popup_pinned)
+        self.assertFalse(ViewOptions.from_config({}).chart_details_enabled)
         self.assertEqual(ViewOptions.from_config(options.to_config()), options)
         for invalid in (None, True, "large", [400], {"w": 400}):
             self.assertEqual(ViewOptions.from_config({"chart_popup_size": invalid}).chart_popup_size, [480, 340])
