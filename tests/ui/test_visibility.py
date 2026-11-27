@@ -611,10 +611,12 @@ class WindowsTopmostIntegrationTests(QtTestCase):
 class WidgetHotkeyTests(QtTestCase):
 
     def setUp(self):
+        self.enterContext(patch("stockwidget.ui.floating.widget.hotkeys_supported", return_value=True))
+        self.enterContext(patch("stockwidget.ui.floating.widget.click_through_supported", return_value=True))
         with patch.object(QuotePresenter, "refresh"), patch(
             "stockwidget.ui.floating.widget.GlobalHotkeyManager"
         ):
-            self.window = FloatLabel({}, {})
+            self.window = FloatLabel({"hotkey_enabled": False}, {})
         self.manager = self.window._hotkeys
         self.manager.reset_mock()
         self.saved = Mock()

@@ -238,7 +238,8 @@ class QuotePresenter(QObject):
 
     def _refresh_details(self):
         instrument = self._detail_instrument
-        if not instrument or self._detail_busy or not self.window.widget_visible:
+        if (not instrument or self._detail_busy
+                or not (self.window.widget_visible or self.window.history.chart_visible)):
             return
         if not any((entry.get("market"), entry.get("code")) == (instrument.get("market"), instrument.get("code"))
                    for entry in self.window.checked_codes.values()):
@@ -279,8 +280,8 @@ class QuotePresenter(QObject):
         self._detail_busy = False
         generation, instrument, date, fundamental, activity, saved_at, cache_generation, downloaded = payload
         cache = self.window.history.cache
-        if (generation != self._detail_generation or not self._detail_instrument
-                or not self.window.widget_visible or cache_generation != cache.generation):
+        if (generation != self._detail_generation or not self._detail_instrument or cache_generation != cache.generation
+                or not (self.window.widget_visible or self.window.history.chart_visible)):
             self._refresh_details()
             return
         key = self._detail_key(instrument)
@@ -449,16 +450,16 @@ class QuotePresenter(QObject):
     def refresh(self):
         """定时入口：将网络请求丢到后台线程执行，避免阻塞 UI。
         若上一轮请求尚未完成则跳过本次刷新，防止请求重叠。"""
-        if self.window.position_controller.collapsed and not self.window.taskbar_visible:
+        if self.window.position_controller.collapsed and not (self.window.taskbar_visible or self.window.history.chart_visible):
             return
         checked_codes = self.window.checked_codes
-        if not checked_codes:
+        include_overview = self._needs_market_overview()
+        if not checked_codes and not include_overview:
             self.accept_result((True, {}, None))
             return
         if self._refresh_thread is not None and self._refresh_thread.is_alive():
             return
         include_breadth = self._needs_market_breadth()
-        include_overview = self._needs_market_overview()
         request_codes = ({**MARKET_OVERVIEW_QUOTES, **checked_codes}
                          if include_overview else checked_codes)
         self._refresh_thread = threading.Thread(
@@ -511,7 +512,7 @@ class QuotePresenter(QObject):
 
     def accept_result(self, payload):
         """主线程：处理请求结果并更新表格。payload = (ok, data, error)"""
-        if self.window.position_controller.collapsed and not self.window.taskbar_visible:
+        if self.window.position_controller.collapsed and not (self.window.taskbar_visible or self.window.history.chart_visible):
             return
         ok, data, error = payload[:3]
         if len(payload) > 3 and payload[3] != self._quote_generation:

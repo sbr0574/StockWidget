@@ -248,6 +248,7 @@ def build_history_menu(dialog):
         action.setChecked(control.isChecked())
         action.setEnabled(control.isEnabled())
         action.toggled.connect(control.setChecked)
+        control.toggled.connect(action.setChecked)
     menu.addSeparator()
     source = dialog.parentWidget()
     options = getattr(source, "view_options", None)

@@ -123,6 +123,26 @@ class SettingsLayoutTests(SettingsTestCase):
         self.assertTrue(dialog.ui.btn_taskbar_color.isVisible())
         self.assertEqual(dialog.ui.taskbar_scroll.horizontalScrollBar().maximum(), 0)
 
+    def test_shortcut_labels_editors_and_status_fit_the_shortcuts_page(self):
+        self.enable_windows_taskbar()
+        dialog, _ = self._make_dialog()
+        dialog.ui.settings_pages.setCurrentWidget(dialog.ui.shortcuts)
+        dialog.show()
+        scroll = dialog.ui.shortcuts_scroll
+        for key, checkbox, editor in dialog._hotkey_rows:
+            with self.subTest(shortcut=key):
+                checkbox.setChecked(True)
+                scroll.ensureWidgetVisible(editor)
+                self.qt_app.processEvents()
+                self.assertGreaterEqual(checkbox.width(), checkbox.sizeHint().width())
+                status = dialog._hotkey_status[key]
+                self.assertLess(checkbox.geometry().right(), editor.geometry().left())
+                self.assertLess(editor.geometry().right(), status.geometry().left())
+                for control in (checkbox, editor, status):
+                    bounds = control.rect().translated(control.mapTo(scroll.viewport(), QPoint()))
+                    self.assertTrue(scroll.viewport().rect().contains(bounds))
+        self.assertEqual(scroll.horizontalScrollBar().maximum(), 0)
+
     def test_common_data_and_window_controls_are_reachable_without_scrolling(self):
         dialog, _window = self._make_dialog()
         dialog.show()

@@ -53,6 +53,16 @@ from stockwidget.ui.history import HistoryController
 from stockwidget.ui.menus import build_quote_menu
 
 
+HOTKEY_DEFAULTS = {
+    "hotkey": "Ctrl+Alt+F",
+    "hotkey_click_through": "Ctrl+Alt+C",
+    "hotkey_taskbar": "Ctrl+Alt+T",
+    "hotkey_chart_pin": "Ctrl+Alt+P",
+    "hotkey_chart_close": "Ctrl+Alt+X",
+    "hotkey_market_overview": "Ctrl+Alt+M",
+}
+
+
 def _config_color(value, default: QColor) -> QColor:
     color = QColor(value) if isinstance(value, (QColor, str)) else QColor()
     return color if color.isValid() else QColor(default)
@@ -107,13 +117,8 @@ class FloatLabel(DragBehaviorMixin, QWidget):
         # 平台能力限制:当前平台不支持时强制关闭对应功能
         # (如 Wayland 下无法实现全局快捷键/鼠标穿透,Linux 下强制置顶不可靠),
         # 并交由设置面板/托盘菜单将相关控件置为不可点按。
-        if not hotkeys_supported():
-            self.hotkey_enabled = False
-            self.hotkey_click_through_enabled = False
         if not click_through_supported():
             self.click_through = False
-            # 鼠标穿透不可用时，其快捷键一并关闭，避免"按了没效果"
-            self.hotkey_click_through_enabled = False
         if self.float_blur_active and self.click_through:
             self.click_through = False
         if not force_top_supported():
@@ -122,12 +127,6 @@ class FloatLabel(DragBehaviorMixin, QWidget):
 
         # Wayland 会话下窗口位置由合成器接管,须用系统级拖动(startSystemMove)
         self._wayland_drag = is_wayland()
-
-        self.hotkey_triggered.connect(self.toggle_win)
-        self.click_through_hotkey_triggered.connect(self.toggle_click_through)
-        # 全局快捷键管理器:Windows 用官方 RegisterHotKey,Linux/X11 用 XGrabKey,Wayland 不支持
-        self._hotkeys = GlobalHotkeyManager(self)
-        self._register_current()
 
         # UI
         from stockwidget.ui.generated.ui_floating_widget import Ui_FloatingWidget
@@ -227,6 +226,10 @@ class FloatLabel(DragBehaviorMixin, QWidget):
             self._keep_top_timer.start()
 
         self.set_click_through(self.click_through)
+        self.hotkey_triggered.connect(self.toggle_win)
+        self.click_through_hotkey_triggered.connect(self.toggle_click_through)
+        self._hotkeys = GlobalHotkeyManager(self)
+        self._register_current()
 
     def _load_appearance_config(self, cfg: dict):
         self.header_visible = bool(cfg.get("header_visible", False))
@@ -266,10 +269,10 @@ class FloatLabel(DragBehaviorMixin, QWidget):
         self.float_on_top = bool(cfg.get("float_on_top", True))
         self.force_top = self.float_on_top and bool(cfg.get("force_top", False))
         self.click_through = bool(cfg.get("click_through", False))
-        self.hotkey_enabled = bool(cfg.get("hotkey_enabled", False))
-        self.hotkey = cfg.get("hotkey", "Ctrl+Alt+F")
-        self.hotkey_click_through_enabled = bool(cfg.get("hotkey_click_through_enabled", False))
-        self.hotkey_click_through = cfg.get("hotkey_click_through", "Ctrl+Alt+C")
+        for key, default in HOTKEY_DEFAULTS.items():
+            sequence = cfg.get(key, default)
+            setattr(self, key, sequence if isinstance(sequence, str) else default)
+            setattr(self, key + "_enabled", bool(cfg.get(key + "_enabled", key == "hotkey")))
         self.start_on_boot = bool(cfg.get("start_on_boot", False))
         self.taskbar_screen = cfg.get("taskbar_screen", "") if isinstance(cfg.get("taskbar_screen", ""), str) else ""
         mode = cfg.get("display_mode", "float")
@@ -370,9 +373,9 @@ class FloatLabel(DragBehaviorMixin, QWidget):
                 "name_length", "unit_mode", "header_visible", "grid_visible", "opacity_pct", "unicolor",
                 "refresh_seconds", "hide_enabled", "scheduled_hide_enabled", "auto_hide_enabled",
                 "boundary_check_enabled", "edge_hide_enabled", "float_on_top", "force_top", "click_through",
-                "hotkey_enabled", "hotkey", "hotkey_click_through_enabled", "hotkey_click_through",
                 "start_on_boot", "display_mode", "taskbar_x", "taskbar_screen",
             )},
+            **{attr: getattr(self, attr) for key in HOTKEY_DEFAULTS for attr in (key, key + "_enabled")},
             **({"taskbar_offset": self._legacy_taskbar_offset}
                if self.taskbar_x is None and self._legacy_taskbar_offset else {}),
             **self.view_options.to_config(),
@@ -810,7 +813,8 @@ class FloatLabel(DragBehaviorMixin, QWidget):
             self.display_mode != "float" or self.taskbar_preview_active)
 
     def sync_refresh_timer(self):
-        if (self.isVisible() and not self.position_controller.collapsed) or self.taskbar_visible:
+        float_visible = self.isVisible() and not self.position_controller.collapsed
+        if float_visible or self.taskbar_visible or self.history.chart_visible:
             if not self.timer.isActive():
                 self.timer.start()
                 self.quotes.refresh()
@@ -916,7 +920,7 @@ class FloatLabel(DragBehaviorMixin, QWidget):
     def _set_hotkey_option(self, attr: str, value, *, register: bool = True) -> HotkeyResult:
         """保留用户设置；注册失败仍允许修改，并单独记录每个快捷键的生效状态。"""
         old = getattr(self, attr)
-        key = "hotkey_click_through" if attr.startswith("hotkey_click_through") else "hotkey"
+        key = attr.removesuffix("_enabled")
         if value == old and self.hotkey_results.get(key, HotkeyResult(True)):
             return HotkeyResult(True)
         setattr(self, attr, value)
@@ -926,22 +930,19 @@ class FloatLabel(DragBehaviorMixin, QWidget):
             self._notify_change()
         return self.hotkey_results.get(key, HotkeyResult(True)) if register else HotkeyResult(True)
 
-    def set_hotkey_enabled(self, enabled: bool) -> HotkeyResult:
-        return self._set_hotkey_option("hotkey_enabled", bool(enabled))
+    def set_hotkey_enabled(self, enabled: bool, *, key="hotkey") -> HotkeyResult:
+        return self._set_hotkey_option(key + "_enabled", bool(enabled))
 
     def set_click_through_hotkey_enabled(self, enabled: bool) -> HotkeyResult:
-        return self._set_hotkey_option("hotkey_click_through_enabled", bool(enabled))
+        return self.set_hotkey_enabled(enabled, key="hotkey_click_through")
 
-    def update_hotkey(self, new_hotkey: str) -> HotkeyResult:
+    def update_hotkey(self, new_hotkey: str, *, key="hotkey") -> HotkeyResult:
         return self._set_hotkey_option(
-            "hotkey", new_hotkey.strip(), register=self.hotkey_enabled,
+            key, new_hotkey.strip(), register=getattr(self, key + "_enabled"),
         )
 
     def update_click_through_hotkey(self, new_hotkey: str) -> HotkeyResult:
-        return self._set_hotkey_option(
-            "hotkey_click_through", new_hotkey.strip(),
-            register=self.hotkey_click_through_enabled,
-        )
+        return self.update_hotkey(new_hotkey, key="hotkey_click_through")
 
     # ----- 交互 -----
     def contextMenuEvent(self, event):
@@ -1029,16 +1030,26 @@ class FloatLabel(DragBehaviorMixin, QWidget):
         ensure_topmost(self)
 
     def _register_current(self) -> HotkeyResult:
-        """分别注册两个快捷键，某个失败不妨碍另一个生效。"""
+        """分别注册已启用的快捷键，并保留各自的注册结果。"""
         self._hotkeys.unregister_all()
         self.hotkey_results = {}
-        if self.hotkey_enabled:
-            self.hotkey_results["hotkey"] = self._hotkeys.register(
-                self.hotkey, self.hotkey_triggered.emit)
-        if self.hotkey_click_through_enabled:
-            self.hotkey_results["hotkey_click_through"] = self._hotkeys.register(
-                self.hotkey_click_through, self.click_through_hotkey_triggered.emit,
-            )
+        actions = {
+            "hotkey": self.hotkey_triggered.emit,
+            "hotkey_click_through": self.click_through_hotkey_triggered.emit,
+            "hotkey_taskbar": lambda: self.set_view_options(taskbar_enabled=not self.view_options.taskbar_enabled),
+            "hotkey_chart_pin": self.history.toggle_popup_pin,
+            "hotkey_chart_close": self.history.close_popup,
+            "hotkey_market_overview": self.history.open_market_overview,
+        }
+        supported = hotkeys_supported()
+        for key, action in actions.items():
+            if not getattr(self, key + "_enabled"):
+                continue
+            if (not supported or key == "hotkey_taskbar" and sys.platform != "win32"
+                    or key == "hotkey_click_through" and not click_through_supported()):
+                self.hotkey_results[key] = HotkeyResult(False, "unsupported")
+            else:
+                self.hotkey_results[key] = self._hotkeys.register(getattr(self, key), action)
         for result in self.hotkey_results.values():
             if not result:
                 return result

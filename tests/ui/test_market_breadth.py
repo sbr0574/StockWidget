@@ -15,6 +15,7 @@ from stockwidget.data.bars import Bar, BarResult
 from stockwidget.data.quotes import MARKET_BREADTH_KEY, _new_entry, parse_sina_market_breadth
 from stockwidget.ui.controls.history_chart import VOLUME_HEIGHT_RATIO
 from stockwidget.ui.floating.presenter import QuotePresenter
+from stockwidget.ui.menus import build_history_menu
 from tests.data.test_bars import sample_bars
 from tests.ui.test_history import HistoryTestCase
 
@@ -426,6 +427,152 @@ class MarketOverviewTests(HistoryTestCase):
         window.show()
         self.app.processEvents()
         return dialog, window, data
+
+    def test_registered_shortcuts_control_taskbar_pin_close_and_open_overview(self):
+        self.enable_windows_taskbar()
+        settings, window, _ = self.make_stock_only_window(
+            hotkey_taskbar_enabled=True, hotkey_chart_pin_enabled=True,
+            hotkey_chart_close_enabled=True, hotkey_market_overview_enabled=True,
+        )
+        shortcuts = dict(call.args for call in window._hotkeys.register.call_args_list)
+        taskbar = shortcuts["Ctrl+Alt+T"]
+        pin = shortcuts["Ctrl+Alt+P"]
+        close = shortcuts["Ctrl+Alt+X"]
+        overview = shortcuts["Ctrl+Alt+M"]
+        taskbar()
+        self.assertTrue(window.view_options.taskbar_enabled)
+        self.assertTrue(settings.taskbar_settings.enabled.isChecked())
+        taskbar()
+        self.assertFalse(window.view_options.taskbar_enabled)
+        history = window.history
+        pin()
+        close()
+        self.assertIsNone(history.dialog)
+        self.assertFalse(window.view_options.chart_popup_pinned)
+
+        history.request_row("float", 1)
+        self.assertTrue(history.click_timer.isActive())
+        overview()
+        self.assertFalse(history.click_timer.isActive())
+        popup = history.dialog
+        menu = build_history_menu(popup)
+        actions = {action.text(): action for action in menu.actions()}
+        pin()
+        self.assertTrue(popup.pin_button.isChecked())
+        self.assertTrue(actions["固定"].isChecked())
+        self.assertTrue(window.current_config()["chart_popup_pinned"])
+        overview()
+        self.assertIs(history.dialog, popup)
+        self.assertTrue(popup.overview_mode)
+        popup.overview_button.click()
+        self.assertEqual(popup.windowTitle(), "浦发银行")
+        self.assertFalse(actions["大盘总览"].isChecked())
+        overview()
+        self.assertTrue(actions["大盘总览"].isChecked())
+        pin()
+        self.assertFalse(window.view_options.chart_popup_pinned)
+        pin()
+        close()
+        self.assertFalse(popup.isVisible())
+        pin()
+        self.assertTrue(window.view_options.chart_popup_pinned)
+        window.set_view_options(chart_enabled=False)
+        overview()
+        self.assertFalse(popup.isVisible())
+        self.wait_ready(window)
+
+    def test_overview_shortcut_returns_to_selected_stock_and_view_from_either_window(self):
+        _, window, _ = self.make_stock_only_window()
+        history = window.history
+        history.open_row("float", 1)
+        history.dialog.set_view("daily")
+        for detached in (False, True):
+            with self.subTest(detached=detached):
+                if detached:
+                    history.dialog.pop_out_button.click()
+                    previous = history.dialog
+                    history.toggle_popup_pin()
+                    history.close_popup()
+                    self.assertTrue(previous.isVisible())
+                    self.assertFalse(window.view_options.chart_popup_pinned)
+                history.open_market_overview()
+                popup = history.dialog
+                self.assertEqual(popup.display_mode, "popup")
+                self.assertEqual(popup.windowTitle(), "大盘总览")
+                if detached:
+                    self.assertFalse(previous.isVisible())
+                popup.overview_button.click()
+                self.assertEqual((popup.windowTitle(), popup.view), ("平安银行", "daily"))
+                self.wait_ready(window)
+
+        popup.close()
+        history.open_market_overview()
+        # A previously closed chart is not a selection. Resolve the list at the moment of return.
+        window.set_watchlist({key: {**entry, "checked": False} for key, entry in window.watchlist.items()})
+        window.set_watchlist({"sh600000": window.watchlist["sh600000"],
+                              "sz000001": {**window.watchlist["sz000001"], "checked": True}})
+        popup.overview_button.click()
+        self.assertEqual(popup.windowTitle(), "平安银行")
+        self.wait_ready(window)
+        popup.close()
+        window.set_watchlist({key: {**entry, "checked": True} for key, entry in window.watchlist.items()})
+        history.open_market_overview()
+        popup.overview_button.click()
+        self.assertEqual(popup.windowTitle(), "浦发银行")
+        self.wait_ready(window)
+
+    def test_empty_watchlist_overview_refreshes_and_returns_to_an_empty_chart(self):
+        _, window, _ = self.make_stock_only_window(chart_order_book_enabled=True, chart_volume_enabled=True)
+        history = window.history
+        history.open_row("float", 1)
+        self.wait_ready(window)
+        popup = history.dialog
+        self.assertTrue(popup.chart.bars)
+        window.hide_widget()
+        self.assertFalse(popup.isVisible())
+        window.set_watchlist({key: {**entry, "checked": False} for key, entry in window.watchlist.items()})
+        history.open_market_overview()
+        self.assertTrue(popup.isVisible())
+        self.assertFalse(window.widget_visible)
+        self.assertTrue(window.timer.isActive())
+        self.wait_ready(window)
+        with patch.object(window.quotes, "_fetch_worker") as worker:
+            _REAL_REFRESH(window.quotes)
+            window.quotes._refresh_thread.join(timeout=2)
+            codes, generation, breadth = worker.call_args.args
+            self.assertEqual(set(codes), set(MARKET_OVERVIEW_QUOTES))
+            self.assertTrue(breadth)
+        quotes = {**self._overview_payload(), MARKET_BREADTH_KEY: SAMPLE_BREADTH}
+        window.quotes.accept_result((True, quotes, None, generation))
+        self.assertEqual(dict(popup.market_overview.index_cards)["sh000001"]["price"], "3512.66")
+        self.assertEqual(popup.order_book.breadth_summary_text, "涨4497 平165 跌985")
+        self.assertEqual(window.quotes._latest_quotes, {})
+        popup.overview_button.click()
+        self.assertIsNone(history.instrument)
+        self.assertTrue(popup.chart.isVisible())
+        self.assertEqual(popup.windowTitle(), "行情图表")
+        self.assertEqual(popup.chart.bars, ())
+        self.assertEqual(popup.chart.instrument, {})
+        self.assertFalse(popup.chart._loading)
+        self.assertTrue(all(row[1:3] == ("—", "—") for row in popup.order_book.rows))
+        history.cache.get.reset_mock()
+        popup.set_view("daily")
+        window.quotes.accept_result((True, quotes, None, generation))
+        self.assertEqual(popup.chart.view, "daily")
+        self.assertFalse(window.quotes.market_overview_quotes())
+        self.assertIsNone(window.quotes.market_breadth())
+        history.cache.get.assert_not_called()
+        history.close_popup()
+        self.assertFalse(window.timer.isActive())
+        self.assertFalse(window.isVisible())
+
+        history.open_market_overview()
+        popup.pop_out_button.click()
+        self.assertEqual(history.dialog.display_mode, "window")
+        self.assertTrue(history.dialog.chart.isVisible())
+        self.assertEqual(history.dialog.chart.bars, ())
+        history.dialog.close()
+        self.wait_ready(window)
 
     def test_top_buttons_overview_nine_indices_volume_breadth_toggles_and_restore(self):
         _, window, stock_data = self.make_stock_only_window(

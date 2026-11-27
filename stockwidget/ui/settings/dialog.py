@@ -48,7 +48,7 @@ from stockwidget.ui.controls.style import (
     settings_navigation_icon,
     theme_palette,
 )
-from stockwidget.ui.floating.widget import FloatLabel
+from stockwidget.ui.floating.widget import HOTKEY_DEFAULTS, FloatLabel
 from stockwidget.ui.generated.ui_settings import Ui_SettingDialog
 from stockwidget.ui.settings.groups import (
     DataDirectorySettings,
@@ -119,15 +119,19 @@ class SettingsDialog(QDialog):
         QApplication.instance().installEventFilter(self)
 
     def _init_hotkey_status(self):
-        self._hotkey_rows = (
-            ("hotkey", self.ui.cb_hotkey_hide, self.ui.keyseq_hide),
-            ("hotkey_click_through", self.ui.cb_hotkey_click_through,
-             self.ui.keyseq_click_through),
-        )
+        self._hotkey_rows = []
         self._hotkey_status = {}
-        for key, _checkbox, editor in self._hotkey_rows:
-            editor.setMaximumSequenceLength(1)
+        for key in HOTKEY_DEFAULTS:
+            name = "hide" if key == "hotkey" else key.removeprefix("hotkey_")
+            checkbox = getattr(self.ui, "cb_hotkey_" + name)
+            editor = getattr(self.ui, "keyseq_" + name)
             status = getattr(self.ui, key + "_status")
+            if key == "hotkey_taskbar" and sys.platform != "win32":
+                for control in (checkbox, editor, status):
+                    control.hide()
+                continue
+            self._hotkey_rows.append((key, checkbox, editor))
+            editor.setMaximumSequenceLength(1)
             self._hotkey_status[key] = status
 
     def _refresh_hotkey_status(self):
@@ -289,8 +293,9 @@ class SettingsDialog(QDialog):
         self.ui.slider_line_interval.valueChanged.connect(self._on_line_changed)
         self.ui.slider_line_interval.sliderMoved.connect(
             lambda value: self.ui.label_current_line_interval.setText(f"+{value} px"))
-        self.ui.keyseq_hide.editingFinished.connect(self._on_hotkey_changed)
-        self.ui.keyseq_click_through.editingFinished.connect(self._on_click_through_hotkey_changed)
+        for key, checkbox, editor in self._hotkey_rows:
+            editor.editingFinished.connect(partial(self._on_hotkey_changed, key, editor))
+            checkbox.toggled.connect(partial(self._on_hotkey_enabled_toggled, key, editor))
         self.ui.cb_auto_start.toggled.connect(self._on_start_on_boot_toggled)
         self.ui.cb_float_on_top.toggled.connect(self.win.set_float_on_top)
         self.ui.cb_force_top_row.setToolTip(self.ui.cb_force_top.toolTip())
@@ -301,8 +306,6 @@ class SettingsDialog(QDialog):
         # 浮窗右键菜单等外部途径修改显示指标时，同步设置窗口复选框
         self.win.display_flags_changed.connect(self._sync_display_flags_from_win)
         self.win.presentation_changed.connect(self._sync_metric_options)
-        self.ui.cb_hotkey_hide.toggled.connect(self._on_hotkey_hide_enabled_toggled)
-        self.ui.cb_hotkey_click_through.toggled.connect(self._on_click_through_hotkey_enabled_toggled)
         self.ui.cb_head.toggled.connect(self.win.set_header_visible)
         self.ui.cb_grid.toggled.connect(self.win.set_grid_visible)
         self.ui.cb_auto_hide.toggled.connect(
@@ -358,12 +361,11 @@ class SettingsDialog(QDialog):
             self.ui.slider_line_interval.setValue(self.win.line_extra_px)
             self.ui.label_current_line_interval.setText(f"+{self.ui.slider_line_interval.value()} px")
 
-            self.ui.keyseq_hide.setKeySequence(QKeySequence(self.win.hotkey))
-            self.ui.keyseq_hide.setEnabled(self.win.hotkey_enabled)
-            self.ui.keyseq_click_through.setKeySequence(QKeySequence(self.win.hotkey_click_through))
-            self.ui.keyseq_click_through.setEnabled(self.win.hotkey_click_through_enabled)
-            self.ui.cb_hotkey_hide.setChecked(self.win.hotkey_enabled)
-            self.ui.cb_hotkey_click_through.setChecked(self.win.hotkey_click_through_enabled)
+            for key, checkbox, editor in self._hotkey_rows:
+                enabled = getattr(self.win, key + "_enabled")
+                checkbox.setChecked(enabled)
+                editor.setKeySequence(QKeySequence(getattr(self.win, key)))
+                editor.setEnabled(enabled)
             self.ui.cb_auto_start.setChecked(bool(self.win.start_on_boot))
             self._sync_topmost_from_win()
             self.ui.cb_click_through.setChecked(self.win.click_through)
@@ -458,10 +460,10 @@ class SettingsDialog(QDialog):
         """隐藏其他平台的专属设置；受会话限制的通用功能保留说明。"""
         self.ui.settings_navigation.item(5).setHidden(sys.platform != "win32")
         if not hotkeys_supported():
-            for w in (self.ui.cb_hotkey_hide, self.ui.cb_hotkey_click_through,
-                      self.ui.keyseq_hide, self.ui.keyseq_click_through):
-                w.setEnabled(False)
-                w.setToolTip(unsupported_tooltip("全局快捷键"))
+            for _key, checkbox, editor in self._hotkey_rows:
+                for control in (checkbox, editor):
+                    control.setEnabled(False)
+                    control.setToolTip(unsupported_tooltip("全局快捷键"))
         if not click_through_supported():
             self.ui.cb_click_through.setEnabled(False)
             self.ui.cb_click_through.setToolTip(unsupported_tooltip("鼠标穿透"))
@@ -720,12 +722,13 @@ class SettingsDialog(QDialog):
             self.app.set_app_icon(key)
             self.app.save_now()
 
-    def _on_hotkey_changed(self):
-        self.win.update_hotkey(self.ui.keyseq_hide.keySequence().toString())
+    def _on_hotkey_changed(self, key, editor):
+        self.win.update_hotkey(editor.keySequence().toString(), key=key)
         self._refresh_hotkey_status()
 
-    def _on_click_through_hotkey_changed(self):
-        self.win.update_click_through_hotkey(self.ui.keyseq_click_through.keySequence().toString())
+    def _on_hotkey_enabled_toggled(self, key, editor, checked):
+        editor.setEnabled(checked)
+        self.win.set_hotkey_enabled(checked, key=key)
         self._refresh_hotkey_status()
 
     def _on_start_on_boot_toggled(self, checked: bool):
@@ -831,16 +834,6 @@ class SettingsDialog(QDialog):
         self._set_checked_blocked(self.ui.cb_grid, self.win.grid_visible)
         self._set_checked_blocked(self.ui.cb_unicolor, self.win.unicolor)
         self._refresh_color_buttons()
-
-    def _on_hotkey_hide_enabled_toggled(self, checked: bool):
-        self.ui.keyseq_hide.setEnabled(bool(checked))
-        self.win.set_hotkey_enabled(bool(checked))
-        self._refresh_hotkey_status()
-
-    def _on_click_through_hotkey_enabled_toggled(self, checked: bool):
-        self.ui.keyseq_click_through.setEnabled(bool(checked))
-        self.win.set_click_through_hotkey_enabled(bool(checked))
-        self._refresh_hotkey_status()
 
     def _setup_about(self):
         label = self.ui.label_about_info

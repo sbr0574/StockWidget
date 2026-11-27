@@ -286,11 +286,55 @@ class SettingsDialogTests(SettingsTestCase):
         finally:
             self.qt_app.setStyleSheet(original_stylesheet)
 
+    def test_shortcut_defaults_round_trip_and_reset(self):
+        self.enable_windows_taskbar()
+        dialog, window = self._make_dialog()
+        self.assertEqual(window._hotkeys.register.call_count, 1)
+        self.assertEqual(window._hotkeys.register.call_args.args[0], "Ctrl+Alt+F")
+        self.assertTrue(dialog.ui.cb_hotkey_hide.isChecked())
+        self.assertTrue(dialog.ui.keyseq_hide.isEnabled())
+        self.assertEqual(len(dialog._hotkey_rows), 6)
+        dialog.ui.cb_hotkey_hide.click()
+        for index, (key, checkbox, editor) in enumerate(dialog._hotkey_rows[1:], start=1):
+            self.assertFalse(checkbox.isChecked())
+            self.assertFalse(editor.isEnabled())
+            checkbox.click()
+            editor.setKeySequence(QKeySequence(f"Ctrl+F{index}"))
+            editor.editingFinished.emit()
+        saved = window.current_config()
+        restored_dialog, restored = self._make_dialog(**saved)
+        self.assertFalse(restored_dialog.ui.cb_hotkey_hide.isChecked())
+        for index, (key, checkbox, editor) in enumerate(restored_dialog._hotkey_rows[1:], start=1):
+            self.assertTrue(checkbox.isChecked())
+            self.assertEqual(editor.keySequence().toString(), f"Ctrl+F{index}")
+            self.assertTrue(restored.hotkey_results[key])
+        restored_dialog.ui.btn_reset_settings.click()
+        self.assertEqual(list(restored.hotkey_results), ["hotkey"])
+        self.assertTrue(restored_dialog.ui.cb_hotkey_hide.isChecked())
+        self.assertFalse(restored_dialog.ui.cb_hotkey_market_overview.isChecked())
+        self.assertEqual(restored_dialog.ui.keyseq_market_overview.keySequence().toString(), "Ctrl+Alt+M")
+
+    def test_shortcut_rows_respect_session_and_windows_taskbar_capabilities(self):
+        with patch("sys.platform", "linux"), patch("stockwidget.platform.capabilities.session_type", return_value="wayland"):
+            dialog, window = self._make_dialog(hotkey_market_overview_enabled=True, hotkey_taskbar_enabled=True)
+            self.assertTrue(dialog.ui.cb_hotkey_taskbar.isHidden())
+            self.assertTrue(dialog.ui.keyseq_taskbar.isHidden())
+            self.assertTrue(window.current_config()["hotkey_taskbar_enabled"])
+            self.assertTrue(window.current_config()["hotkey_market_overview_enabled"])
+            for key, checkbox, editor in dialog._hotkey_rows:
+                self.assertFalse(checkbox.isEnabled())
+                self.assertFalse(editor.isEnabled())
+                self.assertTrue(checkbox.toolTip())
+            window.reset_settings()
+            self.assertEqual(window.hotkey_results["hotkey"].reason, "unsupported")
+            window._hotkeys.register.assert_not_called()
+
     def test_failed_hotkeys_stay_editable_and_show_inline_result(self):
+        self.enable_windows_taskbar()
         with patch("stockwidget.ui.settings.dialog.hotkeys_supported", return_value=True), patch(
             "stockwidget.ui.settings.dialog.click_through_supported", return_value=True
         ):
-            dialog, window = self._make_dialog()
+            dialog, window = self._make_dialog(hotkey_enabled=False)
         for key, checkbox, editor in dialog._hotkey_rows:
             with self.subTest(key=key), patch.object(window._hotkeys, "register") as register, patch(
                 "stockwidget.ui.settings.dialog.QMessageBox.warning"
@@ -379,7 +423,7 @@ class SettingsDialogTests(SettingsTestCase):
         self.assertEqual(window.current_config(), expected)
         self.assertEqual(window.timer.interval(), 2000)
         self.assertFalse(window._keep_top_timer.isActive())
-        self.assertFalse(dialog.ui.keyseq_hide.isEnabled())
+        self.assertEqual(dialog.ui.keyseq_hide.isEnabled(), dialog.ui.cb_hotkey_hide.isEnabled())
         self.assertFalse(dialog.ui.cb_auto_start.isChecked())
         self.assertNotIn("data_source", window.current_config())
         self.assertEqual(dialog.metric_pool.visible_metrics, list(defaults.visible_metrics))

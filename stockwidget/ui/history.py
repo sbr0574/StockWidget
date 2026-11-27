@@ -866,6 +866,37 @@ class HistoryController(QObject):
         if surface == "taskbar":
             self._taskbar_position = QPoint(global_pos if global_pos is not None else QCursor.pos())
 
+    @property
+    def chart_visible(self) -> bool:
+        return self.dialog is not None and self.dialog.isVisible() and not self.dialog.isMinimized()
+
+    def toggle_popup_pin(self):
+        if self.chart_visible and self.dialog.display_mode == "popup":
+            self.dialog.pin_button.toggle()
+
+    def close_popup(self):
+        if self.dialog and self.dialog.isVisible() and self.dialog.display_mode == "window":
+            return
+        self.click_timer.stop()
+        self._clicked_instrument = None
+        if self.chart_visible:
+            self.dialog.close()
+
+    def open_market_overview(self):
+        if not self.window.view_options.chart_enabled:
+            return
+        self.click_timer.stop()
+        self._clicked_instrument = None
+        if self.chart_visible and self.dialog.display_mode == "popup":
+            self.dialog.overview_button.setChecked(True)
+            self.dialog.raise_()
+            self.dialog.activateWindow()
+            return
+        opened = self.dialog is not None and self.dialog.isVisible()
+        if not opened:
+            self._set_anchor("taskbar" if self.window.display_mode == "taskbar" else "float", None)
+        self._open(self.instrument if opened else None, overview=True)
+
     def _sync_dialog_title(self):
         if not self.dialog:
             return
@@ -873,29 +904,38 @@ class HistoryController(QObject):
             self.dialog.set_title("大盘总览")
         elif self.instrument:
             self.dialog.set_title(str(self.instrument.get("name") or self.instrument.get("code") or ""))
+        else:
+            self.dialog.set_title("行情图表")
 
-    def _open(self, instrument):
-        if self.dialog is None or (self.dialog.display_mode == "window" and not self.dialog.isVisible()):
+    def _open(self, instrument, *, overview=False):
+        if self.dialog is None or (self.dialog.display_mode == "window"
+                                   and (overview or not self.dialog.isVisible())):
             previous = self.dialog
-            self.dialog = self._create_dialog("popup")
+            view = previous.view if previous and previous.isVisible() else "intraday"
             if previous:
+                previous.close()
                 previous.deleteLater()
-        elif self.dialog.overview_mode:
-            self.dialog.set_overview_mode(False)
-            self.window.quotes.sync_market_overview(False)
-        self.instrument = dict(instrument)
+            self.dialog = self._create_dialog("popup")
+            self.dialog.set_view(view)
+        self.instrument = dict(instrument) if instrument else None
+        self.dialog.set_overview_mode(overview)
         self._sync_dialog_title()
         self._apply_theme()
         self._apply_chart_options()
         self._show()
-        self.reload()
+        if overview:
+            self._refresh_overview()
+        else:
+            self.reload()
 
     def _create_dialog(self, mode):
         dialog = HistoryDialog(self.window, mode)
         self.window.destroyed.connect(dialog.deleteLater)
         dialog.view_changed.connect(self._view_changed)
         dialog.dismissed.connect(self._closed)
+        dialog.dismissed.connect(self.window.sync_refresh_timer)
         dialog.hide_quotes_requested.connect(self.window.hide_widget)
+        dialog.hide_quotes_requested.connect(dialog.close)
         dialog.pop_out.connect(self._pop_out)
         dialog.size_changed.connect(self._save_size)
         dialog.options_changed.connect(lambda changes: self.window.set_view_options(**changes))
@@ -910,13 +950,16 @@ class HistoryController(QObject):
         if not instruments:
             self.dialog.close()
             return
-        identity = lambda entry: (entry.get("market"), entry.get("code"))
-        current = next((i for i, entry in enumerate(instruments) if identity(entry) == identity(self.instrument or {})), -1)
+        current = next((i for i, entry in enumerate(instruments) if self._is_current_instrument(entry)), -1)
         if current == -1 and direction < 0:
             current = 0
         target = instruments[(current + direction) % len(instruments)]
-        if identity(target) != identity(self.instrument or {}):
+        if not self._is_current_instrument(target):
             self._open(target)
+
+    def _is_current_instrument(self, entry):
+        return (self.instrument is not None and entry.get("market") == self.instrument.get("market")
+                and entry.get("code") == self.instrument.get("code"))
 
     def _save_size(self, mode, size):
         self.window.set_view_options(**{f"chart_{mode}_size": size})
@@ -927,49 +970,51 @@ class HistoryController(QObject):
         self.reload()
 
     def needs_market_overview(self) -> bool:
-        return bool(
-            self.window.widget_visible
-            and self.dialog is not None
-            and self.dialog.isVisible()
-            and not self.dialog.isMinimized()
-            and self.dialog.overview_mode
-        )
+        return self.chart_visible and self.dialog.overview_mode
 
     def needs_market_breadth(self) -> bool:
-        if not (
-            self.window.widget_visible
-            and self.dialog is not None
-            and self.dialog.isVisible()
-            and not self.dialog.isMinimized()
-            and self.window.view_options.chart_order_book_enabled
-        ):
+        if not self.chart_visible or not self.window.view_options.chart_order_book_enabled:
             return False
         if self.dialog.overview_mode:
             return True
         return self.dialog.view == "intraday" and is_cn_index(self.instrument)
 
+    def _overview_return_instrument(self):
+        checked = self.window.checked_codes.values()
+        for entry in checked:
+            if self._is_current_instrument(entry):
+                return entry
+        return next(iter(checked), None)
+
     def _overview_toggled(self, enabled):
         if not self.dialog:
             return
+        if not enabled:
+            self.instrument = self._overview_return_instrument()
         self._sync_dialog_title()
         self.window.quotes.sync_market_overview(self.needs_market_overview())
         self.window.quotes.sync_market_breadth(self.needs_market_breadth())
         if enabled:
             self._update_details()
-            self._start_next_background()
-            overview_quotes = self.window.quotes.market_overview_quotes()
-            if (len(overview_quotes) < len(MARKET_OVERVIEW_QUOTES)
-                    or (self.needs_market_breadth() and self.window.quotes.market_breadth() is None)):
-                self.window.quotes.refresh()
+            self._refresh_overview()
         else:
             self._apply_chart_options()
             self.reload()
+
+    def _refresh_overview(self):
+        self._start_next_background()
+        overview_quotes = self.window.quotes.market_overview_quotes()
+        if (len(overview_quotes) < len(MARKET_OVERVIEW_QUOTES)
+                or (self.needs_market_breadth() and self.window.quotes.market_breadth() is None)):
+            self.window.quotes.refresh()
 
     def _pop_out(self):
         if not self.dialog or self.dialog.display_mode != "popup":
             return
         previous = self.dialog
         was_overview = previous.overview_mode
+        if was_overview:
+            self.instrument = self._overview_return_instrument()
         previous.save_size()
         # Separate native handles prevent queued Popup close/resize events from
         # affecting the detached window. Keep request generation and series.
@@ -984,10 +1029,10 @@ class HistoryController(QObject):
         self._apply_theme()
         self._apply_chart_options()
         self._show()
-        series = self._series_for(self.instrument, self.dialog.view)
-        if series.loaded_day is not None:
+        series = self._series_for(self.instrument, self.dialog.view) if self.instrument else None
+        if series and series.loaded_day is not None:
             self._render(series, self.dialog.view)
-        elif was_overview:
+        elif was_overview or not self.instrument:
             self.reload()
         self._start_next_background()
 
@@ -1000,6 +1045,7 @@ class HistoryController(QObject):
         self._update_details()
         self.dialog.raise_()
         self.dialog.activateWindow()
+        self.window.sync_refresh_timer()
 
     def _place_floating(self, *, restore=False):
         self.dialog.layout().activate()
@@ -1079,7 +1125,7 @@ class HistoryController(QObject):
             self._update_details()
 
     def _update_details(self):
-        if not self.dialog or not self.instrument:
+        if not self.dialog:
             return
         if self.dialog.overview_mode:
             breadth = self.window.quotes.market_breadth()
@@ -1099,24 +1145,26 @@ class HistoryController(QObject):
                 self.window.up_color, self.window.down_color,
             )
             return
-        if (self.dialog.display_mode == "window" and self.dialog.isVisible()
-                and not any((entry.get("market"), entry.get("code")) == (self.instrument.get("market"), self.instrument.get("code"))
-                            for entry in self.window.checked_codes.values())):
-            self._navigate(1)
-            return
-        quote = self.window.quotes.quote_for(self.instrument)
-        breadth = self.window.quotes.market_breadth() if is_cn_index(self.instrument) else None
+        if self.dialog.display_mode == "window" and self.dialog.isVisible():
+            checked = self.window.checked_codes.values()
+            if (self.instrument or checked) and not any(self._is_current_instrument(entry) for entry in checked):
+                self._navigate(1)
+                return
+        instrument = self.instrument or {}
+        quote = self.window.quotes.quote_for(instrument)
+        breadth = self.window.quotes.market_breadth() if is_cn_index(instrument) else None
         self.dialog.order_book.set_quote(
-            self.instrument, quote, self.window.unit_mode,
+            instrument, quote, self.window.unit_mode,
             self.window.up_color, self.window.down_color,
             market_breadth=breadth,
         )
         if self.dialog.display_mode == "window":
-            daily = self._series_for(self.instrument, "daily")
-            ratio = None if daily.result.stale else quote_volume_ratio(daily.result.bars, quote, self.instrument)
-            self.dialog.quote_header.set_quote(self.instrument, quote, self.window.unit_mode,
+            daily = self._series_for(instrument, "daily") if self.instrument else None
+            ratio = (quote_volume_ratio(daily.result.bars, quote, instrument)
+                     if daily and not daily.result.stale else None)
+            self.dialog.quote_header.set_quote(instrument, quote, self.window.unit_mode,
                                                self.window.up_color, self.window.down_color, ratio,
-                                               self.window.quotes.details_for(self.instrument))
+                                               self.window.quotes.details_for(instrument))
             enabled = len(self.window.checked_codes) > 1
             self.dialog.ui.btn_previous.setEnabled(enabled)
             self.dialog.ui.btn_next.setEnabled(enabled)
@@ -1183,9 +1231,9 @@ class HistoryController(QObject):
             quote = self.window.quotes.quote_for(series.instrument)
             if quote:
                 series.update_quote(quote)
-        if self.dialog and self.dialog.isVisible() and self.instrument:
+        if self.chart_visible:
             self._update_details()
-            if not self.dialog.overview_mode:
+            if self.instrument and not self.dialog.overview_mode:
                 series = self._series_for(self.instrument, self.dialog.view)
                 if series.loaded_day is not None:
                     self._render(series, self.dialog.view)
@@ -1268,11 +1316,16 @@ class HistoryController(QObject):
                 return
 
     def reload(self):
-        if (not self.dialog or not self.dialog.isVisible() or not self.instrument
+        if (not self.dialog or not self.dialog.isVisible()
                 or not self.window.view_options.chart_enabled or self.dialog.overview_mode):
             return
         self._generation += 1
         view = self.dialog.view
+        if not self.instrument:
+            self._displayed_key = self._pending = None
+            self.dialog.chart.set_data((), view, {})
+            self.dialog.set_status("")
+            return
         series = self._series_for(self.instrument, view)
         now = self.cache.clock()
         day = history_day(self.instrument, now)
@@ -1315,7 +1368,7 @@ class HistoryController(QObject):
     def _accept(self, payload):
         self._busy = False
         generation, instrument, view, day, repair, result = payload
-        if generation >= self._discard_before and self.window.widget_visible:
+        if generation >= self._discard_before and (self.window.widget_visible or self.chart_visible):
             series = self._series_for(instrument, view)
             series.set_history(result, day, self.cache.clock())
             if self.dialog and self.dialog.isVisible():
