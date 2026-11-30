@@ -1,5 +1,5 @@
 {
-  "last_update": "2026-11-12",
+  "last_update": "2026-11-26",
   "codes": {
     "sz000001": {
       "code": "000001",
@@ -2678,10 +2678,10 @@
       "code": "000820",
       "market": "sz",
       "type": "深",
-      "name": "神雾节能",
+      "name": "ST节能",
       "name_en": "",
-      "py": "shenwujieneng",
-      "abbr": "swjn"
+      "py": "stjieneng",
+      "abbr": "stjn"
     },
     "sz000821": {
       "code": "000821",
@@ -3029,10 +3029,10 @@
       "code": "000892",
       "market": "sz",
       "type": "深",
-      "name": "欢瑞世纪",
+      "name": "ST欢瑞",
       "name_en": "",
-      "py": "huanruishiji",
-      "abbr": "hrsj"
+      "py": "sthuanrui",
+      "abbr": "sthr"
     },
     "sz000893": {
       "code": "000893",
@@ -5819,10 +5819,10 @@
       "code": "002122",
       "market": "sz",
       "type": "深",
-      "name": "ST汇洲",
+      "name": "汇洲智能",
       "name_en": "",
-      "py": "sthuizhou",
-      "abbr": "sthz"
+      "py": "huizhouzhineng",
+      "abbr": "hzzn"
     },
     "sz002123": {
       "code": "002123",
@@ -10918,15 +10918,6 @@
       "py": "dianguangkeji",
       "abbr": "dgkj"
     },
-    "sz002731": {
-      "code": "002731",
-      "market": "sz",
-      "type": "深",
-      "name": "萃华退",
-      "name_en": "",
-      "py": "cuihuatui",
-      "abbr": "cht"
-    },
     "sz002732": {
       "code": "002732",
       "market": "sz",
@@ -12038,10 +12029,10 @@
       "code": "002872",
       "market": "sz",
       "type": "深",
-      "name": "ST天圣",
+      "name": "天圣制药",
       "name_en": "",
-      "py": "sttiansheng",
-      "abbr": "stts"
+      "py": "tianshengzhiyao",
+      "abbr": "tszy"
     },
     "sz002873": {
       "code": "002873",
@@ -16664,10 +16655,10 @@
       "code": "300351",
       "market": "sz",
       "type": "创",
-      "name": "永贵电器",
+      "name": "永贵智能",
       "name_en": "",
-      "py": "yongguidianqi",
-      "abbr": "ygdq"
+      "py": "yongguizhineng",
+      "abbr": "ygzn"
     },
     "sz300352": {
       "code": "300352",
@@ -17852,10 +17843,10 @@
       "code": "300492",
       "market": "sz",
       "type": "创",
-      "name": "华图山鼎",
+      "name": "华图科技",
       "name_en": "",
-      "py": "huatushanding",
-      "abbr": "htsd"
+      "py": "huatukeji",
+      "abbr": "htkj"
     },
     "sz300493": {
       "code": "300493",
@@ -17915,10 +17906,10 @@
       "code": "300500",
       "market": "sz",
       "type": "创",
-      "name": "启迪设计",
+      "name": "ST启设",
       "name_en": "",
-      "py": "qidisheji",
-      "abbr": "qdsj"
+      "py": "stqishe",
+      "abbr": "stqs"
     },
     "sz300501": {
       "code": "300501",
@@ -19391,10 +19382,10 @@
       "code": "300670",
       "market": "sz",
       "type": "创",
-      "name": "大烨智能",
+      "name": "ST大烨",
       "name_en": "",
-      "py": "dayezhineng",
-      "abbr": "dyzn"
+      "py": "stdaye",
+      "abbr": "stdy"
     },
     "sz300671": {
       "code": "300671",
