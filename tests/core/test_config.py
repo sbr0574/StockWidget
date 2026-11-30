@@ -56,6 +56,37 @@ class ConfigStoreTests(unittest.TestCase):
             file.write("{not valid json")
         self.assertEqual(load_file("bad.json"), {})
 
+    def test_packaged_runtime_paths_support_pyinstaller_and_nuitka_modes(self):
+        from types import SimpleNamespace
+        from stockwidget.platform import autostart
+
+        outer_exe = Path(self._tmp) / "release" / "StockWidget.exe"
+        temp_exe = Path(self._tmp) / "onefile_temp" / "StockWidget.exe"
+        standalone_exe = Path(self._tmp) / "StockWidget.dist" / "StockWidget.exe"
+
+        with patch.object(store.sys, "frozen", True, create=True), \
+                patch.object(store.sys, "executable", str(standalone_exe)), \
+                patch.object(autostart.sys, "frozen", True, create=True), \
+                patch.object(autostart.sys, "executable", str(standalone_exe)):
+            self.assertEqual(store.program_directory(), standalone_exe.resolve().parent)
+            self.assertEqual(autostart._launch_command(), f'"{standalone_exe}"')
+
+        standalone_meta = SimpleNamespace(onefile=False, original_argv0=None)
+        with patch.dict(store.__dict__, {"__compiled__": standalone_meta}), \
+                patch.dict(autostart.__dict__, {"__compiled__": standalone_meta}), \
+                patch.object(store.sys, "executable", str(standalone_exe)), \
+                patch.object(autostart.sys, "executable", str(standalone_exe)):
+            self.assertEqual(store.program_directory(), standalone_exe.resolve().parent)
+            self.assertEqual(autostart._launch_command(), f'"{standalone_exe}"')
+
+        onefile_meta = SimpleNamespace(onefile=True, original_argv0=str(outer_exe))
+        with patch.dict(store.__dict__, {"__compiled__": onefile_meta}), \
+                patch.dict(autostart.__dict__, {"__compiled__": onefile_meta}), \
+                patch.object(store.sys, "executable", str(temp_exe)), \
+                patch.object(autostart.sys, "executable", str(temp_exe)):
+            self.assertEqual(store.program_directory(), outer_exe.resolve().parent)
+            self.assertEqual(autostart._launch_command(), f'"{outer_exe.resolve()}"')
+
 
 class DataDirectoryTests(unittest.TestCase):
     def setUp(self):
