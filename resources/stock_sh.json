@@ -1,5 +1,5 @@
 {
-  "last_update": "2026-11-27",
+  "last_update": "2026-11-30",
   "codes": {
     "sh600000": {
       "code": "600000",
@@ -365,10 +365,10 @@
       "code": "600057",
       "market": "sh",
       "type": "沪",
-      "name": "厦门象屿",
+      "name": "XD厦门象",
       "name_en": "",
-      "py": "xiamenxiangyu",
-      "abbr": "xmxy"
+      "py": "xdxiamenxiang",
+      "abbr": "xdxmx"
     },
     "sh600058": {
       "code": "600058",
@@ -626,10 +626,10 @@
       "code": "600099",
       "market": "sh",
       "type": "沪",
-      "name": "XD林海股",
+      "name": "林海股份",
       "name_en": "",
-      "py": "xdlinhaigu",
-      "abbr": "xdlhg"
+      "py": "linhaigufen",
+      "abbr": "lhgf"
     },
     "sh600100": {
       "code": "600100",
@@ -653,10 +653,10 @@
       "code": "600103",
       "market": "sh",
       "type": "沪",
-      "name": "XD青山纸",
+      "name": "青山纸业",
       "name_en": "",
-      "py": "xdqingshanzhi",
-      "abbr": "xdqsz"
+      "py": "qingshanzhiye",
+      "abbr": "qszy"
     },
     "sh600104": {
       "code": "600104",
@@ -878,10 +878,10 @@
       "code": "600131",
       "market": "sh",
       "type": "沪",
-      "name": "XD国网信",
+      "name": "国网信通",
       "name_en": "",
-      "py": "xdguowangxin",
-      "abbr": "xdgwx"
+      "py": "guowangxintong",
+      "abbr": "gwxt"
     },
     "sh600132": {
       "code": "600132",
@@ -2570,10 +2570,10 @@
       "code": "600381",
       "market": "sh",
       "type": "沪",
-      "name": "*ST春天",
+      "name": "青海春天",
       "name_en": "",
-      "py": "*stchuntian",
-      "abbr": "*stct"
+      "py": "qinghaichuntian",
+      "abbr": "qhct"
     },
     "sh600382": {
       "code": "600382",
@@ -4433,10 +4433,10 @@
       "code": "600663",
       "market": "sh",
       "type": "沪",
-      "name": "陆家嘴",
+      "name": "XD陆家嘴",
       "name_en": "",
-      "py": "lujiazui",
-      "abbr": "ljz"
+      "py": "xdlujiazui",
+      "abbr": "xdljz"
     },
     "sh600664": {
       "code": "600664",
@@ -6062,10 +6062,10 @@
       "code": "600882",
       "market": "sh",
       "type": "沪",
-      "name": "XD妙可蓝",
+      "name": "妙可蓝多",
       "name_en": "",
-      "py": "xdmiaokelan",
-      "abbr": "xdmkl"
+      "py": "miaokelanduo",
+      "abbr": "mkld"
     },
     "sh600883": {
       "code": "600883",
@@ -6710,10 +6710,10 @@
       "code": "600998",
       "market": "sh",
       "type": "沪",
-      "name": "XD九州通",
+      "name": "九州通",
       "name_en": "",
-      "py": "xdjiuzhoutong",
-      "abbr": "xdjzt"
+      "py": "jiuzhoutong",
+      "abbr": "jzt"
     },
     "sh600999": {
       "code": "600999",
@@ -10148,10 +10148,10 @@
       "code": "603187",
       "market": "sh",
       "type": "沪",
-      "name": "海容冷链",
+      "name": "XD海容冷",
       "name_en": "",
-      "py": "haironglenglian",
-      "abbr": "hrll"
+      "py": "xdhairongleng",
+      "abbr": "xdhrl"
     },
     "sh603188": {
       "code": "603188",
@@ -10922,10 +10922,10 @@
       "code": "603298",
       "market": "sh",
       "type": "沪",
-      "name": "XD杭叉集",
+      "name": "杭叉集团",
       "name_en": "",
-      "py": "xdhangchaji",
-      "abbr": "xdhcj"
+      "py": "hangchajituan",
+      "abbr": "hcjt"
     },
     "sh603299": {
       "code": "603299",
@@ -11642,10 +11642,10 @@
       "code": "603398",
       "market": "sh",
       "type": "沪",
-      "name": "*ST沐邦",
+      "name": "ST沐邦",
       "name_en": "",
-      "py": "*stmubang",
-      "abbr": "*stmb"
+      "py": "stmubang",
+      "abbr": "stmb"
     },
     "sh603399": {
       "code": "603399",
@@ -13055,10 +13055,10 @@
       "code": "603737",
       "market": "sh",
       "type": "沪",
-      "name": "XD三棵树",
+      "name": "三棵树",
       "name_en": "",
-      "py": "xdsankeshu",
-      "abbr": "xdsks"
+      "py": "sankeshu",
+      "abbr": "sks"
     },
     "sh603738": {
       "code": "603738",
@@ -16187,10 +16187,10 @@
       "code": "688112",
       "market": "sh",
       "type": "科",
-      "name": "XD鼎阳科",
+      "name": "鼎阳科技",
       "name_en": "",
-      "py": "xddingyangke",
-      "abbr": "xddyk"
+      "py": "dingyangkeji",
+      "abbr": "dykj"
     },
     "sh688113": {
       "code": "688113",
@@ -20768,10 +20768,10 @@
       "code": "688818",
       "market": "sh",
       "type": "科",
-      "name": "电科蓝天",
+      "name": "XD电科蓝",
       "name_en": "",
-      "py": "diankelantian",
-      "abbr": "dklt"
+      "py": "xddiankelan",
+      "abbr": "xddkl"
     },
     "sh688819": {
       "code": "688819",
@@ -21119,10 +21119,10 @@
       "code": "900932",
       "market": "sh",
       "type": "沪",
-      "name": "陆家B股",
+      "name": "XD陆家B",
       "name_en": "",
-      "py": "lujiabgu",
-      "abbr": "ljbg"
+      "py": "xdlujiab",
+      "abbr": "xdljb"
     },
     "sh900934": {
       "code": "900934",

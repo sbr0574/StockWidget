@@ -1,5 +1,5 @@
 {
-  "last_update": "2026-11-26",
+  "last_update": "2026-11-30",
   "codes": {
     "usa": {
       "code": "a",
@@ -15076,15 +15076,6 @@
       "py": "",
       "abbr": ""
     },
-    "usbow": {
-      "code": "bow",
-      "market": "us",
-      "type": "美",
-      "name": "Bowhead Specialty Holdings Inc. Common Stock",
-      "name_en": "Bowhead Specialty Holdings Inc. Common Stock",
-      "py": "",
-      "abbr": ""
-    },
     "usbox": {
       "code": "box",
       "market": "us",
@@ -26024,8 +26015,8 @@
       "code": "cwt",
       "market": "us",
       "type": "美",
-      "name": "California Water Service Group Common Stock",
-      "name_en": "California Water Service Group Common Stock",
+      "name": "Watermark Utilities Common Stock",
+      "name_en": "Watermark Utilities Common Stock",
       "py": "",
       "abbr": ""
     },
@@ -30652,15 +30643,6 @@
       "type": "美",
       "name": "U.S. Defense ETF",
       "name_en": "U.S. Defense ETF",
-      "py": "",
-      "abbr": ""
-    },
-    "usdv": {
-      "code": "dv",
-      "market": "us",
-      "type": "美",
-      "name": "DoubleVerify Holdings, Inc. Common Stock",
-      "name_en": "DoubleVerify Holdings, Inc. Common Stock",
       "py": "",
       "abbr": ""
     },
@@ -46310,8 +46292,8 @@
       "code": "grdx",
       "market": "us",
       "type": "美",
-      "name": "GridAI Technologies Corp.  - Common Stock",
-      "name_en": "GridAI Technologies Corp.  - Common Stock",
+      "name": "GridAI Power Corp. - Common Stock",
+      "name_en": "GridAI Power Corp. - Common Stock",
       "py": "",
       "abbr": ""
     },
@@ -48367,15 +48349,6 @@
       "py": "yiliaobaojianfuwu",
       "abbr": "ylbjfw"
     },
-    "ushcti": {
-      "code": "hcti",
-      "market": "us",
-      "type": "美",
-      "name": "Healthcare Triangle, Inc. - Common Stock",
-      "name_en": "Healthcare Triangle, Inc. - Common Stock",
-      "py": "",
-      "abbr": ""
-    },
     "ushcwb": {
       "code": "hcwb",
       "market": "us",
@@ -50380,6 +50353,15 @@
       "type": "美",
       "name": "H2O America  - Common Stock",
       "name_en": "H2O America  - Common Stock",
+      "py": "",
+      "abbr": ""
+    },
+    "ushtoeu": {
+      "code": "htoeu",
+      "market": "us",
+      "type": "美",
+      "name": "H2O America  - Equity Units",
+      "name_en": "H2O America  - Equity Units",
       "py": "",
       "abbr": ""
     },
@@ -71943,7 +71925,7 @@
       "market": "us",
       "type": "美",
       "name": "纽文加州市政价值基金",
-      "name_en": "Nuveen California Municipal Value Fund",
+      "name_en": "Nuveen California Municipal Income Fund Common Stock",
       "py": "niuwenjiazhoushizhengjiazhijijin",
       "abbr": "nwjzszjzjj"
     },
@@ -73779,7 +73761,7 @@
       "market": "us",
       "type": "美",
       "name": "纽约纽文市政价值基金",
-      "name_en": "Nuveen New York Municipal Value Fund Common Stock",
+      "name_en": "Nuveen New York Municipal Income Fund Common Stock",
       "py": "niuyueniuwenshizhengjiazhijijin",
       "abbr": "nynwszjzjj"
     },
@@ -94748,8 +94730,8 @@
       "code": "sgly",
       "market": "us",
       "type": "美",
-      "name": "Singularity Future Technology Ltd. - Common Stock",
-      "name_en": "Singularity Future Technology Ltd. - Common Stock",
+      "name": "Compower Ltd. - Common Stock",
+      "name_en": "Compower Ltd. - Common Stock",
       "py": "",
       "abbr": ""
     },
@@ -97943,8 +97925,8 @@
       "code": "sovf",
       "market": "us",
       "type": "美",
-      "name": "Sovereign's Capital Flourish Fund",
-      "name_en": "Sovereign's Capital Flourish Fund",
+      "name": "Aligned Pathway Flourishing ETF",
+      "name_en": "Aligned Pathway Flourishing ETF",
       "py": "",
       "abbr": ""
     },
@@ -112824,15 +112806,6 @@
       "name_en": "Vanguard Morningstar Large-Cap ETF",
       "py": "linghangdapanguetf",
       "abbr": "lhdpgetf"
-    },
-    "usvvos": {
-      "code": "vvos",
-      "market": "us",
-      "type": "美",
-      "name": "Vivos Therapeutics, Inc. - Common Stock",
-      "name_en": "Vivos Therapeutics, Inc. - Common Stock",
-      "py": "",
-      "abbr": ""
     },
     "usvvpl": {
       "code": "vvpl",

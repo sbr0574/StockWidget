@@ -1,5 +1,5 @@
 {
-  "last_update": "2026-11-27",
+  "last_update": "2026-11-30",
   "codes": {
     "bj920000": {
       "code": "920000",
@@ -527,10 +527,10 @@
       "code": "920080",
       "market": "bj",
       "type": "京",
-      "name": "XD奥美森",
+      "name": "奥美森",
       "name_en": "OMS",
-      "py": "xdaomeisen",
-      "abbr": "xdams"
+      "py": "aomeisen",
+      "abbr": "ams"
     },
     "bj920081": {
       "code": "920081",
@@ -1085,10 +1085,10 @@
       "code": "920178",
       "market": "bj",
       "type": "京",
-      "name": "XD锐翔智",
+      "name": "锐翔智能",
       "name_en": "RUIXIANG INTELLIGENT",
-      "py": "xdruixiangzhi",
-      "abbr": "xdrxz"
+      "py": "ruixiangzhineng",
+      "abbr": "rxzn"
     },
     "bj920179": {
       "code": "920179",
@@ -1391,10 +1391,10 @@
       "code": "920229",
       "market": "bj",
       "type": "京",
-      "name": "世纪数码",
+      "name": "XD世纪数",
       "name_en": "",
-      "py": "shijishuma",
-      "abbr": "sjsm"
+      "py": "xdshijishu",
+      "abbr": "xdsjs"
     },
     "bj920230": {
       "code": "920230",
@@ -2867,10 +2867,10 @@
       "code": "920837",
       "market": "bj",
       "type": "京",
-      "name": "XD华原股",
+      "name": "华原股份",
       "name_en": "WATYUAN",
-      "py": "xdhuayuangu",
-      "abbr": "xdhyg"
+      "py": "huayuangufen",
+      "abbr": "hygf"
     },
     "bj920839": {
       "code": "920839",
