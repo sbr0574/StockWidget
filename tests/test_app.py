@@ -390,3 +390,18 @@ class UpdateCheckTests(unittest.TestCase):
         self.assertEqual(errors, ["GitHub：HTTP 403：访问被拒绝", "Gitee：响应不是有效 JSON"])
         with patch.object(update_check.requests, "get", side_effect=requests.ConnectTimeout()):
             self.assertIsNone(update_check.get_latest_release())
+
+    def test_two_part_version_compares_equivalently_with_zero_patch(self):
+        cases = (
+            ("2.1.0", "v2.2", (True, "2.2")),
+            ("2.2", "v2.2", (False, "2.2")),
+            ("2.2", "v2.2.0", (False, "2.2.0")),
+            ("2.2", "v2.2.1", (True, "2.2.1")),
+            ("2.2", "v2.3", (True, "2.3")),
+        )
+        for current, remote_tag, expected in cases:
+            with self.subTest(current=current, remote_tag=remote_tag):
+                response = Mock(status_code=200)
+                response.json.return_value = {"tag_name": remote_tag}
+                with patch.object(update_check.requests, "get", return_value=response):
+                    self.assertEqual(update_check.get_update_info(current), expected)
