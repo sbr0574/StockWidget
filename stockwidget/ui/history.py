@@ -146,6 +146,7 @@ class HistoryDialog(QDialog):
             return
         header_rect = self.quote_header.geometry()
         width = max(1, header_rect.width())
+        self.extended_details.set_exclude_ohl(self.quote_header.shows_ohl_column(width))
         top = header_rect.bottom() + 3
         margins = self.layout().contentsMargins() if self.layout() else None
         bottom_margin = margins.bottom() if margins is not None else 8
@@ -522,6 +523,7 @@ class HistoryDialog(QDialog):
         self.layout().activate()
         self._sync_readout_height()
         self._elide_labels()
+        self.extended_details.set_exclude_ohl(self.quote_header.shows_ohl_column())
         if self.extended_details.isVisible():
             self._position_extended_details()
         if self._bg_blur and is_cocoa():
@@ -707,7 +709,9 @@ class HistoryDialog(QDialog):
                               max(area.top(), min(area.bottom() - self.height() + 1, self.y())))
             elif not was_edge:
                 local_pos = self.mapFromGlobal(event.globalPosition().toPoint())
-                if pressed_header and self.quote_header.isVisible() and self.quote_header.geometry().contains(local_pos):
+                if (pressed_header and self.quote_header.isVisible()
+                        and self.quote_header.geometry().contains(local_pos)
+                        and self.quote_header.is_interactive_pos(self.quote_header.mapFrom(self, local_pos))):
                     self.toggle_extended_details()
                 elif pressed_outside_details and self.extended_details.isVisible():
                     self.set_extended_details_visible(False)
@@ -782,18 +786,22 @@ class HistoryDialog(QDialog):
                 child = self.childAt(point)
                 over_button = isinstance(child, QAbstractButton)
                 over_header = child is self.quote_header or (child is not None and self.quote_header.isAncestorOf(child))
+                over_header_metrics = (
+                    over_header
+                    and self.quote_header.is_interactive_pos(self.quote_header.mapFrom(self, point))
+                )
                 over_extended = (child is self.extended_details
                                  or (child is not None and self.extended_details.isAncestorOf(child)))
                 if kind == QEvent.MouseButtonPress:
-                    self._last_press_on_button = over_button or over_header or over_extended
-                    self._pressed_on_quote_header = over_header and not bool(self._edges(point))
+                    self._last_press_on_button = over_button or over_header_metrics or over_extended
+                    self._pressed_on_quote_header = over_header_metrics and not bool(self._edges(point))
                     self._pressed_outside_details = (
                         not over_button and not over_header and not over_extended and not bool(self._edges(point))
                     )
                     if not over_button:
                         self._start_gesture(position)
                         return True
-                elif over_header:
+                elif over_header_metrics:
                     self._last_press_on_button = True
                     self._pressed_on_quote_header = not bool(self._edges(point))
                     self._pressed_outside_details = False
@@ -1178,6 +1186,7 @@ class HistoryController(QObject):
             self.dialog.quote_header.metric_data,
             self.window.up_color, self.window.down_color,
             neutral_color=self.window.neutral_color,
+            exclude_ohl=self.dialog.quote_header.shows_ohl_column(),
         )
 
     def _closed(self, *_args):

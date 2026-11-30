@@ -15,32 +15,41 @@ from stockwidget.core.quote_presentation import (
 from stockwidget.ui.controls.quote_view import DEFAULT_DOWN_COLOR, DEFAULT_UP_COLOR
 
 
-BASIC_QUOTE_METRICS = (
+BASIC_EXTRA_COLUMN = (
     ("最高价", "高"),
     ("最低价", "低"),
     ("开盘价", "开"),
-    ("换手率", "换手"),
-    ("量比", "量比"),
-    ("成交额", "成交额"),
 )
 
-EXTENDED_QUOTE_METRICS = (
+BASIC_LEFT_COLUMN = (
+    ("成交量", "成交量"),
+    ("成交额", "成交额"),
+    ("总市值", "总市值"),
+)
+
+BASIC_RIGHT_COLUMN = (
+    ("市盈（TTM）", "市盈TTM"),
+    ("换手率", "换手"),
+    ("量比", "量比"),
+)
+
+BASIC_QUOTE_METRICS = BASIC_LEFT_COLUMN + BASIC_RIGHT_COLUMN
+
+CORE_EXTENDED_METRICS = (
     ("昨收", "昨收"),
     ("均价", "均价"),
     ("振幅", "振幅"),
-    ("成交量", "成交量"),
-    ("外盘", "外盘"),
-    ("内盘", "内盘"),
     ("市盈（静）", "市盈（静）"),
     ("市盈（动）", "市盈（动）"),
-    ("市盈（TTM）", "市盈（TTM）"),
     ("市净率", "市净率"),
-    ("总市值", "总市值"),
     ("流通市值", "流通市值"),
     ("总股本", "总股本"),
     ("流通股", "流通股"),
+    ("外盘", "外盘"),
+    ("内盘", "内盘"),
 )
 
+EXTENDED_QUOTE_METRICS = BASIC_EXTRA_COLUMN + CORE_EXTENDED_METRICS
 ALL_QUOTE_METRICS = BASIC_QUOTE_METRICS + EXTENDED_QUOTE_METRICS
 _ALL_METRIC_KEYS = ("现价", "涨跌", "涨幅", *(key for key, _ in ALL_QUOTE_METRICS))
 
@@ -129,7 +138,7 @@ def compute_quote_header_data(instrument, quote, unit_mode, volume_ratio=None, d
 
 
 class HistoryQuoteHeader(QWidget):
-    """Compact clickable basic-data bar above the chart; click toggles extended data overlay."""
+    """Left price/change display (non-interactive) + right fixed-column basic metrics (clickable)."""
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -141,37 +150,114 @@ class HistoryQuoteHeader(QWidget):
         self.expanded = False
         self._hovered = False
         self.setMouseTracking(True)
-        self.setCursor(Qt.PointingHandCursor)
+        self.setCursor(Qt.ArrowCursor)
         self.setAccessibleName("基础行情数据")
-        self.setToolTip("点击展开扩展数据")
+        self.setToolTip("")
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self._sync_size()
 
     def _fonts(self):
         base = self.font()
         return {
-            "price": _scaled_font(base, 1.16, bold=True),
-            "change": _scaled_font(base, 0.94, bold=True),
-            "code": _scaled_font(base, 0.84, bold=False),
-            "caption": _scaled_font(base, 0.86, bold=False),
-            "value": _scaled_font(base, 0.90, bold=True),
+            "price": _scaled_font(base, 1.42, bold=True),
+            "change": _scaled_font(base, 0.88, bold=True),
+            "caption": _scaled_font(base, 0.84, bold=False),
+            "value": _scaled_font(base, 0.86, bold=True),
         }
 
     def basic_height(self) -> int:
         fonts = self._fonts()
-        top_h = max(QFontMetrics(fonts["price"]).height(), QFontMetrics(fonts["change"]).height())
         row_h = max(QFontMetrics(fonts["caption"]).height(), QFontMetrics(fonts["value"]).height())
-        return max(54, 8 + top_h + 5 + row_h * 2 + 2)
+        left_h = QFontMetrics(fonts["price"]).height() + 2 + QFontMetrics(fonts["change"]).height()
+        right_h = row_h * 3 + 4
+        return max(54, 10 + max(left_h, right_h))
 
     def _sync_size(self):
         self.setMinimumWidth(200)
         self.setFixedHeight(self.basic_height())
 
+    def _column_specs(self):
+        fonts = self._fonts()
+        price_m = QFontMetrics(fonts["price"])
+        change_m = QFontMetrics(fonts["change"])
+        cap_m = QFontMetrics(fonts["caption"])
+        val_m = QFontMetrics(fonts["value"])
+
+        col_ohl_w = (max(cap_m.horizontalAdvance(c) for _, c in BASIC_EXTRA_COLUMN)
+                     + 4 + val_m.horizontalAdvance("9999.99"))
+        col_left_w = (max(cap_m.horizontalAdvance(c) for _, c in BASIC_LEFT_COLUMN)
+                      + 4 + val_m.horizontalAdvance("9999.99亿"))
+        col_right_w = (max(cap_m.horizontalAdvance(c) for _, c in BASIC_RIGHT_COLUMN)
+                       + 4 + val_m.horizontalAdvance("99.99%"))
+
+        pad_l, pad_r, col_gap, chevron_gap, chevron_w = 7.0, 5.0, 8.0, 4.0, 8.0
+        tile_2col_w = pad_l + col_left_w + col_gap + col_right_w + chevron_gap + chevron_w + pad_r
+        tile_3col_w = tile_2col_w + col_ohl_w + col_gap
+        left_pad = 2.0
+        left_reserved = max(price_m.horizontalAdvance("9999.99"),
+                            change_m.horizontalAdvance("+99.99 +9.99%"))
+        min_gap = 8.0
+        threshold_3col = left_pad + left_reserved + min_gap + tile_3col_w
+        return {
+            "fonts": fonts,
+            "col_ohl_w": float(col_ohl_w),
+            "col_left_w": float(col_left_w),
+            "col_right_w": float(col_right_w),
+            "pad_l": pad_l,
+            "pad_r": pad_r,
+            "col_gap": col_gap,
+            "chevron_gap": chevron_gap,
+            "chevron_w": chevron_w,
+            "tile_2col_w": float(tile_2col_w),
+            "tile_3col_w": float(tile_3col_w),
+            "left_pad": left_pad,
+            "left_reserved": float(left_reserved),
+            "threshold_3col": float(threshold_3col),
+        }
+
+    def shows_ohl_column(self, width: int | None = None) -> bool:
+        target_w = self.width() if width is None else width
+        return target_w >= self._column_specs()["threshold_3col"]
+
+    def visible_columns(self, width: int | None = None):
+        specs = self._column_specs()
+        cols = [
+            (BASIC_LEFT_COLUMN, specs["col_left_w"]),
+            (BASIC_RIGHT_COLUMN, specs["col_right_w"]),
+        ]
+        if self.shows_ohl_column(width):
+            cols.insert(0, (BASIC_EXTRA_COLUMN, specs["col_ohl_w"]))
+        return tuple(cols)
+
+    def metrics_rect(self, width: int | None = None, height: int | None = None) -> QRectF:
+        w = float(self.width() if width is None else width)
+        h = float(self.height() if height is None else height)
+        specs = self._column_specs()
+        tile_w = specs["tile_3col_w"] if self.shows_ohl_column(int(w)) else specs["tile_2col_w"]
+        tile_w = min(tile_w, max(0.0, w))
+        return QRectF(max(0.0, w - tile_w), 0.0, tile_w, h)
+
+    def is_interactive_pos(self, local_pos) -> bool:
+        return self.metrics_rect().contains(QPointF(local_pos))
+
+    def _sync_hover_state(self, local_pos=None):
+        in_metrics = local_pos is not None and self.is_interactive_pos(local_pos)
+        tip = ("点击收起扩展数据" if self.expanded else "点击展开扩展数据") if in_metrics else ""
+        if self.toolTip() != tip:
+            self.setToolTip(tip)
+        target_cursor = Qt.PointingHandCursor if in_metrics else Qt.ArrowCursor
+        if self.cursor().shape() != target_cursor:
+            self.setCursor(target_cursor)
+        if self._hovered != in_metrics:
+            self._hovered = in_metrics
+            self.update()
+
     def set_expanded(self, expanded: bool):
         state = bool(expanded)
         if self.expanded != state:
             self.expanded = state
-            self.setToolTip("点击收起扩展数据" if state else "点击展开扩展数据")
+            if self._hovered:
+                self.setToolTip("点击收起扩展数据" if state else "点击展开扩展数据")
             self.update()
 
     def set_quote(self, instrument, quote, unit_mode, up, down, volume_ratio=None, details=None):
@@ -189,13 +275,15 @@ class HistoryQuoteHeader(QWidget):
 
     def enterEvent(self, event):
         super().enterEvent(event)
-        self._hovered = True
-        self.update()
+        self._sync_hover_state(event.position())
+
+    def mouseMoveEvent(self, event):
+        super().mouseMoveEvent(event)
+        self._sync_hover_state(event.position())
 
     def leaveEvent(self, event):
         super().leaveEvent(event)
-        self._hovered = False
-        self.update()
+        self._sync_hover_state(None)
 
     def changeEvent(self, event):
         super().changeEvent(event)
@@ -212,11 +300,54 @@ class HistoryQuoteHeader(QWidget):
         muted = QColor(text_color)
         muted.setAlpha(round(text_color.alpha() * 0.68))
 
-        card = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        specs = self._column_specs()
+        fonts = specs["fonts"]
+        metrics_box = self.metrics_rect()
+        if self.width() <= 8 or self.height() <= 8:
+            return
+
+        # Left side (non-interactive): Row 1 large price, Row 2 change & change_pct (no code).
+        left_x = specs["left_pad"]
+        left_avail_w = max(24.0, metrics_box.left() - left_x - 6.0)
+        price_text, price_role = self.metric_data["现价"]
+        change_text, change_role = self.metric_data["涨跌"]
+        pct_text, pct_role = self.metric_data["涨幅"]
+
+        p_font = _fit_font(fonts["price"], price_text, left_avail_w)
+        c_font = fonts["change"]
+        cm_base = QFontMetrics(c_font)
+        change_gap = 5.0
+        change_total_w = cm_base.horizontalAdvance(change_text) + change_gap + cm_base.horizontalAdvance(pct_text)
+        if change_total_w > left_avail_w and change_total_w > 0:
+            c_font = _scaled_font(c_font, max(0.65, left_avail_w / change_total_w), bold=True)
+        pm, cm = QFontMetrics(p_font), QFontMetrics(c_font)
+        price_h = float(pm.height())
+        change_h = float(cm.height())
+        left_gap_v = 2.0
+        left_top = max(2.0, (self.height() - (price_h + left_gap_v + change_h)) / 2.0)
+
+        painter.setFont(p_font)
+        painter.setPen(self._role_color(price_role, text_color))
+        painter.drawText(QRectF(left_x, left_top, left_avail_w, price_h),
+                         Qt.AlignVCenter | Qt.AlignLeft, price_text)
+
+        row2_y = left_top + price_h + left_gap_v
+        painter.setFont(c_font)
+        painter.setPen(self._role_color(change_role, text_color))
+        cw = float(cm.horizontalAdvance(change_text))
+        painter.drawText(QRectF(left_x, row2_y, cw + 1.0, change_h),
+                         Qt.AlignVCenter | Qt.AlignLeft, change_text)
+        painter.setPen(self._role_color(pct_role, text_color))
+        pct_x = left_x + cw + change_gap
+        painter.drawText(QRectF(pct_x, row2_y, max(0.0, left_x + left_avail_w - pct_x), change_h),
+                         Qt.AlignVCenter | Qt.AlignLeft, pct_text)
+
+        # Right side (interactive clickable tile): fixed-width 2-col or 3-col metrics + expand chevron.
+        card = QRectF(metrics_box).adjusted(0.5, 0.5, -0.5, -0.5)
         fill = QColor(text_color)
-        fill.setAlpha(26 if self._hovered else 22 if self.expanded else 15)
+        fill.setAlpha(28 if self._hovered else 22 if self.expanded else 15)
         border = QColor(text_color)
-        border.setAlpha(72 if (self._hovered or self.expanded) else 38)
+        border.setAlpha(76 if (self._hovered or self.expanded) else 38)
         painter.save()
         painter.setRenderHint(QPainter.Antialiasing, True)
         painter.setBrush(fill)
@@ -224,23 +355,41 @@ class HistoryQuoteHeader(QWidget):
         painter.drawRoundedRect(card, 8.0, 8.0)
         painter.restore()
 
-        inner = QRectF(self.rect()).adjusted(8.0, 4.0, -8.0, -4.0)
-        if inner.width() <= 8 or inner.height() <= 8:
-            return
-        fonts = self._fonts()
-        price_m = QFontMetrics(fonts["price"])
-        change_m = QFontMetrics(fonts["change"])
-        code_m = QFontMetrics(fonts["code"])
+        cols = self.visible_columns()
         cap_m = QFontMetrics(fonts["caption"])
         val_m = QFontMetrics(fonts["value"])
+        inner_top = 5.0
+        inner_h = max(12.0, float(self.height()) - 10.0)
+        row_gap = 2.0
+        row_h = max(8.0, (inner_h - row_gap * 2.0) / 3.0)
 
-        top_h = float(max(price_m.height(), change_m.height()))
-        row_h = float(max(cap_m.height(), val_m.height()))
+        col_gap = specs["col_gap"]
+        sep_color = QColor(text_color)
+        sep_color.setAlpha(24)
 
-        # Right side of top row: code + expand/collapse chevron.
-        chevron_w = 10.0
-        chevron_cx = inner.right() - chevron_w / 2.0
-        chevron_cy = inner.top() + top_h / 2.0
+        cx = metrics_box.left() + specs["pad_l"]
+        for col_idx, (col_items, col_w) in enumerate(cols):
+            if col_idx > 0:
+                sep_x = cx - col_gap / 2.0
+                painter.setPen(sep_color)
+                painter.drawLine(QPointF(sep_x, inner_top + 2.0), QPointF(sep_x, inner_top + inner_h - 2.0))
+            for row_idx, (key, caption) in enumerate(col_items):
+                cy = inner_top + row_idx * (row_h + row_gap)
+                value_text, role = self.metric_data[key]
+                painter.setFont(fonts["caption"])
+                painter.setPen(muted)
+                cap_w = float(cap_m.horizontalAdvance(caption))
+                painter.drawText(QRectF(cx, cy, cap_w + 1.0, row_h), Qt.AlignVCenter | Qt.AlignLeft, caption)
+                val_x = cx + cap_w + 3.0
+                val_w = max(8.0, cx + col_w - val_x)
+                painter.setFont(_fit_font(fonts["value"], value_text, val_w))
+                painter.setPen(self._role_color(role, text_color))
+                painter.drawText(QRectF(val_x, cy, val_w, row_h), Qt.AlignVCenter | Qt.AlignRight, value_text)
+            cx += col_w + col_gap
+
+        # Subtle expand/collapse chevron vertically centered on the right edge of the clickable metrics tile.
+        chevron_cx = metrics_box.right() - specs["pad_r"] - specs["chevron_w"] / 2.0
+        chevron_cy = metrics_box.center().y()
         painter.save()
         painter.setRenderHint(QPainter.Antialiasing, True)
         chevron_pen = QPen(text_color if (self._hovered or self.expanded) else muted, 1.5)
@@ -249,97 +398,29 @@ class HistoryQuoteHeader(QWidget):
         painter.setPen(chevron_pen)
         if self.expanded:
             chevron = QPolygonF([
-                QPointF(chevron_cx - 3.5, chevron_cy + 1.5),
-                QPointF(chevron_cx, chevron_cy - 2.0),
-                QPointF(chevron_cx + 3.5, chevron_cy + 1.5),
+                QPointF(chevron_cx - 3.0, chevron_cy + 1.5),
+                QPointF(chevron_cx, chevron_cy - 1.8),
+                QPointF(chevron_cx + 3.0, chevron_cy + 1.5),
             ])
         else:
             chevron = QPolygonF([
-                QPointF(chevron_cx - 3.5, chevron_cy - 1.5),
-                QPointF(chevron_cx, chevron_cy + 2.0),
-                QPointF(chevron_cx + 3.5, chevron_cy - 1.5),
+                QPointF(chevron_cx - 3.0, chevron_cy - 1.5),
+                QPointF(chevron_cx, chevron_cy + 1.8),
+                QPointF(chevron_cx + 3.0, chevron_cy - 1.5),
             ])
         painter.drawPolyline(chevron)
         painter.restore()
 
-        code_w = float(code_m.horizontalAdvance(self.code_text)) if self.code_text else 0.0
-        right_reserved = chevron_w + (code_w + 5.0 if code_w > 0 else 0.0)
-        if self.code_text:
-            painter.setFont(fonts["code"])
-            painter.setPen(muted)
-            painter.drawText(
-                QRectF(inner.right() - right_reserved, inner.top(), code_w + 1.0, top_h),
-                Qt.AlignVCenter | Qt.AlignLeft, self.code_text,
-            )
-
-        # Left side of top row: price, change, change_pct.
-        price_text, price_role = self.metric_data["现价"]
-        change_text, change_role = self.metric_data["涨跌"]
-        pct_text, pct_role = self.metric_data["涨幅"]
-        available_primary = max(20.0, inner.width() - right_reserved - 8.0)
-        p_font, c_font = fonts["price"], fonts["change"]
-        total_w = (price_m.horizontalAdvance(price_text)
-                   + 6.0 + change_m.horizontalAdvance(change_text)
-                   + 5.0 + change_m.horizontalAdvance(pct_text))
-        if total_w > available_primary and total_w > 0:
-            scale = max(0.65, available_primary / total_w)
-            p_font = _scaled_font(p_font, scale, bold=True)
-            c_font = _scaled_font(c_font, scale, bold=True)
-        pm, cm = QFontMetrics(p_font), QFontMetrics(c_font)
-        x = inner.left()
-        painter.setFont(p_font)
-        painter.setPen(self._role_color(price_role, text_color))
-        pw = float(pm.horizontalAdvance(price_text))
-        painter.drawText(QRectF(x, inner.top(), pw + 1.0, top_h), Qt.AlignVCenter | Qt.AlignLeft, price_text)
-        x += pw + 6.0
-
-        painter.setFont(c_font)
-        painter.setPen(self._role_color(change_role, text_color))
-        cw = float(cm.horizontalAdvance(change_text))
-        painter.drawText(QRectF(x, inner.top(), cw + 1.0, top_h), Qt.AlignVCenter | Qt.AlignLeft, change_text)
-        x += cw + 5.0
-
-        painter.setPen(self._role_color(pct_role, text_color))
-        painter.drawText(
-            QRectF(x, inner.top(), max(0.0, inner.right() - right_reserved - 4.0 - x), top_h),
-            Qt.AlignVCenter | Qt.AlignLeft, pct_text,
-        )
-
-        # Subtle separator between primary quote line and 2x3 core metrics.
-        divider_y = inner.top() + top_h + 2.5
-        divider = QColor(text_color)
-        divider.setAlpha(30)
-        painter.setPen(divider)
-        painter.drawLine(QPointF(inner.left(), divider_y), QPointF(inner.right(), divider_y))
-
-        # 2 rows x 3 columns of basic metrics.
-        col_gap = 10.0
-        col_w = max(0.0, (inner.width() - col_gap * 2.0) / 3.0)
-        grid_top = inner.top() + top_h + 5.0
-        for index, (key, caption) in enumerate(BASIC_QUOTE_METRICS):
-            row, col = divmod(index, 3)
-            cx = inner.left() + col * (col_w + col_gap)
-            cy = grid_top + row * (row_h + 2.0)
-            value_text, role = self.metric_data[key]
-            painter.setFont(fonts["caption"])
-            painter.setPen(muted)
-            cap_w = float(cap_m.horizontalAdvance(caption))
-            painter.drawText(QRectF(cx, cy, cap_w + 1.0, row_h), Qt.AlignVCenter | Qt.AlignLeft, caption)
-            val_x = cx + cap_w + 3.0
-            val_w = max(8.0, cx + col_w - val_x)
-            painter.setFont(_fit_font(fonts["value"], value_text, val_w))
-            painter.setPen(self._role_color(role, text_color))
-            painter.drawText(QRectF(val_x, cy, val_w, row_h), Qt.AlignVCenter | Qt.AlignRight, value_text)
-
 
 class QuoteExtendedOverlay(QWidget):
-    """Floating overlay below HistoryQuoteHeader showing the remaining 14 quote metrics."""
+    """Floating overlay below HistoryQuoteHeader showing the remaining 11 or 14 quote metrics."""
 
     def __init__(self, parent=None):
         super().__init__(parent)
         self.neutral_color = None
         self.up_color, self.down_color = QColor(DEFAULT_UP_COLOR), QColor(DEFAULT_DOWN_COLOR)
         self.metric_data = {key: ("—", "") for key in _ALL_METRIC_KEYS}
+        self._exclude_ohl = False
         self.setAccessibleName("扩展行情数据")
         self.hide()
 
@@ -350,10 +431,21 @@ class QuoteExtendedOverlay(QWidget):
             "value": _scaled_font(base, 0.90, bold=True),
         }
 
-    def set_data(self, metric_data, up, down, neutral_color=None):
+    def set_exclude_ohl(self, exclude: bool):
+        state = bool(exclude)
+        if self._exclude_ohl != state:
+            self._exclude_ohl = state
+            self.update()
+
+    def active_metrics(self):
+        return CORE_EXTENDED_METRICS if self._exclude_ohl else EXTENDED_QUOTE_METRICS
+
+    def set_data(self, metric_data, up, down, neutral_color=None, *, exclude_ohl: bool | None = None):
         self.metric_data = dict(metric_data)
         self.up_color, self.down_color = QColor(up), QColor(down)
         self.neutral_color = neutral_color
+        if exclude_ohl is not None:
+            self._exclude_ohl = bool(exclude_ohl)
         self.update()
 
     def metric_text(self, key: str) -> str:
@@ -372,7 +464,7 @@ class QuoteExtendedOverlay(QWidget):
 
     def preferred_height(self, width: int) -> int:
         cols = self.column_count(width)
-        rows = math.ceil(len(EXTENDED_QUOTE_METRICS) / cols)
+        rows = math.ceil(len(self.active_metrics()) / cols)
         fonts = self._fonts()
         row_h = max(QFontMetrics(fonts["caption"]).height(), QFontMetrics(fonts["value"]).height()) + 2
         return 12 + rows * row_h + max(0, rows - 1) * 3
@@ -408,8 +500,9 @@ class QuoteExtendedOverlay(QWidget):
         inner = QRectF(self.rect()).adjusted(8.0, 6.0, -8.0, -6.0)
         if inner.width() <= 8 or inner.height() <= 8:
             return
+        metrics = self.active_metrics()
         cols = self.column_count()
-        rows = math.ceil(len(EXTENDED_QUOTE_METRICS) / cols)
+        rows = math.ceil(len(metrics) / cols)
         fonts = self._fonts()
         cap_font, val_font = fonts["caption"], fonts["value"]
         cap_m, val_m = QFontMetrics(cap_font), QFontMetrics(val_font)
@@ -435,7 +528,7 @@ class QuoteExtendedOverlay(QWidget):
             sep_x = inner.left() + col * (col_w + col_gap) - col_gap / 2.0
             painter.drawLine(QPointF(sep_x, inner.top() + 2.0), QPointF(sep_x, inner.bottom() - 2.0))
 
-        for index, (key, caption) in enumerate(EXTENDED_QUOTE_METRICS):
+        for index, (key, caption) in enumerate(metrics):
             row, col = divmod(index, cols)
             cx = inner.left() + col * (col_w + col_gap)
             cy = inner.top() + row * (row_h + row_gap)

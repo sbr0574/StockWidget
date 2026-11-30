@@ -14,7 +14,10 @@ from stockwidget.data.bars import Bar, BarResult
 from stockwidget.data.bar_cache import BarCache
 from stockwidget.data.bars import quote_moving_average, quote_volume_ratio
 from stockwidget.ui.controls.history_chart import HistoryChart, MA_COLORS
-from stockwidget.ui.controls.history_details import BASIC_QUOTE_METRICS, EXTENDED_QUOTE_METRICS
+from stockwidget.ui.controls.history_details import (
+    BASIC_EXTRA_COLUMN, BASIC_LEFT_COLUMN, BASIC_QUOTE_METRICS, BASIC_RIGHT_COLUMN,
+    CORE_EXTENDED_METRICS, EXTENDED_QUOTE_METRICS,
+)
 from stockwidget.ui.controls.quote_view import DEFAULT_DOWN_COLOR, DEFAULT_UP_COLOR
 from stockwidget.ui.controls.style import accent_color
 from tests.data.test_bars import sample_bars
@@ -547,10 +550,13 @@ class HistoryDetailsTests(HistoryTestCase):
 
             header = popup.quote_header
             overlay = popup.extended_details
-            self.assertEqual([key for key, _ in BASIC_QUOTE_METRICS],
-                             ["最高价", "最低价", "开盘价", "换手率", "量比", "成交额"])
+            self.assertEqual([key for key, _ in BASIC_LEFT_COLUMN], ["成交量", "成交额", "总市值"])
+            self.assertEqual([key for key, _ in BASIC_RIGHT_COLUMN], ["市盈（TTM）", "换手率", "量比"])
+            self.assertEqual([cap for _, cap in BASIC_RIGHT_COLUMN], ["市盈TTM", "换手", "量比"])
+            self.assertEqual([key for key, _ in BASIC_EXTRA_COLUMN], ["最高价", "最低价", "开盘价"])
             self.assertEqual(len(BASIC_QUOTE_METRICS) + len(EXTENDED_QUOTE_METRICS), 20)
             self.assertEqual(len({key for key, _ in BASIC_QUOTE_METRICS} | {key for key, _ in EXTENDED_QUOTE_METRICS}), 20)
+            self.assertEqual(len(BASIC_QUOTE_METRICS) + len(BASIC_EXTRA_COLUMN) + len(CORE_EXTENDED_METRICS), 20)
             self.assertEqual(header.metric_text("市盈（TTM）"), "2.50")
             self.assertEqual(header.metric_text("市盈（静）"), "5.00")
             self.assertEqual(header.metric_text("市净率"), "1.25")
@@ -560,9 +566,38 @@ class HistoryDetailsTests(HistoryTestCase):
             self.assertEqual(overlay.metric_text("市盈（TTM）"), "2.50")
             self.assertNotIn("每股收益", header.metric_data)
 
-            # Clicking basic data toggles extended data overlay over chart without altering size or minimumSize.
+            # Security code is not rendered in the basic data bar.
+            drawn_header_texts = []
+            orig_draw_text = QPainter.drawText
+
+            def record_header_text(painter, *args):
+                if args and isinstance(args[-1], str):
+                    drawn_header_texts.append(args[-1])
+                return orig_draw_text(painter, *args)
+
+            with patch.object(QPainter, "drawText", record_header_text):
+                header.grab()
+            self.assertNotIn(header.code_text, drawn_header_texts)
+
+            # Left price area is non-interactive; only clicking the right metrics columns toggles extended data.
+            left_pt = QPoint(12, header.height() // 2)
+            right_pt = header.metrics_rect().center().toPoint()
+            self.assertFalse(header.is_interactive_pos(left_pt))
+            self.assertTrue(header.is_interactive_pos(right_pt))
+            header._sync_hover_state(left_pt)
+            self.assertEqual(header.cursor().shape(), Qt.ArrowCursor)
+            self.assertEqual(header.toolTip(), "")
+            header._sync_hover_state(right_pt)
+            self.assertEqual(header.cursor().shape(), Qt.PointingHandCursor)
+            self.assertEqual(header.toolTip(), "点击展开扩展数据")
+
             before_size, before_min = popup.size(), popup.minimumSize()
-            QTest.mouseClick(header, Qt.LeftButton, pos=header.rect().center())
+            QTest.mouseClick(header, Qt.LeftButton, pos=left_pt)
+            self.app.processEvents()
+            self.assertFalse(overlay.isVisible())
+            self.assertFalse(header.expanded)
+
+            QTest.mouseClick(header, Qt.LeftButton, pos=right_pt)
             self.app.processEvents()
             self.assertTrue(overlay.isVisible())
             self.assertTrue(header.expanded)
@@ -575,7 +610,47 @@ class HistoryDetailsTests(HistoryTestCase):
             self.assertTrue(overlay.geometry().intersects(popup.chart.geometry())
                             or overlay.geometry().intersects(popup.ui.toolbar.geometry()))
 
-            # Responsive column count adapts to narrow / medium / wide popup widths in both themes.
+            # Clicking left price area while extended overlay is visible does not interact or collapse it.
+            QTest.mouseClick(header, Qt.LeftButton, pos=left_pt)
+            self.app.processEvents()
+            self.assertTrue(overlay.isVisible())
+
+            # Fixed right-column width: resizing only expands the left-to-right gap until a 3rd OHL column fits.
+            specs = header._column_specs()
+            min_w = popup.minimumWidth()
+            popup.resize(min_w, max(popup.minimumHeight(), 340))
+            self.app.processEvents()
+            if not header.shows_ohl_column():
+                box_min = header.metrics_rect()
+                self.assertEqual(len(header.visible_columns()), 2)
+                self.assertEqual(len(overlay.active_metrics()), 14)
+                mid_w = min(popup.maximumWidth(), int(specs["threshold_3col"] + 16) - 6)
+                if mid_w > min_w:
+                    popup.resize(mid_w, popup.height())
+                    self.app.processEvents()
+                    box_mid = header.metrics_rect()
+                    self.assertFalse(header.shows_ohl_column())
+                    self.assertAlmostEqual(box_mid.width(), box_min.width(), delta=0.5)
+                    self.assertGreater(box_mid.left(), box_min.left())
+
+            wide_3col_a = max(460, int(specs["threshold_3col"] + 24))
+            wide_3col_b = min(popup.maximumWidth(), wide_3col_a + 100)
+            popup.resize(wide_3col_a, max(popup.minimumHeight(), 340))
+            self.app.processEvents()
+            self.assertTrue(header.shows_ohl_column())
+            self.assertEqual([col[0] for col in header.visible_columns()],
+                             [BASIC_EXTRA_COLUMN, BASIC_LEFT_COLUMN, BASIC_RIGHT_COLUMN])
+            self.assertEqual(len(overlay.active_metrics()), 11)
+            self.assertEqual(len(overlay.active_metrics()) + sum(len(col[0]) for col in header.visible_columns()), 20)
+            box_3a = header.metrics_rect()
+            if wide_3col_b > wide_3col_a:
+                popup.resize(wide_3col_b, popup.height())
+                self.app.processEvents()
+                box_3b = header.metrics_rect()
+                self.assertAlmostEqual(box_3b.width(), box_3a.width(), delta=0.5)
+                self.assertGreater(box_3b.left(), box_3a.left())
+
+            # Responsive overlay column count adapts across popup widths in both themes.
             for theme in ("light", "dark"):
                 window.set_view_options(color_mode=theme)
                 for width, expected_cols in ((popup.minimumWidth(), 2), (460, 3), (580, 4)):
@@ -590,7 +665,7 @@ class HistoryDetailsTests(HistoryTestCase):
             bounds = popup.screen().availableGeometry()
             popup.move(bounds.topLeft() + QPoint(20, 20))
             original_pos = popup.pos()
-            drag_start = header.mapTo(popup, header.rect().center())
+            drag_start = header.mapTo(popup, header.metrics_rect().center().toPoint())
             handle = popup.windowHandle()
             QTest.mousePress(handle, Qt.LeftButton, pos=drag_start)
             QTest.mouseMove(handle, drag_start + QPoint(30, 20))
@@ -605,8 +680,8 @@ class HistoryDetailsTests(HistoryTestCase):
             self.assertFalse(overlay.isVisible())
             self.assertTrue(popup.isVisible())
 
-            # Click basic bar to open, click chart to collapse.
-            QTest.mouseClick(header, Qt.LeftButton, pos=header.rect().center())
+            # Click right metrics to open, click chart to collapse.
+            QTest.mouseClick(header, Qt.LeftButton, pos=header.metrics_rect().center().toPoint())
             self.app.processEvents()
             self.assertTrue(overlay.isVisible())
             QTest.mouseClick(popup.chart, Qt.LeftButton, pos=popup.chart.rect().bottomRight() - QPoint(6, 6))
@@ -622,13 +697,13 @@ class HistoryDetailsTests(HistoryTestCase):
             window.quotes.accept_result((True, data, None))
             self.assertEqual(header.metric_text("市盈（TTM）"), "3.00")
             self.assertEqual(overlay.metric_text("市盈（TTM）"), "3.00")
-            self.assertEqual(overlay.metric_text("总市值"), "1200.00万")
+            self.assertEqual(header.metric_text("总市值"), "1200.00万")
             self.wait_until(lambda: not window.quotes._detail_busy)
             self.assertEqual(request.call_count, 2)
             self.assertEqual(request.call_args.args[1], details)
 
             # Entering overview auto-hides basic & extended details and clears detail subscription.
-            QTest.mouseClick(header, Qt.LeftButton, pos=header.rect().center())
+            QTest.mouseClick(header, Qt.LeftButton, pos=header.metrics_rect().center().toPoint())
             self.app.processEvents()
             self.assertTrue(overlay.isVisible())
             popup.overview_button.click()
