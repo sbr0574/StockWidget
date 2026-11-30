@@ -3,18 +3,25 @@
 import sys
 import threading
 
-from PySide6.QtCore import QEvent, QObject, QPoint, QRect, QSize, Qt, QTimer, QSignalBlocker, Signal
-from PySide6.QtGui import QColor, QContextMenuEvent, QCursor, QFont, QFontInfo, QFontMetrics, QPainter, QPalette
+from PySide6.QtCore import (
+    QEvent, QKeyCombination, QObject, QPoint, QRect, QSize, Qt, QTimer, QSignalBlocker, Signal,
+)
+from PySide6.QtGui import (
+    QColor, QContextMenuEvent, QCursor, QFont, QFontInfo, QFontMetrics,
+    QKeySequence, QPainter, QPalette, QShortcut,
+)
 from PySide6.QtWidgets import (
     QApplication, QAbstractButton, QButtonGroup, QDialog, QMenu, QToolTip, QWidget,
 )
 
 from stockwidget.core.quote_presentation import MARKET_OVERVIEW_QUOTES, MARKET_TURNOVER_INDICES, is_cn_index
+from stockwidget.core.view_options import CHART_SHORTCUT_DEFAULTS
 from stockwidget.core.window_rules import adjacent_popup_position, best_screen
 from stockwidget.core.config_store import history_cache_dir
 from stockwidget.data.bar_cache import BarCache
 from stockwidget.data.bars import MA_PERIODS, BarResult, HistorySeries, history_day, merge_quote, mini_trend_points, quote_moving_average, quote_volume_ratio, select_bars, trading_date
 from stockwidget.platform.capabilities import is_cocoa, is_wayland
+from stockwidget.platform.hotkeys import HotkeyResult
 from stockwidget.platform.window import apply_background_blur, set_macos_cursor, set_windows_arrow_cursor
 from stockwidget.ui.controls.history_chart import MA_COLORS
 from stockwidget.ui.controls.history_details import QuoteExtendedOverlay
@@ -24,6 +31,58 @@ from stockwidget.ui.controls.style import (
     navigation_arrow_icon, order_book_icon, pin_icon, theme_palette, volume_icon,
 )
 from stockwidget.ui.menus import build_history_menu
+
+
+_KEYPAD_MIRROR_KEYS = frozenset({
+    Qt.Key_0, Qt.Key_1, Qt.Key_2, Qt.Key_3, Qt.Key_4,
+    Qt.Key_5, Qt.Key_6, Qt.Key_7, Qt.Key_8, Qt.Key_9,
+    Qt.Key_Left, Qt.Key_Right, Qt.Key_Up, Qt.Key_Down,
+    Qt.Key_Home, Qt.Key_End, Qt.Key_PageUp, Qt.Key_PageDown,
+    Qt.Key_Plus, Qt.Key_Minus, Qt.Key_Asterisk, Qt.Key_Slash, Qt.Key_Period,
+})
+
+
+def normalize_chart_shortcut(sequence: str) -> tuple[QKeySequence | None, str]:
+    """Parse and canonicalize a single-stroke in-window chart shortcut."""
+    text = sequence.strip() if isinstance(sequence, str) else ""
+    if not text:
+        return None, ""
+    parsed = QKeySequence.fromString(text, QKeySequence.PortableText)
+    if parsed.count() != 1:
+        return None, ""
+    combo = parsed[0]
+    if combo.key() == Qt.Key_unknown:
+        return None, ""
+    normalized = QKeySequence(QKeyCombination(combo.keyboardModifiers() & ~Qt.KeypadModifier, combo.key()))
+    portable = normalized.toString(QKeySequence.PortableText)
+    if not portable:
+        return None, ""
+    return normalized, portable
+
+
+def resolve_chart_shortcuts(shortcuts: dict[str, str], enabled_map: dict[str, bool]):
+    """Validate enabled chart popup shortcuts; return (active_sequences, results)."""
+    active: dict[str, list[QKeySequence]] = {}
+    results: dict[str, HotkeyResult] = {}
+    claimed: set[str] = set()
+    for action in CHART_SHORTCUT_DEFAULTS:
+        if not enabled_map.get(action, True):
+            continue
+        seq, portable = normalize_chart_shortcut(shortcuts.get(action, ""))
+        if seq is None:
+            results[action] = HotkeyResult(False, "invalid")
+            continue
+        if portable in claimed:
+            results[action] = HotkeyResult(False, "conflict")
+            continue
+        claimed.add(portable)
+        results[action] = HotkeyResult(True)
+        keys = [seq]
+        combo = seq[0]
+        if combo.key() in _KEYPAD_MIRROR_KEYS:
+            keys.append(QKeySequence(QKeyCombination(combo.keyboardModifiers() | Qt.KeypadModifier, combo.key())))
+        active[action] = keys
+    return active, results
 
 
 class HistoryDialog(QDialog):
@@ -58,6 +117,8 @@ class HistoryDialog(QDialog):
         self._bg_blur = False
         self._bg_dark = True
         self._theme_palette = None
+        self._shortcuts: dict[str, QShortcut] = {}
+        self._shortcut_signature = None
         self.setMouseTracking(True)
         self.setAttribute(Qt.WA_TranslucentBackground, True)
         self.setAttribute(Qt.WA_MacAlwaysShowToolWindow, True)
@@ -187,8 +248,70 @@ class HistoryDialog(QDialog):
         elif bounded != self.size():
             self.resize(bounded)
 
+    def _sync_shortcut_enabled(self):
+        enabled = self._gesture is None and self._context_menu is None
+        for shortcut in self._shortcuts.values():
+            shortcut.setEnabled(enabled)
+
+    def _sync_shortcuts(self, options):
+        active, _results = resolve_chart_shortcuts(options.chart_shortcuts, options.chart_shortcuts_enabled)
+        signature = tuple(
+            (action, tuple(seq.toString(QKeySequence.PortableText) for seq in keys))
+            for action, keys in active.items()
+        )
+        if signature == self._shortcut_signature:
+            self._sync_shortcut_enabled()
+            return
+        self._shortcut_signature = signature
+        for shortcut in self._shortcuts.values():
+            shortcut.setEnabled(False)
+            shortcut.setParent(None)
+            shortcut.deleteLater()
+        self._shortcuts.clear()
+        for action, keys in active.items():
+            shortcut = QShortcut(self)
+            shortcut.setContext(Qt.WidgetWithChildrenShortcut)
+            shortcut.setAutoRepeat(False)
+            shortcut.setKeys(keys)
+            shortcut.activated.connect(lambda action=action: self._trigger_chart_shortcut(action))
+            self._shortcuts[action] = shortcut
+        self._sync_shortcut_enabled()
+
+    def _trigger_chart_shortcut(self, action: str):
+        if not self.isVisible() or self._gesture is not None or self._context_menu is not None:
+            return
+        if action == "prev_stock":
+            if self.ui.btn_previous.isEnabled():
+                self.ui.btn_previous.click()
+        elif action == "next_stock":
+            if self.ui.btn_next.isEnabled():
+                self.ui.btn_next.click()
+        elif action in self.view_buttons:
+            button = self.view_buttons[action]
+            if not self._overview_mode and button.isEnabled():
+                button.click()
+        elif action == "volume":
+            if self.volume_button.isEnabled():
+                self.volume_button.click()
+        elif action == "order_book":
+            if self.order_book_button.isEnabled():
+                self.order_book_button.click()
+        elif action == "details":
+            if self.details_button.isEnabled():
+                self.details_button.click()
+        elif action == "overview":
+            if self.overview_button.isEnabled():
+                self.overview_button.click()
+        elif action == "pin":
+            if self.pin_button.isEnabled():
+                self.pin_button.click()
+        elif action == "close":
+            if self.close_button.isEnabled():
+                self.close_button.click()
+
     def set_chart_options(self, options, unit_mode):
         restoring, self._restoring = self._restoring, True
+        self._sync_shortcuts(options)
         anchor_rect = self.frameGeometry() if self.isVisible() else None
         if self.pin_button.isChecked() != options.chart_popup_pinned:
             with QSignalBlocker(self.pin_button):
@@ -469,6 +592,7 @@ class HistoryDialog(QDialog):
         self._drag_started = False
         self._pressed_on_quote_header = False
         self._pressed_outside_details = False
+        self._sync_shortcut_enabled()
         self._apply_cursor(Qt.ArrowCursor)
         self.save_size()
         super().hideEvent(event)
@@ -647,6 +771,7 @@ class HistoryDialog(QDialog):
         self.save_size()
         self._gesture = edges, position, self.geometry()
         self._drag_started = False
+        self._sync_shortcut_enabled()
 
     def mouseMoveEvent(self, event):
         if self._gesture:
@@ -660,6 +785,7 @@ class HistoryDialog(QDialog):
                     self._drag_started = True
                     if is_wayland() and self.windowHandle().startSystemMove():
                         self._gesture = None
+                        self._sync_shortcut_enabled()
                         event.accept()
                         return
                 self.move(original.topLeft() + delta)
@@ -700,6 +826,7 @@ class HistoryDialog(QDialog):
             self._drag_started = False
             self._pressed_on_quote_header = False
             self._pressed_outside_details = False
+            self._sync_shortcut_enabled()
             if moved:
                 bounds = best_screen(*self.geometry().getRect(),
                                      [screen.availableGeometry().getRect() for screen in QApplication.screens()])
@@ -730,6 +857,7 @@ class HistoryDialog(QDialog):
             self._drag_started = False
             self._pressed_on_quote_header = False
             self._pressed_outside_details = False
+            self._sync_shortcut_enabled()
             self.setGeometry(original)
             self._sync_cursor()
             self.save_size()
@@ -746,12 +874,14 @@ class HistoryDialog(QDialog):
         if self._context_menu is None:
             menu = self._context_menu = build_history_menu(self)
             menu.aboutToHide.connect(self._context_menu_hidden)
+            self._sync_shortcut_enabled()
             self._sync_outside_grab()
             menu.popup(event.globalPos())
         event.accept()
 
     def _context_menu_hidden(self):
         menu, self._context_menu = self._context_menu, None
+        self._sync_shortcut_enabled()
         menu.deleteLater()
         # Qt releases the menu's mouse grab after emitting aboutToHide.
         QTimer.singleShot(0, self, self._sync_outside_grab)

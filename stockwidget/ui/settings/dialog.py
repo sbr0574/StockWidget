@@ -23,6 +23,7 @@ from PySide6.QtWidgets import (
 )
 
 from stockwidget.constants import APP_VERSION
+from stockwidget.core.view_options import CHART_SHORTCUT_DEFAULTS
 from stockwidget.core.window_rules import MAX_HIDE_TIMES
 from stockwidget.data.update_check import get_update_info, github_available, project_links
 from stockwidget.platform.capabilities import (
@@ -72,6 +73,15 @@ def _hotkey_error_message(result) -> str:
     if result.reason == "unsupported":
         return "当前平台不支持"
     return "注册失败，请重试"
+
+
+def _chart_shortcut_error_message(result) -> str:
+    """把图表浮窗窗口内快捷键校验结果转成中文提示。"""
+    if result.reason == "conflict":
+        return "快捷键已占用，请更换"
+    if result.reason == "invalid":
+        return "请设置有效快捷键"
+    return "设置无效，请重试"
 
 
 _ICON_FILE_FILTER = (
@@ -133,6 +143,21 @@ class SettingsDialog(QDialog):
             self._hotkey_rows.append((key, checkbox, editor))
             editor.setMaximumSequenceLength(1)
             self._hotkey_status[key] = status
+        self._chart_shortcut_rows = []
+        self._chart_shortcut_status = {}
+        for action in CHART_SHORTCUT_DEFAULTS:
+            checkbox = getattr(self.ui, "cb_chart_shortcut_" + action)
+            editor = getattr(self.ui, "keyseq_chart_shortcut_" + action)
+            status = getattr(self.ui, f"chart_shortcut_{action}_status")
+            self._chart_shortcut_rows.append((action, checkbox, editor))
+            editor.setMaximumSequenceLength(1)
+            self._chart_shortcut_status[action] = status
+
+    def _sync_shortcut_column_widths(self):
+        rows = (*self._hotkey_rows, *self._chart_shortcut_rows)
+        width = max(160, *(checkbox.sizeHint().width() for _key, checkbox, _editor in rows))
+        self.ui.gb_hotkeysLayout.setColumnMinimumWidth(0, width)
+        self.ui.gb_chart_shortcutsLayout.setColumnMinimumWidth(0, width)
 
     def _refresh_hotkey_status(self):
         for key, checkbox, editor in self._hotkey_rows:
@@ -141,6 +166,27 @@ class SettingsDialog(QDialog):
             result = self.win.hotkey_results.get(key, HotkeyResult(False, "failed"))
             message = "已生效" if result else _hotkey_error_message(result)
             status.set_result(result, message)
+
+    def _refresh_chart_shortcut_status(self):
+        results = self.win.chart_shortcut_results
+        for action, checkbox, _editor in self._chart_shortcut_rows:
+            status = self._chart_shortcut_status[action]
+            status.setVisible(checkbox.isChecked() and checkbox.isEnabled())
+            result = results.get(action, HotkeyResult(False, "invalid"))
+            message = "已生效" if result else _chart_shortcut_error_message(result)
+            status.set_result(result, message)
+
+    def _sync_chart_shortcuts(self):
+        options = self.win.view_options
+        for action, checkbox, editor in self._chart_shortcut_rows:
+            enabled = bool(options.chart_shortcuts_enabled.get(action, True))
+            sequence = QKeySequence(options.chart_shortcuts.get(action, ""))
+            with QSignalBlocker(checkbox), QSignalBlocker(editor):
+                checkbox.setChecked(enabled)
+                if editor.keySequence() != sequence:
+                    editor.setKeySequence(sequence)
+                editor.setEnabled(enabled)
+        self._refresh_chart_shortcut_status()
 
     def _start_github_check(self):
         """后台选择关于页链接平台，不阻塞设置窗口构造。"""
@@ -176,6 +222,7 @@ class SettingsDialog(QDialog):
         navigation = self.ui.settings_navigation
         for index in range(navigation.count()):
             navigation.item(index).setIcon(settings_navigation_icon(index, self.devicePixelRatioF(), self.palette()))
+        self._sync_shortcut_column_widths()
         self._sync_view_settings()
 
     def _on_settings_page_changed(self, _index):
@@ -296,6 +343,9 @@ class SettingsDialog(QDialog):
         for key, checkbox, editor in self._hotkey_rows:
             editor.editingFinished.connect(partial(self._on_hotkey_changed, key, editor))
             checkbox.toggled.connect(partial(self._on_hotkey_enabled_toggled, key, editor))
+        for action, checkbox, editor in self._chart_shortcut_rows:
+            editor.editingFinished.connect(partial(self._on_chart_shortcut_changed, action, editor))
+            checkbox.toggled.connect(partial(self._on_chart_shortcut_enabled_toggled, action, editor))
         self.ui.cb_auto_start.toggled.connect(self._on_start_on_boot_toggled)
         self.ui.cb_float_on_top.toggled.connect(self.win.set_float_on_top)
         self.ui.cb_force_top_row.setToolTip(self.ui.cb_force_top.toolTip())
@@ -377,6 +427,7 @@ class SettingsDialog(QDialog):
             self._apply_platform_limits()
             self._sync_view_settings()
             self._refresh_hotkey_status()
+            self._sync_chart_shortcuts()
             self._setup_about()
             self.refresh_data_state()
 
@@ -694,6 +745,7 @@ class SettingsDialog(QDialog):
             self.ui.cb_hide_tray_icon.setChecked(self.win.view_options.hide_tray_icon)
         self._sync_accent_controls()
         self._sync_opacity_settings()
+        self._sync_chart_shortcuts()
         if self.win.view_options.color_mode != getattr(self, "_applied_color_mode", None):
             self._apply_theme_stylesheet()
 
@@ -730,6 +782,15 @@ class SettingsDialog(QDialog):
         editor.setEnabled(checked)
         self.win.set_hotkey_enabled(checked, key=key)
         self._refresh_hotkey_status()
+
+    def _on_chart_shortcut_changed(self, action, editor):
+        self.win.update_chart_shortcut(action, editor.keySequence().toString(QKeySequence.PortableText))
+        self._refresh_chart_shortcut_status()
+
+    def _on_chart_shortcut_enabled_toggled(self, action, editor, checked):
+        editor.setEnabled(checked)
+        self.win.set_chart_shortcut_enabled(action, checked)
+        self._refresh_chart_shortcut_status()
 
     def _on_start_on_boot_toggled(self, checked: bool):
         self.win.start_on_boot = bool(checked)

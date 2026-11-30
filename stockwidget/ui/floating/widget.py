@@ -13,7 +13,7 @@ from stockwidget.core.quote_presentation import (
     visible_metrics_from_config,
 )
 from stockwidget.core.view_options import (
-    APPEARANCE_OPTION_KEYS, MAX_FONT_PT, MIN_BG_ALPHA_PCT, MIN_FONT_PT, MIN_OPACITY_PCT,
+    APPEARANCE_OPTION_KEYS, CHART_SHORTCUT_DEFAULTS, MAX_FONT_PT, MIN_BG_ALPHA_PCT, MIN_FONT_PT, MIN_OPACITY_PCT,
     ViewOptions, bounded_int, taskbar_font_point_limit,
 )
 from stockwidget.core.watchlist import normalize_watchlist
@@ -49,7 +49,7 @@ from stockwidget.ui.floating.interaction import (
     PositionController,
 )
 from stockwidget.ui.floating.presenter import QuotePresenter
-from stockwidget.ui.history import HistoryController
+from stockwidget.ui.history import HistoryController, resolve_chart_shortcuts
 from stockwidget.ui.menus import build_quote_menu
 
 
@@ -962,6 +962,30 @@ class FloatLabel(DragBehaviorMixin, QWidget):
 
     def update_click_through_hotkey(self, new_hotkey: str) -> HotkeyResult:
         return self.update_hotkey(new_hotkey, key="hotkey_click_through")
+
+    @property
+    def chart_shortcut_results(self) -> dict[str, HotkeyResult]:
+        _, results = resolve_chart_shortcuts(
+            self.view_options.chart_shortcuts,
+            self.view_options.chart_shortcuts_enabled,
+        )
+        return results
+
+    def set_chart_shortcut_enabled(self, action: str, enabled: bool) -> HotkeyResult:
+        if action not in CHART_SHORTCUT_DEFAULTS:
+            return HotkeyResult(False, "invalid")
+        updated = dict(self.view_options.chart_shortcuts_enabled)
+        updated[action] = bool(enabled)
+        self.set_view_options(chart_shortcuts_enabled=updated)
+        return self.chart_shortcut_results.get(action, HotkeyResult(True))
+
+    def update_chart_shortcut(self, action: str, sequence: str) -> HotkeyResult:
+        if action not in CHART_SHORTCUT_DEFAULTS:
+            return HotkeyResult(False, "invalid")
+        updated = dict(self.view_options.chart_shortcuts)
+        updated[action] = sequence.strip()
+        self.set_view_options(chart_shortcuts=updated)
+        return self.chart_shortcut_results.get(action, HotkeyResult(True))
 
     # ----- 交互 -----
     def contextMenuEvent(self, event):

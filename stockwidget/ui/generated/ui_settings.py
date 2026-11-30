@@ -1460,6 +1460,261 @@ class Ui_SettingDialog(object):
 
         self.shortcutsContentLayout.addWidget(self.gb_hotkeys)
 
+        self.gb_chart_shortcuts = QGroupBox(self.shortcuts_content)
+        self.gb_chart_shortcuts.setObjectName(u"gb_chart_shortcuts")
+        self.gb_chart_shortcuts.setAlignment(Qt.AlignmentFlag.AlignLeft)
+        sizePolicy1.setHeightForWidth(self.gb_chart_shortcuts.sizePolicy().hasHeightForWidth())
+        self.gb_chart_shortcuts.setSizePolicy(sizePolicy1)
+        self.gb_chart_shortcuts.setFlat(False)
+        self.gb_chart_shortcutsLayout = QGridLayout(self.gb_chart_shortcuts)
+        self.gb_chart_shortcutsLayout.setSpacing(10)
+        self.gb_chart_shortcutsLayout.setObjectName(u"gb_chart_shortcutsLayout")
+        self.gb_chart_shortcutsLayout.setContentsMargins(10, 15, 10, 10)
+        self.cb_chart_shortcut_prev_stock = QCheckBox(self.gb_chart_shortcuts)
+        self.cb_chart_shortcut_prev_stock.setObjectName(u"cb_chart_shortcut_prev_stock")
+        self.cb_chart_shortcut_prev_stock.setMinimumSize(QSize(160, 28))
+        self.cb_chart_shortcut_prev_stock.setMaximumSize(QSize(16777215, 28))
+        self.cb_chart_shortcut_prev_stock.setProperty(u"settingTitle", True)
+
+        self.gb_chart_shortcutsLayout.addWidget(self.cb_chart_shortcut_prev_stock, 0, 0, 1, 1, Qt.AlignmentFlag.AlignLeft|Qt.AlignmentFlag.AlignVCenter)
+
+        self.keyseq_chart_shortcut_prev_stock = HotkeySequenceEdit(self.gb_chart_shortcuts)
+        self.keyseq_chart_shortcut_prev_stock.setObjectName(u"keyseq_chart_shortcut_prev_stock")
+        self.keyseq_chart_shortcut_prev_stock.setMinimumSize(QSize(0, 28))
+        self.keyseq_chart_shortcut_prev_stock.setMaximumSize(QSize(16777215, 28))
+
+        self.gb_chart_shortcutsLayout.addWidget(self.keyseq_chart_shortcut_prev_stock, 0, 1, 1, 1)
+
+        self.chart_shortcut_prev_stock_status = HotkeyStatus(self.gb_chart_shortcuts)
+        self.chart_shortcut_prev_stock_status.setObjectName(u"chart_shortcut_prev_stock_status")
+        self.chart_shortcut_prev_stock_status.setMinimumSize(QSize(28, 28))
+        self.chart_shortcut_prev_stock_status.setMaximumSize(QSize(28, 28))
+
+        self.gb_chart_shortcutsLayout.addWidget(self.chart_shortcut_prev_stock_status, 0, 2, 1, 1, Qt.AlignmentFlag.AlignLeft|Qt.AlignmentFlag.AlignVCenter)
+
+        self.cb_chart_shortcut_next_stock = QCheckBox(self.gb_chart_shortcuts)
+        self.cb_chart_shortcut_next_stock.setObjectName(u"cb_chart_shortcut_next_stock")
+        self.cb_chart_shortcut_next_stock.setMinimumSize(QSize(160, 28))
+        self.cb_chart_shortcut_next_stock.setMaximumSize(QSize(16777215, 28))
+        self.cb_chart_shortcut_next_stock.setProperty(u"settingTitle", True)
+
+        self.gb_chart_shortcutsLayout.addWidget(self.cb_chart_shortcut_next_stock, 1, 0, 1, 1, Qt.AlignmentFlag.AlignLeft|Qt.AlignmentFlag.AlignVCenter)
+
+        self.keyseq_chart_shortcut_next_stock = HotkeySequenceEdit(self.gb_chart_shortcuts)
+        self.keyseq_chart_shortcut_next_stock.setObjectName(u"keyseq_chart_shortcut_next_stock")
+        self.keyseq_chart_shortcut_next_stock.setMinimumSize(QSize(0, 28))
+        self.keyseq_chart_shortcut_next_stock.setMaximumSize(QSize(16777215, 28))
+
+        self.gb_chart_shortcutsLayout.addWidget(self.keyseq_chart_shortcut_next_stock, 1, 1, 1, 1)
+
+        self.chart_shortcut_next_stock_status = HotkeyStatus(self.gb_chart_shortcuts)
+        self.chart_shortcut_next_stock_status.setObjectName(u"chart_shortcut_next_stock_status")
+        self.chart_shortcut_next_stock_status.setMinimumSize(QSize(28, 28))
+        self.chart_shortcut_next_stock_status.setMaximumSize(QSize(28, 28))
+
+        self.gb_chart_shortcutsLayout.addWidget(self.chart_shortcut_next_stock_status, 1, 2, 1, 1, Qt.AlignmentFlag.AlignLeft|Qt.AlignmentFlag.AlignVCenter)
+
+        self.cb_chart_shortcut_intraday = QCheckBox(self.gb_chart_shortcuts)
+        self.cb_chart_shortcut_intraday.setObjectName(u"cb_chart_shortcut_intraday")
+        self.cb_chart_shortcut_intraday.setMinimumSize(QSize(160, 28))
+        self.cb_chart_shortcut_intraday.setMaximumSize(QSize(16777215, 28))
+        self.cb_chart_shortcut_intraday.setProperty(u"settingTitle", True)
+
+        self.gb_chart_shortcutsLayout.addWidget(self.cb_chart_shortcut_intraday, 2, 0, 1, 1, Qt.AlignmentFlag.AlignLeft|Qt.AlignmentFlag.AlignVCenter)
+
+        self.keyseq_chart_shortcut_intraday = HotkeySequenceEdit(self.gb_chart_shortcuts)
+        self.keyseq_chart_shortcut_intraday.setObjectName(u"keyseq_chart_shortcut_intraday")
+        self.keyseq_chart_shortcut_intraday.setMinimumSize(QSize(0, 28))
+        self.keyseq_chart_shortcut_intraday.setMaximumSize(QSize(16777215, 28))
+
+        self.gb_chart_shortcutsLayout.addWidget(self.keyseq_chart_shortcut_intraday, 2, 1, 1, 1)
+
+        self.chart_shortcut_intraday_status = HotkeyStatus(self.gb_chart_shortcuts)
+        self.chart_shortcut_intraday_status.setObjectName(u"chart_shortcut_intraday_status")
+        self.chart_shortcut_intraday_status.setMinimumSize(QSize(28, 28))
+        self.chart_shortcut_intraday_status.setMaximumSize(QSize(28, 28))
+
+        self.gb_chart_shortcutsLayout.addWidget(self.chart_shortcut_intraday_status, 2, 2, 1, 1, Qt.AlignmentFlag.AlignLeft|Qt.AlignmentFlag.AlignVCenter)
+
+        self.cb_chart_shortcut_five_day = QCheckBox(self.gb_chart_shortcuts)
+        self.cb_chart_shortcut_five_day.setObjectName(u"cb_chart_shortcut_five_day")
+        self.cb_chart_shortcut_five_day.setMinimumSize(QSize(160, 28))
+        self.cb_chart_shortcut_five_day.setMaximumSize(QSize(16777215, 28))
+        self.cb_chart_shortcut_five_day.setProperty(u"settingTitle", True)
+
+        self.gb_chart_shortcutsLayout.addWidget(self.cb_chart_shortcut_five_day, 3, 0, 1, 1, Qt.AlignmentFlag.AlignLeft|Qt.AlignmentFlag.AlignVCenter)
+
+        self.keyseq_chart_shortcut_five_day = HotkeySequenceEdit(self.gb_chart_shortcuts)
+        self.keyseq_chart_shortcut_five_day.setObjectName(u"keyseq_chart_shortcut_five_day")
+        self.keyseq_chart_shortcut_five_day.setMinimumSize(QSize(0, 28))
+        self.keyseq_chart_shortcut_five_day.setMaximumSize(QSize(16777215, 28))
+
+        self.gb_chart_shortcutsLayout.addWidget(self.keyseq_chart_shortcut_five_day, 3, 1, 1, 1)
+
+        self.chart_shortcut_five_day_status = HotkeyStatus(self.gb_chart_shortcuts)
+        self.chart_shortcut_five_day_status.setObjectName(u"chart_shortcut_five_day_status")
+        self.chart_shortcut_five_day_status.setMinimumSize(QSize(28, 28))
+        self.chart_shortcut_five_day_status.setMaximumSize(QSize(28, 28))
+
+        self.gb_chart_shortcutsLayout.addWidget(self.chart_shortcut_five_day_status, 3, 2, 1, 1, Qt.AlignmentFlag.AlignLeft|Qt.AlignmentFlag.AlignVCenter)
+
+        self.cb_chart_shortcut_daily = QCheckBox(self.gb_chart_shortcuts)
+        self.cb_chart_shortcut_daily.setObjectName(u"cb_chart_shortcut_daily")
+        self.cb_chart_shortcut_daily.setMinimumSize(QSize(160, 28))
+        self.cb_chart_shortcut_daily.setMaximumSize(QSize(16777215, 28))
+        self.cb_chart_shortcut_daily.setProperty(u"settingTitle", True)
+
+        self.gb_chart_shortcutsLayout.addWidget(self.cb_chart_shortcut_daily, 4, 0, 1, 1, Qt.AlignmentFlag.AlignLeft|Qt.AlignmentFlag.AlignVCenter)
+
+        self.keyseq_chart_shortcut_daily = HotkeySequenceEdit(self.gb_chart_shortcuts)
+        self.keyseq_chart_shortcut_daily.setObjectName(u"keyseq_chart_shortcut_daily")
+        self.keyseq_chart_shortcut_daily.setMinimumSize(QSize(0, 28))
+        self.keyseq_chart_shortcut_daily.setMaximumSize(QSize(16777215, 28))
+
+        self.gb_chart_shortcutsLayout.addWidget(self.keyseq_chart_shortcut_daily, 4, 1, 1, 1)
+
+        self.chart_shortcut_daily_status = HotkeyStatus(self.gb_chart_shortcuts)
+        self.chart_shortcut_daily_status.setObjectName(u"chart_shortcut_daily_status")
+        self.chart_shortcut_daily_status.setMinimumSize(QSize(28, 28))
+        self.chart_shortcut_daily_status.setMaximumSize(QSize(28, 28))
+
+        self.gb_chart_shortcutsLayout.addWidget(self.chart_shortcut_daily_status, 4, 2, 1, 1, Qt.AlignmentFlag.AlignLeft|Qt.AlignmentFlag.AlignVCenter)
+
+        self.cb_chart_shortcut_volume = QCheckBox(self.gb_chart_shortcuts)
+        self.cb_chart_shortcut_volume.setObjectName(u"cb_chart_shortcut_volume")
+        self.cb_chart_shortcut_volume.setMinimumSize(QSize(160, 28))
+        self.cb_chart_shortcut_volume.setMaximumSize(QSize(16777215, 28))
+        self.cb_chart_shortcut_volume.setProperty(u"settingTitle", True)
+
+        self.gb_chart_shortcutsLayout.addWidget(self.cb_chart_shortcut_volume, 5, 0, 1, 1, Qt.AlignmentFlag.AlignLeft|Qt.AlignmentFlag.AlignVCenter)
+
+        self.keyseq_chart_shortcut_volume = HotkeySequenceEdit(self.gb_chart_shortcuts)
+        self.keyseq_chart_shortcut_volume.setObjectName(u"keyseq_chart_shortcut_volume")
+        self.keyseq_chart_shortcut_volume.setMinimumSize(QSize(0, 28))
+        self.keyseq_chart_shortcut_volume.setMaximumSize(QSize(16777215, 28))
+
+        self.gb_chart_shortcutsLayout.addWidget(self.keyseq_chart_shortcut_volume, 5, 1, 1, 1)
+
+        self.chart_shortcut_volume_status = HotkeyStatus(self.gb_chart_shortcuts)
+        self.chart_shortcut_volume_status.setObjectName(u"chart_shortcut_volume_status")
+        self.chart_shortcut_volume_status.setMinimumSize(QSize(28, 28))
+        self.chart_shortcut_volume_status.setMaximumSize(QSize(28, 28))
+
+        self.gb_chart_shortcutsLayout.addWidget(self.chart_shortcut_volume_status, 5, 2, 1, 1, Qt.AlignmentFlag.AlignLeft|Qt.AlignmentFlag.AlignVCenter)
+
+        self.cb_chart_shortcut_order_book = QCheckBox(self.gb_chart_shortcuts)
+        self.cb_chart_shortcut_order_book.setObjectName(u"cb_chart_shortcut_order_book")
+        self.cb_chart_shortcut_order_book.setMinimumSize(QSize(160, 28))
+        self.cb_chart_shortcut_order_book.setMaximumSize(QSize(16777215, 28))
+        self.cb_chart_shortcut_order_book.setProperty(u"settingTitle", True)
+
+        self.gb_chart_shortcutsLayout.addWidget(self.cb_chart_shortcut_order_book, 6, 0, 1, 1, Qt.AlignmentFlag.AlignLeft|Qt.AlignmentFlag.AlignVCenter)
+
+        self.keyseq_chart_shortcut_order_book = HotkeySequenceEdit(self.gb_chart_shortcuts)
+        self.keyseq_chart_shortcut_order_book.setObjectName(u"keyseq_chart_shortcut_order_book")
+        self.keyseq_chart_shortcut_order_book.setMinimumSize(QSize(0, 28))
+        self.keyseq_chart_shortcut_order_book.setMaximumSize(QSize(16777215, 28))
+
+        self.gb_chart_shortcutsLayout.addWidget(self.keyseq_chart_shortcut_order_book, 6, 1, 1, 1)
+
+        self.chart_shortcut_order_book_status = HotkeyStatus(self.gb_chart_shortcuts)
+        self.chart_shortcut_order_book_status.setObjectName(u"chart_shortcut_order_book_status")
+        self.chart_shortcut_order_book_status.setMinimumSize(QSize(28, 28))
+        self.chart_shortcut_order_book_status.setMaximumSize(QSize(28, 28))
+
+        self.gb_chart_shortcutsLayout.addWidget(self.chart_shortcut_order_book_status, 6, 2, 1, 1, Qt.AlignmentFlag.AlignLeft|Qt.AlignmentFlag.AlignVCenter)
+
+        self.cb_chart_shortcut_details = QCheckBox(self.gb_chart_shortcuts)
+        self.cb_chart_shortcut_details.setObjectName(u"cb_chart_shortcut_details")
+        self.cb_chart_shortcut_details.setMinimumSize(QSize(160, 28))
+        self.cb_chart_shortcut_details.setMaximumSize(QSize(16777215, 28))
+        self.cb_chart_shortcut_details.setProperty(u"settingTitle", True)
+
+        self.gb_chart_shortcutsLayout.addWidget(self.cb_chart_shortcut_details, 7, 0, 1, 1, Qt.AlignmentFlag.AlignLeft|Qt.AlignmentFlag.AlignVCenter)
+
+        self.keyseq_chart_shortcut_details = HotkeySequenceEdit(self.gb_chart_shortcuts)
+        self.keyseq_chart_shortcut_details.setObjectName(u"keyseq_chart_shortcut_details")
+        self.keyseq_chart_shortcut_details.setMinimumSize(QSize(0, 28))
+        self.keyseq_chart_shortcut_details.setMaximumSize(QSize(16777215, 28))
+
+        self.gb_chart_shortcutsLayout.addWidget(self.keyseq_chart_shortcut_details, 7, 1, 1, 1)
+
+        self.chart_shortcut_details_status = HotkeyStatus(self.gb_chart_shortcuts)
+        self.chart_shortcut_details_status.setObjectName(u"chart_shortcut_details_status")
+        self.chart_shortcut_details_status.setMinimumSize(QSize(28, 28))
+        self.chart_shortcut_details_status.setMaximumSize(QSize(28, 28))
+
+        self.gb_chart_shortcutsLayout.addWidget(self.chart_shortcut_details_status, 7, 2, 1, 1, Qt.AlignmentFlag.AlignLeft|Qt.AlignmentFlag.AlignVCenter)
+
+        self.cb_chart_shortcut_overview = QCheckBox(self.gb_chart_shortcuts)
+        self.cb_chart_shortcut_overview.setObjectName(u"cb_chart_shortcut_overview")
+        self.cb_chart_shortcut_overview.setMinimumSize(QSize(160, 28))
+        self.cb_chart_shortcut_overview.setMaximumSize(QSize(16777215, 28))
+        self.cb_chart_shortcut_overview.setProperty(u"settingTitle", True)
+
+        self.gb_chart_shortcutsLayout.addWidget(self.cb_chart_shortcut_overview, 8, 0, 1, 1, Qt.AlignmentFlag.AlignLeft|Qt.AlignmentFlag.AlignVCenter)
+
+        self.keyseq_chart_shortcut_overview = HotkeySequenceEdit(self.gb_chart_shortcuts)
+        self.keyseq_chart_shortcut_overview.setObjectName(u"keyseq_chart_shortcut_overview")
+        self.keyseq_chart_shortcut_overview.setMinimumSize(QSize(0, 28))
+        self.keyseq_chart_shortcut_overview.setMaximumSize(QSize(16777215, 28))
+
+        self.gb_chart_shortcutsLayout.addWidget(self.keyseq_chart_shortcut_overview, 8, 1, 1, 1)
+
+        self.chart_shortcut_overview_status = HotkeyStatus(self.gb_chart_shortcuts)
+        self.chart_shortcut_overview_status.setObjectName(u"chart_shortcut_overview_status")
+        self.chart_shortcut_overview_status.setMinimumSize(QSize(28, 28))
+        self.chart_shortcut_overview_status.setMaximumSize(QSize(28, 28))
+
+        self.gb_chart_shortcutsLayout.addWidget(self.chart_shortcut_overview_status, 8, 2, 1, 1, Qt.AlignmentFlag.AlignLeft|Qt.AlignmentFlag.AlignVCenter)
+
+        self.cb_chart_shortcut_pin = QCheckBox(self.gb_chart_shortcuts)
+        self.cb_chart_shortcut_pin.setObjectName(u"cb_chart_shortcut_pin")
+        self.cb_chart_shortcut_pin.setMinimumSize(QSize(160, 28))
+        self.cb_chart_shortcut_pin.setMaximumSize(QSize(16777215, 28))
+        self.cb_chart_shortcut_pin.setProperty(u"settingTitle", True)
+
+        self.gb_chart_shortcutsLayout.addWidget(self.cb_chart_shortcut_pin, 9, 0, 1, 1, Qt.AlignmentFlag.AlignLeft|Qt.AlignmentFlag.AlignVCenter)
+
+        self.keyseq_chart_shortcut_pin = HotkeySequenceEdit(self.gb_chart_shortcuts)
+        self.keyseq_chart_shortcut_pin.setObjectName(u"keyseq_chart_shortcut_pin")
+        self.keyseq_chart_shortcut_pin.setMinimumSize(QSize(0, 28))
+        self.keyseq_chart_shortcut_pin.setMaximumSize(QSize(16777215, 28))
+
+        self.gb_chart_shortcutsLayout.addWidget(self.keyseq_chart_shortcut_pin, 9, 1, 1, 1)
+
+        self.chart_shortcut_pin_status = HotkeyStatus(self.gb_chart_shortcuts)
+        self.chart_shortcut_pin_status.setObjectName(u"chart_shortcut_pin_status")
+        self.chart_shortcut_pin_status.setMinimumSize(QSize(28, 28))
+        self.chart_shortcut_pin_status.setMaximumSize(QSize(28, 28))
+
+        self.gb_chart_shortcutsLayout.addWidget(self.chart_shortcut_pin_status, 9, 2, 1, 1, Qt.AlignmentFlag.AlignLeft|Qt.AlignmentFlag.AlignVCenter)
+
+        self.cb_chart_shortcut_close = QCheckBox(self.gb_chart_shortcuts)
+        self.cb_chart_shortcut_close.setObjectName(u"cb_chart_shortcut_close")
+        self.cb_chart_shortcut_close.setMinimumSize(QSize(160, 28))
+        self.cb_chart_shortcut_close.setMaximumSize(QSize(16777215, 28))
+        self.cb_chart_shortcut_close.setProperty(u"settingTitle", True)
+
+        self.gb_chart_shortcutsLayout.addWidget(self.cb_chart_shortcut_close, 10, 0, 1, 1, Qt.AlignmentFlag.AlignLeft|Qt.AlignmentFlag.AlignVCenter)
+
+        self.keyseq_chart_shortcut_close = HotkeySequenceEdit(self.gb_chart_shortcuts)
+        self.keyseq_chart_shortcut_close.setObjectName(u"keyseq_chart_shortcut_close")
+        self.keyseq_chart_shortcut_close.setMinimumSize(QSize(0, 28))
+        self.keyseq_chart_shortcut_close.setMaximumSize(QSize(16777215, 28))
+
+        self.gb_chart_shortcutsLayout.addWidget(self.keyseq_chart_shortcut_close, 10, 1, 1, 1)
+
+        self.chart_shortcut_close_status = HotkeyStatus(self.gb_chart_shortcuts)
+        self.chart_shortcut_close_status.setObjectName(u"chart_shortcut_close_status")
+        self.chart_shortcut_close_status.setMinimumSize(QSize(28, 28))
+        self.chart_shortcut_close_status.setMaximumSize(QSize(28, 28))
+
+        self.gb_chart_shortcutsLayout.addWidget(self.chart_shortcut_close_status, 10, 2, 1, 1, Qt.AlignmentFlag.AlignLeft|Qt.AlignmentFlag.AlignVCenter)
+
+
+        self.shortcutsContentLayout.addWidget(self.gb_chart_shortcuts)
+
         self.shortcutsBottomSpacer = QSpacerItem(0, 0, QSizePolicy.Policy.Minimum, QSizePolicy.Policy.Expanding)
 
         self.shortcutsContentLayout.addItem(self.shortcutsBottomSpacer)
@@ -3252,6 +3507,18 @@ class Ui_SettingDialog(object):
         self.cb_hotkey_chart_close.setText(QCoreApplication.translate("SettingDialog", u"\u5173\u95ed\u56fe\u8868\u6d6e\u7a97", None))
         self.cb_hotkey_market_overview.setText(QCoreApplication.translate("SettingDialog", u"\u6253\u5f00\u5927\u76d8\u603b\u89c8", None))
         self.cb_hotkey_settings.setText(QCoreApplication.translate("SettingDialog", u"\u6253\u5f00\u8bbe\u7f6e\u7a97\u53e3", None))
+        self.gb_chart_shortcuts.setTitle(QCoreApplication.translate("SettingDialog", u"\u56fe\u8868\u6d6e\u7a97\u5feb\u6377\u952e", None))
+        self.cb_chart_shortcut_prev_stock.setText(QCoreApplication.translate("SettingDialog", u"\u4e0a\u4e00\u53ea\u81ea\u9009", None))
+        self.cb_chart_shortcut_next_stock.setText(QCoreApplication.translate("SettingDialog", u"\u4e0b\u4e00\u53ea\u81ea\u9009", None))
+        self.cb_chart_shortcut_intraday.setText(QCoreApplication.translate("SettingDialog", u"\u5206\u65f6", None))
+        self.cb_chart_shortcut_five_day.setText(QCoreApplication.translate("SettingDialog", u"5\u65e5", None))
+        self.cb_chart_shortcut_daily.setText(QCoreApplication.translate("SettingDialog", u"\u65e5K", None))
+        self.cb_chart_shortcut_volume.setText(QCoreApplication.translate("SettingDialog", u"\u6210\u4ea4\u91cf", None))
+        self.cb_chart_shortcut_order_book.setText(QCoreApplication.translate("SettingDialog", u"\u4e94\u6863 / \u6da8\u8dcc\u5206\u5e03", None))
+        self.cb_chart_shortcut_details.setText(QCoreApplication.translate("SettingDialog", u"\u663e\u793a\u6570\u636e", None))
+        self.cb_chart_shortcut_overview.setText(QCoreApplication.translate("SettingDialog", u"\u5927\u76d8\u603b\u89c8", None))
+        self.cb_chart_shortcut_pin.setText(QCoreApplication.translate("SettingDialog", u"\u56fa\u5b9a / \u53d6\u6d88\u56fa\u5b9a", None))
+        self.cb_chart_shortcut_close.setText(QCoreApplication.translate("SettingDialog", u"\u5173\u95ed\u56fe\u8868", None))
         self.floating_title.setText(QCoreApplication.translate("SettingDialog", u"\u5916\u89c2", None))
 #if QT_CONFIG(accessibility)
         self.floating_title.setAccessibleName(QCoreApplication.translate("SettingDialog", u"\u6d6e\u7a97\u8bbe\u7f6e", None))

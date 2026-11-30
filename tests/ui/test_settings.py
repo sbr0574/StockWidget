@@ -10,7 +10,7 @@ from PySide6.QtGui import QColor, QFont, QIcon, QPalette, QPixmap, QTextDocument
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QScrollArea, QGroupBox, QSlider, QWidget
 
-from stockwidget.core.view_options import APPEARANCE_OPTION_KEYS
+from stockwidget.core.view_options import APPEARANCE_OPTION_KEYS, CHART_SHORTCUT_DEFAULTS
 from stockwidget.platform.hotkeys import HotkeyResult
 from stockwidget.ui.controls.style import COLOR_SWATCH_SIZE, color_swatch_icon
 from stockwidget.ui.floating.presenter import QuotePresenter
@@ -414,9 +414,56 @@ class SettingsDialogTests(SettingsTestCase):
                 self.assertFalse(checkbox.isEnabled())
                 self.assertFalse(editor.isEnabled())
                 self.assertTrue(checkbox.toolTip())
+            for action, checkbox, editor in dialog._chart_shortcut_rows:
+                self.assertTrue(checkbox.isEnabled())
+                self.assertTrue(checkbox.isChecked())
+                self.assertTrue(editor.isEnabled())
             window.reset_settings()
             self.assertEqual(window.hotkey_results["hotkey"].reason, "unsupported")
             window._hotkeys.register.assert_not_called()
+
+    def test_chart_shortcut_defaults_conflicts_roundtrip_and_reset(self):
+        dialog, window = self._make_dialog()
+        self.assertEqual(len(dialog._chart_shortcut_rows), len(CHART_SHORTCUT_DEFAULTS))
+        for action, checkbox, editor in dialog._chart_shortcut_rows:
+            status = dialog._chart_shortcut_status[action]
+            self.assertTrue(checkbox.isChecked())
+            self.assertTrue(editor.isEnabled())
+            self.assertEqual(editor.keySequence().toString(QKeySequence.PortableText), CHART_SHORTCUT_DEFAULTS[action])
+            self.assertTrue(status.active)
+            self.assertEqual(status.toolTip(), "已生效")
+        # Duplicate enabled chart shortcut reports conflict on the later action without breaking the first.
+        dialog.ui.keyseq_chart_shortcut_pin.setKeySequence(QKeySequence("V"))
+        dialog.ui.keyseq_chart_shortcut_pin.editingFinished.emit()
+        self.assertTrue(dialog._chart_shortcut_status["volume"].active)
+        self.assertFalse(dialog._chart_shortcut_status["pin"].active)
+        self.assertIn("占用", dialog._chart_shortcut_status["pin"].toolTip())
+        # Disabling the earlier action clears the conflict on the later action.
+        dialog.ui.cb_chart_shortcut_volume.click()
+        self.assertFalse(dialog.ui.keyseq_chart_shortcut_volume.isEnabled())
+        self.assertTrue(dialog._chart_shortcut_status["volume"].isHidden())
+        self.assertTrue(dialog._chart_shortcut_status["pin"].active)
+        # Empty sequence while checked reports invalid.
+        dialog.ui.keyseq_chart_shortcut_close.clear()
+        dialog.ui.keyseq_chart_shortcut_close.editingFinished.emit()
+        self.assertFalse(dialog._chart_shortcut_status["close"].active)
+        self.assertIn("有效", dialog._chart_shortcut_status["close"].toolTip())
+        # Custom single-key and combo bindings persist across restart and restore on reset.
+        dialog.ui.keyseq_chart_shortcut_details.setKeySequence(QKeySequence("Ctrl+D"))
+        dialog.ui.keyseq_chart_shortcut_details.editingFinished.emit()
+        saved = window.current_config()
+        restored_dialog, restored = self._make_dialog(**saved)
+        self.assertFalse(restored_dialog.ui.cb_chart_shortcut_volume.isChecked())
+        self.assertEqual(restored_dialog.ui.keyseq_chart_shortcut_pin.keySequence().toString(), "V")
+        self.assertEqual(restored_dialog.ui.keyseq_chart_shortcut_details.keySequence().toString(), "Ctrl+D")
+        self.assertEqual(restored_dialog.ui.keyseq_chart_shortcut_close.keySequence().toString(), "")
+        self.assertFalse(restored_dialog._chart_shortcut_status["close"].active)
+        restored_dialog.ui.btn_reset_settings.click()
+        for action, checkbox, editor in restored_dialog._chart_shortcut_rows:
+            self.assertTrue(checkbox.isChecked())
+            self.assertEqual(editor.keySequence().toString(QKeySequence.PortableText), CHART_SHORTCUT_DEFAULTS[action])
+            self.assertTrue(restored_dialog._chart_shortcut_status[action].active)
+        self.assertEqual(restored.view_options.chart_shortcuts, CHART_SHORTCUT_DEFAULTS)
 
     def test_failed_hotkeys_stay_editable_and_show_inline_result(self):
         self.enable_windows_taskbar()

@@ -412,15 +412,21 @@ class HistoryUITests(HistoryTestCase):
                                 expected.greenF() * alpha + background.greenF() * (1 - alpha),
                                 expected.blueF() * alpha + background.blueF() * (1 - alpha))
                         self.assertEqual(image.pixelColor(round(x), round(y)), expected)
-            # Daily candle volume retains its open/close direction, independent of prior close.
+            # Daily candle volume retains its open/close direction, independent of prior close,
+            # with bearish bars solid-filled and bullish bars hollow-outlined.
             chart.set_data((Bar("2026-09-28", 12, 12, 10, 10, 100),
                             Bar("2026-09-29", 8, 9, 8, 9, 100)), "daily", {})
             image = chart.grab().toImage()
+            scale = image.devicePixelRatio()
             rect = chart._volume_plot
-            for i, expected in enumerate((chart.down_color, chart.up_color)):
-                x = (rect.left() + rect.width() * (i + .5) / 2) * image.devicePixelRatio()
-                y = (rect.bottom() - rect.height() / 2) * image.devicePixelRatio()
-                self.assertEqual(image.pixelColor(round(x), round(y)), expected)
+            stroke, bar_w, lefts = chart._daily_slot_layout(chart._plot, 2, scale)
+            mid_y = round((rect.bottom() - rect.height() / 2) * scale)
+            # Bearish bar (index 0): solid filled with down_color.
+            self.assertEqual(image.pixelColor(lefts[0] + bar_w // 2, mid_y), chart.down_color)
+            # Bullish bar (index 1): hollow interior (base color) with up_color outline.
+            self.assertEqual(image.pixelColor(lefts[1] + bar_w // 2, mid_y), chart.palette().color(QPalette.Base))
+            self.assertEqual(image.pixelColor(lefts[1], mid_y), chart.up_color)
+            self.assertEqual(image.pixelColor(lefts[1] + bar_w - 1, mid_y), chart.up_color)
         finally:
             delete(chart)
 

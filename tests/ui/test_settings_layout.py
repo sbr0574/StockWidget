@@ -147,6 +147,20 @@ class SettingsLayoutTests(SettingsTestCase):
                 for control in (checkbox, editor, status):
                     bounds = control.rect().translated(control.mapTo(scroll.viewport(), QPoint()))
                     self.assertTrue(scroll.viewport().rect().contains(bounds))
+        global_editor_left = dialog.ui.keyseq_hide.mapTo(dialog.ui.shortcuts_content, QPoint()).x()
+        for action, checkbox, editor in dialog._chart_shortcut_rows:
+            with self.subTest(chart_shortcut=action):
+                checkbox.setChecked(True)
+                scroll.ensureWidgetVisible(editor)
+                self.qt_app.processEvents()
+                self.assertGreaterEqual(checkbox.width(), checkbox.sizeHint().width())
+                status = dialog._chart_shortcut_status[action]
+                self.assertLess(checkbox.geometry().right(), editor.geometry().left())
+                self.assertLess(editor.geometry().right(), status.geometry().left())
+                self.assertEqual(editor.mapTo(dialog.ui.shortcuts_content, QPoint()).x(), global_editor_left)
+                for control in (checkbox, editor, status):
+                    bounds = control.rect().translated(control.mapTo(scroll.viewport(), QPoint()))
+                    self.assertTrue(scroll.viewport().rect().contains(bounds))
         self.assertEqual(scroll.horizontalScrollBar().maximum(), 0)
 
     def test_common_data_and_window_controls_are_reachable_without_scrolling(self):

@@ -3,7 +3,7 @@
 import math
 
 from PySide6.QtCore import QEvent, QPointF, QRectF, Qt
-from PySide6.QtGui import QColor, QFont, QFontInfo, QFontMetrics, QPainter, QPalette, QPen, QPolygonF
+from PySide6.QtGui import QColor, QFont, QFontInfo, QFontMetrics, QPainter, QPalette, QPen
 from PySide6.QtWidgets import QSizePolicy, QWidget
 
 from stockwidget.core.quote_presentation import (
@@ -190,8 +190,8 @@ class HistoryQuoteHeader(QWidget):
         col_right_w = (max(cap_m.horizontalAdvance(c) for _, c in BASIC_RIGHT_COLUMN)
                        + 4 + val_m.horizontalAdvance("99.99%"))
 
-        pad_l, pad_r, col_gap, chevron_gap, chevron_w = 7.0, 5.0, 8.0, 4.0, 8.0
-        tile_2col_w = pad_l + col_left_w + col_gap + col_right_w + chevron_gap + chevron_w + pad_r
+        pad_l, pad_r, col_gap = 7.0, 7.0, 8.0
+        tile_2col_w = pad_l + col_left_w + col_gap + col_right_w + pad_r
         tile_3col_w = tile_2col_w + col_ohl_w + col_gap
         left_pad = 2.0
         left_reserved = max(price_m.horizontalAdvance("9999.99"),
@@ -206,8 +206,6 @@ class HistoryQuoteHeader(QWidget):
             "pad_l": pad_l,
             "pad_r": pad_r,
             "col_gap": col_gap,
-            "chevron_gap": chevron_gap,
-            "chevron_w": chevron_w,
             "tile_2col_w": float(tile_2col_w),
             "tile_3col_w": float(tile_3col_w),
             "left_pad": left_pad,
@@ -379,30 +377,6 @@ class HistoryQuoteHeader(QWidget):
                 painter.setPen(self._role_color(role, text_color))
                 painter.drawText(QRectF(val_x, cy, val_w, row_h), Qt.AlignVCenter | Qt.AlignRight, value_text)
             cx += col_w + col_gap
-
-        # Subtle expand/collapse chevron vertically centered on the right edge of the clickable metrics tile.
-        chevron_cx = metrics_box.right() - specs["pad_r"] - specs["chevron_w"] / 2.0
-        chevron_cy = metrics_box.center().y()
-        painter.save()
-        painter.setRenderHint(QPainter.Antialiasing, True)
-        chevron_pen = QPen(text_color if (self._hovered or self.expanded) else muted, 1.5)
-        chevron_pen.setCapStyle(Qt.RoundCap)
-        chevron_pen.setJoinStyle(Qt.RoundJoin)
-        painter.setPen(chevron_pen)
-        if self.expanded:
-            chevron = QPolygonF([
-                QPointF(chevron_cx - 3.0, chevron_cy + 1.5),
-                QPointF(chevron_cx, chevron_cy - 1.8),
-                QPointF(chevron_cx + 3.0, chevron_cy + 1.5),
-            ])
-        else:
-            chevron = QPolygonF([
-                QPointF(chevron_cx - 3.0, chevron_cy - 1.5),
-                QPointF(chevron_cx, chevron_cy + 1.8),
-                QPointF(chevron_cx + 3.0, chevron_cy - 1.5),
-            ])
-        painter.drawPolyline(chevron)
-        painter.restore()
 
 
 class QuoteExtendedOverlay(QWidget):

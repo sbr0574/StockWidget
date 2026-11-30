@@ -2,7 +2,7 @@
 
 import unittest
 
-from stockwidget.core.view_options import ViewOptions
+from stockwidget.core.view_options import CHART_SHORTCUT_DEFAULTS, ViewOptions
 
 
 class MiniChartOptionsTests(unittest.TestCase):
@@ -35,3 +35,23 @@ class MiniChartOptionsTests(unittest.TestCase):
                        {"mini_chart_type": ["trend"]}):
             with self.subTest(config=config):
                 self.assertEqual(ViewOptions.from_config(config).mini_chart_type, "kline")
+
+    def test_chart_shortcuts_round_trip_and_handle_legacy_or_corrupt_config(self):
+        defaults = ViewOptions.from_config({})
+        self.assertEqual(defaults.chart_shortcuts, CHART_SHORTCUT_DEFAULTS)
+        self.assertEqual(defaults.chart_shortcuts_enabled, {k: True for k in CHART_SHORTCUT_DEFAULTS})
+        custom = ViewOptions.from_config({
+            "chart_shortcuts": {"volume": " Ctrl+V ", "close": "", "unknown": "Z", "pin": 123},
+            "chart_shortcuts_enabled": {"close": 0, "unknown": False},
+        })
+        self.assertEqual(custom.chart_shortcuts["volume"], "Ctrl+V")
+        self.assertEqual(custom.chart_shortcuts["close"], "")
+        self.assertEqual(custom.chart_shortcuts["pin"], CHART_SHORTCUT_DEFAULTS["pin"])
+        self.assertNotIn("unknown", custom.chart_shortcuts)
+        self.assertFalse(custom.chart_shortcuts_enabled["close"])
+        self.assertTrue(custom.chart_shortcuts_enabled["volume"])
+        self.assertNotIn("unknown", custom.chart_shortcuts_enabled)
+        self.assertEqual(ViewOptions.from_config(custom.to_config()), custom)
+        corrupt = ViewOptions.from_config({"chart_shortcuts": "bad", "chart_shortcuts_enabled": ["bad"]})
+        self.assertEqual(corrupt.chart_shortcuts, CHART_SHORTCUT_DEFAULTS)
+        self.assertEqual(corrupt.chart_shortcuts_enabled, {k: True for k in CHART_SHORTCUT_DEFAULTS})

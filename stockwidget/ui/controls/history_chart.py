@@ -53,6 +53,7 @@ class HistoryChart(QWidget):
         self._positions = ()
         self._indices = {}
         self._day_ranges = ()
+        self._daily_centers = ()
 
     def set_loading(self, loading: bool):
         loading = bool(loading)
@@ -102,6 +103,7 @@ class HistoryChart(QWidget):
         self._positions = tuple(slots[datetime.fromisoformat(bar.time).strftime("%Y-%m-%d %H:%M:00")]
                                 for bar in self.bars) if timeline else tuple(range(len(self.bars)))
         self._indices = {slot: i for i, slot in enumerate(self._positions)}
+        self._daily_centers = ()
         self._locate_cursor()
         self._emit_readout()
         self.readout_layout_changed.emit()
@@ -173,6 +175,57 @@ class HistoryChart(QWidget):
             return self.reference_price - radius, self.reference_price + radius
         return (max(0, low - padding) if low > 0 else low - padding), high + padding
 
+    @staticmethod
+    def _choose_daily_bar_width(pitch: int, stroke: int) -> int:
+        if pitch <= 2:
+            return 1
+        if pitch == 3:
+            return 2
+        target = pitch * 0.6
+        width = max(1, min(pitch - 1, round(target)))
+        if width >= 3 and (width - stroke) % 2 != 0:
+            candidates = [candidate for candidate in (width - 1, width + 1) if 1 <= candidate < pitch]
+            if candidates:
+                width = min(candidates, key=lambda candidate: (abs(candidate - target), candidate))
+        return width
+
+    @classmethod
+    def _daily_slot_layout(cls, plot: QRectF, count: int, ratio: float):
+        """Compute uniform physical-pixel bar width and left edges for daily K-line & volume bars."""
+        stroke = max(1, round(ratio))
+        if count <= 0:
+            return stroke, 1, ()
+        inner_left = round(plot.left() * ratio) + stroke
+        inner_right = round(plot.right() * ratio) - stroke
+        inner_w = max(1, inner_right - inner_left)
+        if count == 1:
+            bar_w = cls._choose_daily_bar_width(inner_w, stroke)
+            return stroke, bar_w, (inner_left + (inner_w - bar_w) // 2,)
+        if inner_w < count:
+            step_px = inner_w / count
+            return stroke, 1, tuple(inner_left + round(step_px * i) for i in range(count))
+        base_pitch = max(1, inner_w // count)
+        bar_w, pitch, span = 1, base_pitch, count + (count - 1) * max(0, base_pitch - 1)
+        for candidate_pitch in (base_pitch + 1, base_pitch):
+            candidate_w = cls._choose_daily_bar_width(candidate_pitch, stroke)
+            gap = max(0, candidate_pitch - candidate_w)
+            candidate_span = count * candidate_w + (count - 1) * gap
+            if candidate_span <= inner_w:
+                bar_w, pitch, span = candidate_w, candidate_pitch, candidate_span
+                break
+        start_left = inner_left + (inner_w - span) // 2
+        return stroke, bar_w, tuple(start_left + i * pitch for i in range(count))
+
+    @staticmethod
+    def _draw_hollow_rect_px(painter: QPainter, x: int, y: int, width: int, height: int, stroke: int, color: QColor):
+        if width <= 2 * stroke or height <= 2 * stroke:
+            painter.fillRect(x, y, width, height, color)
+            return
+        painter.fillRect(x, y, width, stroke, color)
+        painter.fillRect(x, y + height - stroke, width, stroke, color)
+        painter.fillRect(x, y + stroke, stroke, height - 2 * stroke, color)
+        painter.fillRect(x + width - stroke, y + stroke, stroke, height - 2 * stroke, color)
+
     def paintEvent(self, event):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.Antialiasing)
@@ -185,6 +238,7 @@ class HistoryChart(QWidget):
             painter.setBrush(Qt.NoBrush)
         self._reference_y = None
         if not self.bars:
+            self._daily_centers = ()
             painter.setPen(palette.text().color())
             painter.drawText(self.rect(), Qt.AlignCenter, "加载中…" if self._loading else "暂无可用历史数据")
             return
@@ -216,7 +270,15 @@ class HistoryChart(QWidget):
         plot = self._plot = QRectF(left, 10, max(1, self.width() - left - right), plot_height)
         volume_rect = self._volume_plot = QRectF(plot.left(), plot.bottom() + volume_gap, plot.width(), volume_height)
         step = plot.width() / len(self._time_axis)
-        x_at = lambda i: plot.left() + step * (self._positions[i] + .5)
+        ratio = self.devicePixelRatioF()
+        if self.view == "daily":
+            daily_stroke, daily_bar_w, daily_lefts = self._daily_slot_layout(plot, len(self._time_axis), ratio)
+            self._daily_centers = tuple((slot_left + daily_bar_w / 2.0) / ratio for slot_left in daily_lefts)
+            x_at = lambda i: self._daily_centers[self._positions[i]]
+        else:
+            daily_stroke, daily_bar_w, daily_lefts = 1, 1, ()
+            self._daily_centers = ()
+            x_at = lambda i: plot.left() + step * (self._positions[i] + .5)
         y_at = lambda price: plot.bottom() - (price - low) / (high - low) * plot.height()
         text_color = palette.text().color()
         grid_color = QColor(text_color)
@@ -255,13 +317,33 @@ class HistoryChart(QWidget):
             painter.drawLine(QPointF(plot.left(), reference_y), QPointF(plot.right(), reference_y))
             axis_label(reference, reference_y)
         if self.view == "daily":
+            painter.save()
+            painter.setRenderHint(QPainter.Antialiasing, False)
+            painter.scale(1.0 / ratio, 1.0 / ratio)
             for i, bar in enumerate(self.bars):
-                color = self.up_color if bar.close >= bar.open else self.down_color
-                painter.setPen(QPen(color, 1))
-                x = x_at(i)
-                painter.drawLine(QPointF(x, y_at(bar.high)), QPointF(x, y_at(bar.low)))
-                top, bottom = sorted((y_at(bar.open), y_at(bar.close)))
-                painter.fillRect(QRectF(x - step * .3, top, step * .6, max(1, bottom - top)), color)
+                bullish = bar.close >= bar.open
+                color = self.up_color if bullish else self.down_color
+                left_px = daily_lefts[self._positions[i]]
+                wick_x = left_px + (daily_bar_w - daily_stroke) // 2
+                high_y = round(y_at(bar.high) * ratio)
+                low_y = round(y_at(bar.low) * ratio)
+                open_y = round(y_at(bar.open) * ratio)
+                close_y = round(y_at(bar.close) * ratio)
+                body_top = min(open_y, close_y)
+                body_bottom = max(open_y, close_y)
+                if body_bottom - body_top < daily_stroke:
+                    body_top = round((open_y + close_y) / 2) - daily_stroke // 2
+                    body_bottom = body_top + daily_stroke
+                if high_y < body_top:
+                    painter.fillRect(wick_x, high_y, daily_stroke, body_top - high_y, color)
+                if low_y > body_bottom:
+                    painter.fillRect(wick_x, body_bottom, daily_stroke, low_y - body_bottom, color)
+                body_h = body_bottom - body_top
+                if bullish:
+                    self._draw_hollow_rect_px(painter, left_px, body_top, daily_bar_w, body_h, daily_stroke, color)
+                else:
+                    painter.fillRect(left_px, body_top, daily_bar_w, body_h, color)
+            painter.restore()
             for period, color in zip(MA_PERIODS, MA_COLORS):
                 if period in self.periods:
                     self._line(painter, self.averages[period], x_at, y_at, QColor(color),
@@ -289,18 +371,30 @@ class HistoryChart(QWidget):
             painter.drawLine(volume_rect.topLeft(), volume_rect.topRight())
             painter.drawLine(volume_rect.bottomLeft(), volume_rect.bottomRight())
             scale_volume = max(1, max_volume)
-            ratio = self.devicePixelRatioF()
             bottom = round(volume_rect.bottom() * ratio)
-            gap = 1 if step * ratio >= 3 else 0
-            for i, bar in enumerate(self.bars):
-                direction = self.volume_directions[i]
-                color = self._direction_color(direction)
-                if bar.volume > 0:
-                    if self.view == "daily":
-                        width = max(1, round(step * .6))
-                        height = max(1, round(bar.volume / scale_volume * volume_rect.height()))
-                        rect = QRectF(round(x_at(i)) - width // 2, round(volume_rect.bottom()) - height, width, height)
+            if self.view == "daily":
+                vol_height_px = max(1, bottom - round(volume_rect.top() * ratio))
+                painter.save()
+                painter.scale(1.0 / ratio, 1.0 / ratio)
+                for i, bar in enumerate(self.bars):
+                    if bar.volume <= 0:
+                        continue
+                    direction = self.volume_directions[i]
+                    color = self._direction_color(direction)
+                    left_px = daily_lefts[self._positions[i]]
+                    height_px = max(daily_stroke, min(vol_height_px, round(bar.volume / scale_volume * vol_height_px)))
+                    top_px = bottom - height_px
+                    if direction > 0:
+                        self._draw_hollow_rect_px(painter, left_px, top_px, daily_bar_w, height_px, daily_stroke, color)
                     else:
+                        painter.fillRect(left_px, top_px, daily_bar_w, height_px, color)
+                painter.restore()
+            else:
+                gap = 1 if step * ratio >= 3 else 0
+                for i, bar in enumerate(self.bars):
+                    direction = self.volume_directions[i]
+                    color = self._direction_color(direction)
+                    if bar.volume > 0:
                         left_px = round((plot.left() + step * self._positions[i]) * ratio)
                         right_px = round((plot.left() + step * (self._positions[i] + 1)) * ratio)
                         if right_px - left_px <= gap:
@@ -308,7 +402,7 @@ class HistoryChart(QWidget):
                         height = max(1, round(bar.volume / scale_volume * volume_rect.height() * ratio))
                         rect = QRectF((left_px + gap) / ratio, (bottom - height) / ratio,
                                       (right_px - left_px - gap) / ratio, height / ratio)
-                    painter.fillRect(rect, color)
+                        painter.fillRect(rect, color)
             painter.setPen(text_color)
             painter.drawText(QRectF(card_pad, volume_rect.top(), left - card_pad - 8, label_height),
                              Qt.AlignRight, self._volume(max_volume))
@@ -342,8 +436,9 @@ class HistoryChart(QWidget):
             label = (times[i][5:10] if self.view == "daily" else
                      times[i][11:16] if self.view == "intraday" else times[i][5:16])
             width = axis_metrics.horizontalAdvance(label) + 4
-            x = min(self.width() - width - 8, max(8,
-                                                self._plot.left() + step * (i + .5) - width / 2))
+            center = (self._daily_centers[i] if self.view == "daily" and len(self._daily_centers) == len(times)
+                      else self._plot.left() + step * (i + .5))
+            x = min(self.width() - width - 8, max(8, center - width / 2))
             labels.append((QRectF(x, time_top, width, time_height), label))
         visible = labels[:1]
         for rect, label in labels[1:-1]:
@@ -396,9 +491,15 @@ class HistoryChart(QWidget):
         self.update()
 
     def _locate_cursor(self):
-        self._hover_slot = (min(len(self._time_axis) - 1, max(0, int(
-            (self._cursor_pos.x() - self._plot.left()) / self._plot.width() * len(self._time_axis))))
-            if self._cursor_pos is not None and self._time_axis and self._plot.width() else None)
+        if self._cursor_pos is None or not self._time_axis or not self._plot.width():
+            self._hover_slot = None
+        elif self.view == "daily" and len(self._daily_centers) == len(self._time_axis):
+            cursor_x = self._cursor_pos.x()
+            self._hover_slot = min(range(len(self._daily_centers)),
+                                   key=lambda idx: abs(self._daily_centers[idx] - cursor_x))
+        else:
+            self._hover_slot = min(len(self._time_axis) - 1, max(0, int(
+                (self._cursor_pos.x() - self._plot.left()) / self._plot.width() * len(self._time_axis))))
         self._hover = self._indices.get(self._hover_slot)
 
     def _emit_readout(self):
@@ -468,7 +569,12 @@ class HistoryChart(QWidget):
         if not (plot.contains(point) or self.show_volume and volume.contains(point)):
             return
         step = plot.width() / len(self._time_axis)
-        crosshair_x = plot.left() + step * (self._hover_slot + .5) if self.view == "daily" else point.x()
+        if self.view == "daily":
+            crosshair_x = (self._daily_centers[self._hover_slot]
+                           if 0 <= self._hover_slot < len(self._daily_centers)
+                           else plot.left() + step * (self._hover_slot + .5))
+        else:
+            crosshair_x = point.x()
         color = self.palette().text().color() if self.flat else self.palette().highlight().color()
         painter.setPen(QPen(color, 1, Qt.DashLine))
         painter.drawLine(QPointF(crosshair_x, plot.top()), QPointF(crosshair_x, plot.bottom()))

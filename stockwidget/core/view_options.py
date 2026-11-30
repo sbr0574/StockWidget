@@ -17,6 +17,19 @@ APPEARANCE_OPTION_KEYS = (
     "float_bg_blur", "chart_sync_opacity", "chart_bg_blur", "chart_bg_alpha_pct", "chart_opacity_pct",
     *TASKBAR_STYLE_KEYS,
 )
+CHART_SHORTCUT_DEFAULTS = {
+    "prev_stock": "Left",
+    "next_stock": "Right",
+    "intraday": "1",
+    "five_day": "2",
+    "daily": "3",
+    "volume": "V",
+    "order_book": "B",
+    "details": "D",
+    "overview": "M",
+    "pin": "P",
+    "close": "X",
+}
 
 
 def bounded_int(value, default, low, high):
@@ -57,6 +70,10 @@ class ViewOptions:
     chart_ma_periods: list[int] = field(default_factory=lambda: [5, 10, 20, 30, 60])
     chart_average_enabled: bool = True
     chart_volume_enabled: bool = True
+    chart_shortcuts: dict[str, str] = field(default_factory=lambda: dict(CHART_SHORTCUT_DEFAULTS))
+    chart_shortcuts_enabled: dict[str, bool] = field(
+        default_factory=lambda: {key: True for key in CHART_SHORTCUT_DEFAULTS}
+    )
     average_period: int = 0
     color_mode: str = "system"
     accent_follow_system: bool = True
@@ -119,6 +136,18 @@ class ViewOptions:
         if not isinstance(result.chart_ma_periods, (list, tuple)):
             result.chart_ma_periods = defaults.chart_ma_periods
         result.chart_ma_periods = [period for period in (5, 10, 20, 30, 60) if period in result.chart_ma_periods]
+        raw_shortcuts = result.chart_shortcuts if isinstance(result.chart_shortcuts, dict) else {}
+        result.chart_shortcuts = {
+            action: (raw_shortcuts[action].strip() if isinstance(raw_shortcuts.get(action), str) else default)
+            for action, default in CHART_SHORTCUT_DEFAULTS.items()
+        }
+        raw_shortcuts_enabled = (
+            result.chart_shortcuts_enabled if isinstance(result.chart_shortcuts_enabled, dict) else {}
+        )
+        result.chart_shortcuts_enabled = {
+            action: bool(raw_shortcuts_enabled.get(action, True))
+            for action in CHART_SHORTCUT_DEFAULTS
+        }
         result.average_period = bounded_int(result.average_period, 0, 0, 60)
         if result.average_period not in (0, 5, 10, 20, 30, 60):
             result.average_period = 0

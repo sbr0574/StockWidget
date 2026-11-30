@@ -1347,7 +1347,7 @@ class HistoryDetailsTests(HistoryTestCase):
         chart.grab()
         step = chart._plot.width() / len(chart._time_axis)
         target = 10
-        center_x = chart._plot.left() + step * (target + .5)
+        center_x = chart._daily_centers[target]
         offset_x = center_x - step * .35
         point = QPointF(offset_x, chart._plot.center().y())
         event = QMouseEvent(QEvent.MouseMove, point, QPointF(chart.mapToGlobal(point.toPoint())),
@@ -1375,6 +1375,224 @@ class HistoryDetailsTests(HistoryTestCase):
             self.assertGreater(abs(x - offset_x), 1.0)
         self.assertEqual(len(horizontal_ys), 1)
         self.assertAlmostEqual(horizontal_ys[0], point.y(), delta=.1)
+
+    def test_daily_candles_and_volume_bars_use_hollow_bullish_style_and_uniform_gaps(self):
+        from itertools import groupby
+
+        bars = []
+        for i in range(30):
+            day = (datetime(2026, 8, 1) + timedelta(days=i)).strftime("%Y-%m-%d")
+            if i == 15:
+                # Flat bullish doji (open == close) with upper and lower wicks.
+                bars.append(Bar(day, 15.0, 17.0, 13.0, 15.0, 1000))
+            elif i % 2 == 0:
+                # Bullish candle (open < close) with upper and lower wicks.
+                bars.append(Bar(day, 12.0, 19.0, 10.0, 17.0, 1000))
+            else:
+                # Bearish candle (open > close).
+                bars.append(Bar(day, 17.0, 19.0, 10.0, 12.0, 1000))
+
+        chart = HistoryChart()
+        chart.up_color = QColor("#e53935")
+        chart.down_color = QColor("#1e8e3e")
+        chart.set_options([], False, True)
+        chart.set_data(bars, "daily", {"market": "sh", "type": "沪"})
+        try:
+            for width in (310, 410, 480, 520, 740, 999):
+                with self.subTest(width=width):
+                    chart.resize(width, 320)
+                    image = chart.grab().toImage()
+                    ratio = image.devicePixelRatio()
+                    stroke, bar_w, lefts = chart._daily_slot_layout(chart._plot, len(bars), ratio)
+                    base_bg = chart.palette().color(chart.palette().ColorRole.Base)
+                    # Verify daily volume bar widths and gaps are completely uniform.
+                    vol_rect = chart._volume_plot
+                    vol_mid_y = round(vol_rect.center().y() * ratio)
+                    scan_start = lefts[0]
+                    scan_stop = lefts[-1] + bar_w
+                    bar_mask = [False] * (scan_stop - scan_start)
+                    for idx in range(len(bars)):
+                        local_left = lefts[idx] - scan_start
+                        for dx in range(bar_w):
+                            px_color = image.pixelColor(lefts[idx] + dx, vol_mid_y)
+                            expected = chart.up_color if bars[idx].close >= bars[idx].open else chart.down_color
+                            if dx < stroke or dx >= bar_w - stroke:
+                                self.assertEqual(px_color, expected)
+                            elif bars[idx].close >= bars[idx].open and bar_w > 2 * stroke:
+                                self.assertEqual(px_color, base_bg)
+                            else:
+                                self.assertEqual(px_color, expected)
+                            bar_mask[local_left + dx] = True
+                    # Verify every gap pixel between adjacent daily volume bars is empty and equal length.
+                    gaps = []
+                    for idx in range(len(bars) - 1):
+                        gap_start = lefts[idx] + bar_w
+                        gap_end = lefts[idx + 1]
+                        gaps.append(gap_end - gap_start)
+                        for gx in range(gap_start, gap_end):
+                            self.assertEqual(image.pixelColor(gx, vol_mid_y), base_bg)
+                    self.assertEqual(len(set(gaps)), 1)
+
+            # Inspect hollow bullish candle vs solid bearish candle & wick separation on clear canvas.
+            chart.resize(620, 360)
+            image = chart.grab().toImage()
+            ratio = image.devicePixelRatio()
+            stroke, bar_w, lefts = chart._daily_slot_layout(chart._plot, len(bars), ratio)
+            base_bg = chart.palette().color(chart.palette().ColorRole.Base)
+            low, high = chart.price_range()
+            y_px = lambda price: round((chart._plot.bottom() - (price - low) / (high - low) * chart._plot.height()) * ratio)
+            mid_body_y = y_px(15.5)  # Inside [12, 17] body, clear of the horizontal 50% grid line at 14.5.
+            # Bullish bar 0: outline is up_color, interior center (including wick x) is hollow base_bg,
+            # while upper wick (between high=19 and close=17) and lower wick (between open=12 and low=10) are up_color.
+            wick_x0 = lefts[0] + (bar_w - stroke) // 2
+            self.assertEqual(image.pixelColor(lefts[0], mid_body_y), chart.up_color)
+            self.assertEqual(image.pixelColor(lefts[0] + bar_w - 1, mid_body_y), chart.up_color)
+            self.assertEqual(image.pixelColor(wick_x0, mid_body_y), base_bg)
+            self.assertEqual(image.pixelColor(wick_x0, (y_px(19.0) + y_px(17.0)) // 2), chart.up_color)
+            self.assertEqual(image.pixelColor(wick_x0, (y_px(12.0) + y_px(10.0)) // 2), chart.up_color)
+            # Bearish bar 1: solid down_color interior.
+            wick_x1 = lefts[1] + (bar_w - stroke) // 2
+            self.assertEqual(image.pixelColor(wick_x1, mid_body_y), chart.down_color)
+            # Flat bullish doji bar 15: crisp horizontal bar at open == close == 15.0 plus upper/lower wicks.
+            doji_y = y_px(15.0)
+            wick_x15 = lefts[15] + (bar_w - stroke) // 2
+            self.assertEqual(image.pixelColor(lefts[15], doji_y), chart.up_color)
+            self.assertEqual(image.pixelColor(lefts[15] + bar_w - 1, doji_y), chart.up_color)
+            self.assertEqual(image.pixelColor(wick_x15, (y_px(17.0) + y_px(15.0)) // 2), chart.up_color)
+            self.assertEqual(image.pixelColor(wick_x15, (y_px(15.0) + y_px(13.0)) // 2), chart.up_color)
+        finally:
+            chart.deleteLater()
+
+    def test_basic_header_draws_no_expand_chevron(self):
+        _, window = self.make_window(chart_enabled=True, chart_details_enabled=True)
+        window.history.open_row("float", 0)
+        self.wait_ready(window)
+        header = window.history.dialog.quote_header
+        specs = header._column_specs()
+        self.assertEqual(specs["pad_l"], specs["pad_r"])
+        self.assertNotIn("chevron_w", specs)
+        self.assertNotIn("chevron_gap", specs)
+        for expanded in (False, True):
+            header.set_expanded(expanded)
+            image = header.grab().toImage()
+            ratio = image.devicePixelRatio()
+            metrics_box = header.metrics_rect()
+            pad_start = round((metrics_box.right() - specs["pad_r"] + 1.5) * ratio)
+            pad_stop = round((metrics_box.right() - 1.0) * ratio)
+            mid_y = round(metrics_box.center().y() * ratio)
+            # Right padding edge should have uniform background/tint with no chevron stroke.
+            samples = {image.pixelColor(x, mid_y).rgba() for x in range(pad_start, max(pad_start + 1, pad_stop))}
+            self.assertEqual(len(samples), 1)
+
+    def test_chart_popup_in_window_shortcuts_trigger_all_actions_and_respect_modes(self):
+        _, window = self.make_window(chart_enabled=True)
+        history = window.history
+        history.open_row("float", 0)
+        self.wait_ready(window)
+        popup = history.dialog
+        popup.activateWindow()
+        self.app.processEvents()
+        first_code = history.instrument["code"]
+
+        # Stock navigation shortcuts work even when a top button has focus.
+        popup.volume_button.setFocus()
+        self.app.processEvents()
+        QTest.keyClick(popup.volume_button, Qt.Key_Right)
+        self.wait_ready(window)
+        second_code = history.instrument["code"]
+        self.assertNotEqual(second_code, first_code)
+        QTest.keyClick(popup, Qt.Key_Left)
+        self.wait_ready(window)
+        self.assertEqual(history.instrument["code"], first_code)
+
+        # View selection shortcuts (including numpad digits).
+        QTest.keyClick(popup, Qt.Key_2)
+        self.wait_ready(window)
+        self.assertEqual(popup.view, "five_day")
+        # Order book button is disabled in 5-day view, so 'B' is ignored.
+        QTest.keyClick(popup, Qt.Key_B)
+        self.app.processEvents()
+        self.assertFalse(popup.order_book_button.isChecked())
+        QTest.keyClick(popup, Qt.Key_3, Qt.KeypadModifier)
+        self.wait_ready(window)
+        self.assertEqual(popup.view, "daily")
+        QTest.keyClick(popup, Qt.Key_1)
+        self.wait_ready(window)
+        self.assertEqual(popup.view, "intraday")
+
+        # Top-right toggles: volume, order_book, details, overview, pin.
+        self.assertTrue(popup.volume_button.isChecked())
+        QTest.keyClick(popup, Qt.Key_V)
+        self.app.processEvents()
+        self.assertFalse(popup.volume_button.isChecked())
+        QTest.keyClick(popup, Qt.Key_V)
+        self.app.processEvents()
+        self.assertTrue(popup.volume_button.isChecked())
+
+        QTest.keyClick(popup, Qt.Key_B)
+        self.app.processEvents()
+        self.assertTrue(popup.order_book_button.isChecked())
+        QTest.keyClick(popup, Qt.Key_B)
+        self.app.processEvents()
+        self.assertFalse(popup.order_book_button.isChecked())
+
+        QTest.keyClick(popup, Qt.Key_D)
+        self.app.processEvents()
+        self.assertTrue(popup.details_button.isChecked())
+        self.assertFalse(popup.quote_header.isHidden())
+
+        QTest.keyClick(popup, Qt.Key_M)
+        self.app.processEvents()
+        self.assertTrue(popup.overview_mode)
+        # In overview mode, stock/view/details shortcuts are ignored while volume & breadth still work.
+        QTest.keyClick(popup, Qt.Key_Right)
+        QTest.keyClick(popup, Qt.Key_3)
+        QTest.keyClick(popup, Qt.Key_D)
+        self.app.processEvents()
+        self.assertTrue(popup.overview_mode)
+        self.assertEqual(history.instrument["code"], first_code)
+        self.assertEqual(popup.view, "intraday")
+        self.assertTrue(popup.details_button.isChecked())
+        QTest.keyClick(popup, Qt.Key_B)
+        self.app.processEvents()
+        self.assertTrue(popup.order_book_button.isChecked())
+        QTest.keyClick(popup, Qt.Key_M)
+        self.wait_ready(window)
+        self.assertFalse(popup.overview_mode)
+
+        # Custom shortcut edits apply live to an already-open popup.
+        window.update_chart_shortcut("volume", "Ctrl+Shift+V")
+        self.app.processEvents()
+        QTest.keyClick(popup, Qt.Key_V)
+        self.app.processEvents()
+        self.assertTrue(popup.volume_button.isChecked())
+        QTest.keyClick(popup, Qt.Key_V, Qt.ControlModifier | Qt.ShiftModifier)
+        self.app.processEvents()
+        self.assertFalse(popup.volume_button.isChecked())
+
+        # Pin and close shortcuts (close works even when pinned, unless disabled).
+        QTest.keyClick(popup, Qt.Key_P)
+        self.app.processEvents()
+        self.assertTrue(popup.pin_button.isChecked())
+        # Keys sent to the main quote window do not fire chart in-window shortcuts.
+        window.activateWindow()
+        window.setFocus()
+        self.app.processEvents()
+        QTest.keyClick(window, Qt.Key_X)
+        self.app.processEvents()
+        self.assertTrue(popup.isVisible())
+        popup.activateWindow()
+        self.app.processEvents()
+        window.set_chart_shortcut_enabled("close", False)
+        self.app.processEvents()
+        QTest.keyClick(popup, Qt.Key_X)
+        self.app.processEvents()
+        self.assertTrue(popup.isVisible())
+        window.set_chart_shortcut_enabled("close", True)
+        self.app.processEvents()
+        QTest.keyClick(popup, Qt.Key_X)
+        self.app.processEvents()
+        self.assertFalse(popup.isVisible())
 
 
 class QuoteHistoryMetricTests(HistoryTestCase):
