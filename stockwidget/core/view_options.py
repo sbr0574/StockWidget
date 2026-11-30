@@ -1,6 +1,7 @@
 """Validated view preferences and paging math, independent of Qt."""
 
 from dataclasses import asdict, dataclass, field
+import math
 import re
 
 from stockwidget.core.quote_presentation import DEFAULT_VISIBLE_METRICS, normalize_visible_metrics
@@ -65,6 +66,8 @@ class ViewOptions:
     chart_opacity_pct: int = 90
     chart_popup_pinned: bool = False
     chart_popup_size: list[int] = field(default_factory=lambda: [480, 340])
+    chart_popup_pos: list[int] | None = None
+    chart_last_instrument: dict[str, str] | None = None
     chart_details_enabled: bool = False
     chart_order_book_enabled: bool = False
     chart_ma_periods: list[int] = field(default_factory=lambda: [5, 10, 20, 30, 60])
@@ -133,6 +136,20 @@ class ViewOptions:
             size = fallback
         result.chart_popup_size = [bounded_int(value, default, 200, 16384)
                                    for value, default in zip(size, fallback)]
+        pos = result.chart_popup_pos
+        if (isinstance(pos, (list, tuple)) and len(pos) == 2
+                and all(type(value) in (int, float) and math.isfinite(value) and -65536 <= value <= 65536
+                        for value in pos)):
+            result.chart_popup_pos = [round(pos[0]), round(pos[1])]
+        else:
+            result.chart_popup_pos = None
+        last = result.chart_last_instrument
+        if isinstance(last, dict):
+            market = str(last.get("market") or "").strip().lower()
+            code = str(last.get("code") or "").strip().lower()
+            result.chart_last_instrument = {"market": market, "code": code} if code else None
+        else:
+            result.chart_last_instrument = None
         if not isinstance(result.chart_ma_periods, (list, tuple)):
             result.chart_ma_periods = defaults.chart_ma_periods
         result.chart_ma_periods = [period for period in (5, 10, 20, 30, 60) if period in result.chart_ma_periods]

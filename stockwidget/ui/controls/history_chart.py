@@ -181,12 +181,14 @@ class HistoryChart(QWidget):
             return 1
         if pitch == 3:
             return 2
-        target = pitch * 0.6
-        width = max(1, min(pitch - 1, round(target)))
+        min_gap = stroke if pitch >= stroke + 3 else 1
+        max_width = max(1, pitch - min_gap)
+        target = pitch * 0.82
+        width = max(1, min(max_width, round(target)))
         if width >= 3 and (width - stroke) % 2 != 0:
-            candidates = [candidate for candidate in (width - 1, width + 1) if 1 <= candidate < pitch]
+            candidates = [candidate for candidate in (width + 1, width - 1) if 1 <= candidate <= max_width]
             if candidates:
-                width = min(candidates, key=lambda candidate: (abs(candidate - target), candidate))
+                width = min(candidates, key=lambda candidate: (abs(candidate - target), -candidate))
         return width
 
     @classmethod

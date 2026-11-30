@@ -1432,6 +1432,8 @@ class HistoryDetailsTests(HistoryTestCase):
                         for gx in range(gap_start, gap_end):
                             self.assertEqual(image.pixelColor(gx, vol_mid_y), base_bg)
                     self.assertEqual(len(set(gaps)), 1)
+                    self.assertGreater(bar_w, 2 * stroke)
+                    self.assertGreater(bar_w, gaps[0])
 
             # Inspect hollow bullish candle vs solid bearish candle & wick separation on clear canvas.
             chart.resize(620, 360)
@@ -1593,6 +1595,180 @@ class HistoryDetailsTests(HistoryTestCase):
         QTest.keyClick(popup, Qt.Key_X)
         self.app.processEvents()
         self.assertFalse(popup.isVisible())
+
+    def test_open_chart_hotkey_remembers_last_stock_and_click_overrides(self):
+        _, window = self.make_window(chart_enabled=True, hotkey_chart_open_enabled=True)
+        callbacks = dict(call.args for call in window._hotkeys.register.call_args_list)
+        open_chart = callbacks["Ctrl+Alt+K"]
+        history = window.history
+
+        # Before any chart was opened, hotkey opens the first checked stock.
+        open_chart()
+        self.wait_ready(window)
+        popup = history.dialog
+        self.assertTrue(popup.isVisible())
+        self.assertEqual(history.instrument["code"], "600000")
+
+        # Navigate to stock 2, close chart, then reopen via hotkey -> restores stock 2.
+        popup.ui.btn_next.click()
+        self.wait_ready(window)
+        popup.ui.btn_next.click()
+        self.wait_ready(window)
+        self.assertEqual(history.instrument["code"], "600002")
+        popup.close()
+        self.assertFalse(popup.isVisible())
+        self.assertEqual(window.current_config()["chart_last_instrument"], {"market": "sh", "code": "600002"})
+
+        open_chart()
+        self.wait_ready(window)
+        self.assertTrue(popup.isVisible())
+        self.assertEqual(history.instrument["code"], "600002")
+
+        # Clicking a different row in the main float opens that clicked row and updates memory.
+        popup.close()
+        history.open_row("float", 4)
+        self.wait_ready(window)
+        self.assertEqual(history.instrument["code"], "600004")
+        popup.close()
+
+        # Hotkey while already open in overview switches back to the remembered stock.
+        history.open_market_overview()
+        self.app.processEvents()
+        self.assertTrue(popup.overview_mode)
+        open_chart()
+        self.wait_ready(window)
+        self.assertFalse(popup.overview_mode)
+        self.assertEqual(history.instrument["code"], "600004")
+        popup.close()
+
+        # Persists last stock across restart, and falls back to first checked if removed.
+        saved_cfg = {k: v for k, v in window.current_config().items() if k != "watchlist"}
+        _, restarted = self.make_window(**saved_cfg)
+        restarted.history.open_chart()
+        self.wait_ready(restarted)
+        self.assertEqual(restarted.history.instrument["code"], "600004")
+        restarted.history.dialog.close()
+        restarted.set_watchlist({
+            key: {**entry, "checked": key != "sh600004"} for key, entry in restarted.watchlist.items()
+        })
+        restarted.history.open_chart()
+        self.wait_ready(restarted)
+        self.assertEqual(restarted.history.instrument["code"], "600000")
+
+    def test_pinned_chart_restores_last_position_and_reopens_with_main_window_across_hide_triggers(self):
+        _, window = self.make_window(chart_enabled=True)
+        history = window.history
+        bounds = self.app.primaryScreen().availableGeometry()
+        window.move(bounds.topLeft() + QPoint(20, 20))
+        window.show()
+        self.app.processEvents()
+
+        # Unpinned: moving, closing, and reopening returns to default adjacent position;
+        # hiding and restoring main window does NOT reopen an unpinned chart.
+        history.open_row("float", 0)
+        self.wait_ready(window)
+        popup = history.dialog
+        default_pos = popup.pos()
+        custom_pos = QPoint(bounds.left() + 180, bounds.top() + 140)
+        if custom_pos == default_pos:
+            custom_pos = QPoint(bounds.left() + 260, bounds.top() + 180)
+        popup.move(custom_pos)
+        popup.close()
+        history.open_row("float", 0)
+        self.wait_ready(window)
+        self.assertEqual(popup.pos(), default_pos)
+        window.hide_widget()
+        self.assertFalse(popup.isVisible())
+        window.set_widget_visible(True)
+        self.app.processEvents()
+        self.assertFalse(popup.isVisible())
+
+        # Pinned: remembers last closed position across close/reopen and across restart.
+        history.open_row("float", 1)
+        self.wait_ready(window)
+        popup.pin_button.setChecked(True)
+        popup.move(custom_pos)
+        popup.close()
+        self.assertEqual(window.current_config()["chart_popup_pos"], [custom_pos.x(), custom_pos.y()])
+
+        history.open_chart()
+        self.wait_ready(window)
+        self.assertEqual(popup.pos(), custom_pos)
+        self.assertEqual(history.instrument["code"], "600001")
+
+        # Hide & restore via all triggers while pinned: double-click chart, double-click/hide_widget,
+        # global hotkey toggle_win, main context menu "隐藏", and chart context menu "隐藏所有浮窗".
+        def trigger_chart_dclick():
+            point = popup.chart.mapTo(popup, popup.chart.rect().center())
+            QTest.mouseDClick(popup.windowHandle(), Qt.LeftButton, pos=point)
+
+        def trigger_chart_menu_hide():
+            self._choose_chart_menu_action(self._open_chart_menu(popup), "隐藏所有浮窗")
+
+        def trigger_float_menu_hide():
+            menu = window.build_context_menu("float")
+            try:
+                next(action for action in menu.actions() if action.text() == "隐藏").trigger()
+            finally:
+                menu.deleteLater()
+
+        for label, hide_fn in (
+            ("double_click_chart", trigger_chart_dclick),
+            ("hotkey_or_tray_toggle", window.toggle_win),
+            ("float_double_click_or_hide", window.hide_widget),
+            ("float_context_menu", trigger_float_menu_hide),
+            ("chart_context_menu", trigger_chart_menu_hide),
+        ):
+            with self.subTest(trigger=label):
+                self.assertTrue(popup.isVisible())
+                self.assertTrue(popup.pin_button.isChecked())
+                hide_fn()
+                self.app.processEvents()
+                self.assertFalse(window.widget_visible)
+                self.assertFalse(popup.isVisible())
+                window.toggle_win()
+                self.wait_ready(window)
+                self.assertTrue(window.widget_visible)
+                self.assertTrue(popup.isVisible())
+                self.assertEqual(popup.pos(), custom_pos)
+                self.assertEqual(history.instrument["code"], "600001")
+
+        # Pinned overview mode is also preserved across hide/restore.
+        popup.overview_button.click()
+        self.app.processEvents()
+        self.assertTrue(popup.overview_mode)
+        window.toggle_win()
+        self.assertFalse(popup.isVisible())
+        window.toggle_win()
+        self.app.processEvents()
+        self.assertTrue(popup.isVisible())
+        self.assertTrue(popup.overview_mode)
+        self.assertEqual(popup.pos(), custom_pos)
+        popup.overview_button.click()
+        self.wait_ready(window)
+
+        # Manually closing the pinned chart before hiding main window prevents reopening on restore.
+        popup.close()
+        self.assertFalse(popup.isVisible())
+        window.hide_widget()
+        window.set_widget_visible(True)
+        self.app.processEvents()
+        self.assertFalse(popup.isVisible())
+
+        # Saved pinned position persists across restart and clamps off-screen coordinates cleanly.
+        saved_cfg = {k: v for k, v in window.current_config().items() if k != "watchlist"}
+        _, restarted = self.make_window(**saved_cfg)
+        restarted.history.open_chart()
+        self.wait_ready(restarted)
+        self.assertEqual(restarted.history.dialog.pos(), custom_pos)
+        restarted.history.dialog.close()
+        all_areas = [screen.availableGeometry() for screen in QApplication.screens()]
+        far_right = max(area.right() for area in all_areas) + 2000
+        far_bottom = max(area.bottom() for area in all_areas) + 2000
+        _, clamped = self.make_window(**{**saved_cfg, "chart_popup_pos": [far_right, far_bottom]})
+        clamped.history.open_chart()
+        self.wait_ready(clamped)
+        self.assertTrue(any(area.contains(clamped.history.dialog.frameGeometry()) for area in all_areas))
 
 
 class QuoteHistoryMetricTests(HistoryTestCase):

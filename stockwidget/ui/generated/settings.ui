@@ -3633,6 +3633,60 @@
                </widget>
               </item>
               <item row="6" column="0" alignment="Qt::AlignmentFlag::AlignLeft|Qt::AlignmentFlag::AlignVCenter">
+               <widget class="QCheckBox" name="cb_hotkey_chart_open">
+                <property name="text">
+                 <string>打开图表浮窗</string>
+                </property>
+                <property name="minimumSize">
+                 <size>
+                  <width>160</width>
+                  <height>28</height>
+                 </size>
+                </property>
+                <property name="maximumSize">
+                 <size>
+                  <width>16777215</width>
+                  <height>28</height>
+                 </size>
+                </property>
+                <property name="settingTitle" stdset="0">
+                 <bool>true</bool>
+                </property>
+               </widget>
+              </item>
+              <item row="6" column="1">
+               <widget class="HotkeySequenceEdit" name="keyseq_chart_open">
+                <property name="minimumSize">
+                 <size>
+                  <width>0</width>
+                  <height>28</height>
+                 </size>
+                </property>
+                <property name="maximumSize">
+                 <size>
+                  <width>16777215</width>
+                  <height>28</height>
+                 </size>
+                </property>
+               </widget>
+              </item>
+              <item row="6" column="2" alignment="Qt::AlignmentFlag::AlignLeft|Qt::AlignmentFlag::AlignVCenter">
+               <widget class="HotkeyStatus" name="hotkey_chart_open_status">
+                <property name="minimumSize">
+                 <size>
+                  <width>28</width>
+                  <height>28</height>
+                 </size>
+                </property>
+                <property name="maximumSize">
+                 <size>
+                  <width>28</width>
+                  <height>28</height>
+                 </size>
+                </property>
+               </widget>
+              </item>
+              <item row="7" column="0" alignment="Qt::AlignmentFlag::AlignLeft|Qt::AlignmentFlag::AlignVCenter">
                <widget class="QCheckBox" name="cb_hotkey_chart_pin">
                 <property name="text">
                  <string>固定 / 取消固定图表浮窗</string>
@@ -3654,7 +3708,7 @@
                 </property>
                </widget>
               </item>
-              <item row="6" column="1">
+              <item row="7" column="1">
                <widget class="HotkeySequenceEdit" name="keyseq_chart_pin">
                 <property name="minimumSize">
                  <size>
@@ -3670,7 +3724,7 @@
                 </property>
                </widget>
               </item>
-              <item row="6" column="2" alignment="Qt::AlignmentFlag::AlignLeft|Qt::AlignmentFlag::AlignVCenter">
+              <item row="7" column="2" alignment="Qt::AlignmentFlag::AlignLeft|Qt::AlignmentFlag::AlignVCenter">
                <widget class="HotkeyStatus" name="hotkey_chart_pin_status">
                 <property name="minimumSize">
                  <size>
@@ -3686,7 +3740,7 @@
                 </property>
                </widget>
               </item>
-              <item row="7" column="0" alignment="Qt::AlignmentFlag::AlignLeft|Qt::AlignmentFlag::AlignVCenter">
+              <item row="8" column="0" alignment="Qt::AlignmentFlag::AlignLeft|Qt::AlignmentFlag::AlignVCenter">
                <widget class="QCheckBox" name="cb_hotkey_chart_close">
                 <property name="text">
                  <string>关闭图表浮窗</string>
@@ -3708,7 +3762,7 @@
                 </property>
                </widget>
               </item>
-              <item row="7" column="1">
+              <item row="8" column="1">
                <widget class="HotkeySequenceEdit" name="keyseq_chart_close">
                 <property name="minimumSize">
                  <size>
@@ -3724,7 +3778,7 @@
                 </property>
                </widget>
               </item>
-              <item row="7" column="2" alignment="Qt::AlignmentFlag::AlignLeft|Qt::AlignmentFlag::AlignVCenter">
+              <item row="8" column="2" alignment="Qt::AlignmentFlag::AlignLeft|Qt::AlignmentFlag::AlignVCenter">
                <widget class="HotkeyStatus" name="hotkey_chart_close_status">
                 <property name="minimumSize">
                  <size>
@@ -3740,7 +3794,7 @@
                 </property>
                </widget>
               </item>
-              <item row="8" column="0" alignment="Qt::AlignmentFlag::AlignLeft|Qt::AlignmentFlag::AlignVCenter">
+              <item row="9" column="0" alignment="Qt::AlignmentFlag::AlignLeft|Qt::AlignmentFlag::AlignVCenter">
                <widget class="QCheckBox" name="cb_hotkey_market_overview">
                 <property name="text">
                  <string>打开大盘总览</string>
@@ -3762,7 +3816,7 @@
                 </property>
                </widget>
               </item>
-              <item row="8" column="1">
+              <item row="9" column="1">
                <widget class="HotkeySequenceEdit" name="keyseq_market_overview">
                 <property name="minimumSize">
                  <size>
@@ -3778,7 +3832,7 @@
                 </property>
                </widget>
               </item>
-              <item row="8" column="2" alignment="Qt::AlignmentFlag::AlignLeft|Qt::AlignmentFlag::AlignVCenter">
+              <item row="9" column="2" alignment="Qt::AlignmentFlag::AlignLeft|Qt::AlignmentFlag::AlignVCenter">
                <widget class="HotkeyStatus" name="hotkey_market_overview_status">
                 <property name="minimumSize">
                  <size>
@@ -3794,7 +3848,7 @@
                 </property>
                </widget>
               </item>
-              <item row="9" column="0" alignment="Qt::AlignmentFlag::AlignLeft|Qt::AlignmentFlag::AlignVCenter">
+              <item row="10" column="0" alignment="Qt::AlignmentFlag::AlignLeft|Qt::AlignmentFlag::AlignVCenter">
                <widget class="QCheckBox" name="cb_hotkey_settings">
                 <property name="text">
                  <string>打开设置窗口</string>
@@ -3816,7 +3870,7 @@
                 </property>
                </widget>
               </item>
-              <item row="9" column="1">
+              <item row="10" column="1">
                <widget class="HotkeySequenceEdit" name="keyseq_settings">
                 <property name="minimumSize">
                  <size>
@@ -3832,7 +3886,7 @@
                 </property>
                </widget>
               </item>
-              <item row="9" column="2" alignment="Qt::AlignmentFlag::AlignLeft|Qt::AlignmentFlag::AlignVCenter">
+              <item row="10" column="2" alignment="Qt::AlignmentFlag::AlignLeft|Qt::AlignmentFlag::AlignVCenter">
                <widget class="HotkeyStatus" name="hotkey_settings_status">
                 <property name="minimumSize">
                  <size>

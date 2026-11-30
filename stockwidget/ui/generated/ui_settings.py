@@ -1369,27 +1369,49 @@ class Ui_SettingDialog(object):
 
         self.gb_hotkeysLayout.addWidget(self.hotkey_taskbar_status, 5, 2, 1, 1, Qt.AlignmentFlag.AlignLeft|Qt.AlignmentFlag.AlignVCenter)
 
+        self.cb_hotkey_chart_open = QCheckBox(self.gb_hotkeys)
+        self.cb_hotkey_chart_open.setObjectName(u"cb_hotkey_chart_open")
+        self.cb_hotkey_chart_open.setMinimumSize(QSize(160, 28))
+        self.cb_hotkey_chart_open.setMaximumSize(QSize(16777215, 28))
+        self.cb_hotkey_chart_open.setProperty(u"settingTitle", True)
+
+        self.gb_hotkeysLayout.addWidget(self.cb_hotkey_chart_open, 6, 0, 1, 1, Qt.AlignmentFlag.AlignLeft|Qt.AlignmentFlag.AlignVCenter)
+
+        self.keyseq_chart_open = HotkeySequenceEdit(self.gb_hotkeys)
+        self.keyseq_chart_open.setObjectName(u"keyseq_chart_open")
+        self.keyseq_chart_open.setMinimumSize(QSize(0, 28))
+        self.keyseq_chart_open.setMaximumSize(QSize(16777215, 28))
+
+        self.gb_hotkeysLayout.addWidget(self.keyseq_chart_open, 6, 1, 1, 1)
+
+        self.hotkey_chart_open_status = HotkeyStatus(self.gb_hotkeys)
+        self.hotkey_chart_open_status.setObjectName(u"hotkey_chart_open_status")
+        self.hotkey_chart_open_status.setMinimumSize(QSize(28, 28))
+        self.hotkey_chart_open_status.setMaximumSize(QSize(28, 28))
+
+        self.gb_hotkeysLayout.addWidget(self.hotkey_chart_open_status, 6, 2, 1, 1, Qt.AlignmentFlag.AlignLeft|Qt.AlignmentFlag.AlignVCenter)
+
         self.cb_hotkey_chart_pin = QCheckBox(self.gb_hotkeys)
         self.cb_hotkey_chart_pin.setObjectName(u"cb_hotkey_chart_pin")
         self.cb_hotkey_chart_pin.setMinimumSize(QSize(160, 28))
         self.cb_hotkey_chart_pin.setMaximumSize(QSize(16777215, 28))
         self.cb_hotkey_chart_pin.setProperty(u"settingTitle", True)
 
-        self.gb_hotkeysLayout.addWidget(self.cb_hotkey_chart_pin, 6, 0, 1, 1, Qt.AlignmentFlag.AlignLeft|Qt.AlignmentFlag.AlignVCenter)
+        self.gb_hotkeysLayout.addWidget(self.cb_hotkey_chart_pin, 7, 0, 1, 1, Qt.AlignmentFlag.AlignLeft|Qt.AlignmentFlag.AlignVCenter)
 
         self.keyseq_chart_pin = HotkeySequenceEdit(self.gb_hotkeys)
         self.keyseq_chart_pin.setObjectName(u"keyseq_chart_pin")
         self.keyseq_chart_pin.setMinimumSize(QSize(0, 28))
         self.keyseq_chart_pin.setMaximumSize(QSize(16777215, 28))
 
-        self.gb_hotkeysLayout.addWidget(self.keyseq_chart_pin, 6, 1, 1, 1)
+        self.gb_hotkeysLayout.addWidget(self.keyseq_chart_pin, 7, 1, 1, 1)
 
         self.hotkey_chart_pin_status = HotkeyStatus(self.gb_hotkeys)
         self.hotkey_chart_pin_status.setObjectName(u"hotkey_chart_pin_status")
         self.hotkey_chart_pin_status.setMinimumSize(QSize(28, 28))
         self.hotkey_chart_pin_status.setMaximumSize(QSize(28, 28))
 
-        self.gb_hotkeysLayout.addWidget(self.hotkey_chart_pin_status, 6, 2, 1, 1, Qt.AlignmentFlag.AlignLeft|Qt.AlignmentFlag.AlignVCenter)
+        self.gb_hotkeysLayout.addWidget(self.hotkey_chart_pin_status, 7, 2, 1, 1, Qt.AlignmentFlag.AlignLeft|Qt.AlignmentFlag.AlignVCenter)
 
         self.cb_hotkey_chart_close = QCheckBox(self.gb_hotkeys)
         self.cb_hotkey_chart_close.setObjectName(u"cb_hotkey_chart_close")
@@ -1397,21 +1419,21 @@ class Ui_SettingDialog(object):
         self.cb_hotkey_chart_close.setMaximumSize(QSize(16777215, 28))
         self.cb_hotkey_chart_close.setProperty(u"settingTitle", True)
 
-        self.gb_hotkeysLayout.addWidget(self.cb_hotkey_chart_close, 7, 0, 1, 1, Qt.AlignmentFlag.AlignLeft|Qt.AlignmentFlag.AlignVCenter)
+        self.gb_hotkeysLayout.addWidget(self.cb_hotkey_chart_close, 8, 0, 1, 1, Qt.AlignmentFlag.AlignLeft|Qt.AlignmentFlag.AlignVCenter)
 
         self.keyseq_chart_close = HotkeySequenceEdit(self.gb_hotkeys)
         self.keyseq_chart_close.setObjectName(u"keyseq_chart_close")
         self.keyseq_chart_close.setMinimumSize(QSize(0, 28))
         self.keyseq_chart_close.setMaximumSize(QSize(16777215, 28))
 
-        self.gb_hotkeysLayout.addWidget(self.keyseq_chart_close, 7, 1, 1, 1)
+        self.gb_hotkeysLayout.addWidget(self.keyseq_chart_close, 8, 1, 1, 1)
 
         self.hotkey_chart_close_status = HotkeyStatus(self.gb_hotkeys)
         self.hotkey_chart_close_status.setObjectName(u"hotkey_chart_close_status")
         self.hotkey_chart_close_status.setMinimumSize(QSize(28, 28))
         self.hotkey_chart_close_status.setMaximumSize(QSize(28, 28))
 
-        self.gb_hotkeysLayout.addWidget(self.hotkey_chart_close_status, 7, 2, 1, 1, Qt.AlignmentFlag.AlignLeft|Qt.AlignmentFlag.AlignVCenter)
+        self.gb_hotkeysLayout.addWidget(self.hotkey_chart_close_status, 8, 2, 1, 1, Qt.AlignmentFlag.AlignLeft|Qt.AlignmentFlag.AlignVCenter)
 
         self.cb_hotkey_market_overview = QCheckBox(self.gb_hotkeys)
         self.cb_hotkey_market_overview.setObjectName(u"cb_hotkey_market_overview")
@@ -1419,21 +1441,21 @@ class Ui_SettingDialog(object):
         self.cb_hotkey_market_overview.setMaximumSize(QSize(16777215, 28))
         self.cb_hotkey_market_overview.setProperty(u"settingTitle", True)
 
-        self.gb_hotkeysLayout.addWidget(self.cb_hotkey_market_overview, 8, 0, 1, 1, Qt.AlignmentFlag.AlignLeft|Qt.AlignmentFlag.AlignVCenter)
+        self.gb_hotkeysLayout.addWidget(self.cb_hotkey_market_overview, 9, 0, 1, 1, Qt.AlignmentFlag.AlignLeft|Qt.AlignmentFlag.AlignVCenter)
 
         self.keyseq_market_overview = HotkeySequenceEdit(self.gb_hotkeys)
         self.keyseq_market_overview.setObjectName(u"keyseq_market_overview")
         self.keyseq_market_overview.setMinimumSize(QSize(0, 28))
         self.keyseq_market_overview.setMaximumSize(QSize(16777215, 28))
 
-        self.gb_hotkeysLayout.addWidget(self.keyseq_market_overview, 8, 1, 1, 1)
+        self.gb_hotkeysLayout.addWidget(self.keyseq_market_overview, 9, 1, 1, 1)
 
         self.hotkey_market_overview_status = HotkeyStatus(self.gb_hotkeys)
         self.hotkey_market_overview_status.setObjectName(u"hotkey_market_overview_status")
         self.hotkey_market_overview_status.setMinimumSize(QSize(28, 28))
         self.hotkey_market_overview_status.setMaximumSize(QSize(28, 28))
 
-        self.gb_hotkeysLayout.addWidget(self.hotkey_market_overview_status, 8, 2, 1, 1, Qt.AlignmentFlag.AlignLeft|Qt.AlignmentFlag.AlignVCenter)
+        self.gb_hotkeysLayout.addWidget(self.hotkey_market_overview_status, 9, 2, 1, 1, Qt.AlignmentFlag.AlignLeft|Qt.AlignmentFlag.AlignVCenter)
 
         self.cb_hotkey_settings = QCheckBox(self.gb_hotkeys)
         self.cb_hotkey_settings.setObjectName(u"cb_hotkey_settings")
@@ -1441,21 +1463,21 @@ class Ui_SettingDialog(object):
         self.cb_hotkey_settings.setMaximumSize(QSize(16777215, 28))
         self.cb_hotkey_settings.setProperty(u"settingTitle", True)
 
-        self.gb_hotkeysLayout.addWidget(self.cb_hotkey_settings, 9, 0, 1, 1, Qt.AlignmentFlag.AlignLeft|Qt.AlignmentFlag.AlignVCenter)
+        self.gb_hotkeysLayout.addWidget(self.cb_hotkey_settings, 10, 0, 1, 1, Qt.AlignmentFlag.AlignLeft|Qt.AlignmentFlag.AlignVCenter)
 
         self.keyseq_settings = HotkeySequenceEdit(self.gb_hotkeys)
         self.keyseq_settings.setObjectName(u"keyseq_settings")
         self.keyseq_settings.setMinimumSize(QSize(0, 28))
         self.keyseq_settings.setMaximumSize(QSize(16777215, 28))
 
-        self.gb_hotkeysLayout.addWidget(self.keyseq_settings, 9, 1, 1, 1)
+        self.gb_hotkeysLayout.addWidget(self.keyseq_settings, 10, 1, 1, 1)
 
         self.hotkey_settings_status = HotkeyStatus(self.gb_hotkeys)
         self.hotkey_settings_status.setObjectName(u"hotkey_settings_status")
         self.hotkey_settings_status.setMinimumSize(QSize(28, 28))
         self.hotkey_settings_status.setMaximumSize(QSize(28, 28))
 
-        self.gb_hotkeysLayout.addWidget(self.hotkey_settings_status, 9, 2, 1, 1, Qt.AlignmentFlag.AlignLeft|Qt.AlignmentFlag.AlignVCenter)
+        self.gb_hotkeysLayout.addWidget(self.hotkey_settings_status, 10, 2, 1, 1, Qt.AlignmentFlag.AlignLeft|Qt.AlignmentFlag.AlignVCenter)
 
 
         self.shortcutsContentLayout.addWidget(self.gb_hotkeys)
@@ -3503,6 +3525,7 @@ class Ui_SettingDialog(object):
         self.cb_hotkey_prev_page.setText(QCoreApplication.translate("SettingDialog", u"\u884c\u60c5\u4e0a\u4e00\u9875", None))
         self.cb_hotkey_next_page.setText(QCoreApplication.translate("SettingDialog", u"\u884c\u60c5\u4e0b\u4e00\u9875", None))
         self.cb_hotkey_taskbar.setText(QCoreApplication.translate("SettingDialog", u"\u5207\u6362\u4efb\u52a1\u680f\u884c\u60c5\u6a21\u5f0f", None))
+        self.cb_hotkey_chart_open.setText(QCoreApplication.translate("SettingDialog", u"\u6253\u5f00\u56fe\u8868\u6d6e\u7a97", None))
         self.cb_hotkey_chart_pin.setText(QCoreApplication.translate("SettingDialog", u"\u56fa\u5b9a / \u53d6\u6d88\u56fa\u5b9a\u56fe\u8868\u6d6e\u7a97", None))
         self.cb_hotkey_chart_close.setText(QCoreApplication.translate("SettingDialog", u"\u5173\u95ed\u56fe\u8868\u6d6e\u7a97", None))
         self.cb_hotkey_market_overview.setText(QCoreApplication.translate("SettingDialog", u"\u6253\u5f00\u5927\u76d8\u603b\u89c8", None))

@@ -90,6 +90,7 @@ class HistoryDialog(QDialog):
     dismissed = Signal()
     hide_quotes_requested = Signal()
     size_changed = Signal(object)
+    position_changed = Signal(object)
     options_changed = Signal(object)
     instrument_changed = Signal(int)
     overview_toggled = Signal(bool)
@@ -99,6 +100,7 @@ class HistoryDialog(QDialog):
         super().__init__(parent, flags)
         self.display_mode = "popup"
         self._restoring = False
+        self._has_shown = False
         self._saved_size = None
         self._preferred_size = None
         self._gesture = None
@@ -567,6 +569,12 @@ class HistoryDialog(QDialog):
             size, self._saved_size = self._saved_size, None
             self.size_changed.emit(size)
 
+    def save_position(self):
+        if not self._has_shown or self.isMaximized() or self.isMinimized():
+            return
+        pos = self._gesture[2].topLeft() if self._gesture else self.pos()
+        self.position_changed.emit([pos.x(), pos.y()])
+
     def _pin_changed(self, pinned):
         self._sync_outside_grab()
         self.options_changed.emit({"chart_popup_pinned": pinned})
@@ -588,6 +596,7 @@ class HistoryDialog(QDialog):
             menu.setAttribute(Qt.WA_NoMouseReplay)
             menu.close()
         self.set_extended_details_visible(False)
+        self.save_position()
         self._gesture = None
         self._drag_started = False
         self._pressed_on_quote_header = False
@@ -607,6 +616,7 @@ class HistoryDialog(QDialog):
 
     def showEvent(self, event):
         super().showEvent(event)
+        self._has_shown = True
         self.layout().activate()
         self._elide_labels()
         apply_background_blur(self, self._bg_blur, corner_radius=10, dark=self._bg_dark)
@@ -844,6 +854,8 @@ class HistoryDialog(QDialog):
                     self.set_extended_details_visible(False)
             self._sync_cursor()
             self.save_size()
+            if moved or was_edge:
+                self.save_position()
             event.accept()
         else:
             super().mouseReleaseEvent(event)
@@ -1000,6 +1012,9 @@ class HistoryController(QObject):
         self._clicked_instrument = None
         self._surface = "float"
         self._taskbar_position = QPoint()
+        self._restore_pinned_chart = None
+        self._hiding_with_widget = False
+        self._clearing_cache = False
         self.window.widget_visibility_changed.connect(self._visibility_changed)
 
     def request_row(self, surface, row, block=0, *, global_pos=None):
@@ -1018,13 +1033,39 @@ class HistoryController(QObject):
     def _visibility_changed(self):
         if not self.window.widget_visible:
             self.click_timer.stop()
-            self._closed()
-            self._discard_before = self._generation
-            self._history_pending.clear()
-            if self.dialog:
-                self.dialog.close()
+            if self.chart_visible and self.window.view_options.chart_popup_pinned:
+                self._restore_pinned_chart = {
+                    "instrument": dict(self.instrument) if self.instrument else None,
+                    "overview": bool(self.dialog.overview_mode),
+                }
+            else:
+                self._restore_pinned_chart = None
+            self._hiding_with_widget = True
+            try:
+                self._closed()
+                self._discard_before = self._generation
+                self._history_pending.clear()
+                if self.dialog:
+                    self.dialog.close()
+            finally:
+                self._hiding_with_widget = False
         else:
+            pending, self._restore_pinned_chart = self._restore_pinned_chart, None
             self.schedule_history_refresh()
+            if (pending is not None and self.window.view_options.chart_enabled
+                    and self.window.view_options.chart_popup_pinned and not self.chart_visible):
+                self._restore_chart(pending)
+
+    def _restore_chart(self, state: dict):
+        overview = bool(state.get("overview"))
+        saved = state.get("instrument")
+        self._set_anchor("taskbar" if self.window.display_mode == "taskbar" else "float", None)
+        if overview:
+            target = self._resolve_saved_instrument(saved, fallback=False)
+            self._open(target, overview=True)
+        else:
+            target = self._resolve_saved_instrument(saved, fallback=True)
+            self._open(target, overview=False)
 
     def open_row(self, surface, row, block=0, *, global_pos=None):
         if not self.window.view_options.chart_enabled:
@@ -1054,6 +1095,30 @@ class HistoryController(QObject):
         if self.chart_visible:
             self.dialog.close()
 
+    def open_chart(self):
+        """Open the chart popup via shortcut, restoring the last viewed stock when closed."""
+        if not self.window.view_options.chart_enabled:
+            return
+        self.click_timer.stop()
+        self._clicked_instrument = None
+        if self.chart_visible:
+            if self.dialog.overview_mode:
+                target = self._resolve_saved_instrument(
+                    self.instrument or self.window.view_options.chart_last_instrument,
+                    fallback=True,
+                )
+                self._open(target, overview=False)
+                return
+            self.dialog.raise_()
+            self.dialog.activateWindow()
+            return
+        self._set_anchor("taskbar" if self.window.display_mode == "taskbar" else "float", None)
+        target = self._resolve_saved_instrument(
+            self.instrument or self.window.view_options.chart_last_instrument,
+            fallback=True,
+        )
+        self._open(target, overview=False)
+
     def open_market_overview(self):
         if not self.window.view_options.chart_enabled:
             return
@@ -1079,6 +1144,28 @@ class HistoryController(QObject):
         else:
             self.dialog.set_title("行情图表")
 
+    def _remember_instrument(self, instrument):
+        if not instrument:
+            return
+        code = str(instrument.get("code") or "").strip().lower()
+        if not code:
+            return
+        saved = {"market": str(instrument.get("market") or "").strip().lower(), "code": code}
+        if self.window.view_options.chart_last_instrument != saved:
+            self.window.set_view_options(chart_last_instrument=saved)
+
+    def _resolve_saved_instrument(self, saved, *, fallback: bool):
+        checked = list(self.window.checked_codes.values())
+        if isinstance(saved, dict):
+            market = str(saved.get("market") or "").strip().lower()
+            code = str(saved.get("code") or "").strip().lower()
+            if code:
+                for entry in checked:
+                    if (str(entry.get("market") or "").strip().lower() == market
+                            and str(entry.get("code") or "").strip().lower() == code):
+                        return entry
+        return checked[0] if (fallback and checked) else None
+
     def _open(self, instrument, *, overview=False):
         if self.dialog is None:
             self.dialog = self._create_dialog()
@@ -1097,11 +1184,12 @@ class HistoryController(QObject):
         dialog = HistoryDialog(self.window)
         self.window.destroyed.connect(dialog.deleteLater)
         dialog.view_changed.connect(self._view_changed)
-        dialog.dismissed.connect(self._closed)
+        dialog.dismissed.connect(self._on_dialog_dismissed)
         dialog.dismissed.connect(self.window.sync_refresh_timer)
         dialog.hide_quotes_requested.connect(self.window.hide_widget)
         dialog.hide_quotes_requested.connect(dialog.close)
         dialog.size_changed.connect(self._save_size)
+        dialog.position_changed.connect(self._save_position)
         dialog.options_changed.connect(lambda changes: self.window.set_view_options(**changes))
         dialog.instrument_changed.connect(self._navigate)
         dialog.overview_toggled.connect(self._overview_toggled)
@@ -1127,6 +1215,27 @@ class HistoryController(QObject):
 
     def _save_size(self, size):
         self.window.set_view_options(chart_popup_size=size)
+
+    def _save_position(self, pos):
+        if self._clearing_cache or not self.window.view_options.chart_popup_pinned:
+            return
+        if pos != self.window.view_options.chart_popup_pos:
+            self.window.set_view_options(chart_popup_pos=pos)
+
+    def flush_popup_state(self):
+        """Persist active popup stock and pinned position before quitting."""
+        if not self.dialog or not self.dialog.isVisible():
+            return
+        if self.instrument is not None:
+            self._remember_instrument(self.instrument)
+        self.dialog.save_position()
+
+    def _on_dialog_dismissed(self):
+        if not self._clearing_cache and self.instrument is not None:
+            self._remember_instrument(self.instrument)
+        if not self._hiding_with_widget:
+            self._restore_pinned_chart = None
+        self._closed()
 
     def _view_changed(self):
         self.window.quotes.sync_market_breadth(self.needs_market_breadth())
@@ -1194,12 +1303,24 @@ class HistoryController(QObject):
 
     def _place_floating(self, *, restore=False):
         self.dialog.layout().activate()
+        screens = [screen.availableGeometry().getRect() for screen in QApplication.screens()]
+        options = self.window.view_options
+        saved_pos = options.chart_popup_pos if options.chart_popup_pinned else None
+        if restore and saved_pos is not None:
+            size = options.chart_popup_size
+            bounds = best_screen(saved_pos[0], saved_pos[1], size[0], size[1], screens)
+            if bounds:
+                area = QRect(*bounds)
+                self.dialog.restore_size(size, area)
+                x = max(area.left(), min(area.right() - self.dialog.width() + 1, saved_pos[0]))
+                y = max(area.top(), min(area.bottom() - self.dialog.height() + 1, saved_pos[1]))
+                self.dialog.move(x, y)
+                return
         anchor = (self.window.position_controller.full_geometry() if self._surface == "float"
                   else QRect(self._taskbar_position, QSize(1, 1)))
-        bounds = best_screen(*anchor.getRect(), [screen.availableGeometry().getRect()
-                                                for screen in QApplication.screens()])
+        bounds = best_screen(*anchor.getRect(), screens)
         if bounds and restore:
-            size = self.window.view_options.chart_popup_size
+            size = options.chart_popup_size
             self.dialog.restore_size(size, QRect(*bounds))
             self.dialog.move(*adjacent_popup_position(anchor.getRect(), bounds,
                                                      self.dialog.width(), self.dialog.height(),
@@ -1242,9 +1363,12 @@ class HistoryController(QObject):
         self.schedule_history_refresh()
         if not self.window.view_options.chart_enabled:
             self.click_timer.stop()
+            self._restore_pinned_chart = None
             if self.dialog:
                 self.dialog.close()
         else:
+            if not self.window.view_options.chart_popup_pinned:
+                self._restore_pinned_chart = None
             self.window.quotes.sync_market_overview(self.needs_market_overview())
             self.window.quotes.sync_market_breadth(self.needs_market_breadth())
             self._apply_theme()
@@ -1347,6 +1471,7 @@ class HistoryController(QObject):
     def _discard_cached_history(self):
         self.click_timer.stop()
         self._clicked_instrument = None
+        self._restore_pinned_chart = None
         self._closed()
         self.window.quotes.clear_details()
         self._discard_before = self._generation
@@ -1354,11 +1479,15 @@ class HistoryController(QObject):
         self._history_pending.clear()
         self._displayed_key = None
         if self.dialog:
-            self.dialog.close()
-            self.dialog.chart.set_data((), self.dialog.view, self.instrument or {})
-            self.dialog.market_overview.set_overview(
-                {}, {}, self.window.unit_mode, self.window.up_color, self.window.down_color
-            )
+            self._clearing_cache = True
+            try:
+                self.dialog.close()
+                self.dialog.chart.set_data((), self.dialog.view, self.instrument or {})
+                self.dialog.market_overview.set_overview(
+                    {}, {}, self.window.unit_mode, self.window.up_color, self.window.down_color
+                )
+            finally:
+                self._clearing_cache = False
 
     @staticmethod
     def _key(instrument, view):

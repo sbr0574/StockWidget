@@ -55,3 +55,23 @@ class MiniChartOptionsTests(unittest.TestCase):
         corrupt = ViewOptions.from_config({"chart_shortcuts": "bad", "chart_shortcuts_enabled": ["bad"]})
         self.assertEqual(corrupt.chart_shortcuts, CHART_SHORTCUT_DEFAULTS)
         self.assertEqual(corrupt.chart_shortcuts_enabled, {k: True for k in CHART_SHORTCUT_DEFAULTS})
+
+    def test_chart_popup_pos_and_last_instrument_round_trip_and_validate(self):
+        defaults = ViewOptions.from_config({})
+        self.assertIsNone(defaults.chart_popup_pos)
+        self.assertIsNone(defaults.chart_last_instrument)
+        custom = ViewOptions.from_config({
+            "chart_popup_pos": [-1200.4, 340.6],
+            "chart_last_instrument": {"market": " SH ", "code": " 600519 "},
+        })
+        self.assertEqual(custom.chart_popup_pos, [-1200, 341])
+        self.assertEqual(custom.chart_last_instrument, {"market": "sh", "code": "600519"})
+        self.assertEqual(ViewOptions.from_config(custom.to_config()), custom)
+        futures = ViewOptions.from_config({"chart_last_instrument": {"market": "", "code": "AU0"}})
+        self.assertEqual(futures.chart_last_instrument, {"market": "", "code": "au0"})
+        for bad_pos in ([10], [10, "20"], [True, 10], [float("nan"), 0], [999999, 0], "10,20"):
+            with self.subTest(bad_pos=bad_pos):
+                self.assertIsNone(ViewOptions.from_config({"chart_popup_pos": bad_pos}).chart_popup_pos)
+        for bad_inst in (None, "sh600519", {}, {"market": "sh", "code": ""}):
+            with self.subTest(bad_inst=bad_inst):
+                self.assertIsNone(ViewOptions.from_config({"chart_last_instrument": bad_inst}).chart_last_instrument)

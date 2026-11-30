@@ -276,6 +276,9 @@ class App(QApplication):
 
     def quit_app(self):
         try:
+            win = getattr(self, "win", None)
+            if win is not None and hasattr(win, "history"):
+                win.history.flush_popup_state()
             self.save_now()
         finally:
             self.tray.hide()

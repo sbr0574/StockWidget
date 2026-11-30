@@ -293,7 +293,7 @@ class SettingsDialogTests(SettingsTestCase):
         self.assertEqual(window._hotkeys.register.call_args.args[0], "Ctrl+Alt+F")
         self.assertTrue(dialog.ui.cb_hotkey_hide.isChecked())
         self.assertTrue(dialog.ui.keyseq_hide.isEnabled())
-        self.assertEqual(len(dialog._hotkey_rows), 10)
+        self.assertEqual(len(dialog._hotkey_rows), 11)
         dialog.ui.cb_hotkey_hide.click()
         for index, (key, checkbox, editor) in enumerate(dialog._hotkey_rows[1:], start=1):
             self.assertFalse(checkbox.isChecked())
@@ -312,6 +312,8 @@ class SettingsDialogTests(SettingsTestCase):
         self.assertEqual(list(restored.hotkey_results), ["hotkey"])
         self.assertTrue(restored_dialog.ui.cb_hotkey_hide.isChecked())
         self.assertFalse(restored_dialog.ui.cb_hotkey_market_overview.isChecked())
+        self.assertFalse(restored_dialog.ui.cb_hotkey_chart_open.isChecked())
+        self.assertEqual(restored_dialog.ui.keyseq_chart_open.keySequence().toString(), "Ctrl+Alt+K")
         self.assertEqual(restored_dialog.ui.keyseq_market_overview.keySequence().toString(), "Ctrl+Alt+M")
         self.assertEqual(restored_dialog.ui.keyseq_unicolor.keySequence().toString(), "Ctrl+Alt+U")
         self.assertEqual(restored_dialog.ui.keyseq_prev_page.keySequence().toString(), "Ctrl+Alt+[")
