@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 将 PyInstaller 产物 dist/StockWidget 打包成 Debian 包
+# 将独立目录产物 dist/StockWidget 打包成 Debian 包
 set -euo pipefail
 
 if [[ -n "${VERSION:-}" ]]; then
@@ -22,7 +22,7 @@ PKG="stockwidget_${VER}_${ARCH}"
 rm -rf "$PKG"
 mkdir -p "$PKG/DEBIAN" "$PKG/opt/StockWidget" "$PKG/usr/bin" "$PKG/usr/share/applications"
 
-# 把 PyInstaller 产物装进 /opt/StockWidget
+# 把独立目录产物装进 /opt/StockWidget
 cp -a dist/StockWidget/. "$PKG/opt/StockWidget/"
 
 # 文档：README / LICENSE / NOTICE
@@ -31,7 +31,7 @@ cp -a README.md LICENSE NOTICE "$PKG/usr/share/doc/stockwidget/"
 
 # 应用菜单入口
 # 桌面环境从系统图标主题读取菜单图标，不使用程序内嵌的 Qt 资源。
-install -Dm644 dist/StockWidget/_internal/icons/StockWidget.png \
+install -Dm644 resources/icons/StockWidget.png \
   "$PKG/usr/share/pixmaps/stockwidget.png"
 cat > "$PKG/usr/share/applications/stockwidget.desktop" <<'EOF'
 [Desktop Entry]

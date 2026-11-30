@@ -190,7 +190,7 @@ Windows 需先开启“保持在屏幕内”。Linux - Wayland 下无法可靠�
 
 然后编译资源文件：`pyside6-rcc resources/resources.qrc -o resources/resources_rc.py`
 
-最后直接运行 `python main.py` 或打包使用 `pyinstaller --clean --noconfirm StockWidget.spec`
+最后直接运行 `python main.py` 或打包使用 `python package.py`
 
 ### 第一次打开的安全提示
 

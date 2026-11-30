@@ -9,9 +9,8 @@ on:
       - main
     paths:
       - '.github/workflows/build-macos.yml'
-      - '.github/pyinstaller-hooks/**'
       - '.github/scripts/verify-build.py'
-      - 'StockWidget.spec'
+      - 'package.py'
       - 'requirements.txt'
   workflow_dispatch:
 
@@ -50,9 +49,8 @@ jobs:
       - name: Generate Qt resources
         run: pyside6-rcc resources/resources.qrc -o resources/resources_rc.py
 
-      - name: Build with PyInstaller
-        run: |
-          pyinstaller --clean --noconfirm StockWidget.spec
+      - name: Build with Nuitka
+        run: python package.py
 
       - name: Verify native build and deployment target
         run: python .github/scripts/verify-build.py --arch ${{ matrix.arch }} --macos-minimum "$MACOSX_DEPLOYMENT_TARGET"

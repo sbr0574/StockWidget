@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Package the existing PyInstaller onedir output without modifying its binaries.
+# Package the standalone dist/StockWidget output without modifying its binaries.
 set -euo pipefail
 
 if [[ -n "${VERSION:-}" ]]; then
@@ -34,10 +34,10 @@ topdir="$(mktemp -d)"
 trap 'rm -rf -- "$topdir"' EXIT
 mkdir -p "$topdir"/{BUILD,BUILDROOT,RPMS,SOURCES,SPECS,SRPMS}
 cp -a dist/StockWidget "$topdir/SOURCES/StockWidget"
-cp README.md LICENSE NOTICE "$topdir/SOURCES/"
+cp README.md LICENSE NOTICE resources/icons/StockWidget.png "$topdir/SOURCES/"
 
 cat > "$topdir/SPECS/stockwidget.spec" <<'EOF'
-# Stripping a PyInstaller bootloader can corrupt its embedded archive.
+# Prevent RPM post-install hooks from stripping or altering bundled binaries.
 %global __os_install_post %{nil}
 %global debug_package %{nil}
 %global _build_id_links none
@@ -71,7 +71,7 @@ mkdir -p "%{buildroot}/usr/share/applications" "%{buildroot}/usr/share/doc/stock
 cp -a "%{_sourcedir}/StockWidget" "%{buildroot}/opt/StockWidget"
 cp "%{_sourcedir}/README.md" "%{_sourcedir}/LICENSE" "%{_sourcedir}/NOTICE" "%{buildroot}/usr/share/doc/stockwidget/"
 ln -s /opt/StockWidget/StockWidget "%{buildroot}/usr/bin/stockwidget"
-install -Dm644 "%{_sourcedir}/StockWidget/_internal/icons/StockWidget.png" \
+install -Dm644 "%{_sourcedir}/StockWidget.png" \
   "%{buildroot}/usr/share/pixmaps/stockwidget.png"
 cat > "%{buildroot}/usr/share/applications/stockwidget.desktop" <<'DESKTOP'
 [Desktop Entry]

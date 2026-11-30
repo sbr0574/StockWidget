@@ -1,12 +1,14 @@
 """Release architecture, deployment baseline and Qt bundle collection checks."""
 
 from pathlib import Path
+import plistlib
 import runpy
 import struct
 import tempfile
-from types import SimpleNamespace
 import unittest
-from unittest.mock import Mock, patch
+from unittest.mock import patch
+
+import package
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -17,46 +19,65 @@ class BuildVerificationTests(unittest.TestCase):
     def setUp(self):
         self.directory = Path(self.enterContext(tempfile.TemporaryDirectory()))
 
-    def test_qt_plugin_filter_preserves_desktop_input_and_supported_images(self):
-        hook = ROOT / ".github/pyinstaller-hooks/hook-PySide6.QtGui.py"
-        for prefix, suffix, platform_plugins, input_plugins in (
-                ("", ".dll", ("qwindows", "qoffscreen"), ()),
-                ("lib", ".so", ("qxcb", "qwayland-generic", "qoffscreen"),
-                 ("ibusplatforminputcontextplugin", "fcitx5platforminputcontextplugin")),
-                ("lib", ".dylib", ("qcocoa", "qoffscreen"), ("composeplatforminputcontextplugin",))):
-            with self.subTest(suffix=suffix):
-                plugins = (
-                    *(f"platforms/{name}" for name in platform_plugins),
-                    *(f"platforminputcontexts/{name}" for name in input_plugins),
-                    "imageformats/qjpeg", "imageformats/qico", "imageformats/qsvg",
-                    "imageformats/qpdf", "platforminputcontexts/qtvirtualkeyboardplugin",
-                )
-                binaries = [
-                    (str(self.directory / Path(plugin).parent / f"{prefix}{Path(plugin).name}{suffix}"),
-                     str(Path("PySide6/plugins") / Path(plugin).parent))
-                    for plugin in plugins
-                ]
-                dependencies = (["PySide6.QtCore"], binaries, [("qt.conf", "PySide6")])
-                with patch("PyInstaller.utils.hooks.qt.add_qt6_dependencies", return_value=dependencies):
-                    result = runpy.run_path(str(hook))
-                self.assertEqual(result["binaries"], binaries[:-2])
-                self.assertEqual(result["hiddenimports"], dependencies[0])
-                self.assertEqual(result["datas"], dependencies[2])
+    def test_numeric_version_parsing_accepts_one_to_four_parts_and_rejects_invalid(self):
+        self.assertEqual(package.parse_numeric_version("2"), (2, 0, 0, 0))
+        self.assertEqual(package.parse_numeric_version("2.2"), (2, 2, 0, 0))
+        self.assertEqual(package.parse_numeric_version("2.2.1"), (2, 2, 1, 0))
+        self.assertEqual(package.parse_numeric_version("2.2.1.4"), (2, 2, 1, 4))
+        for invalid in ("", "v2.2", "2.2.0-beta", "1.2.3.4.5", "70000.1"):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                package.parse_numeric_version(invalid)
 
-    def test_spec_retains_chinese_qt_translations_and_other_package_data(self):
-        names = (
-            "PySide6/translations/qtbase_zh_CN.qm", "PySide6/translations/qtbase_de.qm",
-            "PySide6/Qt/translations/qtbase_zh_CN.qm", "PySide6/Qt/translations/qtbase_ja.qm",
-            "PySide6\\translations\\qtbase_zh_CN.qm", "PySide6\\translations\\qtbase_fr.qm",
-            "other/translations/fr.qm", "tzdata/zoneinfo/America/New_York",
+    def test_nuitka_command_preserves_binary_name_and_trims_unused_qt_modules(self):
+        win_cmd = package.build_nuitka_command(
+            system="win32", root=ROOT, build_dir=self.directory, app_name="StockWidget", app_version="2.2",
         )
-        entries = [(name, str(self.directory / "data"), "DATA") for name in names]
-        analysis = SimpleNamespace(datas=entries, binaries=[], scripts=[], pure=[])
-        result = runpy.run_path(str(ROOT / "StockWidget.spec"), init_globals={
-            "SPECPATH": str(ROOT), "Analysis": Mock(return_value=analysis),
-            "PYZ": Mock(), "EXE": Mock(), "COLLECT": Mock(), "BUNDLE": Mock(),
-        })
-        self.assertEqual(result["a"].datas, [entries[index] for index in (0, 2, 4, 6, 7)])
+        mac_cmd = package.build_nuitka_command(
+            system="darwin", root=ROOT, build_dir=self.directory, app_name="StockWidget", app_version="2.2",
+        )
+        linux_cmd = package.build_nuitka_command(
+            system="linux", root=ROOT, build_dir=self.directory, app_name="StockWidget", app_version="2.2",
+        )
+
+        for cmd in (win_cmd, mac_cmd, linux_cmd):
+            self.assertIn("--standalone", cmd)
+            self.assertIn("--enable-plugin=pyside6", cmd)
+            self.assertIn("--output-folder-name=StockWidget", cmd)
+            self.assertIn("--output-filename=StockWidget", cmd)
+            self.assertIn("--include-package=tzdata", cmd)
+            self.assertIn("--noinclude-qt-plugins=mediaservice", cmd)
+            self.assertIn("--noinclude-qt-plugins=printsupport", cmd)
+            self.assertIn("--noinclude-qt-plugins=tls", cmd)
+            self.assertIn("--noinclude-dlls=*qpdf*", cmd)
+            self.assertIn("--noinclude-dlls=*qtvirtualkeyboard*", cmd)
+            self.assertIn("--noinclude-dlls=*Qt6Pdf*", cmd)
+            self.assertIn("--noinclude-dlls=*Qt6Quick*", cmd)
+
+        self.assertIn("--windows-console-mode=disable", win_cmd)
+        self.assertNotIn("--include-qt-plugins=platforminputcontexts", win_cmd)
+        self.assertTrue(any(arg.endswith("StockWidget.ico") for arg in win_cmd))
+
+        self.assertIn("--include-qt-plugins=platforminputcontexts", mac_cmd)
+        self.assertIn("--macos-create-app-bundle", mac_cmd)
+        self.assertIn("--macos-app-mode=ui-element", mac_cmd)
+        self.assertTrue(any(arg.endswith("StockWidget.icns") for arg in mac_cmd))
+
+        self.assertIn("--include-qt-plugins=platforminputcontexts", linux_cmd)
+        self.assertTrue(any(arg.endswith("StockWidget.png") for arg in linux_cmd))
+
+    def test_macos_info_plist_patch_preserves_ui_element_and_retina_metadata(self):
+        plist_path = self.directory / "Info.plist"
+        with plist_path.open("wb") as f:
+            plistlib.dump({"CFBundleExecutable": "StockWidget"}, f)
+        package.patch_macos_info_plist(plist_path, app_version="2.2")
+        with plist_path.open("rb") as f:
+            info = plistlib.load(f)
+        self.assertEqual(info["CFBundleExecutable"], "StockWidget")
+        self.assertTrue(info["LSUIElement"])
+        self.assertTrue(info["NSHighResolutionCapable"])
+        self.assertEqual(info["CFBundleShortVersionString"], "2.2")
+        self.assertEqual(info["CFBundleIdentifier"], "com.sbr0574.StockWidget")
+        self.assertEqual(info["LSApplicationCategoryType"], "public.app-category.finance")
 
     def test_native_headers_accept_matching_architecture_and_reject_wrong_labels(self):
         for system, machines in (("win32", {"amd64": 0x8664, "arm64": 0xAA64}),
