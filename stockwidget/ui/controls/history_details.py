@@ -242,9 +242,6 @@ class HistoryQuoteHeader(QWidget):
 
     def _sync_hover_state(self, local_pos=None):
         in_metrics = local_pos is not None and self.is_interactive_pos(local_pos)
-        tip = ("点击收起扩展数据" if self.expanded else "点击展开扩展数据") if in_metrics else ""
-        if self.toolTip() != tip:
-            self.setToolTip(tip)
         target_cursor = Qt.PointingHandCursor if in_metrics else Qt.ArrowCursor
         if self.cursor().shape() != target_cursor:
             self.setCursor(target_cursor)
@@ -256,8 +253,6 @@ class HistoryQuoteHeader(QWidget):
         state = bool(expanded)
         if self.expanded != state:
             self.expanded = state
-            if self._hovered:
-                self.setToolTip("点击收起扩展数据" if state else "点击展开扩展数据")
             self.update()
 
     def set_quote(self, instrument, quote, unit_mode, up, down, volume_ratio=None, details=None):
@@ -342,18 +337,16 @@ class HistoryQuoteHeader(QWidget):
         painter.drawText(QRectF(pct_x, row2_y, max(0.0, left_x + left_avail_w - pct_x), change_h),
                          Qt.AlignVCenter | Qt.AlignLeft, pct_text)
 
-        # Right side (interactive clickable tile): fixed-width 2-col or 3-col metrics + expand chevron.
-        card = QRectF(metrics_box).adjusted(0.5, 0.5, -0.5, -0.5)
-        fill = QColor(text_color)
-        fill.setAlpha(28 if self._hovered else 22 if self.expanded else 15)
-        border = QColor(text_color)
-        border.setAlpha(76 if (self._hovered or self.expanded) else 38)
-        painter.save()
-        painter.setRenderHint(QPainter.Antialiasing, True)
-        painter.setBrush(fill)
-        painter.setPen(QPen(border, 1.0))
-        painter.drawRoundedRect(card, 8.0, 8.0)
-        painter.restore()
+        # Right side (interactive): flat at rest (no card/border); subtle tint on hover/expanded to afford clicking.
+        if self._hovered or self.expanded:
+            fill = QColor(text_color)
+            fill.setAlpha(24 if self._hovered else 14)
+            painter.save()
+            painter.setRenderHint(QPainter.Antialiasing, True)
+            painter.setPen(Qt.NoPen)
+            painter.setBrush(fill)
+            painter.drawRoundedRect(metrics_box, 6.0, 6.0)
+            painter.restore()
 
         cols = self.visible_columns()
         cap_m = QFontMetrics(fonts["caption"])

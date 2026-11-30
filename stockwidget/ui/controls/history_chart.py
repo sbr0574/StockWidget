@@ -4,7 +4,7 @@ import math
 from datetime import datetime
 
 from PySide6.QtCore import QPointF, QRectF, Qt, Signal
-from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen
+from PySide6.QtGui import QColor, QFont, QFontInfo, QFontMetrics, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import QWidget
 
 from stockwidget.core.quote_presentation import format_value, price_precision, should_use_english_units, volume_lot_size
@@ -16,6 +16,7 @@ EMPTY_MINUTE_READOUT = "价格 — (—)  均 —  量 —"
 VOLUME_GAP = 10
 VOLUME_HEIGHT_RATIO = 0.26
 CARD_RADIUS = 10.0
+AXIS_FONT_SCALE = 0.85
 
 
 class HistoryChart(QWidget):
@@ -121,6 +122,19 @@ class HistoryChart(QWidget):
         precision = price_precision(self.instrument.get("type"), self.instrument.get("market", ""))
         return f"{value:.{precision}f}"
 
+    def _axis_font(self) -> QFont:
+        base = self.font()
+        font = QFont(base)
+        if base.pointSizeF() > 0:
+            font.setPointSizeF(max(6.5, base.pointSizeF() * AXIS_FONT_SCALE))
+        elif base.pixelSize() > 0:
+            font.setPixelSize(max(9, round(base.pixelSize() * AXIS_FONT_SCALE)))
+        else:
+            px = QFontInfo(base).pixelSize()
+            if px > 0:
+                font.setPixelSize(max(9, round(px * AXIS_FONT_SCALE)))
+        return font
+
     def _indicator_width(self):
         return max(.65, min(1.5, 1.5 * min(self.width() / 740, self.height() / 420)))
 
@@ -174,6 +188,9 @@ class HistoryChart(QWidget):
             painter.setPen(palette.text().color())
             painter.drawText(self.rect(), Qt.AlignCenter, "加载中…" if self._loading else "暂无可用历史数据")
             return
+        axis_font = self._axis_font()
+        axis_metrics = QFontMetrics(axis_font)
+        painter.setFont(axis_font)
         low, high = self.price_range()
         reference = self.reference_price if self.view != "daily" else None
         max_volume = max(bar.volume for bar in self.bars)
@@ -181,11 +198,12 @@ class HistoryChart(QWidget):
         if self.show_volume:
             labels.append(self._volume(max_volume))
         card_pad = 4 if not self.flat else 0
-        left = max(48, max(self.fontMetrics().horizontalAdvance(label) for label in labels) + 8) + card_pad
-        right = (max(self.fontMetrics().horizontalAdvance(self._percent(price))
-                     for price in (low, high, reference)) + 8 if reference else 12) + card_pad
-        label_height = self.fontMetrics().height() + 4
-        height = max(1, self.height() - 44)
+        left = max(42, max(axis_metrics.horizontalAdvance(label) for label in labels) + 8) + card_pad
+        right = (max(axis_metrics.horizontalAdvance(self._percent(price))
+                     for price in (low, high, reference)) + 8 if reference else 10) + card_pad
+        label_height = axis_metrics.height() + 3
+        time_height = axis_metrics.height() + 4
+        height = max(1, self.height() - 10 - time_height - 6)
         if self.show_volume:
             volume_gap = min(VOLUME_GAP, max(4, height // 8))
             usable = max(2, height - volume_gap)
@@ -195,7 +213,7 @@ class HistoryChart(QWidget):
             volume_gap = 0
             volume_height = 0.0
             plot_height = float(height)
-        plot = self._plot = QRectF(left, 12, max(1, self.width() - left - right), plot_height)
+        plot = self._plot = QRectF(left, 10, max(1, self.width() - left - right), plot_height)
         volume_rect = self._volume_plot = QRectF(plot.left(), plot.bottom() + volume_gap, plot.width(), volume_height)
         step = plot.width() / len(self._time_axis)
         x_at = lambda i: plot.left() + step * (self._positions[i] + .5)
@@ -307,23 +325,26 @@ class HistoryChart(QWidget):
         """Keep both endpoints and omit intermediate ticks that would overlap."""
         if not self.bars:
             return []
+        axis_metrics = QFontMetrics(self._axis_font())
+        time_height = axis_metrics.height() + 4
+        time_top = self.height() - time_height - 2
         times = self._time_axis
         step = self._plot.width() / len(times)
         labels = []
         if self.view == "five_day":
             for start, stop, day in self._day_ranges:
                 label = day[5:10]
-                width = self.fontMetrics().horizontalAdvance(label) + 4
+                width = axis_metrics.horizontalAdvance(label) + 4
                 center = self._plot.left() + (start + stop) / 2 * step
-                labels.append((QRectF(center - width / 2, self.height() - 28, width, 22), label))
+                labels.append((QRectF(center - width / 2, time_top, width, time_height), label))
             return labels
         for i in sorted({0, len(times) // 4, len(times) // 2, 3 * len(times) // 4, len(times) - 1}):
             label = (times[i][5:10] if self.view == "daily" else
                      times[i][11:16] if self.view == "intraday" else times[i][5:16])
-            width = self.fontMetrics().horizontalAdvance(label) + 4
+            width = axis_metrics.horizontalAdvance(label) + 4
             x = min(self.width() - width - 8, max(8,
                                                 self._plot.left() + step * (i + .5) - width / 2))
-            labels.append((QRectF(x, self.height() - 28, width, 22), label))
+            labels.append((QRectF(x, time_top, width, time_height), label))
         visible = labels[:1]
         for rect, label in labels[1:-1]:
             if rect.left() >= visible[-1][0].right() + 8 and rect.right() + 8 <= labels[-1][0].left():
@@ -515,11 +536,13 @@ class HistoryChart(QWidget):
             value = (volume.bottom() - point.y()) / volume.height() * max(1, max_volume)
             cursor_left = QRectF(card_pad, point.y() - label_height / 2, left - card_pad - 3, label_height)
             badge(cursor_left, self._volume(value), border=overlap_border(cursor_left, tracked_left))
+        axis_metrics = QFontMetrics(self._axis_font())
+        time_height = axis_metrics.height() + 4
         stamp = self._time_axis[self._hover_slot]
         label = stamp[11:16] if self.view == "intraday" else stamp[5:16] if self.view == "five_day" else stamp[5:10]
-        width = self.fontMetrics().horizontalAdvance(label) + 8
+        width = axis_metrics.horizontalAdvance(label) + 8
         x = max(card_pad, min(self.width() - card_pad - width, crosshair_x - width / 2))
-        badge(QRectF(x, self.height() - 28, width, 22), label)
+        badge(QRectF(x, self.height() - time_height - 2, width, time_height), label)
 
     def leaveEvent(self, event):
         self._hover = None

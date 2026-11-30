@@ -587,9 +587,17 @@ class HistoryDetailsTests(HistoryTestCase):
             header._sync_hover_state(left_pt)
             self.assertEqual(header.cursor().shape(), Qt.ArrowCursor)
             self.assertEqual(header.toolTip(), "")
+            rest_img = header.grab().toImage()
             header._sync_hover_state(right_pt)
             self.assertEqual(header.cursor().shape(), Qt.PointingHandCursor)
-            self.assertEqual(header.toolTip(), "点击展开扩展数据")
+            self.assertEqual(header.toolTip(), "")
+            hover_img = header.grab().toImage()
+            self.assertNotEqual(rest_img, hover_img)
+            header._sync_hover_state(None)
+
+            # Chart axis font is slightly smaller than the widget's default font.
+            self.assertLess(popup.chart._axis_font().pointSizeF() or popup.chart._axis_font().pixelSize(),
+                            popup.chart.font().pointSizeF() or popup.chart.font().pixelSize())
 
             before_size, before_min = popup.size(), popup.minimumSize()
             QTest.mouseClick(header, Qt.LeftButton, pos=left_pt)
