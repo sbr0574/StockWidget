@@ -1,5 +1,5 @@
 {
-  "last_update": "2026-11-30",
+  "last_update": "2026-12-01",
   "codes": {
     "sh501001": {
       "code": "501001",
@@ -8199,6 +8199,15 @@
       "name_en": "",
       "py": "zhongzheng2000etfhuaxia",
       "abbr": "zz2000etfhx"
+    },
+    "sh562690": {
+      "code": "562690",
+      "market": "sh",
+      "type": "基",
+      "name": "养殖ETF华夏",
+      "name_en": "",
+      "py": "yangzhietfhuaxia",
+      "abbr": "yzetfhx"
     },
     "sh562700": {
       "code": "562700",

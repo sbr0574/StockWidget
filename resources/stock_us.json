@@ -1,5 +1,5 @@
 {
-  "last_update": "2026-11-30",
+  "last_update": "2026-12-01",
   "codes": {
     "usa": {
       "code": "a",
@@ -5909,10 +5909,10 @@
       "code": "anss",
       "market": "us",
       "type": "美",
-      "name": "Leverage Shares 1X Short Anthropic Daily ETF",
+      "name": "安西斯",
       "name_en": "Leverage Shares 1X Short Anthropic Daily ETF",
-      "py": "",
-      "abbr": ""
+      "py": "anxisi",
+      "abbr": "axs"
     },
     "usant": {
       "code": "ant",
@@ -8395,15 +8395,6 @@
       "type": "美",
       "name": "Atlanticus Holdings Corporation - Common Stock",
       "name_en": "Atlanticus Holdings Corporation - Common Stock",
-      "py": "",
-      "abbr": ""
-    },
-    "usatlcl": {
-      "code": "atlcl",
-      "market": "us",
-      "type": "美",
-      "name": "Atlanticus Holdings Corporation - 6.125% Senior Notes due 2026",
-      "name_en": "Atlanticus Holdings Corporation - 6.125% Senior Notes due 2026",
       "py": "",
       "abbr": ""
     },
@@ -19447,15 +19438,6 @@
       "type": "美",
       "name": "Codere Online Luxembourg, S.A. - Ordinary Shares",
       "name_en": "Codere Online Luxembourg, S.A. - Ordinary Shares",
-      "py": "",
-      "abbr": ""
-    },
-    "uscdrow": {
-      "code": "cdrow",
-      "market": "us",
-      "type": "美",
-      "name": "Codere Online Luxembourg, S.A. - Warrants",
-      "name_en": "Codere Online Luxembourg, S.A. - Warrants",
       "py": "",
       "abbr": ""
     },
@@ -35537,8 +35519,8 @@
       "code": "evrl",
       "market": "us",
       "type": "美",
-      "name": "Everli Global Holdings - Class A Ordinary Shares",
-      "name_en": "Everli Global Holdings - Class A Ordinary Shares",
+      "name": "Everli Global Holdings - Class A Common Stock",
+      "name_en": "Everli Global Holdings - Class A Common Stock",
       "py": "",
       "abbr": ""
     },
@@ -79849,15 +79831,6 @@
       "py": "",
       "abbr": ""
     },
-    "uspbk": {
-      "code": "pbk",
-      "market": "us",
-      "type": "美",
-      "name": "PowerBank Corporation - Common Stock",
-      "name_en": "PowerBank Corporation - Common Stock",
-      "py": "",
-      "abbr": ""
-    },
     "uspbl": {
       "code": "pbl",
       "market": "us",
@@ -83320,6 +83293,15 @@
       "type": "美",
       "name": "Invesco Bloomberg Pricing Power ETF",
       "name_en": "Invesco Bloomberg Pricing Power ETF",
+      "py": "",
+      "abbr": ""
+    },
+    "uspowb": {
+      "code": "powb",
+      "market": "us",
+      "type": "美",
+      "name": "PowerBank Corporation - Common Stock",
+      "name_en": "PowerBank Corporation - Common Stock",
       "py": "",
       "abbr": ""
     },

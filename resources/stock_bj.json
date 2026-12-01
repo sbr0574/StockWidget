@@ -1,5 +1,5 @@
 {
-  "last_update": "2026-11-30",
+  "last_update": "2026-12-01",
   "codes": {
     "bj920000": {
       "code": "920000",
@@ -23,10 +23,10 @@
       "code": "920002",
       "market": "bj",
       "type": "京",
-      "name": "万达轴承",
+      "name": "XD万达轴",
       "name_en": "WANDA BEARING",
-      "py": "wandazhoucheng",
-      "abbr": "wdzc"
+      "py": "xdwandazhou",
+      "abbr": "xdwdz"
     },
     "bj920003": {
       "code": "920003",
@@ -1391,10 +1391,10 @@
       "code": "920229",
       "market": "bj",
       "type": "京",
-      "name": "XD世纪数",
+      "name": "世纪数码",
       "name_en": "",
-      "py": "xdshijishu",
-      "abbr": "xdsjs"
+      "py": "shijishuma",
+      "abbr": "sjsm"
     },
     "bj920230": {
       "code": "920230",
@@ -1553,10 +1553,10 @@
       "code": "920269",
       "market": "bj",
       "type": "京",
-      "name": "杰锋动力",
+      "name": "XD杰锋动",
       "name_en": "JAPHL POWERTRAIN",
-      "py": "jiefengdongli",
-      "abbr": "jfdl"
+      "py": "xdjiefengdong",
+      "abbr": "xdjfd"
     },
     "bj920270": {
       "code": "920270",

@@ -1,5 +1,5 @@
 {
-  "last_update": "2026-11-30",
+  "last_update": "2026-12-01",
   "codes": {
     "hk00001": {
       "code": "00001",
@@ -491,10 +491,10 @@
       "code": "00068",
       "market": "hk",
       "type": "港",
-      "name": "MANYCORE TECH",
+      "name": "群核科技",
       "name_en": "MANYCORE TECH",
-      "py": "",
-      "abbr": ""
+      "py": "qunhekeji",
+      "abbr": "qhkj"
     },
     "hk00069": {
       "code": "00069",
