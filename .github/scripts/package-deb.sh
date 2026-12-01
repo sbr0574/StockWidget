@@ -11,6 +11,11 @@ else
 fi
 
 ARCH="$(dpkg --print-architecture)"
+case "$ARCH" in
+  amd64) PACKAGE_ARCH="x64" ;;
+  arm64) PACKAGE_ARCH="arm64" ;;
+  *) echo "Unsupported Debian architecture: $ARCH" >&2; exit 1 ;;
+esac
 GLIBC_VERSION="$(getconf GNU_LIBC_VERSION)"
 GLIBC_VERSION="${GLIBC_VERSION#glibc }"
 if [[ ! "$GLIBC_VERSION" =~ ^[0-9]+(\.[0-9]+)+$ ]]; then
@@ -60,5 +65,5 @@ Description: 极简透明盯盘 Widget 浮窗
 EOF
 
 dpkg-deb --build "$PKG"
-mv "$PKG.deb" "StockWidget-Linux-${ARCH}.deb"
-echo "Built StockWidget-Linux-${ARCH}.deb"
+mv "$PKG.deb" "StockWidget-Linux-${PACKAGE_ARCH}.deb"
+echo "Built StockWidget-Linux-${PACKAGE_ARCH}.deb"

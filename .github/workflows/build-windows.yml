@@ -16,7 +16,7 @@ jobs:
         include:
           - runner: windows-latest
             python_arch: x64
-            arch: amd64
+            arch: x64
           - runner: windows-11-arm
             python_arch: arm64
             arch: arm64

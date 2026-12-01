@@ -80,8 +80,8 @@ class BuildVerificationTests(unittest.TestCase):
         self.assertEqual(info["LSApplicationCategoryType"], "public.app-category.finance")
 
     def test_native_headers_accept_matching_architecture_and_reject_wrong_labels(self):
-        for system, machines in (("win32", {"amd64": 0x8664, "arm64": 0xAA64}),
-                                 ("linux", {"amd64": 62, "arm64": 183})):
+        for system, machines in (("win32", {"x64": 0x8664, "arm64": 0xAA64}),
+                                 ("linux", {"x64": 62, "arm64": 183})):
             for architecture, machine in machines.items():
                 with self.subTest(system=system, architecture=architecture):
                     header = bytearray(128)
@@ -96,7 +96,7 @@ class BuildVerificationTests(unittest.TestCase):
                     binary = self.directory / "StockWidget"
                     binary.write_bytes(header)
                     BUILD_CHECK["verify_binary"](binary, system, architecture)
-                    other = "arm64" if architecture == "amd64" else "amd64"
+                    other = "arm64" if architecture == "x64" else "x64"
                     with self.assertRaisesRegex(ValueError, "expected"):
                         BUILD_CHECK["verify_binary"](binary, system, other)
 
@@ -106,12 +106,12 @@ class BuildVerificationTests(unittest.TestCase):
             for system in ("win32", "linux"):
                 with self.subTest(contents=contents[:6], system=system), self.assertRaises(ValueError):
                     binary.write_bytes(contents)
-                    BUILD_CHECK["verify_binary"](binary, system, "amd64")
+                    BUILD_CHECK["verify_binary"](binary, system, "x64")
 
     def test_macos_architecture_check_rejects_mislabeled_or_universal_outputs(self):
         binary = self.directory / "StockWidget"
-        for output, architecture, accepted in (("arm64", "arm64", True), ("x86_64", "amd64", True),
-                                                ("arm64", "amd64", False), ("x86_64 arm64", "amd64", False)):
+        for output, architecture, accepted in (("arm64", "arm64", True), ("x86_64", "x64", True),
+                                                ("arm64", "x64", False), ("x86_64 arm64", "x64", False)):
             with self.subTest(output=output, architecture=architecture), \
                     patch("subprocess.check_output", return_value=output):
                 if accepted:

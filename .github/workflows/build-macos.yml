@@ -27,7 +27,7 @@ jobs:
             arch: arm64
           - runner: macos-15-intel
             python_arch: x64
-            arch: amd64
+            arch: x64
     env:
       MACOSX_DEPLOYMENT_TARGET: "13.0"
 

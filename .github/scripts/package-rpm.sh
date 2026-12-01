@@ -18,7 +18,7 @@ fi
 RPM_VER="${VER//-/~}"
 ARCH="$(uname -m)"
 case "$ARCH" in
-  x86_64) PACKAGE_ARCH="amd64" ;;
+  x86_64) PACKAGE_ARCH="x64" ;;
   aarch64) PACKAGE_ARCH="arm64" ;;
   *) echo "Unsupported RPM architecture: $ARCH" >&2; exit 1 ;;
 esac
