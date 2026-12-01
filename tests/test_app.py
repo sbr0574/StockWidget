@@ -240,6 +240,21 @@ class AppCodeRefreshTests(unittest.TestCase):
         settings.refresh_code_search.assert_called_once_with()
         app._schedule_codes_refresh.assert_called_once_with(1800)
 
+    def test_network_finished_propagates_update_availability_to_window_and_settings(self):
+        settings = Mock()
+        settings.isVisible.return_value = True
+        app = SimpleNamespace(
+            _has_update=False,
+            _latest_version=None,
+            win=Mock(),
+            settings_dlg=settings,
+        )
+        App._on_network_finished(app, {"has_update": True, "latest_version": "2.2.0"})
+        self.assertTrue(app._has_update)
+        self.assertEqual(app._latest_version, "2.2.0")
+        app.win.set_has_update.assert_called_once_with(True)
+        settings.refresh_about.assert_called_once_with()
+
 
 class AppShutdownTests(SettingsTestCase):
     def test_quote_menu_exit_closes_unfocused_settings(self):

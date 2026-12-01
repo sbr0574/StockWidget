@@ -91,6 +91,7 @@ class FloatLabel(DragBehaviorMixin, QWidget):
     taskbar_geometry_changed = Signal()
     hide_options_changed = Signal()
     position_options_changed = Signal()
+    update_availability_changed = Signal(bool)
 
     def __init__(self, cfg: dict, codes_list: dict):
         super().__init__()
@@ -101,6 +102,7 @@ class FloatLabel(DragBehaviorMixin, QWidget):
         self.taskbar_status = "任务栏显示已关闭"
         self._taskbar_geometry = None
         self.widget_visible = True
+        self.has_update = False
         self.taskbar_preview_active = False
         self._updating_topmost = False
         self.quotes = QuotePresenter(self)
@@ -307,6 +309,23 @@ class FloatLabel(DragBehaviorMixin, QWidget):
         self.apply_style()
         self.set_window_opacity_percent(self.opacity_pct)
         self.display_flags_changed.emit()
+
+    def reset_shortcuts(self):
+        for key, default in HOTKEY_DEFAULTS.items():
+            setattr(self, key, default)
+            setattr(self, key + "_enabled", key == "hotkey")
+        self._register_current()
+        self.view_options.chart_shortcuts = dict(CHART_SHORTCUT_DEFAULTS)
+        self.view_options.chart_shortcuts_enabled = {key: True for key in CHART_SHORTCUT_DEFAULTS}
+        self.view_options_changed.emit()
+        self._notify_change()
+
+    def set_has_update(self, available: bool):
+        available = bool(available)
+        if self.has_update == available:
+            return
+        self.has_update = available
+        self.update_availability_changed.emit(available)
 
     def reset_settings(self):
         self.position_controller.set_locating(False)

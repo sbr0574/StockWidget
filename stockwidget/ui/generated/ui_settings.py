@@ -33,9 +33,9 @@ class Ui_SettingDialog(object):
     def setupUi(self, SettingDialog):
         if not SettingDialog.objectName():
             SettingDialog.setObjectName(u"SettingDialog")
-        SettingDialog.resize(704, 496)
-        SettingDialog.setMinimumSize(QSize(704, 496))
-        SettingDialog.setMaximumSize(QSize(704, 496))
+        SettingDialog.resize(736, 496)
+        SettingDialog.setMinimumSize(QSize(736, 496))
+        SettingDialog.setMaximumSize(QSize(736, 496))
         SettingDialog.setSizeGripEnabled(False)
         self.settingsShellLayout = QHBoxLayout(SettingDialog)
         self.settingsShellLayout.setSpacing(0)
@@ -43,8 +43,8 @@ class Ui_SettingDialog(object):
         self.settingsShellLayout.setContentsMargins(0, 0, 0, 0)
         self.settings_sidebar = QFrame(SettingDialog)
         self.settings_sidebar.setObjectName(u"settings_sidebar")
-        self.settings_sidebar.setMinimumSize(QSize(152, 0))
-        self.settings_sidebar.setMaximumSize(QSize(152, 16777215))
+        self.settings_sidebar.setMinimumSize(QSize(184, 0))
+        self.settings_sidebar.setMaximumSize(QSize(184, 16777215))
         self.settingsSidebarLayout = QVBoxLayout(self.settings_sidebar)
         self.settingsSidebarLayout.setSpacing(12)
         self.settingsSidebarLayout.setObjectName(u"settingsSidebarLayout")
@@ -1220,12 +1220,31 @@ class Ui_SettingDialog(object):
         self.shortcutsContentLayout.setSpacing(14)
         self.shortcutsContentLayout.setObjectName(u"shortcutsContentLayout")
         self.shortcutsContentLayout.setContentsMargins(20, 20, 20, 20)
+        self.shortcutsHeaderLayout = QHBoxLayout()
+        self.shortcutsHeaderLayout.setObjectName(u"shortcutsHeaderLayout")
         self.shortcuts_title = QLabel(self.shortcuts_content)
         self.shortcuts_title.setObjectName(u"shortcuts_title")
         self.shortcuts_title.setMinimumSize(QSize(0, 30))
         self.shortcuts_title.setMaximumSize(QSize(16777215, 30))
 
-        self.shortcutsContentLayout.addWidget(self.shortcuts_title)
+        self.shortcutsHeaderLayout.addWidget(self.shortcuts_title)
+
+        self.shortcutsHeaderSpacer = QSpacerItem(0, 0, QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
+
+        self.shortcutsHeaderLayout.addItem(self.shortcutsHeaderSpacer)
+
+        self.btn_reset_shortcuts = QPushButton(self.shortcuts_content)
+        self.btn_reset_shortcuts.setObjectName(u"btn_reset_shortcuts")
+        self.btn_reset_shortcuts.setAutoDefault(False)
+        self.btn_reset_shortcuts.setFlat(True)
+        self.btn_reset_shortcuts.setMinimumSize(QSize(124, 28))
+        self.btn_reset_shortcuts.setMaximumSize(QSize(124, 28))
+        self.btn_reset_shortcuts.setProperty(u"destructive", True)
+
+        self.shortcutsHeaderLayout.addWidget(self.btn_reset_shortcuts)
+
+
+        self.shortcutsContentLayout.addLayout(self.shortcutsHeaderLayout)
 
         self.gb_hotkeys = QGroupBox(self.shortcuts_content)
         self.gb_hotkeys.setObjectName(u"gb_hotkeys")
@@ -3518,6 +3537,7 @@ class Ui_SettingDialog(object):
 #if QT_CONFIG(accessibility)
         self.shortcuts_title.setAccessibleName(QCoreApplication.translate("SettingDialog", u"\u5feb\u6377\u952e\u8bbe\u7f6e", None))
 #endif // QT_CONFIG(accessibility)
+        self.btn_reset_shortcuts.setText(QCoreApplication.translate("SettingDialog", u"\u6062\u590d\u9ed8\u8ba4\u5feb\u6377\u952e", None))
         self.gb_hotkeys.setTitle(QCoreApplication.translate("SettingDialog", u"\u5168\u5c40\u5feb\u6377\u952e", None))
         self.cb_hotkey_hide.setText(QCoreApplication.translate("SettingDialog", u"\u663e\u793a / \u9690\u85cf\u884c\u60c5", None))
         self.cb_hotkey_click_through.setText(QCoreApplication.translate("SettingDialog", u"\u9f20\u6807\u7a7f\u900f", None))

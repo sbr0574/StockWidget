@@ -14,6 +14,7 @@ from stockwidget.core.view_options import APPEARANCE_OPTION_KEYS, CHART_SHORTCUT
 from stockwidget.platform.hotkeys import HotkeyResult
 from stockwidget.ui.controls.style import COLOR_SWATCH_SIZE, color_swatch_icon
 from stockwidget.ui.floating.presenter import QuotePresenter
+from stockwidget.ui.floating.widget import HOTKEY_DEFAULTS
 from stockwidget.ui.settings.dialog import SettingsDialog
 
 from tests.support import SettingsTestCase, SignalRecorder
@@ -466,6 +467,78 @@ class SettingsDialogTests(SettingsTestCase):
             self.assertEqual(editor.keySequence().toString(QKeySequence.PortableText), CHART_SHORTCUT_DEFAULTS[action])
             self.assertTrue(restored_dialog._chart_shortcut_status[action].active)
         self.assertEqual(restored.view_options.chart_shortcuts, CHART_SHORTCUT_DEFAULTS)
+
+    def test_reset_shortcuts_button_restores_global_and_chart_shortcuts_only(self):
+        self.enable_windows_taskbar()
+        dialog, window = self._make_dialog(
+            refresh_seconds=9,
+            opacity_pct=55,
+            fg="#123456",
+            chart_details_enabled=True,
+            hotkey="Ctrl+Shift+Z",
+            hotkey_enabled=False,
+            hotkey_settings="Ctrl+Shift+S",
+            hotkey_settings_enabled=True,
+            chart_shortcuts={"volume": "Ctrl+V", "pin": "Ctrl+V"},
+            chart_shortcuts_enabled={"close": False},
+        )
+        self.assertFalse(dialog.ui.cb_hotkey_hide.isChecked())
+        self.assertTrue(dialog.ui.cb_hotkey_settings.isChecked())
+        self.assertFalse(dialog._chart_shortcut_status["pin"].active)
+        self.assertFalse(dialog.ui.cb_chart_shortcut_close.isChecked())
+
+        dialog.ui.btn_reset_shortcuts.click()
+        self.qt_app.processEvents()
+
+        # All global hotkeys and chart in-window shortcuts return to defaults.
+        for key, checkbox, editor in dialog._hotkey_rows:
+            self.assertEqual(checkbox.isChecked(), key == "hotkey")
+            self.assertEqual(editor.keySequence().toString(QKeySequence.PortableText), HOTKEY_DEFAULTS[key])
+            self.assertEqual(getattr(window, key), HOTKEY_DEFAULTS[key])
+            self.assertEqual(getattr(window, key + "_enabled"), key == "hotkey")
+        for action, checkbox, editor in dialog._chart_shortcut_rows:
+            self.assertTrue(checkbox.isChecked())
+            self.assertEqual(editor.keySequence().toString(QKeySequence.PortableText), CHART_SHORTCUT_DEFAULTS[action])
+            self.assertTrue(dialog._chart_shortcut_status[action].active)
+        self.assertEqual(window.view_options.chart_shortcuts, CHART_SHORTCUT_DEFAULTS)
+        self.assertEqual(window.view_options.chart_shortcuts_enabled, {k: True for k in CHART_SHORTCUT_DEFAULTS})
+        self.assertEqual(list(window.hotkey_results), ["hotkey"])
+
+        # Non-shortcut settings remain untouched.
+        self.assertEqual(window.refresh_seconds, 9)
+        self.assertEqual(window.opacity_pct, 55)
+        self.assertEqual(window.fg.name(), "#123456")
+        self.assertTrue(window.view_options.chart_details_enabled)
+
+    def test_update_availability_updates_about_navigation_label(self):
+        app = self._make_icon_app()
+        app.app_version = "2.1.1"
+        app._has_update = False
+        app._latest_version = None
+        app.code_data_state = Mock(return_value=("cached", "2026-09-30"))
+        app.code_data_error = Mock(return_value="")
+        dialog, window = self._make_dialog(app=app)
+        about_item = dialog.ui.settings_navigation.item(6)
+        self.assertEqual(about_item.text(), "关于")
+
+        # Background/external update signal updates the sidebar label immediately.
+        app._has_update = True
+        app._latest_version = "2.2.0"
+        window.set_has_update(True)
+        dialog.refresh_about()
+        self.assertEqual(about_item.text(), "关于（更新可用）")
+
+        # Manual check returning up-to-date clears both sidebar and window update state.
+        with patch("stockwidget.ui.settings.dialog.QMessageBox.information"):
+            dialog._on_update_check_finished((False, "2.1.1", ""))
+        self.assertFalse(window.has_update)
+        self.assertEqual(about_item.text(), "关于")
+
+        # Manual check finding a new version sets both sidebar and window update state.
+        with patch("stockwidget.ui.settings.dialog.QMessageBox.information"):
+            dialog._on_update_check_finished((True, "2.3.0", ""))
+        self.assertTrue(window.has_update)
+        self.assertEqual(about_item.text(), "关于（更新可用）")
 
     def test_failed_hotkeys_stay_editable_and_show_inline_result(self):
         self.enable_windows_taskbar()

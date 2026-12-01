@@ -9,7 +9,8 @@ from PySide6.QtWidgets import QStyleOptionMenuItem
 from shiboken6 import delete
 
 from stockwidget.ui.controls.style import accent_color
-from stockwidget.ui.menus import TrayIcon
+from stockwidget.ui.history import HistoryDialog
+from stockwidget.ui.menus import TrayIcon, build_history_menu
 from tests.support import PagingTestCase
 
 
@@ -301,6 +302,40 @@ class MenuBehaviorTests(PagingTestCase):
             finally:
                 delete(tray.contextMenu())
                 delete(tray)
+
+    def test_update_availability_updates_settings_label_in_all_context_and_tray_menus(self):
+        open_settings = Mock()
+        self.win.set_open_settings_callback(open_settings)
+        tray = TrayIcon(QIcon(), "Test", on_toggle=self.win.toggle_win,
+                        on_open_settings=open_settings, on_quit=Mock(), source=self.win)
+        popup = HistoryDialog(self.win)
+        try:
+            self.assertIn("设置…", actions(tray.contextMenu()))
+            self.assertIn("设置…", actions(self.menu("float")))
+            self.assertIn("设置…", actions(self.menu("taskbar")))
+            chart_menu = build_history_menu(popup)
+            self.assertIn("设置", actions(chart_menu))
+
+            self.win.set_has_update(True)
+            for menu in (tray.contextMenu(), self.menu("float"), self.menu("taskbar")):
+                self.assertIn("设置（更新可用）", actions(menu))
+                self.assertNotIn("设置…", actions(menu))
+            chart_menu_updated = build_history_menu(popup)
+            self.assertIn("设置（更新可用）", actions(chart_menu_updated))
+            self.assertNotIn("设置", actions(chart_menu_updated))
+            actions(chart_menu_updated)["设置（更新可用）"].trigger()
+            open_settings.assert_called_once_with()
+
+            self.win.set_has_update(False)
+            self.assertIn("设置…", actions(tray.contextMenu()))
+            self.assertIn("设置…", actions(self.menu("float")))
+            self.assertIn("设置…", actions(self.menu("taskbar")))
+            chart_menu_reset = build_history_menu(popup)
+            self.assertIn("设置", actions(chart_menu_reset))
+        finally:
+            delete(popup)
+            delete(tray.contextMenu())
+            delete(tray)
 
 
 if __name__ == "__main__":

@@ -22,6 +22,20 @@ class SettingsLayoutTests(SettingsTestCase):
         self.assertGreater(button.geometry().left(), title.geometry().right())
         self.assertTrue(dialog.ui.floating_scroll.viewport().rect().contains(
             button.mapTo(dialog.ui.floating_scroll.viewport(), button.rect().bottomRight())))
+        dialog.ui.settings_pages.setCurrentWidget(dialog.ui.shortcuts)
+        self.qt_app.processEvents()
+        reset_btn, shortcuts_title = dialog.ui.btn_reset_shortcuts, dialog.ui.shortcuts_title
+        self.assertTrue(reset_btn.property("destructive"))
+        self.assertGreaterEqual(reset_btn.width(), reset_btn.sizeHint().width())
+        self.assertLessEqual(abs(reset_btn.geometry().center().y() - shortcuts_title.geometry().center().y()), 2)
+        self.assertGreater(reset_btn.geometry().left(), shortcuts_title.geometry().right())
+        self.assertTrue(dialog.ui.shortcuts_scroll.viewport().rect().contains(
+            reset_btn.mapTo(dialog.ui.shortcuts_scroll.viewport(), reset_btn.rect().bottomRight())))
+        window.set_has_update(True)
+        self.qt_app.processEvents()
+        nav = dialog.ui.settings_navigation
+        self.assertEqual(nav.item(6).text(), "关于（更新可用）")
+        self.assertLessEqual(nav.sizeHintForColumn(0), nav.viewport().width())
         dialog.ui.settings_pages.setCurrentWidget(dialog.ui.about)
         dialog.ui.about_scroll.ensureWidgetVisible(dialog.ui.btn_reset_settings)
         self.qt_app.processEvents()

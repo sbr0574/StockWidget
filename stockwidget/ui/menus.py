@@ -98,7 +98,8 @@ class TrayIcon(QSystemTrayIcon):
             include_taskbar=True,
         )
         menu.addSeparator()
-        menu.addAction(QAction("设置…", self, triggered=on_open_settings))
+        self._settings_action = QAction("设置…", self, triggered=on_open_settings)
+        menu.addAction(self._settings_action)
         menu.addSeparator()
         for title, key in (("使用帮助", "readme"), ("问题反馈", "issues")):
             menu.addAction(QAction(title, self, triggered=lambda _checked=False, link=key:
@@ -112,12 +113,17 @@ class TrayIcon(QSystemTrayIcon):
         if not self._cocoa_menu:
             self.setContextMenu(menu)
         source.widget_visibility_changed.connect(self.sync_settings)
+        if hasattr(source, "update_availability_changed"):
+            source.update_availability_changed.connect(self.sync_settings)
         self.sync_settings()
 
         self.activated.connect(self._on_activated)
 
     def sync_settings(self):
         self._visibility_action.setText("隐藏行情" if self._source.widget_visible else "显示行情")
+        self._settings_action.setText(
+            "设置（更新可用）" if getattr(self._source, "has_update", False) else "设置…"
+        )
         location = self._source.position_controller
         with QSignalBlocker(self._locate_action):
             self._locate_action.setChecked(location.locating)
@@ -306,7 +312,8 @@ def _add_opacity_menu(menu, current, setter, *, can_sync=False, include_blur=Fal
 
 
 def _add_settings_action(menu, source, text="设置…"):
-    action = menu.addAction(text)
+    label = "设置（更新可用）" if getattr(source, "has_update", False) else text
+    action = menu.addAction(label)
     callback = getattr(source, "_open_settings_cb", None)
     if callable(callback):
         action.triggered.connect(callback)

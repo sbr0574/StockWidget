@@ -299,8 +299,11 @@ class SettingsDialog(QDialog):
 
         self.ui.btn_check_update.clicked.connect(self._check_update_manually)
         self.ui.btn_clear_watchlist.clicked.connect(self.watchlist_editor.clear_watchlist)
+        self.ui.btn_reset_shortcuts.clicked.connect(self._reset_shortcuts)
         self.ui.btn_reset_appearance.clicked.connect(self._reset_appearance)
         self.ui.btn_reset_settings.clicked.connect(self._reset_settings)
+        if hasattr(self.win, "update_availability_changed"):
+            self.win.update_availability_changed.connect(self._sync_about_navigation)
 
         self.ui.cb_unicolor.toggled.connect(self.win.set_unicolor)
         self.ui.cb_accent_follow_system.toggled.connect(
@@ -496,6 +499,10 @@ class SettingsDialog(QDialog):
         if self.win.hide_enabled:
             self.win.set_hide_options(scheduled_hide_times=[value for value in self.win.scheduled_hide_times
                                                           if value != time])
+
+    def _reset_shortcuts(self):
+        self.win.reset_shortcuts()
+        self._load_settings()
 
     def _reset_appearance(self):
         self.win.reset_appearance()
@@ -896,14 +903,26 @@ class SettingsDialog(QDialog):
         self._set_checked_blocked(self.ui.cb_unicolor, self.win.unicolor)
         self._refresh_color_buttons()
 
+    def _has_update_available(self) -> bool:
+        return bool(
+            getattr(self.win, "has_update", False)
+            or (self.app is not None and getattr(self.app, "_has_update", False))
+        )
+
+    def _sync_about_navigation(self, *_args):
+        about_item = self.ui.settings_navigation.item(6)
+        if about_item is not None:
+            about_item.setText("关于（更新可用）" if self._has_update_available() else "关于")
+
     def _setup_about(self):
         label = self.ui.label_about_info
         label.setWordWrap(True)
         app_version = self.app.app_version if self.app is not None else APP_VERSION
-        has_update = bool(self.app is not None and getattr(self.app, "_has_update", False))
+        has_update = self._has_update_available()
         latest_version = getattr(self.app, "_latest_version", None) if self.app is not None else None
         if not has_update:
             latest_version = None
+        self._sync_about_navigation()
         links = project_links(use_gitee=self._use_gitee_links)
         github_links = project_links()
         gitee_links = project_links(use_gitee=True)
@@ -972,6 +991,9 @@ class SettingsDialog(QDialog):
         if self.app is not None:
             self.app._has_update = bool(has_update)
             self.app._latest_version = latest_version if has_update else None
+        win = getattr(self, "win", None)
+        if win is not None and hasattr(win, "set_has_update"):
+            win.set_has_update(bool(has_update))
         self._setup_about()
 
         current_version = (

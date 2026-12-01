@@ -248,6 +248,7 @@ class App(QApplication):
     def _on_network_finished(self, result: dict):
         self._has_update = bool(result.get("has_update"))
         self._latest_version = result.get("latest_version") if self._has_update else None
+        self.win.set_has_update(self._has_update)
         if self.settings_dlg is not None and self.settings_dlg.isVisible():
             try:
                 self.settings_dlg.refresh_about()
