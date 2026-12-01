@@ -4,9 +4,6 @@ on:
   pull_request:
     branches:
       - main
-  push:
-    branches:
-      - main
   workflow_dispatch:
 
 jobs:
@@ -54,3 +51,38 @@ jobs:
             exit 1
           fi
           xvfb-run -a python -m unittest tests.native.test_x11_integration -v
+
+  macos-tests:
+    name: macOS tests (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-latest
+            arch: arm64
+          - runner: macos-15-intel
+            arch: x64
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+          architecture: ${{ matrix.arch }}
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Install dependencies
+        run: python -m pip install -r requirements.txt
+
+      - name: Generate Qt resources
+        run: pyside6-rcc resources/resources.qrc -o resources/resources_rc.py
+
+      - name: Run macOS compatibility tests
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: python -X faulthandler -m unittest discover -s tests -t . -v
