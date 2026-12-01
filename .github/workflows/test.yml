@@ -8,7 +8,7 @@ on:
 
 jobs:
   linux-tests:
-    name: Linux
+    name: Linux-Tests
     runs-on: ubuntu-latest
 
     steps:
@@ -54,7 +54,7 @@ jobs:
           xvfb-run -a python -m unittest tests.native.test_x11_integration -v
 
   macos-tests:
-    name: macOS
+    name: macOS-Tests
     runs-on: macos-latest
 
     steps:
