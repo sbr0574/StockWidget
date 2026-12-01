@@ -1597,6 +1597,7 @@ class HistoryDetailsTests(HistoryTestCase):
         self.assertFalse(popup.isVisible())
 
     def test_open_chart_hotkey_remembers_last_stock_and_click_overrides(self):
+        self.enterContext(patch("stockwidget.ui.floating.widget.hotkeys_supported", return_value=True))
         _, window = self.make_window(chart_enabled=True, hotkey_chart_open_enabled=True)
         callbacks = dict(call.args for call in window._hotkeys.register.call_args_list)
         open_chart = callbacks["Ctrl+Alt+K"]

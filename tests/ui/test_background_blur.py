@@ -30,6 +30,7 @@ class BackgroundBlurTests(SettingsTestCase):
         }
         with patch("stockwidget.ui.floating.widget.background_blur_supported", return_value=True), \
                 patch("stockwidget.ui.settings.dialog.background_blur_supported", return_value=True), \
+                patch("stockwidget.ui.menus.background_blur_supported", return_value=True), \
                 patch("stockwidget.ui.floating.widget.apply_background_blur") as float_blur_call, \
                 patch("stockwidget.ui.history.apply_background_blur") as chart_blur_call:
             dialog, window = self._make_dialog(watchlist=watchlist, opacity_pct=70, chart_sync_opacity=True, chart_enabled=True)
@@ -144,6 +145,7 @@ class BackgroundBlurTests(SettingsTestCase):
     def test_float_blur_and_click_through_are_mutually_exclusive_bidirectionally(self):
         with patch("stockwidget.ui.floating.widget.background_blur_supported", return_value=True), \
                 patch("stockwidget.ui.settings.dialog.background_blur_supported", return_value=True), \
+                patch("stockwidget.ui.menus.background_blur_supported", return_value=True), \
                 patch("stockwidget.ui.floating.widget.click_through_supported", return_value=True), \
                 patch("stockwidget.ui.settings.dialog.click_through_supported", return_value=True):
             dialog, window = self._make_dialog(opacity_pct=60, click_through=True, chart_sync_opacity=True)
