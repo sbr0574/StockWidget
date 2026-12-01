@@ -4,13 +4,14 @@ from datetime import datetime
 import math
 import time
 
-from PySide6.QtCore import QPoint, Qt, QEvent, QObject, QRect, QTimer
+from PySide6.QtCore import QPoint, Qt, QEvent, QObject, QRect, QTimer, Signal
 from PySide6.QtGui import QCursor, QScreen
-from PySide6.QtWidgets import QApplication, QWidget
+from PySide6.QtWidgets import QApplication, QFrame, QWidget
 
 from stockwidget.core.window_rules import (
     best_screen, clamp_point, all_quotes_stale, due_hide_times, resolve_restore_position,
 )
+from stockwidget.ui.controls.style import accent_color
 
 
 class DragBehaviorMixin:
@@ -32,6 +33,7 @@ class DragBehaviorMixin:
         self._drag_pos = None
         self._drag_start_pos = None
         self._dragging = False
+        self._drag_moves_float = True
         self._system_moving = False
         self._pressed_header_section = -1
         self._pressed_region = None
@@ -39,15 +41,16 @@ class DragBehaviorMixin:
     # ----- 拖拽实现 -----
     def begin_drag(self, global_pos, *, surface="float", offset=None):
         """Shared pointer entry point for Qt and native taskbar adapters."""
-        if surface == "taskbar" and self.view_options.taskbar_dual_open:
-            return
-        self.position_controller.prepare_drag()
         self._reset_drag()
         self._drag_surface = surface
+        self._drag_moves_float = surface == "float" or not self.view_options.taskbar_dual_open
+        if self._drag_moves_float:
+            self.position_controller.prepare_drag()
         self._drag_start_pos = QPoint(global_pos)
         self._drag_start_window_pos = self.pos()
         self._drag_pos = QPoint(offset) if offset is not None else self._drag_start_pos - self.frameGeometry().topLeft()
-        self.setFocus(Qt.MouseFocusReason)
+        if surface == "float":
+            self.setFocus(Qt.MouseFocusReason)
 
     def _is_drag_position(self, global_pos):
         return self._dragging or (
@@ -57,7 +60,7 @@ class DragBehaviorMixin:
         )
 
     def move_drag(self, global_pos, *, left_pressed=True):
-        """超过系统拖动阈值后移动浮窗，避免单击时轻微抖动触发拖动。"""
+        """超过系统拖动阈值后开始移动，避免单击时轻微抖动触发拖动。"""
         if self._drag_pos is None or not left_pressed:
             return
         global_pos = QPoint(global_pos)
@@ -66,6 +69,9 @@ class DragBehaviorMixin:
         if not self._dragging:
             self._dragging = True
             self.drag_started.emit()
+        if not self._drag_moves_float:
+            self.drag_moved.emit()
+            return
         if self._wayland_drag:
             if self._system_moving:
                 return
@@ -78,15 +84,21 @@ class DragBehaviorMixin:
         self._ensure_on_top()
         self.drag_moved.emit()
 
-    def finish_drag(self, accepted=True):
+    def finish_drag(self, accepted=True, *, global_pos=None):
+        if accepted and global_pos is not None:
+            self.move_drag(global_pos)
         dragged = self._dragging
-        if dragged and not accepted:
+        moves_float = self._drag_moves_float
+        native_press = self._drag_pos is not None and self._drag_surface == "taskbar"
+        if moves_float and dragged and not accepted:
             self.move(self._drag_start_window_pos)
         self._reset_drag()
-        self._ensure_on_top()
-        if dragged:
+        if moves_float:
+            self._ensure_on_top()
+        if dragged or (native_press and not accepted):
             self.drag_finished.emit(accepted)
-        self.position_controller.finish_drag(accepted)
+        if moves_float:
+            self.position_controller.finish_drag(accepted)
         if dragged:
             self._notify_change()
 
@@ -99,8 +111,8 @@ class DragBehaviorMixin:
     def _drag_move(self, e):
         self.move_drag(e.globalPosition().toPoint(), left_pressed=bool(e.buttons() & Qt.LeftButton))
 
-    def _drag_release(self):
-        self.finish_drag()
+    def _drag_release(self, e):
+        self.finish_drag(global_pos=e.globalPosition().toPoint())
 
     def keyPressEvent(self, event):
         if event.key() == Qt.Key_Escape and self._dragging:
@@ -119,6 +131,9 @@ class DragBehaviorMixin:
 
     # ----- 鼠标事件 -----
     def mousePressEvent(self, e):
+        if self.position_controller.dismiss_location_on_press():
+            e.accept()
+            return
         if e.button() == Qt.LeftButton:
             self._drag_press(e)
 
@@ -127,7 +142,7 @@ class DragBehaviorMixin:
 
     def mouseReleaseEvent(self, e):
         if e.button() == Qt.LeftButton:
-            self._drag_release()
+            self._drag_release(e)
 
     def mouseDoubleClickEvent(self, e):
         if e.button() == Qt.LeftButton:
@@ -138,11 +153,14 @@ class DragBehaviorMixin:
         if ev.type() == QEvent.MouseButtonDblClick and ev.button() == Qt.LeftButton:
             self.mouseDoubleClickEvent(ev)
             return True
-        if ev.type() == QEvent.MouseButtonPress and ev.button() == Qt.LeftButton:
-            self._drag_press(ev)
-            self._pressed_region = obj
-            self._pressed_header_section = self._header_section_at(obj, ev)
-            return True
+        if ev.type() == QEvent.MouseButtonPress:
+            if self.position_controller.dismiss_location_on_press():
+                return True
+            if ev.button() == Qt.LeftButton:
+                self._drag_press(ev)
+                self._pressed_region = obj
+                self._pressed_header_section = self._header_section_at(obj, ev)
+                return True
         if ev.type() == QEvent.MouseMove and (ev.buttons() & Qt.LeftButton) and self._drag_pos is not None:
             self._drag_move(ev)
             return True
@@ -156,7 +174,7 @@ class DragBehaviorMixin:
             click = self._drag_region_clicks.get(obj) if (
                 stationary and self._pressed_region is obj and obj.rect().contains(ev.position().toPoint())
             ) else None
-            self._drag_release()
+            self._drag_release(ev)
             if clicked:
                 self._clickable_header.sectionClicked.emit(section)
             if click is not None:
@@ -167,6 +185,7 @@ class DragBehaviorMixin:
 
 class PositionController(QObject):
     STRIP_SIZE = 5
+    taskbar_location_changed = Signal()
 
     def __init__(self, source):
         super().__init__(source)
@@ -178,11 +197,17 @@ class PositionController(QObject):
         self._restored = False
         self._drag_origin = None
         self._panel_origin = QPoint(source.panel.pos())
+        self.location_surface = None
+        self._location_border = QFrame(source)
+        self._location_border.setObjectName("float_location_border")
+        self._location_border.setAttribute(Qt.WA_TransparentForMouseEvents)
+        self._location_border.hide()
         self.hover_timer = QTimer(self)
         self.hover_timer.setInterval(100)
         self.hover_timer.timeout.connect(self.check_pointer)
         source.installEventFilter(self)
         app = QApplication.instance()
+        app.paletteChanged.connect(self._update_location_color)
         app.screenAdded.connect(self._screen_added)
         app.screenRemoved.connect(self.recheck)
         for screen in app.screens():
@@ -194,6 +219,65 @@ class PositionController(QObject):
 
     def full_geometry(self):
         return QRect(self._full if self.collapsed else self.source.geometry())
+
+    @property
+    def locating(self):
+        return self.location_surface is not None
+
+    @property
+    def locatable_surface(self):
+        source = self.source
+        if not source.widget_visible:
+            return None
+        if source.display_mode == "taskbar" and source.taskbar_visible:
+            return "taskbar"
+        if source.isVisible() and not source.isMinimized():
+            return "float"
+        return "taskbar" if source.taskbar_visible else None
+
+    def set_locating(self, enabled):
+        surface = self.locatable_surface if enabled else None
+        if surface == self.location_surface:
+            return
+        previous, self.location_surface = self.location_surface, surface
+        if "float" in (previous, surface):
+            self._set_floating_location(surface == "float")
+        if "taskbar" in (previous, surface):
+            self.taskbar_location_changed.emit()
+
+    def _set_floating_location(self, enabled):
+        source = self.source
+        if enabled:
+            self.expand()
+            self._update_location_color()
+            self._location_border.setGeometry(source.rect())
+            self._location_border.show()
+            self._location_border.raise_()
+        else:
+            self._location_border.hide()
+            QTimer.singleShot(0, self, self.recheck)
+        source._apply_window_opacity()
+        if source.click_through:
+            source._sync_click_through()
+        if enabled:
+            source.raise_()
+            source.activateWindow()
+
+    def dismiss_location_on_press(self, surface="float"):
+        # A regular float keeps the same press for its existing drag gesture.
+        if self.location_surface != surface:
+            return False
+        self.set_locating(False)
+        return self.source.click_through
+
+    def _update_location_color(self, *_args):
+        if self.location_surface == "float":
+            self._location_border.setStyleSheet(
+                f"QFrame#float_location_border {{ background: transparent; "
+                f"border: 2px solid {accent_color().name()}; border-radius: 6px; }}"
+            )
+        elif self.location_surface == "taskbar":
+            self.taskbar_location_changed.emit()
 
     def _bounded(self, rect):
         if self._drag_origin is not None or not (self.source.boundary_check_enabled or self.source.edge_hide_enabled):
@@ -339,7 +423,7 @@ class PositionController(QObject):
     def check_pointer(self):
         source = self.source
         if (not self.edge or not source.isVisible() or not source.widget_visible
-                or source._drag_pos is not None or source.taskbar_preview_active
+                or self.location_surface == "float" or source._drag_pos is not None or source.taskbar_preview_active
                 or QApplication.activePopupWidget() is not None):
             return
         # 原生鼠标坐标在高 DPI 边界转换时可能向外舍入一个逻辑像素。
@@ -355,6 +439,7 @@ class PositionController(QObject):
         self._full = self.source.geometry()
         self.collapsed = True
         self._apply(self._strip_geometry())
+        self.source._sync_background_blur()
         self.source.hide_controller.cancel_countdown()
         self.source.sync_refresh_timer()
 
@@ -365,6 +450,7 @@ class PositionController(QObject):
         self.collapsed = False
         self._full = None
         self._apply(rect)
+        self.source._sync_background_blur()
         self.source.sync_refresh_timer()
 
     def prepare_drag(self):
@@ -393,6 +479,8 @@ class PositionController(QObject):
             QTimer.singleShot(0, self, self.recheck)
         elif kind == QEvent.Hide:
             self.hover_timer.stop()
+        elif kind == QEvent.Resize and self.location_surface == "float":
+            self._location_border.setGeometry(self.source.rect())
         elif kind == QEvent.Move and not self._applying and not self.source._updating_topmost:
             if self.collapsed:
                 self._full.translate(self.source.pos() - self._strip_geometry().topLeft())

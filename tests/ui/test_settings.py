@@ -1,31 +1,36 @@
 """设置加载、主题、重置和同步组框的编辑状态。"""
 
+from types import SimpleNamespace
 from unittest.mock import Mock, patch
 import os
 import tempfile
 import time
 
 from PySide6.QtCore import QEvent, QPoint, QPointF, QSize, Qt
-from PySide6.QtGui import QColor, QIcon, QPalette, QPixmap, QTextDocument, QKeySequence, QWheelEvent
+from PySide6.QtGui import QColor, QFont, QIcon, QPalette, QPixmap, QTextDocument, QKeySequence, QWheelEvent
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication, QScrollArea, QGroupBox, QSlider
+from PySide6.QtWidgets import QApplication, QScrollArea, QGroupBox, QSlider, QWidget
+from shiboken6 import delete
 
-from stockwidget.core.view_options import APPEARANCE_OPTION_KEYS
+from stockwidget.core.view_options import APPEARANCE_OPTION_KEYS, CHART_SHORTCUT_DEFAULTS
 from stockwidget.platform.hotkeys import HotkeyResult
 from stockwidget.ui.controls.style import COLOR_SWATCH_SIZE, color_swatch_icon
 from stockwidget.ui.floating.presenter import QuotePresenter
+from stockwidget.ui.floating.widget import HOTKEY_DEFAULTS
 from stockwidget.ui.settings.dialog import SettingsDialog
 
 from tests.support import SettingsTestCase, SignalRecorder
 
 
 class SettingsDialogTests(SettingsTestCase):
-    def test_opacity_sliders_commit_on_release_and_preserve_chart_preferences_while_synced(self):
-        dialog, window = self._make_dialog()
+    def test_opacity_sliders_commit_on_release_and_keep_synced_values_when_separated(self):
+        dialog, window = self._make_dialog(chart_sync_opacity=True, chart_bg_blur=False)
+        chart_sliders = (dialog.ui.slider_chart_bg_alpha, dialog.ui.slider_chart_all_alpha)
         self.assertTrue(window.view_options.chart_sync_opacity)
-        self.assertTrue(dialog.ui.slider_chart_bg_alpha.isHidden())
+        self.assertTrue(all(not slider.isHidden() and not slider.isEnabled() for slider in chart_sliders))
+        self.assertEqual(tuple(slider.value() for slider in chart_sliders), (75, 90))
         dialog.ui.cb_chart_sync_opacity.click()
-        self.assertFalse(dialog.ui.slider_chart_bg_alpha.isHidden())
+        self.assertTrue(all(slider.isEnabled() for slider in chart_sliders))
         controls = ((dialog.ui.slider_bg_alpha, 25, lambda: round(window.bg.alpha() / 2.55)),
                     (dialog.ui.slider_all_alpha, 65, lambda: window.opacity_pct),
                     (dialog.ui.slider_chart_bg_alpha, 35, lambda: window.view_options.chart_bg_alpha_pct),
@@ -38,10 +43,20 @@ class SettingsDialogTests(SettingsTestCase):
             slider.setSliderDown(False)
             self.assertEqual(read_value(), value)
         dialog.ui.cb_chart_sync_opacity.click()
-        self.assertTrue(dialog.ui.slider_chart_bg_alpha.isHidden())
+        self.assertTrue(all(not slider.isHidden() and not slider.isEnabled() for slider in chart_sliders))
+        self.assertEqual((window.view_options.chart_bg_alpha_pct, window.view_options.chart_opacity_pct), (25, 65))
         window.set_bg_alpha_percent(80)
+        window.set_window_opacity_percent(60)
+        self.assertEqual(tuple(slider.value() for slider in chart_sliders), (80, 60))
+        self.assertEqual((dialog.ui.label_chart_bg_alpha.text(), dialog.ui.label_chart_all_alpha.text()),
+                         ("80%", "60%"))
+        config = window.current_config()
+        self.assertEqual((config["chart_bg_alpha_pct"], config["chart_opacity_pct"]), (80, 60))
         dialog.ui.cb_chart_sync_opacity.click()
-        self.assertEqual((dialog.ui.slider_chart_bg_alpha.value(), dialog.ui.slider_chart_all_alpha.value()), (35, 45))
+        self.assertEqual(tuple(slider.value() for slider in chart_sliders), (80, 60))
+        window.set_bg_alpha_percent(20)
+        window.set_window_opacity_percent(30)
+        self.assertEqual(tuple(slider.value() for slider in chart_sliders), (80, 60))
 
     def test_taskbar_adjustments_do_not_restyle_pages_without_a_theme_change(self):
         self.enable_windows_taskbar()
@@ -50,11 +65,10 @@ class SettingsDialogTests(SettingsTestCase):
             for opacity in (90, 80, 70):
                 dialog.taskbar_settings.style.opacity.setValue(opacity)
             dialog.taskbar_settings.rows.setValue(3)
-            dialog.taskbar_settings.offset.setValue(10)
             self.qt_app.processEvents()
             restyle.assert_not_called()
             self.assertEqual(window.view_options.taskbar_opacity_pct, 70)
-            dialog.ui.cmb_color_mode.setCurrentIndex(dialog.ui.cmb_color_mode.findData("dark"))
+            dialog.ui.rb_color_dark.click()
             self.assertEqual(restyle.call_count, 1)
             self.assertLess(dialog.palette().color(QPalette.Window).lightness(), 128)
 
@@ -140,16 +154,42 @@ class SettingsDialogTests(SettingsTestCase):
 
     def test_manual_color_mode_overrides_system_and_can_return_to_system(self):
         dialog, window = self._make_dialog()
-        for mode, dark in (("light", False), ("dark", True)):
-            dialog.ui.cmb_color_mode.setCurrentIndex(dialog.ui.cmb_color_mode.findData(mode))
+        self.assertTrue(dialog.ui.rb_color_system.isChecked())
+        for button, mode, dark in ((dialog.ui.rb_color_light, "light", False),
+                                   (dialog.ui.rb_color_dark, "dark", True)):
+            button.click()
             self.assertEqual(window.view_options.color_mode, mode)
             for widget in (dialog, dialog.ui.floating_content, dialog.ui.gb_fcn,
-                           dialog.ui.cb_float_on_top_title, dialog.ui.btn_check_update):
+                           dialog.ui.cb_float_on_top_title, dialog.ui.rb_color_dark, dialog.ui.btn_check_update):
                 with self.subTest(mode=mode, control=widget.objectName()):
                     self.assertEqual(widget.palette().color(QPalette.Window).lightness() < 128, dark)
                     self.assertEqual(widget.palette().color(QPalette.WindowText).lightness() > 128, dark)
-        dialog.ui.cmb_color_mode.setCurrentIndex(0)
+        dialog.ui.rb_color_system.click()
+        self.assertEqual(window.view_options.color_mode, "system")
         self.assertEqual(dialog.palette(), QApplication.palette())
+
+    def test_wheel_over_hide_schedule_scrolls_the_page_and_schedule_has_no_tooltips(self):
+        dialog, _ = self._make_dialog(hide_enabled=True, scheduled_hide_times=["15:00", "16:00"])
+        ui = dialog.ui
+        dialog.show()
+        ui.settings_pages.setCurrentWidget(ui.general)
+        time_edit, times = ui.hide_time_edit, ui.list_hide_times
+        time_edit.setFocus()
+        before = time_edit.time(), times.currentRow()
+        scroll = ui.general_scroll.verticalScrollBar()
+        for target in (time_edit, time_edit.lineEdit(), times.viewport()):
+            ui.general_scroll.ensureWidgetVisible(target)
+            self.qt_app.processEvents()
+            position = target.rect().center()
+            start = scroll.value()
+            delta = 120 if start == scroll.maximum() else -120
+            event = QWheelEvent(QPointF(position), QPointF(target.mapToGlobal(position)), QPoint(),
+                                QPoint(0, delta), Qt.NoButton, Qt.NoModifier, Qt.ScrollUpdate, False)
+            QApplication.sendEvent(target, event)
+            self.assertNotEqual(scroll.value(), start)
+            self.assertEqual((time_edit.time(), times.currentRow()), before)
+        group = ui.gb_scheduled_hide
+        self.assertFalse(any(control.toolTip() for control in (group, *group.findChildren(QWidget))))
 
     def test_hide_status_describes_the_active_conditions(self):
         dialog, window = self._make_dialog()
@@ -180,77 +220,338 @@ class SettingsDialogTests(SettingsTestCase):
         finally:
             self.qt_app.setPalette(original)
 
+    def _apply_desktop_font_to(self, *windows):
+        # 用父窗口限定测试样式的范围，避免重设 QApplication 的全局样式。
+        parent = QWidget()
+        self.addCleanup(delete, parent)
+        parent.setStyleSheet("QWidget { font-size: 20px; }")
+        for window in windows:
+            window.setParent(parent, window.windowFlags())
+
     def test_linux_fonts_override_desktop_styles_for_controls_and_rich_text(self):
-        original_stylesheet = self.qt_app.styleSheet()
-        # 模拟桌面主题对子控件指定大字号：仅在父窗口 setFont 不会覆盖它。
-        self.qt_app.setStyleSheet("QWidget { font-size: 20px; }")
-        try:
-            with patch("stockwidget.ui.settings.dialog.sys.platform", "linux"):
-                dialog, _ = self._make_dialog({"sh600519": {"checked": True}})
-                dialog.show()
+        with patch("stockwidget.ui.settings.dialog.sys", SimpleNamespace(platform="linux")):
+            dialog, _ = self._make_dialog({"sh600519": {"checked": True}})
+            self._apply_desktop_font_to(dialog)
+            dialog.show()
+            self.qt_app.processEvents()
+            editor = self._start_code_editor(dialog)
+            controls = (
+                dialog.ui.btn_add, dialog.ui.cb_auto_start, dialog.ui.sb_interval,
+                dialog.ui.cmb_font, dialog.ui.keyseq_hide,
+                dialog.ui.list_codes, dialog.ui.list_codes.horizontalHeader(),
+                dialog.metric_pool.displayed_pool, editor,
+                dialog.ui.cmb_name_length, dialog.ui.cb_code_visible,
+                dialog.watchlist_editor.add_code_panel.search_input,
+                dialog.watchlist_editor.add_code_panel.result_list,
+                dialog.watchlist_editor.add_code_panel.next_button,
+            )
+            for _ in range(2):
+                # 切换主题后，以及延迟创建的表格编辑器，也必须使用同一字号。
+                dialog._apply_theme_stylesheet()
                 self.qt_app.processEvents()
-                editor = self._start_code_editor(dialog)
-                controls = (
-                    dialog.ui.btn_add, dialog.ui.cb_auto_start, dialog.ui.sb_interval,
-                    dialog.ui.label_interval, dialog.ui.sb_interval,
-                    dialog.ui.cmb_font, dialog.ui.keyseq_hide,
-                    dialog.ui.list_codes, dialog.ui.list_codes.horizontalHeader(),
-                    dialog.metric_pool.displayed_pool, editor,
-                    dialog.ui.cmb_name_length, dialog.ui.cb_code_visible,
-                    dialog.watchlist_editor.add_code_panel.search_input,
-                    dialog.watchlist_editor.add_code_panel.result_list,
-                    dialog.watchlist_editor.add_code_panel.next_button,
-                )
-                for _ in range(2):
-                    # 切换主题后，以及延迟创建的表格编辑器，也必须使用同一字号。
-                    dialog._apply_theme_stylesheet()
-                    self.qt_app.processEvents()
-                    for control in controls:
-                        with self.subTest(control=control.objectName() or type(control).__name__):
-                            self.assertEqual(control.font().pixelSize(), 12)
-                    for control in (dialog.ui.label_about_info, dialog.ui.label_version_state,
-                                    dialog.ui.label_data_state, dialog.ui.btn_open_cache_dir):
-                        with self.subTest(about_control=control.objectName()):
-                            self.assertEqual(control.font().pixelSize(), 12)
-                label = dialog.ui.label_about_info
-                dialog.ui.settings_pages.setCurrentWidget(dialog.ui.about)
-                self.qt_app.processEvents()
-                document = QTextDocument()
-                document.setDefaultFont(label.font())
-                document.setDocumentMargin(0)
-                document.setHtml(label.text())
-                document.setTextWidth(label.contentsRect().width())
-                self.assertLessEqual(document.size().height(), label.height())
-                self.assertTrue(dialog.ui.about.findChildren(QScrollArea))
-                # 具有独立设计字号的图形按钮、空列表提示仍保留原样。
-                self.assertEqual(dialog.ui.btn_icon_custom.font().pixelSize(), 22)
-                self.assertEqual(dialog.watchlist_editor.empty_watchlist_hint.font().pixelSize(), 18)
-        finally:
-            self.qt_app.setStyleSheet(original_stylesheet)
+                for control in controls:
+                    with self.subTest(control=control.objectName() or type(control).__name__):
+                        self.assertEqual(control.font().pixelSize(), 12)
+                for title in (dialog.ui.label_interval, dialog.ui.label_font, dialog.metric_pool.available_label):
+                    self.assertEqual(title.font().pixelSize(), 13)
+                    self.assertEqual(title.font().weight(), QFont.Weight.Normal)
+                self.assertEqual(dialog.metric_pool.ui.available_description.font().pixelSize(), 12)
+                for control in (dialog.ui.label_about_info, dialog.ui.label_version_state,
+                                dialog.ui.label_data_state, dialog.ui.btn_open_cache_dir):
+                    with self.subTest(about_control=control.objectName()):
+                        self.assertEqual(control.font().pixelSize(), 12)
+
+            # 先结束自选编辑，再切页，避免切页恰好触发临时行的提交和移除。
+            QTest.keyClick(editor, Qt.Key_Escape)
+            self.qt_app.processEvents()
+            self.assertEqual(dialog.ui.list_codes.rowCount(), 1)
+            label = dialog.ui.label_about_info
+            dialog.ui.settings_pages.setCurrentWidget(dialog.ui.about)
+            self.qt_app.processEvents()
+            document = QTextDocument()
+            document.setDefaultFont(label.font())
+            document.setDocumentMargin(0)
+            document.setHtml(label.text())
+            document.setTextWidth(label.contentsRect().width())
+            self.assertLessEqual(document.size().height(), label.height())
+            self.assertTrue(dialog.ui.about.findChildren(QScrollArea))
+            # 具有独立设计字号的图形按钮、空列表提示仍保留原样。
+            self.assertEqual(dialog.ui.btn_icon_custom.font().pixelSize(), 22)
+            self.assertEqual(dialog.watchlist_editor.empty_watchlist_hint.font().pixelSize(), 18)
 
     def test_linux_font_rules_do_not_override_other_platforms_or_float_window(self):
-        original_stylesheet = self.qt_app.styleSheet()
-        self.qt_app.setStyleSheet("QWidget { font-size: 20px; }")
-        try:
-            for system in ("win32", "darwin", "linux"):
-                with self.subTest(system=system), patch(
-                    "stockwidget.ui.settings.dialog.sys.platform", system
-                ):
-                    dialog, window = self._make_dialog()
-                    dialog.show()
-                    self.qt_app.processEvents()
-                    self.assertEqual(window.table.font().pixelSize(), 20)
-                    if system != "linux":
-                        self.assertEqual(dialog.ui.btn_add.font().pixelSize(), 20)
-                        self.assertEqual(dialog.ui.label_about_info.font().pixelSize(), 20)
-        finally:
-            self.qt_app.setStyleSheet(original_stylesheet)
+        for system in ("win32", "darwin", "linux"):
+            with self.subTest(system=system), patch(
+                "stockwidget.ui.settings.dialog.sys", SimpleNamespace(platform=system)
+            ):
+                dialog, window = self._make_dialog()
+                self._apply_desktop_font_to(dialog, window)
+                dialog.show()
+                self.qt_app.processEvents()
+                self.assertEqual(window.table.font().pixelSize(), 20)
+                if system != "linux":
+                    self.assertEqual(dialog.ui.btn_add.font().pixelSize(), 20)
+                    self.assertEqual(dialog.ui.label_about_info.font().pixelSize(), 20)
+
+    def test_shortcut_defaults_round_trip_and_reset(self):
+        self.enable_windows_taskbar()
+        dialog, window = self._make_dialog()
+        self.assertEqual(window._hotkeys.register.call_count, 1)
+        self.assertEqual(window._hotkeys.register.call_args.args[0], "Ctrl+Alt+F")
+        self.assertTrue(dialog.ui.cb_hotkey_hide.isChecked())
+        self.assertTrue(dialog.ui.keyseq_hide.isEnabled())
+        self.assertEqual(len(dialog._hotkey_rows), 11)
+        dialog.ui.cb_hotkey_hide.click()
+        for index, (key, checkbox, editor) in enumerate(dialog._hotkey_rows[1:], start=1):
+            self.assertFalse(checkbox.isChecked())
+            self.assertFalse(editor.isEnabled())
+            checkbox.click()
+            editor.setKeySequence(QKeySequence(f"Ctrl+F{index}"))
+            editor.editingFinished.emit()
+        saved = window.current_config()
+        restored_dialog, restored = self._make_dialog(**saved)
+        self.assertFalse(restored_dialog.ui.cb_hotkey_hide.isChecked())
+        for index, (key, checkbox, editor) in enumerate(restored_dialog._hotkey_rows[1:], start=1):
+            self.assertTrue(checkbox.isChecked())
+            self.assertEqual(editor.keySequence().toString(), f"Ctrl+F{index}")
+            self.assertTrue(restored.hotkey_results[key])
+        restored_dialog.ui.btn_reset_settings.click()
+        self.assertEqual(list(restored.hotkey_results), ["hotkey"])
+        self.assertTrue(restored_dialog.ui.cb_hotkey_hide.isChecked())
+        self.assertFalse(restored_dialog.ui.cb_hotkey_market_overview.isChecked())
+        self.assertFalse(restored_dialog.ui.cb_hotkey_chart_open.isChecked())
+        self.assertEqual(restored_dialog.ui.keyseq_chart_open.keySequence().toString(), "Ctrl+Alt+K")
+        self.assertEqual(restored_dialog.ui.keyseq_market_overview.keySequence().toString(), "Ctrl+Alt+M")
+        self.assertEqual(restored_dialog.ui.keyseq_unicolor.keySequence().toString(), "Ctrl+Alt+U")
+        self.assertEqual(restored_dialog.ui.keyseq_prev_page.keySequence().toString(), "Ctrl+Alt+[")
+        self.assertEqual(restored_dialog.ui.keyseq_next_page.keySequence().toString(), "Ctrl+Alt+]")
+        self.assertEqual(restored_dialog.ui.keyseq_settings.keySequence().toString(), "Ctrl+Alt+S")
+
+    def test_settings_unicolor_and_paging_hotkeys_trigger_actions(self):
+        self.enable_windows_taskbar()
+        codes = {f"sh60000{i}": {"code": f"60000{i}", "market": "sh", "type": "沪", "name": f"股票{i}"}
+                 for i in range(6)}
+        watchlist = {key: {**value, "checked": True} for key, value in codes.items()}
+        callbacks = {}
+
+        def capture_register(sequence, callback):
+            callbacks[sequence] = callback
+            return HotkeyResult(True)
+
+        dialog, window = self._make_dialog(
+            watchlist=watchlist, codes=codes, unicolor=True,
+            float_paging_enabled=True, float_max_rows=2, float_page_mode="manual",
+            taskbar_enabled=False, taskbar_rows=2, taskbar_sync_paging=False, taskbar_page_mode="manual",
+            hotkey_unicolor_enabled=True, hotkey_prev_page_enabled=True,
+            hotkey_next_page_enabled=True, hotkey_settings_enabled=True,
+        )
+        window._hotkeys.register.side_effect = capture_register
+        window._register_current()
+        open_settings = Mock()
+        window.set_open_settings_callback(open_settings)
+
+        # Open settings hotkey calls callback even when widget is hidden.
+        window.hide_widget()
+        callbacks["Ctrl+Alt+S"]()
+        open_settings.assert_called_once_with()
+
+        # Unicolor hotkey toggles both window state and open settings checkbox.
+        self.assertTrue(window.unicolor)
+        self.assertTrue(dialog.ui.cb_unicolor.isChecked())
+        callbacks["Ctrl+Alt+U"]()
+        self.assertFalse(window.unicolor)
+        self.assertFalse(dialog.ui.cb_unicolor.isChecked())
+        callbacks["Ctrl+Alt+U"]()
+        self.assertTrue(window.unicolor)
+        self.assertTrue(dialog.ui.cb_unicolor.isChecked())
+
+        # Populate 6 rows -> 3 pages (2 rows per page) so reproject() keeps all rows.
+        full_rows = [{"名称": f"股票{i}"} for i in range(6)]
+        roles = [{} for _ in range(6)]
+        window.quotes._last_keys = list(codes)
+        window.quotes._last_full_rows = full_rows
+        window.quotes._last_color_roles = roles
+        window.quotes.project_rows(full_rows, roles)
+
+        # Hidden widget ignores page hotkeys.
+        callbacks["Ctrl+Alt+]"]()
+        self.assertEqual(window.quotes.float_page, 0)
+
+        # Visible float pages forward and backward with wrap-around.
+        window.set_widget_visible(True)
+        self.qt_app.processEvents()
+        callbacks["Ctrl+Alt+]"]()
+        self.assertEqual(window.quotes.float_page, 1)
+        callbacks["Ctrl+Alt+]"]()
+        self.assertEqual(window.quotes.float_page, 2)
+        callbacks["Ctrl+Alt+]"]()
+        self.assertEqual(window.quotes.float_page, 0)
+        callbacks["Ctrl+Alt+["]()
+        self.assertEqual(window.quotes.float_page, 2)
+
+        # Taskbar-only mode pages taskbar only; dual-open pages both surfaces independently.
+        window.set_taskbar_visibility_provider(lambda: True)
+        window.set_view_options(taskbar_enabled=True, taskbar_dual_open=False)
+        window.hide()
+        window.widget_visible = True
+        self.assertEqual(window.quotes.taskbar_page, 0)
+        callbacks["Ctrl+Alt+]"]()
+        self.assertEqual(window.quotes.taskbar_page, 1)
+        self.assertEqual(window.quotes.float_page, 2)
+
+        window.set_view_options(taskbar_enabled=True, taskbar_dual_open=True)
+        window.show()
+        self.qt_app.processEvents()
+        float_before, taskbar_before = window.quotes.float_page, window.quotes.taskbar_page
+        callbacks["Ctrl+Alt+]"]()
+        self.assertEqual(window.quotes.float_page, (float_before + 1) % 3)
+        self.assertEqual(window.quotes.taskbar_page, (taskbar_before + 1) % 3)
+
+        # Non-paging mode ("first") safely ignores page hotkeys.
+        window.set_view_options(float_page_mode="first", taskbar_page_mode="first")
+        callbacks["Ctrl+Alt+]"]()
+        self.assertEqual((window.quotes.float_page, window.quotes.taskbar_page), (0, 0))
+
+    def test_shortcut_rows_respect_session_and_windows_taskbar_capabilities(self):
+        with patch("sys.platform", "linux"), patch("stockwidget.platform.capabilities.session_type", return_value="wayland"):
+            dialog, window = self._make_dialog(hotkey_market_overview_enabled=True, hotkey_taskbar_enabled=True)
+            self.assertTrue(dialog.ui.cb_hotkey_taskbar.isHidden())
+            self.assertTrue(dialog.ui.keyseq_taskbar.isHidden())
+            self.assertTrue(window.current_config()["hotkey_taskbar_enabled"])
+            self.assertTrue(window.current_config()["hotkey_market_overview_enabled"])
+            for key, checkbox, editor in dialog._hotkey_rows:
+                self.assertFalse(checkbox.isEnabled())
+                self.assertFalse(editor.isEnabled())
+                self.assertTrue(checkbox.toolTip())
+            for action, checkbox, editor in dialog._chart_shortcut_rows:
+                self.assertTrue(checkbox.isEnabled())
+                self.assertTrue(checkbox.isChecked())
+                self.assertTrue(editor.isEnabled())
+            window.reset_settings()
+            self.assertEqual(window.hotkey_results["hotkey"].reason, "unsupported")
+            window._hotkeys.register.assert_not_called()
+
+    def test_chart_shortcut_defaults_conflicts_roundtrip_and_reset(self):
+        dialog, window = self._make_dialog()
+        self.assertEqual(len(dialog._chart_shortcut_rows), len(CHART_SHORTCUT_DEFAULTS))
+        for action, checkbox, editor in dialog._chart_shortcut_rows:
+            status = dialog._chart_shortcut_status[action]
+            self.assertTrue(checkbox.isChecked())
+            self.assertTrue(editor.isEnabled())
+            self.assertEqual(editor.keySequence().toString(QKeySequence.PortableText), CHART_SHORTCUT_DEFAULTS[action])
+            self.assertTrue(status.active)
+            self.assertEqual(status.toolTip(), "已生效")
+        # Duplicate enabled chart shortcut reports conflict on the later action without breaking the first.
+        dialog.ui.keyseq_chart_shortcut_pin.setKeySequence(QKeySequence("V"))
+        dialog.ui.keyseq_chart_shortcut_pin.editingFinished.emit()
+        self.assertTrue(dialog._chart_shortcut_status["volume"].active)
+        self.assertFalse(dialog._chart_shortcut_status["pin"].active)
+        self.assertIn("占用", dialog._chart_shortcut_status["pin"].toolTip())
+        # Disabling the earlier action clears the conflict on the later action.
+        dialog.ui.cb_chart_shortcut_volume.click()
+        self.assertFalse(dialog.ui.keyseq_chart_shortcut_volume.isEnabled())
+        self.assertTrue(dialog._chart_shortcut_status["volume"].isHidden())
+        self.assertTrue(dialog._chart_shortcut_status["pin"].active)
+        # Empty sequence while checked reports invalid.
+        dialog.ui.keyseq_chart_shortcut_close.clear()
+        dialog.ui.keyseq_chart_shortcut_close.editingFinished.emit()
+        self.assertFalse(dialog._chart_shortcut_status["close"].active)
+        self.assertIn("有效", dialog._chart_shortcut_status["close"].toolTip())
+        # Custom single-key and combo bindings persist across restart and restore on reset.
+        dialog.ui.keyseq_chart_shortcut_details.setKeySequence(QKeySequence("Ctrl+D"))
+        dialog.ui.keyseq_chart_shortcut_details.editingFinished.emit()
+        saved = window.current_config()
+        restored_dialog, restored = self._make_dialog(**saved)
+        self.assertFalse(restored_dialog.ui.cb_chart_shortcut_volume.isChecked())
+        self.assertEqual(restored_dialog.ui.keyseq_chart_shortcut_pin.keySequence().toString(), "V")
+        self.assertEqual(restored_dialog.ui.keyseq_chart_shortcut_details.keySequence().toString(), "Ctrl+D")
+        self.assertEqual(restored_dialog.ui.keyseq_chart_shortcut_close.keySequence().toString(), "")
+        self.assertFalse(restored_dialog._chart_shortcut_status["close"].active)
+        restored_dialog.ui.btn_reset_settings.click()
+        for action, checkbox, editor in restored_dialog._chart_shortcut_rows:
+            self.assertTrue(checkbox.isChecked())
+            self.assertEqual(editor.keySequence().toString(QKeySequence.PortableText), CHART_SHORTCUT_DEFAULTS[action])
+            self.assertTrue(restored_dialog._chart_shortcut_status[action].active)
+        self.assertEqual(restored.view_options.chart_shortcuts, CHART_SHORTCUT_DEFAULTS)
+
+    def test_reset_shortcuts_button_restores_global_and_chart_shortcuts_only(self):
+        self.enable_windows_taskbar()
+        dialog, window = self._make_dialog(
+            refresh_seconds=9,
+            opacity_pct=55,
+            fg="#123456",
+            chart_details_enabled=True,
+            hotkey="Ctrl+Shift+Z",
+            hotkey_enabled=False,
+            hotkey_settings="Ctrl+Shift+S",
+            hotkey_settings_enabled=True,
+            chart_shortcuts={"volume": "Ctrl+V", "pin": "Ctrl+V"},
+            chart_shortcuts_enabled={"close": False},
+        )
+        self.assertFalse(dialog.ui.cb_hotkey_hide.isChecked())
+        self.assertTrue(dialog.ui.cb_hotkey_settings.isChecked())
+        self.assertFalse(dialog._chart_shortcut_status["pin"].active)
+        self.assertFalse(dialog.ui.cb_chart_shortcut_close.isChecked())
+
+        dialog.ui.btn_reset_shortcuts.click()
+        self.qt_app.processEvents()
+
+        # All global hotkeys and chart in-window shortcuts return to defaults.
+        for key, checkbox, editor in dialog._hotkey_rows:
+            self.assertEqual(checkbox.isChecked(), key == "hotkey")
+            self.assertEqual(editor.keySequence().toString(QKeySequence.PortableText), HOTKEY_DEFAULTS[key])
+            self.assertEqual(getattr(window, key), HOTKEY_DEFAULTS[key])
+            self.assertEqual(getattr(window, key + "_enabled"), key == "hotkey")
+        for action, checkbox, editor in dialog._chart_shortcut_rows:
+            self.assertTrue(checkbox.isChecked())
+            self.assertEqual(editor.keySequence().toString(QKeySequence.PortableText), CHART_SHORTCUT_DEFAULTS[action])
+            self.assertTrue(dialog._chart_shortcut_status[action].active)
+        self.assertEqual(window.view_options.chart_shortcuts, CHART_SHORTCUT_DEFAULTS)
+        self.assertEqual(window.view_options.chart_shortcuts_enabled, {k: True for k in CHART_SHORTCUT_DEFAULTS})
+        self.assertEqual(list(window.hotkey_results), ["hotkey"])
+
+        # Non-shortcut settings remain untouched.
+        self.assertEqual(window.refresh_seconds, 9)
+        self.assertEqual(window.opacity_pct, 55)
+        self.assertEqual(window.fg.name(), "#123456")
+        self.assertTrue(window.view_options.chart_details_enabled)
+
+    def test_update_availability_updates_about_navigation_label(self):
+        app = self._make_icon_app()
+        app.app_version = "2.1.1"
+        app._has_update = False
+        app._latest_version = None
+        app.code_data_state = Mock(return_value=("cached", "2026-09-30"))
+        app.code_data_error = Mock(return_value="")
+        dialog, window = self._make_dialog(app=app)
+        about_item = dialog.ui.settings_navigation.item(6)
+        self.assertEqual(about_item.text(), "关于")
+
+        # Background/external update signal updates the sidebar label immediately.
+        app._has_update = True
+        app._latest_version = "2.2.0"
+        window.set_has_update(True)
+        dialog.refresh_about()
+        self.assertEqual(about_item.text(), "关于（更新可用）")
+
+        # Manual check returning up-to-date clears both sidebar and window update state.
+        with patch("stockwidget.ui.settings.dialog.QMessageBox.information"):
+            dialog._on_update_check_finished((False, "2.1.1", ""))
+        self.assertFalse(window.has_update)
+        self.assertEqual(about_item.text(), "关于")
+
+        # Manual check finding a new version sets both sidebar and window update state.
+        with patch("stockwidget.ui.settings.dialog.QMessageBox.information"):
+            dialog._on_update_check_finished((True, "2.3.0", ""))
+        self.assertTrue(window.has_update)
+        self.assertEqual(about_item.text(), "关于（更新可用）")
 
     def test_failed_hotkeys_stay_editable_and_show_inline_result(self):
+        self.enable_windows_taskbar()
         with patch("stockwidget.ui.settings.dialog.hotkeys_supported", return_value=True), patch(
             "stockwidget.ui.settings.dialog.click_through_supported", return_value=True
         ):
-            dialog, window = self._make_dialog()
+            dialog, window = self._make_dialog(hotkey_enabled=False)
         for key, checkbox, editor in dialog._hotkey_rows:
             with self.subTest(key=key), patch.object(window._hotkeys, "register") as register, patch(
                 "stockwidget.ui.settings.dialog.QMessageBox.warning"
@@ -284,7 +585,7 @@ class SettingsDialogTests(SettingsTestCase):
             refresh_seconds=10, visible_metrics=["price"],
             hotkey="Ctrl+Alt+G",
 
-            taskbar_color="#aabbcc", color_mode="dark",
+            taskbar_color="#aabbcc", color_mode="dark", accent_follow_system=False, accent_color="#abcdef",
         )
         _, defaults = self._make_dialog()
         before = window.current_config()
@@ -313,6 +614,7 @@ class SettingsDialogTests(SettingsTestCase):
             start_on_boot=True, hotkey="Ctrl+Alt+G", hotkey_click_through="Ctrl+Alt+D",
             taskbar_rows=3, taskbar_page_mode="auto", taskbar_metrics=["price"],
             taskbar_color="#aabbcc", float_max_rows=4, color_mode="dark", hide_tray_icon=True,
+            accent_follow_system=False, accent_color="#345678",
         )
         _, defaults = self._make_dialog()
         before = window.current_config()
@@ -338,7 +640,7 @@ class SettingsDialogTests(SettingsTestCase):
         self.assertEqual(window.current_config(), expected)
         self.assertEqual(window.timer.interval(), 2000)
         self.assertFalse(window._keep_top_timer.isActive())
-        self.assertFalse(dialog.ui.keyseq_hide.isEnabled())
+        self.assertEqual(dialog.ui.keyseq_hide.isEnabled(), dialog.ui.cb_hotkey_hide.isEnabled())
         self.assertFalse(dialog.ui.cb_auto_start.isChecked())
         self.assertNotIn("data_source", window.current_config())
         self.assertEqual(dialog.metric_pool.visible_metrics, list(defaults.visible_metrics))
@@ -349,12 +651,15 @@ class SettingsDialogTests(SettingsTestCase):
         app.save_now.assert_called()
 
     def test_reloading_settings_does_not_save_or_round_opacity(self):
-        dialog, window = self._make_dialog(bg={"r": 0, "g": 0, "b": 0, "a": 127})
+        dialog, window = self._make_dialog(bg={"r": 0, "g": 0, "b": 0, "a": 127}, opacity_pct=60,
+                                           chart_sync_opacity=True,
+                                           chart_bg_alpha_pct=35, chart_opacity_pct=45)
         changes = Mock()
         window.set_on_change(changes)
         for _ in range(2):
             dialog._load_settings()
         self.assertEqual(window.bg.alpha(), 127)
+        self.assertEqual((window.view_options.chart_bg_alpha_pct, window.view_options.chart_opacity_pct), (50, 60))
         changes.assert_not_called()
 
     def test_float_topmost_checkbox_controls_force_top_and_stays_synced(self):
@@ -574,9 +879,7 @@ class SettingsDialogTests(SettingsTestCase):
                 QTest.mouseClick(group.sync_toggle, Qt.LeftButton)
                 self.qt_app.processEvents()
                 self.assertTrue(group.body.isHidden())
-                self.assertTrue(dialog.taskbar_settings.offset.isVisible())
-                if group is dialog.taskbar_settings.style:
-                    self.assertFalse(dialog.taskbar_settings.rows.isVisible())
+                self.assertTrue(dialog.taskbar_settings.rows.isVisible())
                 QTest.mouseClick(group.sync_toggle, Qt.LeftButton)
                 self.qt_app.processEvents()
                 self.assertTrue(group.body.isVisible())
@@ -586,7 +889,6 @@ class SettingsDialogTests(SettingsTestCase):
         self.assertEqual(style.opacity_label.text(), "43%")
         window.set_unicolor(False)
         dialog.taskbar_settings.rows.setValue(4)
-        dialog.taskbar_settings.offset.setValue(35)
         self.assertEqual(window.view_options.taskbar_opacity_pct, 43)
         self.assertFalse(window.get_taskbar_appearance()[3])
         self.assertEqual(window.view_options.taskbar_rows, 4)
@@ -595,8 +897,7 @@ class SettingsDialogTests(SettingsTestCase):
         self.assertTrue(all(not group.isVisible() for group in groups))
         dialog.taskbar_settings.enabled.setChecked(True)
         self.assertTrue(all(group.body.isVisible() for group in groups))
-        self.assertEqual((style.opacity.value(), dialog.taskbar_settings.rows.value(),
-                          dialog.taskbar_settings.offset.value()), (43, 4, 35))
+        self.assertEqual((style.opacity.value(), dialog.taskbar_settings.rows.value()), (43, 4))
         self.assertFalse(window.get_taskbar_appearance()[3])
 
     def test_taskbar_automatic_color_locks_manual_color_and_preserves_shared_color_mode(self):
@@ -851,11 +1152,18 @@ class SettingsDialogTests(SettingsTestCase):
     def test_macos_click_through_requires_cocoa_and_remains_available_from_settings_and_hotkey(self):
         from stockwidget.platform.capabilities import click_through_supported
         with patch("sys.platform", "darwin"):
-            with patch("PySide6.QtWidgets.QApplication.platformName", return_value="offscreen"):
+            with patch.object(QApplication, "platformName", return_value="offscreen"):
                 self.assertFalse(click_through_supported())
-            with patch("PySide6.QtWidgets.QApplication.platformName", return_value="cocoa"):
-                dialog, window = self._make_dialog()
+            with patch.object(QApplication, "platformName", return_value="cocoa"):
                 self.assertTrue(click_through_supported())
+
+            # 创建窗口时让 Qt 保留实际后端，只模拟穿透所需的 Cocoa 能力。
+            with (
+                patch("stockwidget.platform.capabilities.is_cocoa", return_value=True),
+                patch("stockwidget.ui.floating.widget.is_cocoa", return_value=True),
+                patch("stockwidget.ui.floating.widget.apply_background_blur", return_value=False),
+            ):
+                dialog, window = self._make_dialog()
                 self.assertTrue(dialog.ui.cb_click_through.isEnabled())
                 self.assertTrue(dialog.ui.cb_hotkey_click_through.isEnabled())
                 dialog.ui.cb_click_through.click()
@@ -893,7 +1201,7 @@ class SettingsDialogTests(SettingsTestCase):
                 self.assertIn("未能清理", tooltip.call_args.args[1])
                 self.assertEqual(dialog.ui.general_scroll.horizontalScrollBar().maximum(), 0)
 
-    def test_unicolor_defaults_on_and_controls_direction_colors(self):
+    def test_unicolor_defaults_on_and_direction_colors_remain_editable(self):
         dialog, window = self._make_dialog()
 
         self.assertTrue(window.unicolor)
@@ -903,9 +1211,9 @@ class SettingsDialogTests(SettingsTestCase):
         self.assertTrue(dialog.ui.cb_unicolor.isChecked())
         self.assertTrue(dialog.ui.btn_bg_color.isEnabled())
         self.assertTrue(dialog.ui.btn_fg_color.isEnabled())
-        self.assertFalse(dialog.ui.btn_up_color.isEnabled())
-        self.assertFalse(dialog.ui.btn_down_color.isEnabled())
-        self.assertFalse(dialog.ui.btn_neutral_color.isEnabled())
+        self.assertTrue(dialog.ui.btn_up_color.isEnabled())
+        self.assertTrue(dialog.ui.btn_down_color.isEnabled())
+        self.assertTrue(dialog.ui.btn_neutral_color.isEnabled())
 
         color_buttons = (
             (dialog.ui.btn_fg_color, "文字", window.fg),
@@ -919,6 +1227,7 @@ class SettingsDialogTests(SettingsTestCase):
             image = button.icon().pixmap(button.iconSize()).toImage()
             center = image.pixelColor(image.width() // 2, image.height() // 2)
             self.assertEqual(center.name(), QColor(color).name())
+            self.assertEqual(center.alpha(), 255)
             self.assertEqual(image.pixelColor(0, 0).alpha(), 0)
 
         disabled_icon = dialog.ui.btn_up_color.icon().pixmap(
@@ -934,6 +1243,9 @@ class SettingsDialogTests(SettingsTestCase):
             return_value=QColor("#123456"),
         ):
             dialog.ui.btn_fg_color.click()
+            dialog.ui.btn_up_color.click()
+        self.assertTrue(window.unicolor)
+        self.assertEqual(window.up_color.name(), "#123456")
         updated_icon = dialog.ui.btn_fg_color.icon().pixmap(dialog.ui.btn_fg_color.iconSize()).toImage()
         updated_center = updated_icon.pixelColor(
             updated_icon.width() // 2, updated_icon.height() // 2
@@ -953,6 +1265,25 @@ class SettingsDialogTests(SettingsTestCase):
         self.assertEqual(config["up_color"], window.up_color.name())
         self.assertEqual(config["down_color"], window.down_color.name())
         self.assertEqual(config["neutral_color"], window.neutral_color.name())
+
+    def test_accent_controls_follow_system_or_restore_the_custom_color(self):
+        dialog, window = self._make_dialog(accent_color="#abcdef")
+        follow, button = dialog.ui.cb_accent_follow_system, dialog.ui.btn_accent_color
+        system_accent = self.qt_app.palette().color(QPalette.Accent).name().upper()
+        self.assertTrue(follow.isChecked())
+        self.assertFalse(button.isEnabled())
+        self.assertEqual(button.text().strip(), system_accent)
+        follow.click()
+        self.assertTrue(button.isEnabled())
+        self.assertEqual(button.text().strip(), "#ABCDEF")
+        with patch("stockwidget.ui.settings.dialog.QColorDialog.getColor", return_value=QColor("#102030")):
+            button.click()
+        self.assertEqual(window.current_config()["accent_color"], "#102030")
+        follow.click()
+        self.assertFalse(button.isEnabled())
+        self.assertEqual(button.text().strip(), system_accent)
+        follow.click()
+        self.assertEqual(button.text().strip(), "#102030")
 
     def test_github_check_does_not_block_dialog_thread(self):
         owner = type("Owner", (), {"github_check_finished": SignalRecorder()})()

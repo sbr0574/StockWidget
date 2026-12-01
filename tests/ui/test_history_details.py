@@ -4,27 +4,33 @@ from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 from unittest.mock import patch
 
-from PySide6.QtCore import QEvent, QPoint, QPointF, Qt
-from PySide6.QtGui import QColor, QMouseEvent, QPainter, QPixmap, QTextDocument
+from PySide6.QtCore import QEvent, QPoint, QPointF, QRectF, Qt
+from PySide6.QtGui import QColor, QFontMetrics, QMouseEvent, QPainter, QTextDocument
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication, QStyle, QStyleOptionButton
+from PySide6.QtWidgets import QApplication, QMenu
 
+from stockwidget.core.quote_presentation import COLOR_ROLE_DOWN, COLOR_ROLE_NEUTRAL, COLOR_ROLE_UP
 from stockwidget.data.bars import Bar, BarResult
 from stockwidget.data.bar_cache import BarCache
 from stockwidget.data.bars import quote_moving_average, quote_volume_ratio
 from stockwidget.ui.controls.history_chart import HistoryChart, MA_COLORS
+from stockwidget.ui.controls.history_details import (
+    BASIC_EXTRA_COLUMN, BASIC_LEFT_COLUMN, BASIC_QUOTE_METRICS, BASIC_RIGHT_COLUMN,
+    CORE_EXTENDED_METRICS, EXTENDED_QUOTE_METRICS,
+)
 from stockwidget.ui.controls.quote_view import DEFAULT_DOWN_COLOR, DEFAULT_UP_COLOR
+from stockwidget.ui.controls.style import accent_color
 from tests.data.test_bars import sample_bars
 from tests.ui.test_history import HistoryTestCase
 
 
 class HistoryDetailsTests(HistoryTestCase):
-    def test_popup_opacity_can_be_independent_and_is_preserved_when_syncing(self):
-        _, window = self.make_window(chart_enabled=True, chart_bg_alpha_pct=35, chart_opacity_pct=45)
+    def test_popup_keeps_its_latest_opacity_after_sync_is_turned_off(self):
+        _, window = self.make_window(chart_enabled=True, chart_sync_opacity=False, chart_bg_blur=False,
+                                     chart_bg_alpha_pct=35, chart_opacity_pct=45)
         window.history.open_row("float", 0)
         self.wait_ready(window)
         popup = window.history.dialog
-        window.set_view_options(chart_sync_opacity=False)
         self.assertEqual(popup.palette().window().color().alpha(), round(35 * 2.55))
         self.assertAlmostEqual(popup.windowOpacity(), .45, delta=1/255)
         window.set_bg_alpha_percent(80)
@@ -33,9 +39,17 @@ class HistoryDetailsTests(HistoryTestCase):
         window.set_view_options(chart_sync_opacity=True)
         self.assertEqual(popup.palette().window().color(), window.bg)
         self.assertEqual(popup.windowOpacity(), window.windowOpacity())
+        popup.pin_button.setChecked(True)
+        window.position_controller.set_locating(True)
+        window.set_window_opacity_percent(55)
+        self.assertEqual(window.windowOpacity(), 1)
+        self.assertAlmostEqual(popup.windowOpacity(), .55, delta=1/255)
+        window.position_controller.set_locating(False)
         window.set_view_options(chart_sync_opacity=False)
-        self.assertEqual(popup.palette().window().color().alpha(), round(35 * 2.55))
-        self.assertAlmostEqual(popup.windowOpacity(), .45, delta=1/255)
+        window.set_bg_alpha_percent(45)
+        window.set_window_opacity_percent(60)
+        self.assertEqual(popup.palette().window().color().alpha(), round(80 * 2.55))
+        self.assertAlmostEqual(popup.windowOpacity(), .55, delta=1/255)
 
     def test_auction_unmatched_volume_appears_at_second_level_without_a_price(self):
         _, window = self.make_window(chart_enabled=True)
@@ -79,8 +93,8 @@ class HistoryDetailsTests(HistoryTestCase):
                 self.assertLessEqual(len(set(gaps)), 1)
         chart.deleteLater()
 
-    def test_popup_tracks_float_appearance_and_detached_window_keeps_its_theme(self):
-        _, window = self.make_window(chart_enabled=True, fg="#c4d8eb",
+    def test_popup_tracks_float_appearance(self):
+        _, window = self.make_window(chart_enabled=True, chart_sync_opacity=True, fg="#c4d8eb",
                                      bg={"r": 12, "g": 23, "b": 34, "a": 220})
         window.history.open_row("float", 0)
         self.wait_ready(window)
@@ -89,24 +103,27 @@ class HistoryDetailsTests(HistoryTestCase):
             window.set_fg_color(QColor(foreground))
             window.set_bg_alpha_percent(round(alpha / 2.55))
             self.app.processEvents()
-            for control in (popup.title, popup.chart, popup.close_button, popup.ui.cb_volume):
+            for width in (310, 520):
+                popup.resize(width, popup.height())
+                self.app.processEvents()
+                self.assertEqual(popup.ui.chart_readout.styleSheet(), "")
+                self.assertEqual(popup.ui.chart_readout.palette().windowText().color(), window.fg)
+            for control in (popup.title, popup.chart, popup.close_button, popup.volume_button,
+                            popup.order_book_button, popup.details_button, popup.quote_header,
+                            popup.extended_details, popup.ui.chart_readout):
                 self.assertEqual(control.palette().windowText().color(), window.fg)
             self.assertEqual(popup.palette().window().color(), window.bg)
-            image = popup.grab().toImage()
-            self.assertEqual(image.pixelColor(0, 0).alpha(), 0)
-            self.assertEqual(image.pixelColor(round(image.width() / 2), 2).alpha(), window.bg.alpha())
+            for pinned in (False, True):
+                popup.pin_button.setChecked(pinned)
+                self.app.processEvents()
+                image = popup.grab().toImage()
+                width, height = image.width(), image.height()
+                self.assertEqual(image.pixelColor(0, 0).alpha(), 0)
+                for x, y in ((width // 2, 2), (width // 2, height - 3),
+                             (2, height // 2), (width - 3, height // 2)):
+                    self.assertEqual(image.pixelColor(x, y).alpha(), window.bg.alpha())
             for period, color in zip((5, 10, 20, 30, 60), MA_COLORS):
                 self.assertEqual(getattr(popup.ui, f"cb_ma{period}").palette().windowText().color(), QColor(color))
-        popup.pop_out_button.click()
-        self.wait_ready(window)
-        detached = window.history.dialog
-        self.assertFalse(detached.chart.flat)
-        self.assertNotEqual(detached.palette().window().color(), window.bg)
-        palette = detached.palette()
-        window.set_fg_color(QColor("magenta"))
-        window.set_bg_rgb_keep_alpha(QColor("green"))
-        self.app.processEvents()
-        self.assertEqual(detached.palette(), palette)
 
     def test_intraday_scale_uses_session_extremes_and_readout_uses_direction_colors(self):
         chart = HistoryChart()
@@ -160,6 +177,8 @@ class HistoryDetailsTests(HistoryTestCase):
         popup.move(self.app.primaryScreen().availableGeometry().topLeft() + QPoint(20, 20))
         original = popup.geometry()
         start = popup.title.mapTo(popup, popup.title.rect().center())
+        QTest.mouseMove(popup.windowHandle(), start)
+        self.assertEqual(popup.title.cursor().shape(), Qt.ArrowCursor)
         finish_global = popup.mapToGlobal(start + QPoint(55, 35))
         QTest.mousePress(popup.windowHandle(), Qt.LeftButton, pos=start)
         QTest.mouseMove(popup.windowHandle(), start + QPoint(55, 35))
@@ -172,6 +191,7 @@ class HistoryDetailsTests(HistoryTestCase):
         self.wait_ready(window)
         history._quotes_updated()
         self.assertEqual(popup.geometry(), geometry)
+        popup.pin_button.setChecked(True)
         start = popup.title.mapTo(popup, popup.title.rect().center())
         QTest.mousePress(popup.windowHandle(), Qt.LeftButton, pos=start)
         QTest.mouseMove(popup.windowHandle(), start + QPoint(30, 10))
@@ -179,6 +199,223 @@ class HistoryDetailsTests(HistoryTestCase):
         QTest.mouseRelease(popup.windowHandle(), Qt.LeftButton, pos=popup.mapFromGlobal(geometry.center()))
         self.assertEqual(popup.geometry(), geometry)
         self.assertTrue(popup.isVisible())
+
+    def test_chart_book_footer_and_blank_area_move_and_double_click_hide_both_windows(self):
+        _, window = self.make_window(chart_order_book_enabled=True)
+        for pinned in (False, True):
+            for region in ("chart", "order_book", "chart_readout", "margin"):
+                with self.subTest(pinned=pinned, region=region):
+                    window.set_widget_visible(True)
+                    window.history.open_row("float", 0)
+                    self.wait_ready(window)
+                    popup = window.history.dialog
+                    popup.pin_button.setChecked(pinned)
+                    bounds = popup.screen().availableGeometry()
+                    popup.move(bounds.topLeft())
+                    if region == "margin":
+                        start = QPoint(7, popup.height() // 2)
+                        self.assertIsNone(popup.childAt(start))
+                    else:
+                        child = getattr(popup.ui, region)
+                        self.assertTrue(child.isVisible())
+                        start = child.mapTo(popup, child.rect().center())
+                    original = popup.geometry()
+                    offset = QPoint(max(0, min(35, bounds.width() - original.width())),
+                                    max(0, min(25, bounds.height() - original.height())))
+                    handle = popup.windowHandle()
+                    QTest.mousePress(handle, Qt.LeftButton, pos=start)
+                    QTest.mouseMove(handle, start + offset)
+                    QTest.mouseRelease(handle, Qt.LeftButton, pos=start)
+                    self.assertEqual(popup.geometry(), original.translated(offset))
+                    QTest.mouseDClick(handle, Qt.LeftButton, pos=start)
+                    self.assertFalse(popup.isVisible())
+                    self.assertFalse(window.widget_visible)
+                    self.assertFalse(window.isVisible())
+
+    def test_chart_buttons_keep_their_own_gestures(self):
+        _, window = self.make_window()
+        window.history.open_row("float", 0)
+        self.wait_ready(window)
+        popup = window.history.dialog
+        for pinned in (False, True):
+            for button in (popup.pin_button, popup.volume_button, popup.order_book_button,
+                           popup.details_button, popup.ui.btn_previous, popup.ui.btn_next,
+                           popup.view_buttons["intraday"]):
+                with self.subTest(pinned=pinned, button=button.objectName()):
+                    popup.pin_button.setChecked(pinned)
+                    original = popup.geometry()
+                    start = button.mapTo(popup, button.rect().center())
+                    finish = popup.chart.mapTo(popup, popup.chart.rect().center())
+                    handle = popup.windowHandle()
+                    QTest.mousePress(handle, Qt.LeftButton, pos=start)
+                    QTest.mouseMove(handle, finish)
+                    QTest.mouseRelease(handle, Qt.LeftButton, pos=finish)
+                    self.assertEqual(popup.geometry(), original)
+                    QTest.mouseDClick(handle, Qt.LeftButton, pos=start)
+                    self.assertTrue(popup.isVisible())
+                    self.assertTrue(window.widget_visible)
+                    self.assertEqual(popup.geometry(), original)
+
+    def _open_chart_menu(self, popup):
+        point = popup.chart.mapTo(popup, popup.chart.rect().bottomRight() - QPoint(8, 8))
+        handle = popup.windowHandle()
+        QTest.mouseMove(handle, point)
+        QTest.mouseClick(handle, Qt.RightButton, pos=point)
+        self.app.processEvents()
+        menu = QApplication.activePopupWidget()
+        self.assertIsInstance(menu, QMenu)
+        self.assertIs(menu.parentWidget(), popup)
+        return menu
+
+    def _choose_chart_menu_action(self, menu, label):
+        action = next(action for action in menu.actions() if action.text() == label)
+        QTest.mouseClick(menu.windowHandle(), Qt.LeftButton, pos=menu.actionGeometry(action).center())
+        self.app.processEvents()
+        self.assertIsNone(QApplication.activePopupWidget())
+
+    def test_chart_context_menu_uses_shared_actions(self):
+        _, window = self.make_window()
+        history = window.history
+        history.open_row("float", 0)
+        self.wait_ready(window)
+        popup = history.dialog
+        with patch.object(window, "_open_settings_cb") as open_settings:
+            menu = self._open_chart_menu(popup)
+            self.assertEqual(
+                ["---" if action.isSeparator() else action.text() for action in menu.actions()],
+                ["关闭图表窗口", "固定", "大盘总览", "显示数据", "成交量", "五档", "均线",
+                 "---", "不透明度", "设置", "隐藏所有浮窗"],
+            )
+            self.assertFalse(menu.toolTipsVisible())
+            self._choose_chart_menu_action(menu, "设置")
+            open_settings.assert_called_once_with()
+        self.assertTrue(popup.isVisible())
+
+        # Toggling details, volume, order book, average, and overview from context menu stays in sync.
+        self._choose_chart_menu_action(self._open_chart_menu(popup), "显示数据")
+        self.assertTrue(popup.details_button.isChecked())
+        self.assertTrue(window.current_config()["chart_details_enabled"])
+        self.assertFalse(popup.quote_header.isHidden())
+        self._choose_chart_menu_action(self._open_chart_menu(popup), "显示数据")
+        self.assertFalse(popup.details_button.isChecked())
+        self.assertFalse(window.current_config()["chart_details_enabled"])
+        self.assertTrue(popup.quote_header.isHidden())
+
+        self._choose_chart_menu_action(self._open_chart_menu(popup), "成交量")
+        self.assertFalse(popup.volume_button.isChecked())
+        self.assertFalse(window.current_config()["chart_volume_enabled"])
+        self._choose_chart_menu_action(self._open_chart_menu(popup), "成交量")
+        self.assertTrue(popup.volume_button.isChecked())
+
+        self._choose_chart_menu_action(self._open_chart_menu(popup), "均线")
+        self.assertFalse(popup.chart.show_average)
+        self.assertFalse(window.current_config()["chart_average_enabled"])
+        self._choose_chart_menu_action(self._open_chart_menu(popup), "均线")
+        self.assertTrue(popup.chart.show_average)
+        self.assertTrue(window.current_config()["chart_average_enabled"])
+
+        self._choose_chart_menu_action(self._open_chart_menu(popup), "五档")
+        self.assertTrue(popup.order_book_button.isChecked())
+        self.assertTrue(window.current_config()["chart_order_book_enabled"])
+        self._choose_chart_menu_action(self._open_chart_menu(popup), "五档")
+        self.assertFalse(popup.order_book_button.isChecked())
+
+        self._choose_chart_menu_action(self._open_chart_menu(popup), "大盘总览")
+        self.assertTrue(popup.overview_mode)
+        self.assertTrue(popup.overview_button.isChecked())
+        menu = self._open_chart_menu(popup)
+        self.assertIn("涨跌分布", [action.text() for action in menu.actions()])
+        avg_action = next(action for action in menu.actions() if action.text() == "均线")
+        details_action = next(action for action in menu.actions() if action.text() == "显示数据")
+        self.assertFalse(avg_action.isEnabled())
+        self.assertFalse(details_action.isEnabled())
+        self._choose_chart_menu_action(menu, "大盘总览")
+        self.assertFalse(popup.overview_mode)
+
+        menu = self._open_chart_menu(popup)
+        pin = next(action for action in menu.actions() if action.text() == "固定")
+        self.assertTrue(pin.isCheckable())
+        self.assertFalse(pin.isChecked())
+        self._choose_chart_menu_action(menu, "固定")
+        self.assertTrue(popup.pin_button.isChecked())
+        self.assertTrue(window.current_config()["chart_popup_pinned"])
+
+        menu = self._open_chart_menu(popup)
+        self.assertTrue(next(action for action in menu.actions() if action.text() == "固定").isChecked())
+        self._choose_chart_menu_action(menu, "固定")
+        self.assertFalse(popup.pin_button.isChecked())
+        self.assertTrue(popup.isVisible())
+        self._choose_chart_menu_action(self._open_chart_menu(popup), "固定")
+
+        self._choose_chart_menu_action(self._open_chart_menu(popup), "关闭图表窗口")
+        self.assertFalse(popup.isVisible())
+        self.assertTrue(window.isVisible())
+        history.open_row("float", 0)
+        self.wait_ready(window)
+        self.assertTrue(popup.pin_button.isChecked())
+
+        self._choose_chart_menu_action(self._open_chart_menu(history.dialog), "隐藏所有浮窗")
+        self.assertFalse(history.dialog.isVisible())
+        self.assertFalse(window.widget_visible)
+        self.assertFalse(window.isVisible())
+
+    def test_chart_opacity_presets_work_in_an_unpinned_submenu_and_can_restore_sync(self):
+        _, window = self.make_window(opacity_pct=60, chart_sync_opacity=True, chart_bg_alpha_pct=35)
+        window.history.open_row("float", 0)
+        self.wait_ready(window)
+        popup = window.history.dialog
+
+        def open_opacity_menu():
+            menu = self._open_chart_menu(popup)
+            action = next(item for item in menu.actions() if item.text() == "不透明度")
+            menu.setActiveAction(action)
+            QTest.keyClick(menu.windowHandle(), Qt.Key_Right)
+            self.app.processEvents()
+            self.assertIs(QApplication.activePopupWidget(), action.menu())
+            return action.menu()
+
+        submenu = open_opacity_menu()
+        self.assertEqual([action.text() for action in submenu.actions() if not action.isSeparator()],
+                         ["同步主浮窗", "20%", "40%", "60%", "80%", "100%", "背景模糊"])
+        self.assertTrue(submenu.actions()[0].isChecked())
+        self._choose_chart_menu_action(submenu, "20%")
+        self.assertTrue(popup.isVisible())
+        self.assertFalse(window.view_options.chart_sync_opacity)
+        self.assertFalse(window.view_options.chart_bg_blur)
+        self.assertEqual(window.view_options.chart_bg_alpha_pct, 75)
+        self.assertAlmostEqual(popup.windowOpacity(), .2, delta=1/255)
+        self._choose_chart_menu_action(open_opacity_menu(), "同步主浮窗")
+        self.assertTrue(window.view_options.chart_sync_opacity)
+        self.assertAlmostEqual(popup.windowOpacity(), .6, delta=1/255)
+        self.assertEqual(window.view_options.chart_opacity_pct, 60)
+
+    def test_chart_context_menu_escape_and_outside_click_respect_pinning(self):
+        _, window = self.make_window()
+        bounds = window.screen().availableGeometry()
+        window.move(bounds.topLeft() + QPoint(10, 10))
+        window.history.open_row("float", 0)
+        self.wait_ready(window)
+        popup = window.history.dialog
+        popup.move(bounds.right() - popup.width() + 1, bounds.top())
+        outside = QPoint(4, 4)
+        position = window.mapToGlobal(outside)
+        self.assertFalse(popup.rect().contains(popup.mapFromGlobal(position)))
+        for pinned in (True, False):
+            with self.subTest(pinned=pinned):
+                popup.pin_button.setChecked(pinned)
+                menu = self._open_chart_menu(popup)
+                QTest.keyClick(menu.windowHandle(), Qt.Key_Escape)
+                self.app.processEvents()
+                self.assertIsNone(QApplication.activePopupWidget())
+                self.assertTrue(popup.isVisible())
+
+                menu = self._open_chart_menu(popup)
+                self.assertFalse(menu.rect().contains(menu.mapFromGlobal(position)))
+                QTest.mouseClick(window.windowHandle(), Qt.LeftButton, pos=outside)
+                self.app.processEvents()
+                self.assertIsNone(QApplication.activePopupWidget())
+                self.assertEqual(popup.isVisible(), pinned)
+                self.assertTrue(window.isVisible())
 
     def test_three_views_share_minimum_and_one_saved_popup_size_for_each_depth_preference(self):
         _, window = self.make_window(chart_enabled=True)
@@ -250,7 +487,7 @@ class HistoryDetailsTests(HistoryTestCase):
         self.assertEqual([popup.width(), popup.height()], preferred)
         self.assertEqual(window.current_config()["chart_popup_size"], preferred)
 
-    def test_navigation_cycles_checked_canonical_order_and_keeps_window_view_and_size(self):
+    def test_navigation_cycles_checked_canonical_order_and_keeps_popup_view_and_size(self):
         _, window = self.make_window(chart_enabled=True, float_paging_enabled=True, float_max_rows=1)
         for entry in window.watchlist.values():
             entry["name"] = "同名标的"
@@ -258,69 +495,302 @@ class HistoryDetailsTests(HistoryTestCase):
         history = window.history
         history.open_row("float", 0)
         self.wait_ready(window)
-        history.dialog.pop_out_button.click()
+        popup = history.dialog
+        popup.details_button.click()
+        popup.set_view("daily")
         self.wait_ready(window)
-        detached = history.dialog
-        detached.set_view("daily")
-        self.wait_ready(window)
-        geometry = detached.geometry()
-        for button, code in ((detached.ui.btn_next, "600000"), (detached.ui.btn_previous, "600006"),
-                             (detached.ui.btn_previous, "600005"), (detached.ui.btn_next, "600006")):
+        geometry = popup.geometry()
+        self.assertEqual(popup.ui.btn_previous.toolTip(), "上一只自选")
+        self.assertEqual(popup.ui.btn_next.toolTip(), "下一只自选")
+        self.assertLess(popup.ui.btn_next.mapTo(popup, popup.ui.btn_next.rect().topRight()).x(),
+                        popup.title.mapTo(popup, QPoint()).x())
+        for button, code in ((popup.ui.btn_next, "600000"), (popup.ui.btn_previous, "600006"),
+                             (popup.ui.btn_previous, "600005"), (popup.ui.btn_next, "600006")):
             button.click()
             self.wait_ready(window)
             self.assertEqual(history.instrument["code"], code)
-            self.assertIs(history.dialog, detached)
-            self.assertEqual(detached.geometry(), geometry)
-            self.assertEqual(detached.view, "daily")
-            self.assertEqual(detached.quote_header.code.text(), "SH" + code)
-            self.assertEqual(button.toolTip(), "")
+            self.assertIs(history.dialog, popup)
+            self.assertEqual(popup.geometry(), geometry)
+            self.assertEqual(popup.view, "daily")
+            self.assertEqual(popup.quote_header.code_text, "SH" + code)
 
-    def test_twenty_header_values_share_live_quotes_and_optional_detail_result(self):
+        # Single checked stock disables both prev/next buttons.
+        single = {key: {**entry, "checked": key == "sh600006"} for key, entry in window.watchlist.items()}
+        window.set_watchlist(single)
+        self.app.processEvents()
+        self.assertFalse(popup.ui.btn_previous.isEnabled())
+        self.assertFalse(popup.ui.btn_next.isEnabled())
+
+    def test_twenty_header_values_split_basic_and_extended_overlay_and_share_live_quotes(self):
         _, window = self.make_window(chart_enabled=True)
         clock = [window.history.cache.clock()]
         window.history.cache.clock = lambda: clock[0]
-        details = {"annual_profit": 2_000_000, "ttm_profit": 4_000_000, "annualized_profit": 5_000_000, "book_value_per_share": 8,
-                   "total_shares": 1000000, "float_shares": 500000}
-        with patch("stockwidget.ui.floating.presenter.request_quote_details", return_value=(details, {"inside_volume": 50, "outside_volume": 50})) as request:
+        details = {"annual_profit": 2_000_000, "ttm_profit": 4_000_000, "annualized_profit": 5_000_000,
+                   "book_value_per_share": 8, "total_shares": 1000000, "float_shares": 500000}
+        with patch("stockwidget.ui.floating.presenter.request_quote_details",
+                   return_value=(details, {"inside_volume": 50, "outside_volume": 50})) as request:
             history = window.history
             history.open_row("float", 0)
             self.wait_ready(window)
-            history.dialog.pop_out_button.click()
+            popup = history.dialog
+            # Default off: basic data bar hidden, extended overlay hidden, no detail fetch issued.
+            self.assertFalse(popup.details_button.isChecked())
+            self.assertTrue(popup.quote_header.isHidden())
+            self.assertTrue(popup.extended_details.isHidden())
+            self.assertEqual(request.call_count, 0)
+
+            # Turning on 显示数据 shows basic bar above chart and fetches details + daily volume ratio.
+            popup.details_button.click()
             self.wait_ready(window)
             self.wait_until(lambda: not window.quotes._detail_busy)
-            header = history.dialog.quote_header
-            self.assertEqual(header.values["市盈（TTM）"].text(), "2.50")
-            self.assertEqual(header.values["市盈（静）"].text(), "5.00")
-            self.assertEqual(header.values["市净率"].text(), "1.25")
-            self.assertEqual(header.values["总股本"].text(), "100.00万")
-            self.assertEqual(header.values["流通股"].text(), "50.00万")
-            self.assertEqual(header.values["市盈（动）"].text(), "2.00")
-            self.assertNotIn("每股收益", header.values)
-            for row, caption in enumerate(("市盈（静）", "市盈（动）", "市盈（TTM）", "市净率")):
-                self.assertEqual(history.dialog.ui.quote_column_3_layout.itemAtPosition(row, 0).widget().text(), caption)
+            self.assertFalse(popup.quote_header.isHidden())
+            self.assertTrue(popup.extended_details.isHidden())
+            self.assertEqual(request.call_count, 1)
+            self.assertLess(popup.quote_header.geometry().bottom(), popup.ui.toolbar.geometry().top())
+
+            header = popup.quote_header
+            overlay = popup.extended_details
+            self.assertEqual([key for key, _ in BASIC_LEFT_COLUMN], ["成交量", "成交额", "总市值"])
+            self.assertEqual([key for key, _ in BASIC_RIGHT_COLUMN], ["市盈（TTM）", "换手率", "量比"])
+            self.assertEqual([cap for _, cap in BASIC_RIGHT_COLUMN], ["市盈TTM", "换手", "量比"])
+            self.assertEqual([key for key, _ in BASIC_EXTRA_COLUMN], ["最高价", "最低价", "开盘价"])
+            self.assertEqual(len(BASIC_QUOTE_METRICS) + len(EXTENDED_QUOTE_METRICS), 20)
+            self.assertEqual(len({key for key, _ in BASIC_QUOTE_METRICS} | {key for key, _ in EXTENDED_QUOTE_METRICS}), 20)
+            self.assertEqual(len(BASIC_QUOTE_METRICS) + len(BASIC_EXTRA_COLUMN) + len(CORE_EXTENDED_METRICS), 20)
+            self.assertEqual(header.metric_text("市盈（TTM）"), "2.50")
+            self.assertEqual(header.metric_text("市盈（静）"), "5.00")
+            self.assertEqual(header.metric_text("市净率"), "1.25")
+            self.assertEqual(header.metric_text("总股本"), "100.00万")
+            self.assertEqual(header.metric_text("流通股"), "50.00万")
+            self.assertEqual(header.metric_text("市盈（动）"), "2.00")
+            self.assertEqual(overlay.metric_text("市盈（TTM）"), "2.50")
+            self.assertNotIn("每股收益", header.metric_data)
+
+            # Security code is not rendered in the basic data bar.
+            drawn_header_texts = []
+            orig_draw_text = QPainter.drawText
+
+            def record_header_text(painter, *args):
+                if args and isinstance(args[-1], str):
+                    drawn_header_texts.append(args[-1])
+                return orig_draw_text(painter, *args)
+
+            with patch.object(QPainter, "drawText", record_header_text):
+                header.grab()
+            self.assertNotIn(header.code_text, drawn_header_texts)
+
+            # Left price area is non-interactive; only clicking the right metrics columns toggles extended data.
+            left_pt = QPoint(12, header.height() // 2)
+            right_pt = header.metrics_rect().center().toPoint()
+            self.assertFalse(header.is_interactive_pos(left_pt))
+            self.assertTrue(header.is_interactive_pos(right_pt))
+            header._sync_hover_state(left_pt)
+            self.assertEqual(header.cursor().shape(), Qt.ArrowCursor)
+            self.assertEqual(header.toolTip(), "")
+            rest_img = header.grab().toImage()
+            header._sync_hover_state(right_pt)
+            self.assertEqual(header.cursor().shape(), Qt.PointingHandCursor)
+            self.assertEqual(header.toolTip(), "")
+            hover_img = header.grab().toImage()
+            self.assertNotEqual(rest_img, hover_img)
+            header._sync_hover_state(None)
+
+            # Chart axis font is slightly smaller than the widget's default font.
+            self.assertLess(popup.chart._axis_font().pointSizeF() or popup.chart._axis_font().pixelSize(),
+                            popup.chart.font().pointSizeF() or popup.chart.font().pixelSize())
+
+            before_size, before_min = popup.size(), popup.minimumSize()
+            QTest.mouseClick(header, Qt.LeftButton, pos=left_pt)
+            self.app.processEvents()
+            self.assertFalse(overlay.isVisible())
+            self.assertFalse(header.expanded)
+
+            QTest.mouseClick(header, Qt.LeftButton, pos=right_pt)
+            self.app.processEvents()
+            self.assertTrue(overlay.isVisible())
+            self.assertTrue(header.expanded)
+            self.assertEqual(popup.size(), before_size)
+            self.assertEqual(popup.minimumSize(), before_min)
+            self.assertTrue(popup.rect().contains(overlay.geometry()))
+            self.assertEqual(overlay.geometry().left(), header.geometry().left())
+            self.assertEqual(overlay.geometry().width(), header.geometry().width())
+            self.assertGreater(overlay.geometry().top(), header.geometry().bottom())
+            self.assertTrue(overlay.geometry().intersects(popup.chart.geometry())
+                            or overlay.geometry().intersects(popup.ui.toolbar.geometry()))
+
+            # Clicking left price area while extended overlay is visible does not interact or collapse it.
+            QTest.mouseClick(header, Qt.LeftButton, pos=left_pt)
+            self.app.processEvents()
+            self.assertTrue(overlay.isVisible())
+
+            # Fixed right-column width: resizing only expands the left-to-right gap until a 3rd OHL column fits.
+            specs = header._column_specs()
+            min_w = popup.minimumWidth()
+            popup.resize(min_w, max(popup.minimumHeight(), 340))
+            self.app.processEvents()
+            if not header.shows_ohl_column():
+                box_min = header.metrics_rect()
+                self.assertEqual(len(header.visible_columns()), 2)
+                self.assertEqual(len(overlay.active_metrics()), 14)
+                mid_w = min(popup.maximumWidth(), int(specs["threshold_3col"] + 16) - 6)
+                if mid_w > min_w:
+                    popup.resize(mid_w, popup.height())
+                    self.app.processEvents()
+                    box_mid = header.metrics_rect()
+                    self.assertFalse(header.shows_ohl_column())
+                    self.assertAlmostEqual(box_mid.width(), box_min.width(), delta=0.5)
+                    self.assertGreater(box_mid.left(), box_min.left())
+
+            wide_3col_a = max(460, int(specs["threshold_3col"] + 24))
+            wide_3col_b = min(popup.maximumWidth(), wide_3col_a + 100)
+            popup.resize(wide_3col_a, max(popup.minimumHeight(), 340))
+            self.app.processEvents()
+            self.assertTrue(header.shows_ohl_column())
+            self.assertEqual([col[0] for col in header.visible_columns()],
+                             [BASIC_EXTRA_COLUMN, BASIC_LEFT_COLUMN, BASIC_RIGHT_COLUMN])
+            self.assertEqual(len(overlay.active_metrics()), 11)
+            self.assertEqual(len(overlay.active_metrics()) + sum(len(col[0]) for col in header.visible_columns()), 20)
+            box_3a = header.metrics_rect()
+            if wide_3col_b > wide_3col_a:
+                popup.resize(wide_3col_b, popup.height())
+                self.app.processEvents()
+                box_3b = header.metrics_rect()
+                self.assertAlmostEqual(box_3b.width(), box_3a.width(), delta=0.5)
+                self.assertGreater(box_3b.left(), box_3a.left())
+
+            # Responsive overlay column count adapts across popup widths in both themes.
             for theme in ("light", "dark"):
                 window.set_view_options(color_mode=theme)
-                history.dialog.resize(780, 400)
-                self.app.processEvents()
-                for col in range(5):
-                    block = getattr(history.dialog.ui, f"quote_column_{col}")
-                    for row in range(4):
-                        caption = block.layout().itemAtPosition(row, 0).widget()
-                        value = block.layout().itemAtPosition(row, 1).widget()
-                        self.assertTrue(block.rect().contains(caption.geometry()))
-                        self.assertTrue(block.rect().contains(value.geometry()))
-                        self.assertLess(caption.geometry().right(), value.geometry().left())
+                for width, expected_cols in ((popup.minimumWidth(), 2), (460, 3), (580, 4)):
+                    popup.resize(width, max(popup.minimumHeight(), 340))
+                    self.app.processEvents()
+                    self.assertEqual(overlay.column_count(), expected_cols)
+                    self.assertTrue(popup.rect().contains(header.geometry()))
+                    self.assertTrue(popup.rect().contains(overlay.geometry()))
+                    self.assertFalse(popup.grab().isNull())
+
+            # Dragging on basic data moves popup without toggling extended overlay.
+            bounds = popup.screen().availableGeometry()
+            popup.move(bounds.topLeft() + QPoint(20, 20))
+            original_pos = popup.pos()
+            drag_start = header.mapTo(popup, header.metrics_rect().center().toPoint())
+            handle = popup.windowHandle()
+            QTest.mousePress(handle, Qt.LeftButton, pos=drag_start)
+            QTest.mouseMove(handle, drag_start + QPoint(30, 20))
+            QTest.mouseRelease(handle, Qt.LeftButton, pos=drag_start)
+            self.app.processEvents()
+            self.assertEqual(popup.pos(), original_pos + QPoint(30, 20))
+            self.assertTrue(overlay.isVisible())
+
+            # Escape collapses extended overlay before closing popup.
+            QTest.keyClick(popup, Qt.Key_Escape)
+            self.app.processEvents()
+            self.assertFalse(overlay.isVisible())
+            self.assertTrue(popup.isVisible())
+
+            # Click right metrics to open, click chart to collapse.
+            QTest.mouseClick(header, Qt.LeftButton, pos=header.metrics_rect().center().toPoint())
+            self.app.processEvents()
+            self.assertTrue(overlay.isVisible())
+            QTest.mouseClick(popup.chart, Qt.LeftButton, pos=popup.chart.rect().bottomRight() - QPoint(6, 6))
+            self.app.processEvents()
+            self.assertFalse(overlay.isVisible())
+
+            # Live quote update refreshes both basic and extended values and respects detail throttle.
             quote = window.quotes._latest_quotes["sh600000"]
             window.quotes._refresh_details()
             self.assertEqual(request.call_count, 1)
             clock[0] += timedelta(seconds=5)
             data = {**window.quotes._latest_quotes, "sh600000": {**quote, "current_price": 12, "time": "10:00:01"}}
             window.quotes.accept_result((True, data, None))
-            self.assertEqual(header.values["市盈（TTM）"].text(), "3.00")
-            self.assertEqual(header.values["总市值"].text(), "1200.00万")
+            self.assertEqual(header.metric_text("市盈（TTM）"), "3.00")
+            self.assertEqual(overlay.metric_text("市盈（TTM）"), "3.00")
+            self.assertEqual(header.metric_text("总市值"), "1200.00万")
             self.wait_until(lambda: not window.quotes._detail_busy)
             self.assertEqual(request.call_count, 2)
             self.assertEqual(request.call_args.args[1], details)
+
+            # Entering overview auto-hides basic & extended details and clears detail subscription.
+            QTest.mouseClick(header, Qt.LeftButton, pos=header.metrics_rect().center().toPoint())
+            self.app.processEvents()
+            self.assertTrue(overlay.isVisible())
+            popup.overview_button.click()
+            self.app.processEvents()
+            self.assertTrue(header.isHidden())
+            self.assertTrue(overlay.isHidden())
+            self.assertFalse(popup.details_button.isEnabled())
+            self.assertIsNone(window.quotes._detail_instrument)
+            popup.overview_button.click()
+            self.wait_ready(window)
+            self.assertFalse(header.isHidden())
+            self.assertTrue(overlay.isHidden())
+            self.assertTrue(popup.details_button.isEnabled())
+
+    def test_feature_toggles_anchor_top_right_and_clamp_only_at_screen_edges(self):
+        _, window = self.make_window(chart_enabled=True, chart_order_book_enabled=False, chart_details_enabled=False)
+        history = window.history
+        history.open_row("float", 0)
+        self.wait_ready(window)
+        popup = history.dialog
+        bounds = popup.screen().availableGeometry()
+        popup.resize(1, 1)
+        self.app.processEvents()
+        popup.save_size()
+        base_min = popup.minimumSize()
+
+        # Position away from left/bottom edges so leftward/downward expansion fits without clamping.
+        popup.move(bounds.right() - base_min.width() - 40, bounds.top() + 40)
+        self.app.processEvents()
+        anchor = popup.geometry().topRight()
+        btn_before = popup.order_book_button.mapToGlobal(popup.order_book_button.rect().center())
+
+        # Enabling order book expands left & down while keeping top-right corner and buttons fixed.
+        popup.order_book_button.click()
+        self.app.processEvents()
+        self.assertGreater(popup.width(), base_min.width())
+        self.assertGreater(popup.height(), base_min.height())
+        self.assertEqual(popup.geometry().topRight(), anchor)
+        self.assertEqual(popup.order_book_button.mapToGlobal(popup.order_book_button.rect().center()), btn_before)
+
+        # Disabling order book shrinks back right & up, keeping top-right corner fixed.
+        popup.order_book_button.click()
+        self.app.processEvents()
+        self.assertEqual(popup.size(), base_min)
+        self.assertEqual(popup.geometry().topRight(), anchor)
+        self.assertEqual(popup.order_book_button.mapToGlobal(popup.order_book_button.rect().center()), btn_before)
+
+        # Enabling details expands down only, keeping top-right corner and details button fixed.
+        details_before = popup.details_button.mapToGlobal(popup.details_button.rect().center())
+        popup.details_button.click()
+        self.app.processEvents()
+        self.assertEqual(popup.width(), base_min.width())
+        self.assertGreater(popup.height(), base_min.height())
+        self.assertEqual(popup.geometry().topRight(), anchor)
+        self.assertEqual(popup.details_button.mapToGlobal(popup.details_button.rect().center()), details_before)
+
+        # Disabling details shrinks back up with top-right fixed.
+        popup.details_button.click()
+        self.app.processEvents()
+        self.assertEqual(popup.size(), base_min)
+        self.assertEqual(popup.geometry().topRight(), anchor)
+
+        # Near the left edge, expanding order book clamps inside screen instead of moving off-screen.
+        popup.move(bounds.left() + 10, bounds.top() + 40)
+        self.app.processEvents()
+        popup.order_book_button.click()
+        self.app.processEvents()
+        self.assertTrue(bounds.contains(popup.geometry()))
+        self.assertEqual(popup.geometry().left(), bounds.left())
+        popup.order_book_button.click()
+        self.app.processEvents()
+
+        # Near the bottom edge, expanding details clamps inside screen instead of clipping below bottom.
+        popup.move(bounds.right() - base_min.width() - 40, bounds.bottom() - base_min.height() + 1)
+        self.app.processEvents()
+        popup.details_button.click()
+        self.app.processEvents()
+        self.assertTrue(bounds.contains(popup.geometry()))
+        self.assertEqual(popup.geometry().bottom(), bounds.bottom())
 
     def test_daily_detail_cache_and_selection_close_reject_late_activity(self):
         _, window = self.make_window(chart_enabled=True)
@@ -436,7 +906,7 @@ class HistoryDetailsTests(HistoryTestCase):
         self.assertEqual((popup.geometry(), chart.geometry(), popup.ui.chart_readout.geometry()), geometry)
         document = QTextDocument()
         document.setHtml(popup.ui.chart_readout.text())
-        self.assertEqual(document.toPlainText(), "均 10.00  价格 10.25 (+13.89%)  量 3")
+        self.assertEqual(document.toPlainText(), "价格 10.25 (+13.89%)  均 10.00  量 3")
         hovered = chart.grab().toImage()
         scale = hovered.devicePixelRatio()
         x, y = round(point.x() * scale), round(point.y() * scale)
@@ -451,14 +921,21 @@ class HistoryDetailsTests(HistoryTestCase):
         popup.set_view("daily")
         self.wait_ready(window)
         readout = popup.ui.chart_readout.text().splitlines()
-        self.assertEqual(len(readout), 2)
+        self.assertEqual(len(readout), 1)
         self.assertIn("量 ", readout[0])
         self.assertNotIn("均", "".join(readout))
-        self.assertTrue(readout[1].startswith("MA5:"))
+        self.assertNotIn("MA5", readout[0])
+        self.assertEqual(popup.ui.chart_readout.height(), QFontMetrics(popup.font()).height() + 2)
+        expected_latest_ma = chart.ma_values()
+        for period in (5, 10, 20, 30, 60):
+            self.assertEqual(getattr(popup.ui, f"cb_ma{period}").subtext(), expected_latest_ma[period])
         chart.grab()
         point = chart._plot.center()
         event = QMouseEvent(QEvent.MouseMove, point, QPointF(chart.mapToGlobal(point.toPoint())), Qt.NoButton, Qt.NoButton, Qt.NoModifier)
         self.app.sendEvent(chart, event)
+        expected_hover_ma = chart.ma_values(chart._hover)
+        for period in (5, 10, 20, 30, 60):
+            self.assertEqual(getattr(popup.ui, f"cb_ma{period}").subtext(), expected_hover_ma[period])
         image = chart.grab().toImage()
         scale = image.devicePixelRatio()
         # Daily candles have only a left price scale, so no cropped percentage
@@ -466,22 +943,32 @@ class HistoryDetailsTests(HistoryTestCase):
         self.assertEqual(image.pixelColor(round((chart.width() - 4) * scale), round(point.y() * scale)), chart.palette().base().color())
 
     def test_ratio_and_trade_direction_colors_follow_global_up_down_colors(self):
-        _, window = self.make_window(chart_enabled=True)
+        _, window = self.make_window(chart_enabled=True, chart_details_enabled=True)
         window.history.open_row("float", 0)
         self.wait_ready(window)
-        window.history.dialog.pop_out_button.click()
-        self.wait_ready(window)
-        header = window.history.dialog.quote_header
+        popup = window.history.dialog
+        header, overlay = popup.quote_header, popup.extended_details
         instrument = window.history.instrument
         quote = window.quotes.quote_for(instrument)
-        for ratio, expected in ((2, QColor("blue")), (.5, QColor("orange")), (1, None)):
-            header.set_quote(instrument, quote, "cn", "blue", "orange", ratio, {"inside_volume": 50, "outside_volume": 50})
-            self.assertEqual(header.values["外盘"].palette().windowText().color(), QColor("blue"))
-            self.assertEqual(header.values["内盘"].palette().windowText().color(), QColor("orange"))
-            if expected:
-                self.assertEqual(header.values["量比"].palette().windowText().color(), expected)
+        text_color = header.palette().text().color()
+        for ratio, expected_role, expected_color in (
+            (2, COLOR_ROLE_UP, QColor("blue")),
+            (.5, COLOR_ROLE_DOWN, QColor("orange")),
+            (1, COLOR_ROLE_NEUTRAL, None),
+        ):
+            header.set_quote(instrument, quote, "cn", "blue", "orange", ratio,
+                             {"inside_volume": 50, "outside_volume": 50})
+            overlay.set_data(header.metric_data, "blue", "orange", neutral_color=window.neutral_color)
+            self.assertEqual(overlay.metric_role("外盘"), COLOR_ROLE_UP)
+            self.assertEqual(overlay.metric_role("内盘"), COLOR_ROLE_DOWN)
+            self.assertEqual(overlay._role_color(overlay.metric_role("外盘"), text_color), QColor("blue"))
+            self.assertEqual(overlay._role_color(overlay.metric_role("内盘"), text_color), QColor("orange"))
+            self.assertEqual(header.metric_role("量比"), expected_role)
+            if expected_color:
+                self.assertEqual(header._role_color(header.metric_role("量比"), text_color), expected_color)
             else:
-                self.assertNotIn(header.values["量比"].palette().windowText().color(), (QColor("blue"), QColor("orange")))
+                self.assertNotIn(header._role_color(header.metric_role("量比"), text_color),
+                                 (QColor("blue"), QColor("orange")))
 
     def test_zero_center_and_five_session_dates_are_centered_under_their_columns(self):
         from shiboken6 import delete
@@ -516,52 +1003,38 @@ class HistoryDetailsTests(HistoryTestCase):
             with patch("stockwidget.ui.controls.history_chart.QPainter", Recorder):
                 chart.grab()
             self.assertIn("10-22 09:35", texts)
-            self.assertEqual(chart.readout_text(), "均 11.00  价格 11.00 (+10.00%)  量 2")
+            self.assertEqual(chart.readout_text(), "价格 11.00 (+10.00%)  均 11.00  量 2")
         finally:
             delete(chart)
 
-    def test_panel_buttons_use_hover_for_selected_view_and_quote_columns_align(self):
-        _, window = self.make_window(chart_enabled=True)
+    def test_panel_buttons_use_pin_highlight_for_selected_view_and_details_render(self):
+        _, window = self.make_window(chart_enabled=True, chart_details_enabled=True)
         window.history.open_row("float", 0)
         self.wait_ready(window)
         popup = window.history.dialog
+        popup.pin_button.setChecked(True)
+        popup.set_extended_details_visible(True)
+
+        def top_pixel(button, y):
+            image = button.grab().toImage()
+            return image.pixelColor(image.width() // 2, round(y * image.devicePixelRatio()))
+
         for theme in ("light", "dark"):
             window.set_view_options(color_mode=theme)
-            self.app.processEvents()
-            active = popup.view_buttons["intraday"]
-            other = popup.view_buttons["five_day"]
-            def background(button, hover=False):
-                if hover:
-                    ratio = button.devicePixelRatioF()
-                    pixmap = QPixmap(round(button.width() * ratio), round(button.height() * ratio))
-                    pixmap.setDevicePixelRatio(ratio)
-                    pixmap.fill(button.palette().window().color())
-                    option = QStyleOptionButton()
-                    button.initStyleOption(option)
-                    option.state |= QStyle.State_MouseOver
-                    painter = QPainter(pixmap)
-                    button.style().drawControl(QStyle.CE_PushButton, option, painter, button)
-                    painter.end()
-                    image = pixmap.toImage()
-                else:
-                    image = button.grab().toImage()
-                scale = image.devicePixelRatio()
-                return image.pixelColor(round(button.width() / 2 * scale), round(3 * scale))
-            selected = background(active)
-            self.assertEqual(selected, background(other, hover=True))
-            close = background(popup.close_button)
+            pin_outline = top_pixel(popup.pin_button, 1)
+            self.assertEqual(pin_outline, accent_color())
+            for selected in popup.view_buttons:
+                popup.set_view(selected)
+                self.wait_ready(window)
+                for view, button in popup.view_buttons.items():
+                    self.assertEqual(top_pixel(button, 1) == pin_outline, view == selected)
+            close = top_pixel(popup.close_button, 3)
             self.assertGreater(close.red(), close.green())
-            for button in (popup.close_button, popup.pop_out_button):
+            for button in (popup.volume_button, popup.order_book_button, popup.details_button,
+                           popup.overview_button, popup.pin_button, popup.close_button):
                 self.assertEqual(button.width(), button.height())
-        popup.pop_out_button.click()
-        self.wait_ready(window)
-        detached = window.history.dialog
-        for name, caption in (("amount", "成交额"), ("volume", "成交量"), ("average", "均价"), ("volume_ratio", "量比"),
-                              ("high", "最高价"), ("low", "最低价"), ("open", "开盘价")):
-            label = getattr(detached.ui, f"quote_{name}_caption")
-            value = detached.quote_header.values[caption]
-            self.assertLess(label.geometry().right(), value.geometry().left())
-            self.assertLessEqual(abs(label.geometry().center().y() - value.geometry().center().y()), 1)
+            self.assertFalse(popup.quote_header.grab().isNull())
+            self.assertFalse(popup.extended_details.grab().isNull())
 
     def test_compact_toolbar_and_daily_ma_controls_save_preferences_without_refetch(self):
         settings, window = self.make_window(chart_enabled=True)
@@ -574,30 +1047,57 @@ class HistoryDetailsTests(HistoryTestCase):
         self.assertLess(popup.height(), 260)
         for button in popup.view_buttons.values():
             self.assertLessEqual(button.width(), button.fontMetrics().horizontalAdvance(button.text()) + 24)
-        for control in (*popup.view_buttons.values(), popup.ui.cb_volume, popup.ui.cb_average, popup.ui.cb_order_book):
+        for control in popup.view_buttons.values():
             point = control.mapTo(popup, control.rect().bottomRight())
             self.assertTrue(popup.rect().contains(point))
             self.assertEqual(control.toolTip(), "")
+        for button, tip in (
+            (popup.ui.btn_previous, "上一只自选"),
+            (popup.ui.btn_next, "下一只自选"),
+            (popup.volume_button, "成交量"),
+            (popup.order_book_button, "五档"),
+            (popup.details_button, "显示数据"),
+            (popup.overview_button, "大盘总览"),
+            (popup.pin_button, "固定图表"),
+            (popup.close_button, "关闭图表"),
+        ):
+            self.assertTrue(button.isVisible())
+            self.assertEqual(button.toolTip(), tip)
+            self.assertTrue(popup.rect().contains(button.mapTo(popup, button.rect().bottomRight())))
         self.assertTrue(popup.ui.ma_row.isHidden())
         popup.set_view("daily")
         self.wait_ready(window)
         self.assertTrue(popup.ui.ma_row.isVisible())
-        self.assertFalse(popup.ui.cb_order_book.isEnabled())
+        self.assertFalse(popup.order_book_button.isEnabled())
         calls = window.history.cache.get.call_count
+        expected_ma = popup.chart.ma_values()
+        for period, color in zip((5, 10, 20, 30, 60), MA_COLORS):
+            control = getattr(popup.ui, f"cb_ma{period}")
+            self.assertEqual(control.subtext(), expected_ma[period])
+            self.assertEqual(control.palette().windowText().color(), QColor(color))
+        # Clicking the MA value area below the label toggles the checkbox as one unit.
+        cb_ma60 = popup.ui.cb_ma60
+        self.assertTrue(cb_ma60.isChecked())
+        QTest.mouseClick(cb_ma60, Qt.LeftButton, pos=cb_ma60._subtext_rect().center())
+        self.assertFalse(cb_ma60.isChecked())
+        self.assertNotIn(60, popup.chart.periods)
+        self.assertEqual(cb_ma60.subtext(), expected_ma[60])
+        self.assertEqual(cb_ma60.palette().windowText().color(), QColor(MA_COLORS[4]))
         popup.ui.cb_ma60.setChecked(False)
-        popup.ui.cb_average.setChecked(False)
+        popup.set_average_enabled(False)
         self.assertTrue(popup.ui.ma_row.isHidden())
         self.assertEqual(popup.chart.periods, set())
-        popup.ui.cb_average.setChecked(True)
+        popup.set_average_enabled(True)
         self.assertEqual(popup.chart.periods, {5, 10, 20, 30})
         self.assertTrue(popup.ui.ma_row.isVisible())
         for period, color in zip((5, 10, 20, 30, 60), MA_COLORS):
-            self.assertEqual(getattr(popup.ui, f"cb_ma{period}").palette().windowText().color(), QColor(color))
-        popup.ui.cb_volume.setChecked(False)
+            control = getattr(popup.ui, f"cb_ma{period}")
+            self.assertEqual(control.palette().windowText().color(), QColor(color))
+            self.assertEqual(control.subtext(), expected_ma[period])
+        popup.volume_button.setChecked(False)
         self.assertFalse(window.current_config()["chart_volume_enabled"])
         self.assertEqual(window.history.cache.get.call_count, calls)
         self.assertEqual(popup.order_book.toolTip(), "")
-        self.assertEqual(popup.quote_header.values["量比"].toolTip(), "")
         self.assertFalse(hasattr(settings.ui, "cb_chart_ma5"))
 
     def test_escape_cancels_a_border_resize_then_closes_popup(self):
@@ -617,7 +1117,7 @@ class HistoryDetailsTests(HistoryTestCase):
         QTest.keyClick(popup, Qt.Key_Escape)
         self.assertFalse(popup.isVisible())
 
-    def test_drag_resize_remembers_both_sizes_and_quotes_do_not_reset_geometry(self):
+    def test_drag_resize_remembers_popup_size_and_quotes_do_not_reset_geometry(self):
         _, window = self.make_window(chart_enabled=True)
         history = window.history
         history.open_row("float", 0)
@@ -636,21 +1136,8 @@ class HistoryDetailsTests(HistoryTestCase):
         history._quotes_updated()
         self.assertEqual(popup.geometry(), geometry)
         popup.close()
-        history.open_row("float", 0)
-        self.assertEqual([popup.width(), popup.height()], saved)
-        QTest.mouseClick(popup.pop_out_button, Qt.LeftButton)
-        self.wait_ready(window)
-        detached = history.dialog
-        detached.resize(780, 470)
-        self.wait_until(lambda: window.current_config()["chart_window_size"] == [780, 470])
-        self.assertEqual(window.current_config()["chart_popup_size"], saved)
-        detached.close()
         history.open_row("float", 1)
-        self.assertEqual(history.dialog.display_mode, "popup")
         self.assertEqual([history.dialog.width(), history.dialog.height()], saved)
-        history.dialog.pop_out_button.click()
-        self.wait_ready(window)
-        self.assertEqual([history.dialog.width(), history.dialog.height()], [780, 470])
 
     def test_sizes_are_bounded_and_order_book_fits_at_minimum_size(self):
         dialog, window = self.make_window(chart_enabled=True, chart_popup_size=[16000, 16000])
@@ -662,15 +1149,27 @@ class HistoryDetailsTests(HistoryTestCase):
         self.assertTrue(bounds.contains(popup.geometry()))
         popup.resize(1, 1)
         self.assertEqual(popup.size(), popup.minimumSize())
-        popup.ui.cb_order_book.setChecked(True)
+        popup.order_book_button.setChecked(True)
         self.app.processEvents()
         self.assertFalse(popup.order_book.isHidden())
         self.assertTrue(popup.rect().contains(popup.order_book.geometry()))
         self.assertGreaterEqual((popup.order_book.height() - 12) / 11, popup.order_book.fontMetrics().height())
         self.assertTrue(popup.rect().contains(popup.chart.geometry()))
-        self.assertLess(popup.order_book.geometry().bottom(), popup.ui.chart_readout.geometry().top())
+        # Left toolbar + chart + readout span the exact same vertical range as the right order book.
+        self.assertEqual(popup.ui.toolbar.geometry().top(), popup.order_book.geometry().top())
+        self.assertEqual(popup.ui.chart_readout.geometry().bottom(), popup.order_book.geometry().bottom())
+        self.assertLess(popup.ui.toolbar.geometry().bottom(), popup.chart.geometry().top())
         self.assertLess(popup.chart.geometry().bottom(), popup.ui.chart_readout.geometry().top())
+        self.assertLess(popup.ui.toolbar.geometry().right(), popup.order_book.geometry().left())
+        self.assertLess(popup.chart.geometry().right(), popup.order_book.geometry().left())
+        self.assertLess(popup.ui.chart_readout.geometry().right(), popup.order_book.geometry().left())
+        self.assertLess(popup.minimumHeight(), 300)
         self.assertGreaterEqual(popup.chart.width(), 200)
+        popup.details_button.setChecked(True)
+        self.app.processEvents()
+        self.assertTrue(popup.rect().contains(popup.quote_header.geometry()))
+        self.assertLess(popup.quote_header.geometry().bottom(), popup.order_book.geometry().top())
+        self.assertEqual(popup.ui.toolbar.geometry().top(), popup.order_book.geometry().top())
         popup.set_view("five_day")
         self.wait_ready(window)
         self.assertTrue(popup.order_book.isHidden())
@@ -681,48 +1180,33 @@ class HistoryDetailsTests(HistoryTestCase):
         self.wait_ready(window)
         self.assertFalse(popup.order_book.isHidden())
         self.assertTrue(window.current_config()["chart_order_book_enabled"])
-        popup.pop_out_button.click()
-        self.wait_ready(window)
-        detached = history.dialog
-        detached.resize(16000, 16000)
-        self.app.processEvents()
-        self.assertTrue(bounds.contains(detached.frameGeometry()))
-        detached.resize(1, 1)
-        self.app.processEvents()
-        self.assertTrue(detached.rect().contains(detached.order_book.geometry()))
-        self.assertTrue(detached.rect().contains(detached.quote_header.geometry()))
-        self.assertLess(detached.order_book.geometry().bottom(), detached.ui.chart_readout.geometry().top())
 
-    def test_pop_out_keeps_inflight_result_and_uses_one_worker(self):
+    def test_details_toggle_keeps_inflight_result_and_uses_one_worker(self):
         _, window = self.make_window(chart_enabled=True)
         history = window.history
         with patch.object(history, "_start") as start:
             history.open_row("float", 0)
             request = start.call_args.args[0]
             history._busy = True
-            old = history.dialog
-            old.pop_out_button.click()
-            self.assertFalse(old.isVisible())
-            detached = history.dialog
-            self.assertTrue(detached.isVisible())
-            self.assertIsNone(QApplication.activePopupWidget())
+            popup = history.dialog
+            popup.details_button.click()
+            self.assertTrue(popup.isVisible())
+            self.assertFalse(popup.quote_header.isHidden())
             start.assert_called_once()
             self.assertEqual(history._generation, request[0])
             history._accept((*request, BarResult(sample_bars(), "sina")))
-            self.assertTrue(detached.chart.bars)
+            self.assertTrue(popup.chart.bars)
             self.assertEqual(start.call_count, 2)  # Existing worker finishes before daily details bootstrap.
-            detached.close()
-            self.assertFalse(detached.isVisible())
+            popup.close()
+            self.assertFalse(popup.isVisible())
 
     def test_quote_header_and_depth_refresh_without_new_quote_requests(self):
-        _, window = self.make_window(chart_enabled=True, chart_order_book_enabled=True)
+        _, window = self.make_window(chart_enabled=True, chart_order_book_enabled=True, chart_details_enabled=True)
         history = window.history
         history.open_row("float", 0)
         self.wait_ready(window)
-        history.dialog.pop_out_button.click()
-        self.wait_ready(window)
-        detached = history.dialog
-        self.assertFalse(detached.quote_header.isHidden())
+        popup = history.dialog
+        self.assertFalse(popup.quote_header.isHidden())
         values = dict(window.quotes._latest_quotes)
         values["sh600000"] = {**values["sh600000"], "time": "10:00:01", "current_price": 12,
                               "high_price": 13, "deals_vol": 6000, "deals_amt": 66000,
@@ -734,17 +1218,17 @@ class HistoryDetailsTests(HistoryTestCase):
             window.quotes.accept_result((True, values, None))
             self.app.processEvents()
             request.assert_not_called()
-        header, book = detached.quote_header, detached.order_book
-        self.assertIn("标的0", header.name.text())
-        self.assertEqual(header.values["现价"].text(), "12.00")
-        self.assertEqual(header.values["涨跌"].text(), "+3.00")
-        self.assertEqual(header.values["涨幅"].text(), "+33.33%")
-        self.assertEqual(header.values["最高价"].text(), "13.00")
-        self.assertEqual(header.values["最低价"].text(), "8.00")
-        self.assertEqual(header.values["开盘价"].text(), "10.00")
-        self.assertEqual(header.values["成交量"].text(), "60")
-        self.assertEqual(header.values["均价"].text(), "11.00")
-        self.assertNotEqual(header.values["量比"].text(), "—")
+        header, overlay, book = popup.quote_header, popup.extended_details, popup.order_book
+        self.assertIn("标的0", popup.title.text())
+        self.assertEqual(header.metric_text("现价"), "12.00")
+        self.assertEqual(header.metric_text("涨跌"), "+3.00")
+        self.assertEqual(header.metric_text("涨幅"), "+33.33%")
+        self.assertEqual(header.metric_text("最高价"), "13.00")
+        self.assertEqual(header.metric_text("最低价"), "8.00")
+        self.assertEqual(header.metric_text("开盘价"), "10.00")
+        self.assertEqual(overlay.metric_text("成交量"), "60")
+        self.assertEqual(overlay.metric_text("均价"), "11.00")
+        self.assertNotEqual(header.metric_text("量比"), "—")
         self.assertEqual([row[0] for row in book.rows], ["卖5", "卖4", "卖3", "卖2", "卖1", "买1", "买2", "买3", "买4", "买5"])
         self.assertEqual(book.rows[0][1:3], ("12.50", "10"))
         self.assertEqual(book.rows[5][1:3], ("11.90", "1"))
@@ -752,12 +1236,12 @@ class HistoryDetailsTests(HistoryTestCase):
         daily = history._series_for(history.instrument, "daily")
         daily.result = replace(daily.result, stale=True)
         history._update_details()
-        self.assertEqual(header.values["量比"].text(), "—")
+        self.assertEqual(header.metric_text("量比"), "—")
         values["sh600000"] = {**values["sh600000"], "time": "10:00:02", "current_price": 0,
                               "purchaser_price": [11] * 5, "seller_price": [11] * 5}
         window.quotes.accept_result((True, values, None))
-        self.assertEqual(header.values["现价"].text(), "11.00")
-        self.assertEqual(header.values["涨跌"].text(), "+2.00")
+        self.assertEqual(header.metric_text("现价"), "11.00")
+        self.assertEqual(header.metric_text("涨跌"), "+2.00")
 
     def test_indicator_uses_fixed_buy_red_sell_green_and_missing_quotes_clear_depth(self):
         _, window = self.make_window(chart_enabled=True, chart_order_book_enabled=True)
@@ -775,12 +1259,517 @@ class HistoryDetailsTests(HistoryTestCase):
         self.assertEqual(image.pixelColor(round((book.width() - 15) * scale), round(y * scale)), DEFAULT_DOWN_COLOR)
         self.assertAlmostEqual(book.buy_fraction, .25)
         self.assertNotIn("%", book.toolTip())
-        book.set_quote({**instrument, "type": "指"}, quote, "cn", "red", "green")
+        book.set_quote({**instrument, "market": "hk", "type": "指"}, quote, "cn", "red", "green")
+        self.assertFalse(book.breadth_mode)
         self.assertIsNone(book.buy_fraction)
+        self.assertEqual(len(book.rows), 10)
         self.assertTrue(all(row[1:3] == ("—", "—") for row in book.rows))
         book.set_quote(instrument, None, "cn", "red", "green")
         self.assertIsNone(book.buy_fraction)
         self.assertTrue(all(row[1:3] == ("—", "—") for row in book.rows))
+
+    def test_popup_crosshair_badges_are_opaque_and_track_minute_price_below_cursor_badge(self):
+        _, window = self.make_window(chart_enabled=True, chart_sync_opacity=False, chart_bg_blur=False,
+                                     chart_bg_alpha_pct=35, bg={"r": 12, "g": 23, "b": 34, "a": 90},
+                                     fg="#ffffff")
+        window.history.open_row("float", 0)
+        self.wait_ready(window)
+        popup = window.history.dialog
+        popup.resize(520, 340)
+        self.app.processEvents()
+        chart = popup.chart
+        selected = next(i for i, bar in enumerate(chart.bars) if bar.time.endswith("09:40:00"))
+        bars = list(chart.bars)
+        bars[selected] = replace(bars[selected], close=11.0, volume=300, amount=3300)
+        for view in ("intraday", "five_day"):
+            with self.subTest(view=view):
+                chart.set_data(bars, view, window.history.instrument, reference_price=10,
+                               now=window.history.cache.clock())
+                self.app.processEvents()
+                chart.grab()
+                low, high = chart.price_range()
+                target = next(i for i, bar in enumerate(chart.bars) if abs(bar.close - 11.0) < 1e-6)
+                step = chart._plot.width() / len(chart._time_axis)
+                x = chart._plot.left() + step * (chart._positions[target] + .5)
+                tracked_y = chart._plot.bottom() - (11.0 - low) / (high - low) * chart._plot.height()
+                cursor_y = tracked_y + 4
+                point = QPointF(x, cursor_y)
+                event = QMouseEvent(QEvent.MouseMove, point, QPointF(chart.mapToGlobal(point.toPoint())),
+                                    Qt.NoButton, Qt.NoButton, Qt.NoModifier)
+                self.app.sendEvent(chart, event)
+                self.app.processEvents()
+
+                drawn_lines = []
+                drawn_texts = []
+                orig_draw_line = QPainter.drawLine
+                orig_draw_text = QPainter.drawText
+
+                def record_line(painter, *args):
+                    if len(args) == 2 and isinstance(args[0], QPointF) and isinstance(args[1], QPointF):
+                        if painter.pen().style() == Qt.DashLine:
+                            drawn_lines.append((args[0], args[1]))
+                    return orig_draw_line(painter, *args)
+
+                def record_text(painter, *args):
+                    if len(args) >= 3 and isinstance(args[0], QRectF) and isinstance(args[-1], str):
+                        drawn_texts.append((QRectF(args[0]), args[-1]))
+                    return orig_draw_text(painter, *args)
+
+                with patch.object(QPainter, "drawLine", record_line), patch.object(QPainter, "drawText", record_text):
+                    image = chart.grab().toImage()
+
+                horizontal_ys = [p1.y() for p1, p2 in drawn_lines if abs(p1.y() - p2.y()) < .1]
+                self.assertTrue(any(abs(y - tracked_y) < .6 for y in horizontal_ys))
+                self.assertTrue(any(abs(y - cursor_y) < .6 for y in horizontal_ys))
+
+                left_badges = [(rect, text) for rect, text in drawn_texts if rect.right() <= chart._plot.left()]
+                tracked_idx = next(idx for idx, (rect, text) in enumerate(left_badges)
+                                   if abs(rect.center().y() - tracked_y) < .6 and text == "11.00")
+                cursor_idx = next(idx for idx, (rect, text) in enumerate(left_badges)
+                                  if abs(rect.center().y() - cursor_y) < .6)
+                self.assertLess(tracked_idx, cursor_idx)
+
+                scale = image.devicePixelRatio()
+                cursor_rect = left_badges[cursor_idx][0]
+                self.assertEqual(image.pixelColor(round((cursor_rect.left() + 2) * scale),
+                                                  round((cursor_rect.top() + 2) * scale)).alpha(), 255)
+
+    def test_daily_crosshair_snaps_vertical_line_to_nearest_candle_center(self):
+        _, window = self.make_window(chart_enabled=True)
+        window.history.open_row("float", 0)
+        self.wait_ready(window)
+        popup = window.history.dialog
+        popup.set_view("daily")
+        self.wait_ready(window)
+        popup.resize(520, 340)
+        self.app.processEvents()
+        chart = popup.chart
+        chart.grab()
+        step = chart._plot.width() / len(chart._time_axis)
+        target = 10
+        center_x = chart._daily_centers[target]
+        offset_x = center_x - step * .35
+        point = QPointF(offset_x, chart._plot.center().y())
+        event = QMouseEvent(QEvent.MouseMove, point, QPointF(chart.mapToGlobal(point.toPoint())),
+                            Qt.NoButton, Qt.NoButton, Qt.NoModifier)
+        self.app.sendEvent(chart, event)
+        self.app.processEvents()
+
+        dashed_lines = []
+        orig_draw_line = QPainter.drawLine
+
+        def record_line(painter, *args):
+            if len(args) == 2 and isinstance(args[0], QPointF) and isinstance(args[1], QPointF):
+                if painter.pen().style() == Qt.DashLine:
+                    dashed_lines.append((args[0], args[1]))
+            return orig_draw_line(painter, *args)
+
+        with patch.object(QPainter, "drawLine", record_line):
+            chart.grab()
+
+        vertical_xs = [p1.x() for p1, p2 in dashed_lines if abs(p1.x() - p2.x()) < .1]
+        horizontal_ys = [p1.y() for p1, p2 in dashed_lines if abs(p1.y() - p2.y()) < .1]
+        self.assertGreaterEqual(len(vertical_xs), 1)
+        for x in vertical_xs:
+            self.assertAlmostEqual(x, center_x, delta=.1)
+            self.assertGreater(abs(x - offset_x), 1.0)
+        self.assertEqual(len(horizontal_ys), 1)
+        self.assertAlmostEqual(horizontal_ys[0], point.y(), delta=.1)
+
+    def test_daily_candles_and_volume_bars_use_hollow_bullish_style_and_uniform_gaps(self):
+        from itertools import groupby
+
+        bars = []
+        for i in range(30):
+            day = (datetime(2026, 8, 1) + timedelta(days=i)).strftime("%Y-%m-%d")
+            if i == 15:
+                # Flat bullish doji (open == close) with upper and lower wicks.
+                bars.append(Bar(day, 15.0, 17.0, 13.0, 15.0, 1000))
+            elif i % 2 == 0:
+                # Bullish candle (open < close) with upper and lower wicks.
+                bars.append(Bar(day, 12.0, 19.0, 10.0, 17.0, 1000))
+            else:
+                # Bearish candle (open > close).
+                bars.append(Bar(day, 17.0, 19.0, 10.0, 12.0, 1000))
+
+        chart = HistoryChart()
+        chart.up_color = QColor("#e53935")
+        chart.down_color = QColor("#1e8e3e")
+        chart.set_options([], False, True)
+        chart.set_data(bars, "daily", {"market": "sh", "type": "沪"})
+        try:
+            for width in (310, 410, 480, 520, 740, 999):
+                with self.subTest(width=width):
+                    chart.resize(width, 320)
+                    image = chart.grab().toImage()
+                    ratio = image.devicePixelRatio()
+                    stroke, bar_w, lefts = chart._daily_slot_layout(chart._plot, len(bars), ratio)
+                    base_bg = chart.palette().color(chart.palette().ColorRole.Base)
+                    # Verify daily volume bar widths and gaps are completely uniform.
+                    vol_rect = chart._volume_plot
+                    vol_mid_y = round(vol_rect.center().y() * ratio)
+                    scan_start = lefts[0]
+                    scan_stop = lefts[-1] + bar_w
+                    bar_mask = [False] * (scan_stop - scan_start)
+                    for idx in range(len(bars)):
+                        local_left = lefts[idx] - scan_start
+                        for dx in range(bar_w):
+                            px_color = image.pixelColor(lefts[idx] + dx, vol_mid_y)
+                            expected = chart.up_color if bars[idx].close >= bars[idx].open else chart.down_color
+                            if dx < stroke or dx >= bar_w - stroke:
+                                self.assertEqual(px_color, expected)
+                            elif bars[idx].close >= bars[idx].open and bar_w > 2 * stroke:
+                                self.assertEqual(px_color, base_bg)
+                            else:
+                                self.assertEqual(px_color, expected)
+                            bar_mask[local_left + dx] = True
+                    # Verify every gap pixel between adjacent daily volume bars is empty and equal length.
+                    gaps = []
+                    for idx in range(len(bars) - 1):
+                        gap_start = lefts[idx] + bar_w
+                        gap_end = lefts[idx + 1]
+                        gaps.append(gap_end - gap_start)
+                        for gx in range(gap_start, gap_end):
+                            self.assertEqual(image.pixelColor(gx, vol_mid_y), base_bg)
+                    self.assertEqual(len(set(gaps)), 1)
+                    self.assertGreater(bar_w, 2 * stroke)
+                    self.assertGreater(bar_w, gaps[0])
+
+            # Inspect hollow bullish candle vs solid bearish candle & wick separation on clear canvas.
+            chart.resize(620, 360)
+            image = chart.grab().toImage()
+            ratio = image.devicePixelRatio()
+            stroke, bar_w, lefts = chart._daily_slot_layout(chart._plot, len(bars), ratio)
+            base_bg = chart.palette().color(chart.palette().ColorRole.Base)
+            low, high = chart.price_range()
+            y_px = lambda price: round((chart._plot.bottom() - (price - low) / (high - low) * chart._plot.height()) * ratio)
+            mid_body_y = y_px(15.5)  # Inside [12, 17] body, clear of the horizontal 50% grid line at 14.5.
+            # Bullish bar 0: outline is up_color, interior center (including wick x) is hollow base_bg,
+            # while upper wick (between high=19 and close=17) and lower wick (between open=12 and low=10) are up_color.
+            wick_x0 = lefts[0] + (bar_w - stroke) // 2
+            self.assertEqual(image.pixelColor(lefts[0], mid_body_y), chart.up_color)
+            self.assertEqual(image.pixelColor(lefts[0] + bar_w - 1, mid_body_y), chart.up_color)
+            self.assertEqual(image.pixelColor(wick_x0, mid_body_y), base_bg)
+            self.assertEqual(image.pixelColor(wick_x0, (y_px(19.0) + y_px(17.0)) // 2), chart.up_color)
+            self.assertEqual(image.pixelColor(wick_x0, (y_px(12.0) + y_px(10.0)) // 2), chart.up_color)
+            # Bearish bar 1: solid down_color interior.
+            wick_x1 = lefts[1] + (bar_w - stroke) // 2
+            self.assertEqual(image.pixelColor(wick_x1, mid_body_y), chart.down_color)
+            # Flat bullish doji bar 15: crisp horizontal bar at open == close == 15.0 plus upper/lower wicks.
+            doji_y = y_px(15.0)
+            wick_x15 = lefts[15] + (bar_w - stroke) // 2
+            self.assertEqual(image.pixelColor(lefts[15], doji_y), chart.up_color)
+            self.assertEqual(image.pixelColor(lefts[15] + bar_w - 1, doji_y), chart.up_color)
+            self.assertEqual(image.pixelColor(wick_x15, (y_px(17.0) + y_px(15.0)) // 2), chart.up_color)
+            self.assertEqual(image.pixelColor(wick_x15, (y_px(15.0) + y_px(13.0)) // 2), chart.up_color)
+        finally:
+            chart.deleteLater()
+
+    def test_basic_header_draws_no_expand_chevron(self):
+        _, window = self.make_window(chart_enabled=True, chart_details_enabled=True)
+        window.history.open_row("float", 0)
+        self.wait_ready(window)
+        header = window.history.dialog.quote_header
+        specs = header._column_specs()
+        self.assertEqual(specs["pad_l"], specs["pad_r"])
+        self.assertNotIn("chevron_w", specs)
+        self.assertNotIn("chevron_gap", specs)
+        for expanded in (False, True):
+            header.set_expanded(expanded)
+            image = header.grab().toImage()
+            ratio = image.devicePixelRatio()
+            metrics_box = header.metrics_rect()
+            pad_start = round((metrics_box.right() - specs["pad_r"] + 1.5) * ratio)
+            pad_stop = round((metrics_box.right() - 1.0) * ratio)
+            mid_y = round(metrics_box.center().y() * ratio)
+            # Right padding edge should have uniform background/tint with no chevron stroke.
+            samples = {image.pixelColor(x, mid_y).rgba() for x in range(pad_start, max(pad_start + 1, pad_stop))}
+            self.assertEqual(len(samples), 1)
+
+    def test_chart_popup_in_window_shortcuts_trigger_all_actions_and_respect_modes(self):
+        _, window = self.make_window(chart_enabled=True)
+        history = window.history
+        history.open_row("float", 0)
+        self.wait_ready(window)
+        popup = history.dialog
+        popup.activateWindow()
+        self.app.processEvents()
+        first_code = history.instrument["code"]
+
+        # Stock navigation shortcuts work even when a top button has focus.
+        popup.volume_button.setFocus()
+        self.app.processEvents()
+        QTest.keyClick(popup.volume_button, Qt.Key_Right)
+        self.wait_ready(window)
+        second_code = history.instrument["code"]
+        self.assertNotEqual(second_code, first_code)
+        QTest.keyClick(popup, Qt.Key_Left)
+        self.wait_ready(window)
+        self.assertEqual(history.instrument["code"], first_code)
+
+        # View selection shortcuts (including numpad digits).
+        QTest.keyClick(popup, Qt.Key_2)
+        self.wait_ready(window)
+        self.assertEqual(popup.view, "five_day")
+        # Order book button is disabled in 5-day view, so 'B' is ignored.
+        QTest.keyClick(popup, Qt.Key_B)
+        self.app.processEvents()
+        self.assertFalse(popup.order_book_button.isChecked())
+        QTest.keyClick(popup, Qt.Key_3, Qt.KeypadModifier)
+        self.wait_ready(window)
+        self.assertEqual(popup.view, "daily")
+        QTest.keyClick(popup, Qt.Key_1)
+        self.wait_ready(window)
+        self.assertEqual(popup.view, "intraday")
+
+        # Top-right toggles: volume, order_book, details, overview, pin.
+        self.assertTrue(popup.volume_button.isChecked())
+        QTest.keyClick(popup, Qt.Key_V)
+        self.app.processEvents()
+        self.assertFalse(popup.volume_button.isChecked())
+        QTest.keyClick(popup, Qt.Key_V)
+        self.app.processEvents()
+        self.assertTrue(popup.volume_button.isChecked())
+
+        QTest.keyClick(popup, Qt.Key_B)
+        self.app.processEvents()
+        self.assertTrue(popup.order_book_button.isChecked())
+        QTest.keyClick(popup, Qt.Key_B)
+        self.app.processEvents()
+        self.assertFalse(popup.order_book_button.isChecked())
+
+        QTest.keyClick(popup, Qt.Key_D)
+        self.app.processEvents()
+        self.assertTrue(popup.details_button.isChecked())
+        self.assertFalse(popup.quote_header.isHidden())
+
+        QTest.keyClick(popup, Qt.Key_M)
+        self.app.processEvents()
+        self.assertTrue(popup.overview_mode)
+        # In overview mode, stock/view/details shortcuts are ignored while volume & breadth still work.
+        QTest.keyClick(popup, Qt.Key_Right)
+        QTest.keyClick(popup, Qt.Key_3)
+        QTest.keyClick(popup, Qt.Key_D)
+        self.app.processEvents()
+        self.assertTrue(popup.overview_mode)
+        self.assertEqual(history.instrument["code"], first_code)
+        self.assertEqual(popup.view, "intraday")
+        self.assertTrue(popup.details_button.isChecked())
+        QTest.keyClick(popup, Qt.Key_B)
+        self.app.processEvents()
+        self.assertTrue(popup.order_book_button.isChecked())
+        QTest.keyClick(popup, Qt.Key_M)
+        self.wait_ready(window)
+        self.assertFalse(popup.overview_mode)
+
+        # Custom shortcut edits apply live to an already-open popup.
+        window.update_chart_shortcut("volume", "Ctrl+Shift+V")
+        self.app.processEvents()
+        QTest.keyClick(popup, Qt.Key_V)
+        self.app.processEvents()
+        self.assertTrue(popup.volume_button.isChecked())
+        QTest.keyClick(popup, Qt.Key_V, Qt.ControlModifier | Qt.ShiftModifier)
+        self.app.processEvents()
+        self.assertFalse(popup.volume_button.isChecked())
+
+        # Pin and close shortcuts (close works even when pinned, unless disabled).
+        QTest.keyClick(popup, Qt.Key_P)
+        self.app.processEvents()
+        self.assertTrue(popup.pin_button.isChecked())
+        # Keys sent to the main quote window do not fire chart in-window shortcuts.
+        window.activateWindow()
+        window.setFocus()
+        self.app.processEvents()
+        QTest.keyClick(window, Qt.Key_X)
+        self.app.processEvents()
+        self.assertTrue(popup.isVisible())
+        popup.activateWindow()
+        self.app.processEvents()
+        window.set_chart_shortcut_enabled("close", False)
+        self.app.processEvents()
+        QTest.keyClick(popup, Qt.Key_X)
+        self.app.processEvents()
+        self.assertTrue(popup.isVisible())
+        window.set_chart_shortcut_enabled("close", True)
+        self.app.processEvents()
+        QTest.keyClick(popup, Qt.Key_X)
+        self.app.processEvents()
+        self.assertFalse(popup.isVisible())
+
+    def test_open_chart_hotkey_remembers_last_stock_and_click_overrides(self):
+        self.enterContext(patch("stockwidget.ui.floating.widget.hotkeys_supported", return_value=True))
+        _, window = self.make_window(chart_enabled=True, hotkey_chart_open_enabled=True)
+        callbacks = dict(call.args for call in window._hotkeys.register.call_args_list)
+        open_chart = callbacks["Ctrl+Alt+K"]
+        history = window.history
+
+        # Before any chart was opened, hotkey opens the first checked stock.
+        open_chart()
+        self.wait_ready(window)
+        popup = history.dialog
+        self.assertTrue(popup.isVisible())
+        self.assertEqual(history.instrument["code"], "600000")
+
+        # Navigate to stock 2, close chart, then reopen via hotkey -> restores stock 2.
+        popup.ui.btn_next.click()
+        self.wait_ready(window)
+        popup.ui.btn_next.click()
+        self.wait_ready(window)
+        self.assertEqual(history.instrument["code"], "600002")
+        popup.close()
+        self.assertFalse(popup.isVisible())
+        self.assertEqual(window.current_config()["chart_last_instrument"], {"market": "sh", "code": "600002"})
+
+        open_chart()
+        self.wait_ready(window)
+        self.assertTrue(popup.isVisible())
+        self.assertEqual(history.instrument["code"], "600002")
+
+        # Clicking a different row in the main float opens that clicked row and updates memory.
+        popup.close()
+        history.open_row("float", 4)
+        self.wait_ready(window)
+        self.assertEqual(history.instrument["code"], "600004")
+        popup.close()
+
+        # Hotkey while already open in overview switches back to the remembered stock.
+        history.open_market_overview()
+        self.app.processEvents()
+        self.assertTrue(popup.overview_mode)
+        open_chart()
+        self.wait_ready(window)
+        self.assertFalse(popup.overview_mode)
+        self.assertEqual(history.instrument["code"], "600004")
+        popup.close()
+
+        # Persists last stock across restart, and falls back to first checked if removed.
+        saved_cfg = {k: v for k, v in window.current_config().items() if k != "watchlist"}
+        _, restarted = self.make_window(**saved_cfg)
+        restarted.history.open_chart()
+        self.wait_ready(restarted)
+        self.assertEqual(restarted.history.instrument["code"], "600004")
+        restarted.history.dialog.close()
+        restarted.set_watchlist({
+            key: {**entry, "checked": key != "sh600004"} for key, entry in restarted.watchlist.items()
+        })
+        restarted.history.open_chart()
+        self.wait_ready(restarted)
+        self.assertEqual(restarted.history.instrument["code"], "600000")
+
+    def test_pinned_chart_restores_last_position_and_reopens_with_main_window_across_hide_triggers(self):
+        _, window = self.make_window(chart_enabled=True)
+        history = window.history
+        bounds = self.app.primaryScreen().availableGeometry()
+        window.move(bounds.topLeft() + QPoint(20, 20))
+        window.show()
+        self.app.processEvents()
+
+        # Unpinned: moving, closing, and reopening returns to default adjacent position;
+        # hiding and restoring main window does NOT reopen an unpinned chart.
+        history.open_row("float", 0)
+        self.wait_ready(window)
+        popup = history.dialog
+        default_pos = popup.pos()
+        custom_pos = QPoint(bounds.left() + 180, bounds.top() + 140)
+        if custom_pos == default_pos:
+            custom_pos = QPoint(bounds.left() + 260, bounds.top() + 180)
+        popup.move(custom_pos)
+        popup.close()
+        history.open_row("float", 0)
+        self.wait_ready(window)
+        self.assertEqual(popup.pos(), default_pos)
+        window.hide_widget()
+        self.assertFalse(popup.isVisible())
+        window.set_widget_visible(True)
+        self.app.processEvents()
+        self.assertFalse(popup.isVisible())
+
+        # Pinned: remembers last closed position across close/reopen and across restart.
+        history.open_row("float", 1)
+        self.wait_ready(window)
+        popup.pin_button.setChecked(True)
+        popup.move(custom_pos)
+        popup.close()
+        self.assertEqual(window.current_config()["chart_popup_pos"], [custom_pos.x(), custom_pos.y()])
+
+        history.open_chart()
+        self.wait_ready(window)
+        self.assertEqual(popup.pos(), custom_pos)
+        self.assertEqual(history.instrument["code"], "600001")
+
+        # Hide & restore via all triggers while pinned: double-click chart, double-click/hide_widget,
+        # global hotkey toggle_win, main context menu "隐藏", and chart context menu "隐藏所有浮窗".
+        def trigger_chart_dclick():
+            point = popup.chart.mapTo(popup, popup.chart.rect().center())
+            QTest.mouseDClick(popup.windowHandle(), Qt.LeftButton, pos=point)
+
+        def trigger_chart_menu_hide():
+            self._choose_chart_menu_action(self._open_chart_menu(popup), "隐藏所有浮窗")
+
+        def trigger_float_menu_hide():
+            menu = window.build_context_menu("float")
+            try:
+                next(action for action in menu.actions() if action.text() == "隐藏").trigger()
+            finally:
+                menu.deleteLater()
+
+        for label, hide_fn in (
+            ("double_click_chart", trigger_chart_dclick),
+            ("hotkey_or_tray_toggle", window.toggle_win),
+            ("float_double_click_or_hide", window.hide_widget),
+            ("float_context_menu", trigger_float_menu_hide),
+            ("chart_context_menu", trigger_chart_menu_hide),
+        ):
+            with self.subTest(trigger=label):
+                self.assertTrue(popup.isVisible())
+                self.assertTrue(popup.pin_button.isChecked())
+                hide_fn()
+                self.app.processEvents()
+                self.assertFalse(window.widget_visible)
+                self.assertFalse(popup.isVisible())
+                window.toggle_win()
+                self.wait_ready(window)
+                self.assertTrue(window.widget_visible)
+                self.assertTrue(popup.isVisible())
+                self.assertEqual(popup.pos(), custom_pos)
+                self.assertEqual(history.instrument["code"], "600001")
+
+        # Pinned overview mode is also preserved across hide/restore.
+        popup.overview_button.click()
+        self.app.processEvents()
+        self.assertTrue(popup.overview_mode)
+        window.toggle_win()
+        self.assertFalse(popup.isVisible())
+        window.toggle_win()
+        self.app.processEvents()
+        self.assertTrue(popup.isVisible())
+        self.assertTrue(popup.overview_mode)
+        self.assertEqual(popup.pos(), custom_pos)
+        popup.overview_button.click()
+        self.wait_ready(window)
+
+        # Manually closing the pinned chart before hiding main window prevents reopening on restore.
+        popup.close()
+        self.assertFalse(popup.isVisible())
+        window.hide_widget()
+        window.set_widget_visible(True)
+        self.app.processEvents()
+        self.assertFalse(popup.isVisible())
+
+        # Saved pinned position persists across restart and clamps off-screen coordinates cleanly.
+        saved_cfg = {k: v for k, v in window.current_config().items() if k != "watchlist"}
+        _, restarted = self.make_window(**saved_cfg)
+        restarted.history.open_chart()
+        self.wait_ready(restarted)
+        self.assertEqual(restarted.history.dialog.pos(), custom_pos)
+        restarted.history.dialog.close()
+        all_areas = [screen.availableGeometry() for screen in QApplication.screens()]
+        far_right = max(area.right() for area in all_areas) + 2000
+        far_bottom = max(area.bottom() for area in all_areas) + 2000
+        _, clamped = self.make_window(**{**saved_cfg, "chart_popup_pos": [far_right, far_bottom]})
+        clamped.history.open_chart()
+        self.wait_ready(clamped)
+        self.assertTrue(any(area.contains(clamped.history.dialog.frameGeometry()) for area in all_areas))
 
 
 class QuoteHistoryMetricTests(HistoryTestCase):
@@ -808,10 +1797,10 @@ class QuoteHistoryMetricTests(HistoryTestCase):
         history.dialog.set_view("daily")
         self.wait_ready(window)
         self.assertEqual(history.cache.get.call_count, 2)  # One daily and one shared minute request.
-        history.dialog.pop_out_button.click()
+        history.dialog.details_button.click()
         self.wait_ready(window)
         self.assertEqual(history.cache.get.call_count, 2)
-        self.assertEqual(history.dialog.quote_header.values["量比"].text(), f"{ratio:.2f}")
+        self.assertEqual(history.dialog.quote_header.metric_text("量比"), f"{ratio:.2f}")
         settings.ui.cmb_average_period.setCurrentIndex(settings.ui.cmb_average_period.findData(0))
         self.assertEqual(window.current_config()["average_period"], 0)
         self.assertEqual(window.quotes._last_full_rows[0]["均值"], "10.00")

@@ -1,5 +1,5 @@
 {
-  "last_update": "2026-11-12",
+  "last_update": "2026-11-30",
   "codes": {
     "sh600000": {
       "code": "600000",
@@ -365,10 +365,10 @@
       "code": "600057",
       "market": "sh",
       "type": "沪",
-      "name": "厦门象屿",
+      "name": "XD厦门象",
       "name_en": "",
-      "py": "xiamenxiangyu",
-      "abbr": "xmxy"
+      "py": "xdxiamenxiang",
+      "abbr": "xdxmx"
     },
     "sh600058": {
       "code": "600058",
@@ -2570,10 +2570,10 @@
       "code": "600381",
       "market": "sh",
       "type": "沪",
-      "name": "*ST春天",
+      "name": "青海春天",
       "name_en": "",
-      "py": "*stchuntian",
-      "abbr": "*stct"
+      "py": "qinghaichuntian",
+      "abbr": "qhct"
     },
     "sh600382": {
       "code": "600382",
@@ -4433,10 +4433,10 @@
       "code": "600663",
       "market": "sh",
       "type": "沪",
-      "name": "陆家嘴",
+      "name": "XD陆家嘴",
       "name_en": "",
-      "py": "lujiazui",
-      "abbr": "ljz"
+      "py": "xdlujiazui",
+      "abbr": "xdljz"
     },
     "sh600664": {
       "code": "600664",
@@ -6440,10 +6440,10 @@
       "code": "600962",
       "market": "sh",
       "type": "沪",
-      "name": "国投中鲁",
+      "name": "国投电子",
       "name_en": "",
-      "py": "guotouzhonglu",
-      "abbr": "gtzl"
+      "py": "guotoudianzi",
+      "abbr": "gtdz"
     },
     "sh600963": {
       "code": "600963",
@@ -10148,10 +10148,10 @@
       "code": "603187",
       "market": "sh",
       "type": "沪",
-      "name": "海容冷链",
+      "name": "XD海容冷",
       "name_en": "",
-      "py": "haironglenglian",
-      "abbr": "hrll"
+      "py": "xdhairongleng",
+      "abbr": "xdhrl"
     },
     "sh603188": {
       "code": "603188",
@@ -11642,10 +11642,10 @@
       "code": "603398",
       "market": "sh",
       "type": "沪",
-      "name": "*ST沐邦",
+      "name": "ST沐邦",
       "name_en": "",
-      "py": "*stmubang",
-      "abbr": "*stmb"
+      "py": "stmubang",
+      "abbr": "stmb"
     },
     "sh603399": {
       "code": "603399",
@@ -12263,10 +12263,10 @@
       "code": "603595",
       "market": "sh",
       "type": "沪",
-      "name": "ST东尼",
+      "name": "东尼电子",
       "name_en": "",
-      "py": "stdongni",
-      "abbr": "stdn"
+      "py": "dongnidianzi",
+      "abbr": "dndz"
     },
     "sh603596": {
       "code": "603596",
@@ -14027,10 +14027,10 @@
       "code": "603955",
       "market": "sh",
       "type": "沪",
-      "name": "大千生态",
+      "name": "灵动股份",
       "name_en": "",
-      "py": "daqianshengtai",
-      "abbr": "dqst"
+      "py": "lingdonggufen",
+      "abbr": "ldgf"
     },
     "sh603956": {
       "code": "603956",
@@ -14279,10 +14279,10 @@
       "code": "603998",
       "market": "sh",
       "type": "沪",
-      "name": "XD方盛制",
+      "name": "方盛制药",
       "name_en": "",
-      "py": "xdfangshengzhi",
-      "abbr": "xdfsz"
+      "py": "fangshengzhiyao",
+      "abbr": "fszy"
     },
     "sh603999": {
       "code": "603999",
@@ -20516,10 +20516,10 @@
       "code": "688777",
       "market": "sh",
       "type": "科",
-      "name": "XD中控技",
+      "name": "中控技术",
       "name_en": "",
-      "py": "xdzhongkongji",
-      "abbr": "xdzkj"
+      "py": "zhongkongjishu",
+      "abbr": "zkjs"
     },
     "sh688778": {
       "code": "688778",
@@ -20768,10 +20768,10 @@
       "code": "688818",
       "market": "sh",
       "type": "科",
-      "name": "电科蓝天",
+      "name": "XD电科蓝",
       "name_en": "",
-      "py": "diankelantian",
-      "abbr": "dklt"
+      "py": "xddiankelan",
+      "abbr": "xddkl"
     },
     "sh688819": {
       "code": "688819",
@@ -20813,10 +20813,10 @@
       "code": "688827",
       "market": "sh",
       "type": "科",
-      "name": "C钶锐",
+      "name": "钶锐锶",
       "name_en": "",
-      "py": "ckerui",
-      "abbr": "ckr"
+      "py": "keruisi",
+      "abbr": "krs"
     },
     "sh688828": {
       "code": "688828",
@@ -21119,10 +21119,10 @@
       "code": "900932",
       "market": "sh",
       "type": "沪",
-      "name": "陆家B股",
+      "name": "XD陆家B",
       "name_en": "",
-      "py": "lujiabgu",
-      "abbr": "ljbg"
+      "py": "xdlujiab",
+      "abbr": "xdljb"
     },
     "sh900934": {
       "code": "900934",

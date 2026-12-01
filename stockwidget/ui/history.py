@@ -1,71 +1,160 @@
-"""Shared history window/popup and bounded asynchronous request lifecycle."""
+"""Floating chart popup and bounded asynchronous history request lifecycle."""
 
+import sys
 import threading
 
-from PySide6.QtCore import QEvent, QObject, QPoint, QRect, QSize, Qt, QTimer, QSignalBlocker, Signal
-from PySide6.QtGui import QColor, QCursor, QFontInfo, QFontMetrics, QPainter, QPalette
-from PySide6.QtWidgets import QApplication, QButtonGroup, QDialog, QToolTip, QWidget, QWidgetItem
+from PySide6.QtCore import (
+    QEvent, QKeyCombination, QObject, QPoint, QRect, QSize, Qt, QTimer, QSignalBlocker, Signal,
+)
+from PySide6.QtGui import (
+    QColor, QContextMenuEvent, QCursor, QFont, QFontInfo, QFontMetrics,
+    QKeySequence, QPainter, QPalette, QShortcut,
+)
+from PySide6.QtWidgets import (
+    QApplication, QAbstractButton, QButtonGroup, QDialog, QMenu, QToolTip, QWidget,
+)
 
+from stockwidget.core.quote_presentation import MARKET_OVERVIEW_QUOTES, MARKET_TURNOVER_INDICES, is_cn_index
+from stockwidget.core.view_options import CHART_SHORTCUT_DEFAULTS
 from stockwidget.core.window_rules import adjacent_popup_position, best_screen
 from stockwidget.core.config_store import history_cache_dir
 from stockwidget.data.bar_cache import BarCache
 from stockwidget.data.bars import MA_PERIODS, BarResult, HistorySeries, history_day, merge_quote, mini_trend_points, quote_moving_average, quote_volume_ratio, select_bars, trading_date
-from stockwidget.platform.capabilities import is_wayland
-from stockwidget.platform.window import set_macos_cursor, set_windows_arrow_cursor, sync_macos_dock_icon
+from stockwidget.platform.capabilities import is_cocoa, is_wayland
+from stockwidget.platform.hotkeys import HotkeyResult
+from stockwidget.platform.window import apply_background_blur, set_macos_cursor, set_windows_arrow_cursor
 from stockwidget.ui.controls.history_chart import MA_COLORS
+from stockwidget.ui.controls.history_details import QuoteExtendedOverlay
 from stockwidget.ui.generated.ui_history import Ui_HistoryDialog
-from stockwidget.ui.controls.style import apply_history_theme, is_dark_theme, navigation_arrow_icon, pin_icon, theme_palette
+from stockwidget.ui.controls.style import (
+    apply_history_theme, details_icon, is_dark_theme, market_overview_icon,
+    navigation_arrow_icon, order_book_icon, pin_icon, theme_palette, volume_icon,
+)
+from stockwidget.ui.menus import build_history_menu
+
+
+_KEYPAD_MIRROR_KEYS = frozenset({
+    Qt.Key_0, Qt.Key_1, Qt.Key_2, Qt.Key_3, Qt.Key_4,
+    Qt.Key_5, Qt.Key_6, Qt.Key_7, Qt.Key_8, Qt.Key_9,
+    Qt.Key_Left, Qt.Key_Right, Qt.Key_Up, Qt.Key_Down,
+    Qt.Key_Home, Qt.Key_End, Qt.Key_PageUp, Qt.Key_PageDown,
+    Qt.Key_Plus, Qt.Key_Minus, Qt.Key_Asterisk, Qt.Key_Slash, Qt.Key_Period,
+})
+
+
+def normalize_chart_shortcut(sequence: str) -> tuple[QKeySequence | None, str]:
+    """Parse and canonicalize a single-stroke in-window chart shortcut."""
+    text = sequence.strip() if isinstance(sequence, str) else ""
+    if not text:
+        return None, ""
+    parsed = QKeySequence.fromString(text, QKeySequence.PortableText)
+    if parsed.count() != 1:
+        return None, ""
+    combo = parsed[0]
+    if combo.key() == Qt.Key_unknown:
+        return None, ""
+    normalized = QKeySequence(QKeyCombination(combo.keyboardModifiers() & ~Qt.KeypadModifier, combo.key()))
+    portable = normalized.toString(QKeySequence.PortableText)
+    if not portable:
+        return None, ""
+    return normalized, portable
+
+
+def resolve_chart_shortcuts(shortcuts: dict[str, str], enabled_map: dict[str, bool]):
+    """Validate enabled chart popup shortcuts; return (active_sequences, results)."""
+    active: dict[str, list[QKeySequence]] = {}
+    results: dict[str, HotkeyResult] = {}
+    claimed: set[str] = set()
+    for action in CHART_SHORTCUT_DEFAULTS:
+        if not enabled_map.get(action, True):
+            continue
+        seq, portable = normalize_chart_shortcut(shortcuts.get(action, ""))
+        if seq is None:
+            results[action] = HotkeyResult(False, "invalid")
+            continue
+        if portable in claimed:
+            results[action] = HotkeyResult(False, "conflict")
+            continue
+        claimed.add(portable)
+        results[action] = HotkeyResult(True)
+        keys = [seq]
+        combo = seq[0]
+        if combo.key() in _KEYPAD_MIRROR_KEYS:
+            keys.append(QKeySequence(QKeyCombination(combo.keyboardModifiers() | Qt.KeypadModifier, combo.key())))
+        active[action] = keys
+    return active, results
 
 
 class HistoryDialog(QDialog):
     view_changed = Signal()
     dismissed = Signal()
-    pop_out = Signal()
-    size_changed = Signal(str, object)
+    hide_quotes_requested = Signal()
+    size_changed = Signal(object)
+    position_changed = Signal(object)
     options_changed = Signal(object)
     instrument_changed = Signal(int)
+    overview_toggled = Signal(bool)
 
-    def __init__(self, parent, display_mode="popup"):
-        floating = display_mode == "popup"
-        flags = (Qt.Popup | Qt.FramelessWindowHint | Qt.NoDropShadowWindowHint if floating else
-                 Qt.Window | Qt.WindowTitleHint | Qt.WindowSystemMenuHint | Qt.WindowMinMaxButtonsHint | Qt.WindowCloseButtonHint)
-        super().__init__(parent if floating else None, flags)
-        self.display_mode = display_mode
+    def __init__(self, parent):
+        flags = Qt.Tool | Qt.FramelessWindowHint | Qt.NoDropShadowWindowHint
+        super().__init__(parent, flags)
+        self.display_mode = "popup"
         self._restoring = False
+        self._has_shown = False
         self._saved_size = None
         self._preferred_size = None
         self._gesture = None
         self._drag_started = False
+        self._last_press_on_button = False
+        self._pressed_on_quote_header = False
+        self._pressed_outside_details = False
+        self._outside_grab = False
+        self._context_menu = None
         self._native_resize_cursor = False
-        self._changing_flags = False
         self._book_enabled = False
+        self._details_enabled = False
+        self._breadth_mode = False
+        self._overview_mode = False
+        self._average_enabled = True
+        self._bg_blur = False
+        self._bg_dark = True
         self._theme_palette = None
+        self._shortcuts: dict[str, QShortcut] = {}
+        self._shortcut_signature = None
         self.setMouseTracking(True)
-        self.setAttribute(Qt.WA_NoMouseReplay, floating)
-        self.setAttribute(Qt.WA_TranslucentBackground, floating)
+        self.setAttribute(Qt.WA_TranslucentBackground, True)
+        self.setAttribute(Qt.WA_MacAlwaysShowToolWindow, True)
         self.setModal(False)
         self.ui = Ui_HistoryDialog()
         self.ui.setupUi(self)
-        for name in ("title_row", "title", "pin_button", "pop_out_button", "close_button", "quote_header", "chart", "order_book", "status"):
+        for name in ("title_row", "title", "volume_button", "order_book_button", "details_button",
+                     "overview_button", "pin_button", "close_button",
+                     "quote_header", "chart", "market_overview", "order_book", "status"):
             setattr(self, name, getattr(self.ui, name))
-        self.quote_header.bind_fields()
+        self.extended_details = QuoteExtendedOverlay(self)
         for name, direction in (("previous", -1), ("next", 1)):
             button = getattr(self.ui, f"btn_{name}")
-            button.setIconSize(QSize(14, 14))
+            button.setIconSize(QSize(12, 12))
             button.clicked.connect(lambda checked=False, direction=direction: self.instrument_changed.emit(direction))
+        for button in (self.volume_button, self.order_book_button, self.details_button,
+                       self.overview_button, self.pin_button):
+            button.setIconSize(QSize(14, 14))
         self._set_navigation_icons()
-        self.pin_button.setIconSize(QSize(14, 14))
+        self.overview_button.toggled.connect(self._overview_changed)
         self.pin_button.toggled.connect(self._pin_changed)
-        self.setAttribute(Qt.WA_MacAlwaysShowToolWindow, floating)
-        self.chart.flat = self.order_book.flat = floating
+        self.chart.flat = self.order_book.flat = self.market_overview.flat = self.quote_header.flat = True
         self.chart.readout_changed.connect(self._update_readout)
         self.chart.readout_layout_changed.connect(self._sync_readout_height)
         self._title_text = self._status_text = ""
-        self.title_row.setVisible(floating)
-        self.quote_header.setVisible(not floating)
+        for period in MA_PERIODS:
+            getattr(self.ui, f"cb_ma{period}").set_subtext("—")
+        self._sync_fixed_row_heights()
+        self.quote_header.hide()
+        self.market_overview.hide()
         self.order_book.hide()
         self.ui.ma_row.hide()
         self.status.hide()
+        self._sync_readout_height()
         self.view_group = QButtonGroup(self)
         self._view = "intraday"
         self.view_buttons = {view: getattr(self.ui, f"btn_{view}") for view in ("intraday", "five_day", "daily")}
@@ -73,29 +162,169 @@ class HistoryDialog(QDialog):
             self.view_group.addButton(button)
             button.setFixedWidth(button.fontMetrics().horizontalAdvance(button.text()) + 12)
         self.view_group.buttonToggled.connect(self._view_changed)
-        self.pop_out_button.clicked.connect(self.pop_out)
         self.close_button.clicked.connect(self.close)
-        for control, key in ((self.ui.cb_order_book, "chart_order_book_enabled"),
-                             (self.ui.cb_volume, "chart_volume_enabled"),
-                             (self.ui.cb_average, "chart_average_enabled")):
+        for control, key in ((self.order_book_button, "chart_order_book_enabled"),
+                             (self.details_button, "chart_details_enabled"),
+                             (self.volume_button, "chart_volume_enabled")):
             control.toggled.connect(lambda checked, key=key: self.options_changed.emit({key: checked}))
+        self._sync_top_buttons()
         for period in MA_PERIODS:
             getattr(self.ui, f"cb_ma{period}").toggled.connect(self._ma_changed)
-        self.setWindowOpacity(.92 if floating else 1.)
+        self.setWindowOpacity(.92)
         self._save_timer = QTimer(self)
         self._save_timer.setSingleShot(True)
         self._save_timer.setInterval(200)
         self._save_timer.timeout.connect(self.save_size)
-        for child in self.findChildren(QWidget):
-            child.installEventFilter(self)
+
+    @property
+    def average_enabled(self) -> bool:
+        return self._average_enabled
+
+    def set_average_enabled(self, enabled: bool):
+        self.options_changed.emit({"chart_average_enabled": bool(enabled)})
+
+    @property
+    def details_enabled(self) -> bool:
+        return self._details_enabled
+
+    @property
+    def extended_details_visible(self) -> bool:
+        return self.extended_details.isVisible()
+
+    def set_extended_details_visible(self, visible: bool):
+        show = bool(visible) and self._details_enabled and not self._overview_mode and not self.quote_header.isHidden()
+        self.quote_header.set_expanded(show)
+        if show:
+            self._position_extended_details()
+            self.extended_details.show()
+            self.extended_details.raise_()
+        else:
+            self.extended_details.hide()
+
+    def toggle_extended_details(self):
+        self.set_extended_details_visible(not self.extended_details.isVisible())
+
+    def _position_extended_details(self):
+        if not self._details_enabled or self._overview_mode or self.quote_header.isHidden():
+            return
+        header_rect = self.quote_header.geometry()
+        width = max(1, header_rect.width())
+        self.extended_details.set_exclude_ohl(self.quote_header.shows_ohl_column(width))
+        top = header_rect.bottom() + 3
+        margins = self.layout().contentsMargins() if self.layout() else None
+        bottom_margin = margins.bottom() if margins is not None else 8
+        available_h = max(40, self.height() - top - bottom_margin)
+        height = min(self.extended_details.preferred_height(width), available_h)
+        self.extended_details.setGeometry(header_rect.x(), top, width, height)
+        self.extended_details.raise_()
+
+    def _sync_top_buttons(self):
+        book_label = "涨跌分布" if (self._overview_mode or self._breadth_mode) else "五档"
+        self.order_book_button.setToolTip(book_label)
+        self.order_book_button.setAccessibleName(book_label)
+        self.order_book_button.setEnabled(self._overview_mode or self.view == "intraday")
+        self.details_button.setEnabled(not self._overview_mode)
+
+    def _resize_anchored(self, target_size: QSize, anchor_rect: QRect | None):
+        """Resize while keeping the top-right corner fixed (expanding left/down),
+        clamping inside the active screen only if an edge would leave it."""
+        bounded = target_size.expandedTo(self.minimumSize()).boundedTo(self.maximumSize())
+        if anchor_rect is not None and self.isVisible():
+            rect = QRect(
+                anchor_rect.right() - bounded.width() + 1,
+                anchor_rect.top(),
+                bounded.width(),
+                bounded.height(),
+            )
+            bounds = best_screen(
+                *anchor_rect.getRect(),
+                [screen.availableGeometry().getRect() for screen in QApplication.screens()],
+            )
+            if bounds:
+                area = QRect(*bounds)
+                x = max(area.left(), min(area.right() - rect.width() + 1, rect.left()))
+                y = max(area.top(), min(area.bottom() - rect.height() + 1, rect.top()))
+                rect.moveTo(x, y)
+            if self.geometry() != rect:
+                self.setGeometry(rect)
+        elif bounded != self.size():
+            self.resize(bounded)
+
+    def _sync_shortcut_enabled(self):
+        enabled = self._gesture is None and self._context_menu is None
+        for shortcut in self._shortcuts.values():
+            shortcut.setEnabled(enabled)
+
+    def _sync_shortcuts(self, options):
+        active, _results = resolve_chart_shortcuts(options.chart_shortcuts, options.chart_shortcuts_enabled)
+        signature = tuple(
+            (action, tuple(seq.toString(QKeySequence.PortableText) for seq in keys))
+            for action, keys in active.items()
+        )
+        if signature == self._shortcut_signature:
+            self._sync_shortcut_enabled()
+            return
+        self._shortcut_signature = signature
+        for shortcut in self._shortcuts.values():
+            shortcut.setEnabled(False)
+            shortcut.setParent(None)
+            shortcut.deleteLater()
+        self._shortcuts.clear()
+        for action, keys in active.items():
+            shortcut = QShortcut(self)
+            shortcut.setContext(Qt.WidgetWithChildrenShortcut)
+            shortcut.setAutoRepeat(False)
+            shortcut.setKeys(keys)
+            shortcut.activated.connect(lambda action=action: self._trigger_chart_shortcut(action))
+            self._shortcuts[action] = shortcut
+        self._sync_shortcut_enabled()
+
+    def _trigger_chart_shortcut(self, action: str):
+        if not self.isVisible() or self._gesture is not None or self._context_menu is not None:
+            return
+        if action == "prev_stock":
+            if self.ui.btn_previous.isEnabled():
+                self.ui.btn_previous.click()
+        elif action == "next_stock":
+            if self.ui.btn_next.isEnabled():
+                self.ui.btn_next.click()
+        elif action in self.view_buttons:
+            button = self.view_buttons[action]
+            if not self._overview_mode and button.isEnabled():
+                button.click()
+        elif action == "volume":
+            if self.volume_button.isEnabled():
+                self.volume_button.click()
+        elif action == "order_book":
+            if self.order_book_button.isEnabled():
+                self.order_book_button.click()
+        elif action == "details":
+            if self.details_button.isEnabled():
+                self.details_button.click()
+        elif action == "overview":
+            if self.overview_button.isEnabled():
+                self.overview_button.click()
+        elif action == "pin":
+            if self.pin_button.isEnabled():
+                self.pin_button.click()
+        elif action == "close":
+            if self.close_button.isEnabled():
+                self.close_button.click()
 
     def set_chart_options(self, options, unit_mode):
         restoring, self._restoring = self._restoring, True
+        self._sync_shortcuts(options)
+        anchor_rect = self.frameGeometry() if self.isVisible() else None
+        if self.pin_button.isChecked() != options.chart_popup_pinned:
+            with QSignalBlocker(self.pin_button):
+                self.pin_button.setChecked(options.chart_popup_pinned)
+            self._sync_outside_grab()
         self.chart.set_options(options.chart_ma_periods, options.chart_average_enabled,
                                options.chart_volume_enabled, unit_mode)
-        for control, checked in ((self.ui.cb_order_book, options.chart_order_book_enabled),
-                                 (self.ui.cb_volume, options.chart_volume_enabled),
-                                 (self.ui.cb_average, options.chart_average_enabled)):
+        turnover_changed = self.market_overview.set_show_turnover(options.chart_volume_enabled)
+        for control, checked in ((self.order_book_button, options.chart_order_book_enabled),
+                                 (self.details_button, options.chart_details_enabled),
+                                 (self.volume_button, options.chart_volume_enabled)):
             with QSignalBlocker(control):
                 control.setChecked(checked)
         for period, color in zip(MA_PERIODS, MA_COLORS):
@@ -105,63 +334,221 @@ class HistoryDialog(QDialog):
             palette = QPalette(self.palette())
             palette.setColor(QPalette.WindowText, QColor(color))
             control.setPalette(palette)
-        self.ui.ma_row.setVisible(self.view == "daily" and options.chart_average_enabled)
-        self.ui.cb_order_book.setEnabled(self.view == "intraday")
-        self.set_order_book(options.chart_order_book_enabled)
+        self._average_enabled = bool(options.chart_average_enabled)
+        self.ui.ma_row.setVisible(not self._overview_mode and self.view == "daily" and options.chart_average_enabled)
+        book_changed = self._book_enabled != bool(options.chart_order_book_enabled)
+        details_changed = self._details_enabled != bool(options.chart_details_enabled)
+        self._book_enabled = bool(options.chart_order_book_enabled)
+        self._details_enabled = bool(options.chart_details_enabled)
+        self.order_book.setVisible(self._book_enabled if self._overview_mode
+                                   else (self._book_enabled and self.view == "intraday"))
+        self.quote_header.setVisible(self._details_enabled and not self._overview_mode)
+        if not self._details_enabled or self._overview_mode:
+            self.set_extended_details_visible(False)
+        self._sync_top_buttons()
         self.update_size_limits()
+        if (book_changed or details_changed or (turnover_changed and self._overview_mode)) and self._preferred_size is not None:
+            self._resize_anchored(QSize(*self._preferred_size), anchor_rect)
         self.layout().activate()
+        self._sync_readout_height()
+        if self.extended_details.isVisible():
+            self._position_extended_details()
+        self._keep_within_screen()
         self._restoring = restoring
 
     def _ma_changed(self):
         self.options_changed.emit({"chart_ma_periods": [period for period in MA_PERIODS
                                                        if getattr(self.ui, f"cb_ma{period}").isChecked()]})
 
-    def set_order_book(self, enabled):
+    @property
+    def overview_mode(self) -> bool:
+        return self._overview_mode
+
+    def set_overview_mode(self, enabled: bool):
+        overview = bool(enabled)
+        if self.overview_button.isChecked() != overview:
+            with QSignalBlocker(self.overview_button):
+                self.overview_button.setChecked(overview)
+        if self._overview_mode == overview:
+            return
         restoring, self._restoring = self._restoring, True
-        changed = self._book_enabled != bool(enabled)
-        self._book_enabled = bool(enabled)
-        self.order_book.setVisible(self._book_enabled and self.view == "intraday")
+        anchor_rect = self.frameGeometry() if self.isVisible() else None
+        self._overview_mode = overview
+        if overview:
+            self.quote_header.hide()
+            self.set_extended_details_visible(False)
+            self.ui.toolbar.hide()
+            self.ui.ma_row.hide()
+            self.chart.hide()
+            self.ui.chart_readout.hide()
+            self.status.hide()
+            self.market_overview.show()
+            self.order_book.set_breadth_mode(True)
+            self.order_book.setVisible(self._book_enabled)
+        else:
+            self.market_overview.hide()
+            self.quote_header.setVisible(self._details_enabled)
+            self.ui.toolbar.show()
+            self.ui.ma_row.setVisible(self.view == "daily" and self._average_enabled)
+            self.chart.show()
+            self.ui.chart_readout.show()
+            self.status.setVisible(bool(self._status_text))
+            self.order_book.set_breadth_mode(self._breadth_mode)
+            self.order_book.setVisible(self._book_enabled and self.view == "intraday")
+        self._sync_top_buttons()
         self.update_size_limits()
-        if changed and self._preferred_size is not None:
-            self.resize(QSize(*self._preferred_size).expandedTo(self.minimumSize()).boundedTo(self.maximumSize()))
+        if self._preferred_size is not None:
+            self._resize_anchored(QSize(*self._preferred_size), anchor_rect)
         self.layout().activate()
+        self._sync_readout_height()
+        if self.extended_details.isVisible():
+            self._position_extended_details()
+        self._keep_within_screen()
         self._restoring = restoring
 
+    def _overview_changed(self, checked):
+        self.set_overview_mode(checked)
+        self.overview_toggled.emit(self._overview_mode)
+
+    def set_order_book(self, enabled):
+        restoring, self._restoring = self._restoring, True
+        anchor_rect = self.frameGeometry() if self.isVisible() else None
+        changed = self._book_enabled != bool(enabled)
+        self._book_enabled = bool(enabled)
+        self.order_book.setVisible(self._book_enabled if self._overview_mode
+                                   else (self._book_enabled and self.view == "intraday"))
+        self.update_size_limits()
+        if changed and self._preferred_size is not None:
+            self._resize_anchored(QSize(*self._preferred_size), anchor_rect)
+        self.layout().activate()
+        self._sync_readout_height()
+        if self.extended_details.isVisible():
+            self._position_extended_details()
+        self._keep_within_screen()
+        self._restoring = restoring
+
+    def set_details_enabled(self, enabled):
+        restoring, self._restoring = self._restoring, True
+        anchor_rect = self.frameGeometry() if self.isVisible() else None
+        details = bool(enabled)
+        changed = self._details_enabled != details
+        self._details_enabled = details
+        self.quote_header.setVisible(details and not self._overview_mode)
+        if not details:
+            self.set_extended_details_visible(False)
+        self.update_size_limits()
+        if changed and self._preferred_size is not None:
+            self._resize_anchored(QSize(*self._preferred_size), anchor_rect)
+        self.layout().activate()
+        self._sync_readout_height()
+        if self.extended_details.isVisible():
+            self._position_extended_details()
+        self._keep_within_screen()
+        self._restoring = restoring
+
+    def set_breadth_mode(self, enabled):
+        restoring, self._restoring = self._restoring, True
+        anchor_rect = self.frameGeometry() if self.isVisible() else None
+        breadth = bool(enabled)
+        changed = self._breadth_mode != breadth
+        self._breadth_mode = breadth
+        self._sync_top_buttons()
+        self.order_book.set_breadth_mode(True if self._overview_mode else breadth)
+        if changed:
+            self.ui.toolbar.updateGeometry()
+            self.update_size_limits()
+            if not self._overview_mode and self._preferred_size is not None:
+                self._resize_anchored(QSize(*self._preferred_size), anchor_rect)
+            self.layout().activate()
+            self._sync_readout_height()
+            if self.extended_details.isVisible():
+                self._position_extended_details()
+            self._keep_within_screen()
+        self._restoring = restoring
+
+    def _sync_fixed_row_heights(self):
+        for row, floor in ((self.title_row, 26), (self.ui.toolbar, 24), (self.ui.ma_row, 22)):
+            row.ensurePolished()
+            height = max(floor, row.layout().minimumSize().height())
+            if row.minimumHeight() != height or row.maximumHeight() != height:
+                row.setFixedHeight(height)
+
     def update_size_limits(self, bounds=None):
+        self.ensurePolished()
+        self.status.ensurePolished()
+        self._sync_fixed_row_heights()
         screen = QApplication.screenAt(self.frameGeometry().center()) or QApplication.primaryScreen()
         bounds = bounds or screen.availableGeometry()
-        # Reserve native title-bar/frame space for the detached window.
-        frame = self.frameGeometry().size() - self.size() if self.isVisible() else QSize(16, 40)
-        maximum = bounds.size() if self.display_mode == "popup" else bounds.size() - frame
-        minimum = QSize(780, 400) if self.display_mode == "window" else QSize(300, 210)
-        if self._book_enabled:
-            minimum = minimum.expandedTo(QSize(460, 300))
+        screen_max = bounds.size()
+        base_min = QSize(300, 210)
+        minimum = base_min.expandedTo(QSize(460, base_min.height())) if self._book_enabled else QSize(base_min)
         if self.layout():
             layout = self.layout()
+            # Unified popup minimum/maximum geometry across stock/index, views,
+            # volume/average, overview, and extended overlay; only order-book
+            # and basic-details toggles adjust minimum dimensions.
+            self.quote_header._sync_size()
+            self.market_overview._sync_size()
+            self.order_book._sync_size()
+            self.ui.left_layout.invalidate()
             self.ui.content_layout.invalidate()
+            self.ui.toolbar.layout().invalidate()
+            self.title_row.layout().invalidate()
             self.ui.ma_layout.invalidate()
             layout.invalidate()
             content = layout.minimumSize()
             margins = layout.contentsMargins()
             horizontal = margins.left() + margins.right()
-            # Use the same worst-case layout for every view, including hidden
-            # MA controls/status and the saved depth preference on five-day/K.
-            for row in (self.ui.ma_row, self.status):
-                hint = QWidgetItem(row).minimumSize()
-                if row.isHidden():
-                    hint = row.layout().minimumSize() if row.layout() else QSize(0, row.fontMetrics().height())
-                content.setWidth(max(content.width(), hint.width() + horizontal))
-                if row.isHidden():
-                    content.setHeight(content.height() + hint.height() + layout.spacing())
-            if self._book_enabled and self.order_book.isHidden():
-                chart = self.ui.content_layout.minimumSize()
-                content.setWidth(max(content.width(), chart.width() + self.order_book.minimumWidth()
-                                     + self.ui.content_layout.spacing() + horizontal))
-                content.setHeight(content.height() + max(0, self.order_book.minimumHeight() - chart.height()))
-            minimum = minimum.expandedTo(content)
+            vertical = margins.top() + margins.bottom()
+            v_gap = layout.spacing()
+            left_gap = self.ui.left_layout.spacing()
+            title_min = self.title_row.minimumSize().expandedTo(self.title_row.layout().minimumSize())
+            toolbar_min = self.ui.toolbar.minimumSize().expandedTo(self.ui.toolbar.layout().minimumSize())
+            ma_min = self.ui.ma_row.minimumSize().expandedTo(self.ui.ma_row.layout().minimumSize())
+            chart_min = self.chart.minimumSize()
+            overview_min = self.market_overview.minimumSize()
+            readout_h = max(self.ui.chart_readout.minimumHeight(), self.ui.chart_readout.sizeHint().height())
+            status_h = max(self.status.minimumHeight(), self.status.sizeHint().height(), self.status.fontMetrics().height())
+            book_min_w, book_min_h = self.order_book.unified_minimum_size()
+            left_intraday_w = max(toolbar_min.width(), chart_min.width(), overview_min.width())
+            left_daily_w = max(left_intraday_w, ma_min.width())
+            left_intraday_h = toolbar_min.height() + left_gap + chart_min.height() + left_gap + readout_h
+            left_daily_h = max(left_intraday_h + left_gap + ma_min.height(), overview_min.height())
+            overhead_h = vertical + title_min.height() + v_gap + v_gap + status_h
+            details_h = (self.quote_header.basic_height() + v_gap) if self._details_enabled else 0
+            no_book_w = horizontal + max(title_min.width(), left_daily_w, self.quote_header.minimumWidth())
+            no_book_h = overhead_h + left_daily_h
+            content_without_book = QSize(no_book_w, no_book_h)
+            if self._book_enabled:
+                book_w = book_min_w + self.ui.content_layout.spacing()
+                with_book_w = max(no_book_w, horizontal + left_intraday_w + book_w)
+                with_book_h = overhead_h + details_h + max(left_daily_h, book_min_h)
+                content_with_book = QSize(with_book_w, with_book_h).expandedTo(content)
+            else:
+                content_with_book = QSize(no_book_w, no_book_h + details_h).expandedTo(content)
+            base_min = base_min.expandedTo(content_without_book)
+            minimum = minimum.expandedTo(content_with_book)
+        popup_cap = QSize(base_min.width() * 2, base_min.height() * 2)
+        maximum = popup_cap.boundedTo(screen_max).expandedTo(minimum).boundedTo(screen_max)
         maximum = maximum.expandedTo(QSize(200, 200))
         self.setMinimumSize(minimum.boundedTo(maximum))
         self.setMaximumSize(maximum)
+
+    def _keep_within_screen(self):
+        if not self.isVisible() or self.isMaximized() or self.isMinimized() or self._gesture:
+            return
+        frame = self.frameGeometry()
+        bounds = best_screen(
+            *frame.getRect(),
+            [screen.availableGeometry().getRect() for screen in QApplication.screens()],
+        )
+        if not bounds:
+            return
+        area = QRect(*bounds)
+        x = max(area.left(), min(area.right() - frame.width() + 1, frame.left()))
+        y = max(area.top(), min(area.bottom() - frame.height() + 1, frame.top()))
+        if (x, y) != (frame.x(), frame.y()):
+            self.move(self.pos() + QPoint(x - frame.x(), y - frame.y()))
 
     def restore_size(self, size, bounds):
         self._restoring = True
@@ -180,51 +567,62 @@ class HistoryDialog(QDialog):
         self._save_timer.stop()
         if self._saved_size is not None:
             size, self._saved_size = self._saved_size, None
-            self.size_changed.emit(self.display_mode, size)
+            self.size_changed.emit(size)
+
+    def save_position(self):
+        if not self._has_shown or self.isMaximized() or self.isMinimized():
+            return
+        pos = self._gesture[2].topLeft() if self._gesture else self.pos()
+        self.position_changed.emit([pos.x(), pos.y()])
 
     def _pin_changed(self, pinned):
-        if self.display_mode != "popup":
-            return
-        geometry, visible, opacity = self.geometry(), self.isVisible(), self.windowOpacity()
-        screen = self.screen()
-        restoring, self._restoring = self._restoring, True
-        self._changing_flags = True
-        try:
-            flags = Qt.Tool | Qt.WindowStaysOnTopHint if pinned else Qt.Popup
-            self.setWindowFlags(flags | Qt.FramelessWindowHint | Qt.NoDropShadowWindowHint)
-            self.winId()
-            if screen is not None:
-                self.windowHandle().setScreen(screen)
-            self.setGeometry(geometry)
-            if not is_wayland():
-                self.setWindowOpacity(opacity)
-            if visible:
-                self.show()
-                self.raise_()
-        finally:
-            self._changing_flags = False
-            self._restoring = restoring
+        self._sync_outside_grab()
+        self.options_changed.emit({"chart_popup_pinned": pinned})
+
+    def _sync_outside_grab(self, *, closing=False):
+        # The Windows taskbar and X11 panels can receive clicks without taking focus.
+        handle = self.windowHandle()
+        grab = (not closing and self.isVisible() and self._context_menu is None
+                and not self.pin_button.isChecked() and handle is not None
+                and handle.isVisible() and QApplication.platformName() in ("windows", "xcb"))
+        if self._outside_grab != grab:
+            grabbed = handle.setMouseGrabEnabled(grab) if handle is not None else False
+            self._outside_grab = grab and grabbed
 
     def hideEvent(self, event):
-        if self._changing_flags:
-            return super().hideEvent(event)
+        QApplication.instance().removeEventFilter(self)
+        self._sync_outside_grab(closing=True)
+        if menu := self._context_menu:
+            menu.setAttribute(Qt.WA_NoMouseReplay)
+            menu.close()
+        self.set_extended_details_visible(False)
+        self.save_position()
         self._gesture = None
         self._drag_started = False
+        self._pressed_on_quote_header = False
+        self._pressed_outside_details = False
+        self._sync_shortcut_enabled()
         self._apply_cursor(Qt.ArrowCursor)
         self.save_size()
         super().hideEvent(event)
         QToolTip.hideText()
-        if not (self.display_mode == "window" and event.spontaneous() and self.isMinimized()):
-            self.dismissed.emit()
-        if self.display_mode == "window":
-            sync_macos_dock_icon()
+        self.dismissed.emit()
+
+    def set_background_blur(self, enabled: bool, *, dark: bool = True):
+        self._bg_blur = bool(enabled)
+        self._bg_dark = bool(dark)
+        apply_background_blur(self, self._bg_blur, corner_radius=10, dark=self._bg_dark)
+        self.update()
 
     def showEvent(self, event):
         super().showEvent(event)
+        self._has_shown = True
         self.layout().activate()
         self._elide_labels()
-        if self.display_mode == "window":
-            sync_macos_dock_icon()
+        apply_background_blur(self, self._bg_blur, corner_radius=10, dark=self._bg_dark)
+        QApplication.instance().installEventFilter(self)
+        # Wait until the platform window is visible before grabbing the mouse.
+        QTimer.singleShot(0, self, self._sync_outside_grab)
 
     @property
     def view(self):
@@ -237,6 +635,7 @@ class HistoryDialog(QDialog):
         if not checked:
             return
         self._view = next(view for view, candidate in self.view_buttons.items() if candidate is button)
+        self._sync_top_buttons()
         self.view_changed.emit()
 
     def set_title(self, text):
@@ -246,7 +645,7 @@ class HistoryDialog(QDialog):
 
     def set_status(self, text):
         self._status_text = text
-        self.status.setVisible(bool(text))
+        self.status.setVisible(bool(text) and not self._overview_mode)
         self._elide_labels()
 
     def _elide_labels(self):
@@ -258,57 +657,80 @@ class HistoryDialog(QDialog):
         self.layout().activate()
         self._sync_readout_height()
         self._elide_labels()
-        if self.isVisible() and not self._restoring and not self.isMaximized() and not self.isMinimized():
-            screen = QApplication.screenAt(self.frameGeometry().center()) or QApplication.primaryScreen()
-            bounds, frame = screen.availableGeometry(), self.frameGeometry()
-            x = max(bounds.left(), min(bounds.right() - frame.width() + 1, frame.left()))
-            y = max(bounds.top(), min(bounds.bottom() - frame.height() + 1, frame.top()))
-            if (x, y) != (frame.x(), frame.y()):
-                self.move(self.pos() + QPoint(x - frame.x(), y - frame.y()))
-            self._saved_size = [self.width(), self.height()]
-            self._preferred_size = list(self._saved_size)
-            if not self._gesture:
-                self._save_timer.start()
+        self.extended_details.set_exclude_ohl(self.quote_header.shows_ohl_column())
+        if self.extended_details.isVisible():
+            self._position_extended_details()
+        if self._bg_blur and is_cocoa():
+            apply_background_blur(self, True, corner_radius=10, dark=self._bg_dark)
+        if self.isVisible() and not self.isMaximized() and not self.isMinimized():
+            if not self._restoring:
+                self._keep_within_screen()
+                self._saved_size = [self.width(), self.height()]
+                self._preferred_size = list(self._saved_size)
+                if not self._gesture:
+                    self._save_timer.start()
 
     def _sync_readout_height(self):
         if not hasattr(self, "chart") or not hasattr(self.ui, "chart_readout"):
             return
         label = self.ui.chart_readout
         lines = self.chart.readout_size_sample().splitlines()
-        metrics = QFontMetrics(self.font())
+        base_font = self.font()
+        metrics = QFontMetrics(base_font)
         width = max(metrics.horizontalAdvance(line) for line in lines) + 2
         # Fit whole rows in compact panels without changing font on hover.
-        scale = min(1, max(1, label.contentsRect().width() - 2) / width)
-        pixels = max(1, int(QFontInfo(self.font()).pixelSize() * scale))
-        style = f"font-size: {pixels}px;"
-        if label.styleSheet() != style:
-            label.setStyleSheet(style)
-        height = metrics.height() * 2 + 2
+        available = label.contentsRect().width() - 2
+        scale = min(1, available / width) if available > 20 else 1
+        font = QFont(base_font)
+        if scale < 1:
+            base_px = QFontInfo(base_font).pixelSize()
+            if base_px > 0:
+                font.setPixelSize(max(1, int(base_px * scale)))
+            elif base_font.pointSizeF() > 0:
+                font.setPointSizeF(max(1.0, base_font.pointSizeF() * scale))
+        if label.font() != font:
+            label.setFont(font)
+        height = metrics.height() + 2
         if label.minimumHeight() != height or label.maximumHeight() != height:
             label.setFixedHeight(height)
             self.update_size_limits()
 
     def _update_readout(self, text):
-        self.ui.chart_readout.setText(self.chart.readout_text(rich=True) if self.display_mode == "popup" else text)
+        self.ui.chart_readout.setText(self.chart.readout_text(rich=True))
+        ma_values = self.chart.ma_values()
+        for period in MA_PERIODS:
+            getattr(self.ui, f"cb_ma{period}").set_subtext(ma_values[period])
 
     def paintEvent(self, event):
-        if self.display_mode != "popup":
-            return super().paintEvent(event)
         painter = QPainter(self)
         painter.setRenderHint(QPainter.Antialiasing)
         painter.setPen(Qt.NoPen)
         painter.setBrush(self.palette().window())
-        painter.drawRoundedRect(self.rect(), 10, 10)
+        if sys.platform == "win32" and self._bg_blur:
+            painter.fillRect(self.rect(), self.palette().window())
+        else:
+            painter.drawRoundedRect(self.rect(), 10, 10)
 
     def _set_navigation_icons(self):
-        self.pin_button.setIcon(pin_icon(self.devicePixelRatioF(), self.palette()))
+        ratio, palette = self.devicePixelRatioF(), self.palette()
+        self.volume_button.setIcon(volume_icon(ratio, palette))
+        self.order_book_button.setIcon(order_book_icon(ratio, palette))
+        self.details_button.setIcon(details_icon(ratio, palette))
+        self.overview_button.setIcon(market_overview_icon(ratio, palette))
+        self.pin_button.setIcon(pin_icon(ratio, palette))
         for name, direction in (("previous", -1), ("next", 1)):
-            getattr(self.ui, f"btn_{name}").setIcon(navigation_arrow_icon(direction, self.devicePixelRatioF(), self.palette()))
+            getattr(self.ui, f"btn_{name}").setIcon(navigation_arrow_icon(direction, ratio, palette))
 
     def changeEvent(self, event):
         super().changeEvent(event)
         if event.type() in {QEvent.PaletteChange, QEvent.DevicePixelRatioChange} and hasattr(self, "chart"):
             self._set_navigation_icons()
+        if event.type() in {QEvent.FontChange, QEvent.DevicePixelRatioChange} and hasattr(self, "chart"):
+            self._sync_fixed_row_heights()
+            self._sync_readout_height()
+            self.update_size_limits()
+            if self.extended_details.isVisible():
+                self._position_extended_details()
 
     def moveEvent(self, event):
         super().moveEvent(event)
@@ -318,7 +740,7 @@ class HistoryDialog(QDialog):
             self._restoring = False
 
     def _edges(self, position):
-        if self.display_mode != "popup" or not self.rect().contains(position):
+        if not self.rect().contains(position):
             return Qt.Edges()
         edges = Qt.Edges()
         for hit, edge in ((position.x() < 7, Qt.LeftEdge), (position.x() >= self.width() - 7, Qt.RightEdge),
@@ -341,10 +763,10 @@ class HistoryDialog(QDialog):
     def _apply_cursor(self, cursor):
         previous = self.cursor().shape()
         self.setCursor(cursor)
-        if self.display_mode == "popup" and QApplication.platformName() == "windows":
+        if QApplication.platformName() == "windows":
             if cursor == Qt.ArrowCursor and previous != cursor:
                 set_windows_arrow_cursor()
-        if self.display_mode != "popup" or (cursor == Qt.ArrowCursor and not self._native_resize_cursor):
+        if cursor == Qt.ArrowCursor and not self._native_resize_cursor:
             return
         if set_macos_cursor(cursor):
             self._native_resize_cursor = cursor != Qt.ArrowCursor
@@ -352,20 +774,14 @@ class HistoryDialog(QDialog):
     def _sync_cursor(self):
         self._apply_cursor(self._edge_cursor(self._edges(self.mapFromGlobal(QCursor.pos()))))
 
-    def mousePressEvent(self, event):
-        point = self.mapFromGlobal(event.globalPosition().toPoint())
-        edges = self._edges(point)
-        movable = (self.display_mode == "popup" and self.rect().contains(point)
-                   and self.childAt(point) in (None, self.title_row, self.title))
-        if event.button() == Qt.LeftButton and (edges or movable):
-            if edges:
-                self._apply_cursor(self._edge_cursor(edges))
-            self.save_size()
-            self._gesture = edges, event.globalPosition().toPoint(), self.geometry()
-            self._drag_started = False
-            event.accept()
-        else:
-            super().mousePressEvent(event)
+    def _start_gesture(self, position):
+        edges = self._edges(self.mapFromGlobal(position))
+        if edges:
+            self._apply_cursor(self._edge_cursor(edges))
+        self.save_size()
+        self._gesture = edges, position, self.geometry()
+        self._drag_started = False
+        self._sync_shortcut_enabled()
 
     def mouseMoveEvent(self, event):
         if self._gesture:
@@ -379,6 +795,7 @@ class HistoryDialog(QDialog):
                     self._drag_started = True
                     if is_wayland() and self.windowHandle().startSystemMove():
                         self._gesture = None
+                        self._sync_shortcut_enabled()
                         event.accept()
                         return
                 self.move(original.topLeft() + delta)
@@ -401,19 +818,25 @@ class HistoryDialog(QDialog):
 
     def enterEvent(self, event):
         super().enterEvent(event)
-        if self.display_mode == "popup" and not self._gesture:
+        if not self._gesture:
             self._apply_cursor(self._edge_cursor(self._edges(event.position().toPoint())))
 
     def leaveEvent(self, event):
-        if self.display_mode == "popup" and not self._gesture:
+        if not self._gesture:
             self._apply_cursor(Qt.ArrowCursor)
         super().leaveEvent(event)
 
     def mouseReleaseEvent(self, event):
         if self._gesture and event.button() == Qt.LeftButton:
-            moved = not self._gesture[0] and self._drag_started
+            was_edge = bool(self._gesture[0])
+            moved = not was_edge and self._drag_started
+            pressed_header = self._pressed_on_quote_header
+            pressed_outside_details = self._pressed_outside_details
             self._gesture = None
             self._drag_started = False
+            self._pressed_on_quote_header = False
+            self._pressed_outside_details = False
+            self._sync_shortcut_enabled()
             if moved:
                 bounds = best_screen(*self.geometry().getRect(),
                                      [screen.availableGeometry().getRect() for screen in QApplication.screens()])
@@ -421,46 +844,136 @@ class HistoryDialog(QDialog):
                     area = QRect(*bounds)
                     self.move(max(area.left(), min(area.right() - self.width() + 1, self.x())),
                               max(area.top(), min(area.bottom() - self.height() + 1, self.y())))
+            elif not was_edge:
+                local_pos = self.mapFromGlobal(event.globalPosition().toPoint())
+                if (pressed_header and self.quote_header.isVisible()
+                        and self.quote_header.geometry().contains(local_pos)
+                        and self.quote_header.is_interactive_pos(self.quote_header.mapFrom(self, local_pos))):
+                    self.toggle_extended_details()
+                elif pressed_outside_details and self.extended_details.isVisible():
+                    self.set_extended_details_visible(False)
             self._sync_cursor()
             self.save_size()
+            if moved or was_edge:
+                self.save_position()
             event.accept()
         else:
             super().mouseReleaseEvent(event)
 
     def keyPressEvent(self, event):
-        if self._gesture and event.key() == Qt.Key_Escape:
+        if event.key() != Qt.Key_Escape:
+            return super().keyPressEvent(event)
+        if self._gesture:
             original = self._gesture[2]
             self._gesture = None
             self._drag_started = False
+            self._pressed_on_quote_header = False
+            self._pressed_outside_details = False
+            self._sync_shortcut_enabled()
             self.setGeometry(original)
             self._sync_cursor()
             self.save_size()
-            event.accept()
-        else:
-            super().keyPressEvent(event)
+        elif self.extended_details.isVisible():
+            self.set_extended_details_visible(False)
+        elif not self.pin_button.isChecked():
+            return super().keyPressEvent(event)
+        event.accept()
+
+    def contextMenuEvent(self, event):
+        if not self.rect().contains(event.pos()):
+            event.ignore()
+            return
+        if self._context_menu is None:
+            menu = self._context_menu = build_history_menu(self)
+            menu.aboutToHide.connect(self._context_menu_hidden)
+            self._sync_shortcut_enabled()
+            self._sync_outside_grab()
+            menu.popup(event.globalPos())
+        event.accept()
+
+    def _context_menu_hidden(self):
+        menu, self._context_menu = self._context_menu, None
+        self._sync_shortcut_enabled()
+        menu.deleteLater()
+        # Qt releases the menu's mouse grab after emitting aboutToHide.
+        QTimer.singleShot(0, self, self._sync_outside_grab)
 
     def eventFilter(self, obj, event):
-        # Popup delivery can retarget a border press to a child on the next
-        # move. Keep the whole gesture here, before chart/buttons consume it.
+        kind = event.type()
+        if kind == QEvent.ApplicationDeactivate and not self.pin_button.isChecked():
+            self.close()
+        if (kind == QEvent.ContextMenu and obj is self.windowHandle()
+                and event.reason() == QContextMenuEvent.Mouse):
+            # After a menu closes, Qt can still have another window as its last mouse receiver.
+            self.contextMenuEvent(event)
+            return True
+        if kind not in (QEvent.MouseButtonPress, QEvent.MouseButtonDblClick, QEvent.MouseButtonRelease,
+                        QEvent.MouseMove, QEvent.Enter, QEvent.KeyPress) or not isinstance(obj, QWidget):
+            return False
+        inside = obj.window() is self
+        if kind in (QEvent.MouseButtonPress, QEvent.MouseButtonDblClick):
+            position = event.globalPosition().toPoint()
+            point = self.mapFromGlobal(position)
+            over_chart = self.rect().contains(point)
+            if menu := self._context_menu:
+                if over_chart or any(
+                        popup.isVisible() and popup.rect().contains(popup.mapFromGlobal(position))
+                        for popup in (menu, *menu.findChildren(QMenu))):
+                    return False
+            if not inside or not over_chart:
+                if not self.pin_button.isChecked():
+                    self.close()
+                    return True
+            elif event.button() == Qt.LeftButton:
+                child = self.childAt(point)
+                over_button = isinstance(child, QAbstractButton)
+                over_header = child is self.quote_header or (child is not None and self.quote_header.isAncestorOf(child))
+                over_header_metrics = (
+                    over_header
+                    and self.quote_header.is_interactive_pos(self.quote_header.mapFrom(self, point))
+                )
+                over_extended = (child is self.extended_details
+                                 or (child is not None and self.extended_details.isAncestorOf(child)))
+                if kind == QEvent.MouseButtonPress:
+                    self._last_press_on_button = over_button or over_header_metrics or over_extended
+                    self._pressed_on_quote_header = over_header_metrics and not bool(self._edges(point))
+                    self._pressed_outside_details = (
+                        not over_button and not over_header and not over_extended and not bool(self._edges(point))
+                    )
+                    if not over_button:
+                        self._start_gesture(position)
+                        return True
+                elif over_header_metrics:
+                    self._last_press_on_button = True
+                    self._pressed_on_quote_header = not bool(self._edges(point))
+                    self._pressed_outside_details = False
+                    self._start_gesture(position)
+                    return True
+                elif not over_button and not over_extended and not self._last_press_on_button:
+                    self.hide_quotes_requested.emit()
+                    self.close()
+                    return True
+                else:
+                    return False
+            return False
+        if not inside or obj is self:
+            return False
+        # Keep move and release with the same gesture across chart children.
         if self._gesture:
-            if event.type() == QEvent.MouseMove:
+            if kind == QEvent.MouseMove:
                 self.mouseMoveEvent(event)
                 return True
-            if event.type() == QEvent.MouseButtonRelease and event.button() == Qt.LeftButton:
+            if kind == QEvent.MouseButtonRelease and event.button() == Qt.LeftButton:
                 self.mouseReleaseEvent(event)
                 return True
-            if event.type() == QEvent.KeyPress and event.key() == Qt.Key_Escape:
+            if kind == QEvent.KeyPress and event.key() == Qt.Key_Escape:
                 self.keyPressEvent(event)
                 return True
-        elif (event.type() in (QEvent.Enter, QEvent.MouseMove)
+        elif (kind in (QEvent.Enter, QEvent.MouseMove)
               and (self._native_resize_cursor or self.cursor().shape() != Qt.ArrowCursor)):
             # Child entry can bypass the dialog's border mouse move.
             self._apply_cursor(Qt.ArrowCursor)
-        elif (self.display_mode == "popup" and obj in (self.title_row, self.title)
-              and event.type() == QEvent.MouseButtonPress and event.button() == Qt.LeftButton):
-            self.mousePressEvent(event)
-            return event.isAccepted()
-        return super().eventFilter(obj, event)
+        return False
 
 
 class HistoryController(QObject):
@@ -487,6 +1000,7 @@ class HistoryController(QObject):
         self.result_ready.connect(self._accept)
         self.window.view_options_changed.connect(self._options_changed)
         self.window.configuration_changed.connect(self._apply_theme)
+        QApplication.instance().paletteChanged.connect(self._apply_theme)
         self.window.display_flags_changed.connect(self._apply_chart_options)
         self.window.quotes.quotes_updated.connect(self._quotes_updated)
         self.window.quotes.details_updated.connect(self._update_details)
@@ -498,6 +1012,9 @@ class HistoryController(QObject):
         self._clicked_instrument = None
         self._surface = "float"
         self._taskbar_position = QPoint()
+        self._restore_pinned_chart = None
+        self._hiding_with_widget = False
+        self._clearing_cache = False
         self.window.widget_visibility_changed.connect(self._visibility_changed)
 
     def request_row(self, surface, row, block=0, *, global_pos=None):
@@ -516,13 +1033,39 @@ class HistoryController(QObject):
     def _visibility_changed(self):
         if not self.window.widget_visible:
             self.click_timer.stop()
-            self._closed()
-            self._discard_before = self._generation
-            self._history_pending.clear()
-            if self.dialog:
-                self.dialog.close()
+            if self.chart_visible and self.window.view_options.chart_popup_pinned:
+                self._restore_pinned_chart = {
+                    "instrument": dict(self.instrument) if self.instrument else None,
+                    "overview": bool(self.dialog.overview_mode),
+                }
+            else:
+                self._restore_pinned_chart = None
+            self._hiding_with_widget = True
+            try:
+                self._closed()
+                self._discard_before = self._generation
+                self._history_pending.clear()
+                if self.dialog:
+                    self.dialog.close()
+            finally:
+                self._hiding_with_widget = False
         else:
+            pending, self._restore_pinned_chart = self._restore_pinned_chart, None
             self.schedule_history_refresh()
+            if (pending is not None and self.window.view_options.chart_enabled
+                    and self.window.view_options.chart_popup_pinned and not self.chart_visible):
+                self._restore_chart(pending)
+
+    def _restore_chart(self, state: dict):
+        overview = bool(state.get("overview"))
+        saved = state.get("instrument")
+        self._set_anchor("taskbar" if self.window.display_mode == "taskbar" else "float", None)
+        if overview:
+            target = self._resolve_saved_instrument(saved, fallback=False)
+            self._open(target, overview=True)
+        else:
+            target = self._resolve_saved_instrument(saved, fallback=True)
+            self._open(target, overview=False)
 
     def open_row(self, surface, row, block=0, *, global_pos=None):
         if not self.window.view_options.chart_enabled:
@@ -538,127 +1081,280 @@ class HistoryController(QObject):
         if surface == "taskbar":
             self._taskbar_position = QPoint(global_pos if global_pos is not None else QCursor.pos())
 
-    def _open(self, instrument):
-        if self.dialog is None or (self.dialog.display_mode == "window" and not self.dialog.isVisible()):
-            previous = self.dialog
-            self.dialog = self._create_dialog("popup")
-            if previous:
-                previous.deleteLater()
-        self.instrument = dict(instrument)
-        if not self.dialog.isVisible():
-            self.dialog.pin_button.setChecked(False)
-        self.dialog.set_title(f"{instrument.get('name') or instrument.get('code')} · 行情图表")
+    @property
+    def chart_visible(self) -> bool:
+        return self.dialog is not None and self.dialog.isVisible() and not self.dialog.isMinimized()
+
+    def toggle_popup_pin(self):
+        if self.chart_visible:
+            self.dialog.pin_button.toggle()
+
+    def close_popup(self):
+        self.click_timer.stop()
+        self._clicked_instrument = None
+        if self.chart_visible:
+            self.dialog.close()
+
+    def open_chart(self):
+        """Open the chart popup via shortcut, restoring the last viewed stock when closed."""
+        if not self.window.view_options.chart_enabled:
+            return
+        self.click_timer.stop()
+        self._clicked_instrument = None
+        if self.chart_visible:
+            if self.dialog.overview_mode:
+                target = self._resolve_saved_instrument(
+                    self.instrument or self.window.view_options.chart_last_instrument,
+                    fallback=True,
+                )
+                self._open(target, overview=False)
+                return
+            self.dialog.raise_()
+            self.dialog.activateWindow()
+            return
+        self._set_anchor("taskbar" if self.window.display_mode == "taskbar" else "float", None)
+        target = self._resolve_saved_instrument(
+            self.instrument or self.window.view_options.chart_last_instrument,
+            fallback=True,
+        )
+        self._open(target, overview=False)
+
+    def open_market_overview(self):
+        if not self.window.view_options.chart_enabled:
+            return
+        self.click_timer.stop()
+        self._clicked_instrument = None
+        if self.chart_visible:
+            self.dialog.overview_button.setChecked(True)
+            self.dialog.raise_()
+            self.dialog.activateWindow()
+            return
+        opened = self.dialog is not None and self.dialog.isVisible()
+        if not opened:
+            self._set_anchor("taskbar" if self.window.display_mode == "taskbar" else "float", None)
+        self._open(self.instrument if opened else None, overview=True)
+
+    def _sync_dialog_title(self):
+        if not self.dialog:
+            return
+        if self.dialog.overview_mode:
+            self.dialog.set_title("大盘总览")
+        elif self.instrument:
+            self.dialog.set_title(str(self.instrument.get("name") or self.instrument.get("code") or ""))
+        else:
+            self.dialog.set_title("行情图表")
+
+    def _remember_instrument(self, instrument):
+        if not instrument:
+            return
+        code = str(instrument.get("code") or "").strip().lower()
+        if not code:
+            return
+        saved = {"market": str(instrument.get("market") or "").strip().lower(), "code": code}
+        if self.window.view_options.chart_last_instrument != saved:
+            self.window.set_view_options(chart_last_instrument=saved)
+
+    def _resolve_saved_instrument(self, saved, *, fallback: bool):
+        checked = list(self.window.checked_codes.values())
+        if isinstance(saved, dict):
+            market = str(saved.get("market") or "").strip().lower()
+            code = str(saved.get("code") or "").strip().lower()
+            if code:
+                for entry in checked:
+                    if (str(entry.get("market") or "").strip().lower() == market
+                            and str(entry.get("code") or "").strip().lower() == code):
+                        return entry
+        return checked[0] if (fallback and checked) else None
+
+    def _open(self, instrument, *, overview=False):
+        if self.dialog is None:
+            self.dialog = self._create_dialog()
+        self.instrument = dict(instrument) if instrument else None
+        self.dialog.set_overview_mode(overview)
+        self._sync_dialog_title()
         self._apply_theme()
         self._apply_chart_options()
         self._show()
-        self.reload()
+        if overview:
+            self._refresh_overview()
+        else:
+            self.reload()
 
-    def _create_dialog(self, mode):
-        dialog = HistoryDialog(self.window, mode)
+    def _create_dialog(self):
+        dialog = HistoryDialog(self.window)
         self.window.destroyed.connect(dialog.deleteLater)
         dialog.view_changed.connect(self._view_changed)
-        dialog.dismissed.connect(self._closed)
-        dialog.pop_out.connect(self._pop_out)
+        dialog.dismissed.connect(self._on_dialog_dismissed)
+        dialog.dismissed.connect(self.window.sync_refresh_timer)
+        dialog.hide_quotes_requested.connect(self.window.hide_widget)
+        dialog.hide_quotes_requested.connect(dialog.close)
         dialog.size_changed.connect(self._save_size)
+        dialog.position_changed.connect(self._save_position)
         dialog.options_changed.connect(lambda changes: self.window.set_view_options(**changes))
         dialog.instrument_changed.connect(self._navigate)
+        dialog.overview_toggled.connect(self._overview_toggled)
         return dialog
 
     def _navigate(self, direction):
-        if not self.dialog or self.dialog.display_mode != "window" or not self.dialog.isVisible():
+        if not self.dialog or not self.dialog.isVisible() or self.dialog.overview_mode:
             return
         instruments = list(self.window.checked_codes.values())
         if not instruments:
             self.dialog.close()
             return
-        identity = lambda entry: (entry.get("market"), entry.get("code"))
-        current = next((i for i, entry in enumerate(instruments) if identity(entry) == identity(self.instrument or {})), -1)
+        current = next((i for i, entry in enumerate(instruments) if self._is_current_instrument(entry)), -1)
         if current == -1 and direction < 0:
             current = 0
         target = instruments[(current + direction) % len(instruments)]
-        if identity(target) != identity(self.instrument or {}):
+        if not self._is_current_instrument(target):
             self._open(target)
 
-    def _save_size(self, mode, size):
-        self.window.set_view_options(**{f"chart_{mode}_size": size})
+    def _is_current_instrument(self, entry):
+        return (self.instrument is not None and entry.get("market") == self.instrument.get("market")
+                and entry.get("code") == self.instrument.get("code"))
+
+    def _save_size(self, size):
+        self.window.set_view_options(chart_popup_size=size)
+
+    def _save_position(self, pos):
+        if self._clearing_cache or not self.window.view_options.chart_popup_pinned:
+            return
+        if pos != self.window.view_options.chart_popup_pos:
+            self.window.set_view_options(chart_popup_pos=pos)
+
+    def flush_popup_state(self):
+        """Persist active popup stock and pinned position before quitting."""
+        if not self.dialog or not self.dialog.isVisible():
+            return
+        if self.instrument is not None:
+            self._remember_instrument(self.instrument)
+        self.dialog.save_position()
+
+    def _on_dialog_dismissed(self):
+        if not self._clearing_cache and self.instrument is not None:
+            self._remember_instrument(self.instrument)
+        if not self._hiding_with_widget:
+            self._restore_pinned_chart = None
+        self._closed()
 
     def _view_changed(self):
+        self.window.quotes.sync_market_breadth(self.needs_market_breadth())
         self._apply_chart_options()
         self.reload()
 
-    def _pop_out(self):
-        if not self.dialog or self.dialog.display_mode != "popup":
+    def needs_market_overview(self) -> bool:
+        return self.chart_visible and self.dialog.overview_mode
+
+    def needs_market_breadth(self) -> bool:
+        if not self.chart_visible or not self.window.view_options.chart_order_book_enabled:
+            return False
+        if self.dialog.overview_mode:
+            return True
+        return self.dialog.view == "intraday" and is_cn_index(self.instrument)
+
+    def needs_quote_details(self) -> bool:
+        return (
+            self.chart_visible
+            and not self.dialog.overview_mode
+            and self.window.view_options.chart_details_enabled
+            and self.instrument is not None
+        )
+
+    def _overview_return_instrument(self):
+        checked = self.window.checked_codes.values()
+        for entry in checked:
+            if self._is_current_instrument(entry):
+                return entry
+        return next(iter(checked), None)
+
+    def _overview_toggled(self, enabled):
+        if not self.dialog:
             return
-        previous = self.dialog
-        previous.save_size()
-        # Separate native handles prevent queued Popup close/resize events from
-        # affecting the detached window. Keep request generation and series.
-        previous.dismissed.disconnect(self._closed)
-        self.dialog = self._create_dialog("window")
-        self.dialog.set_view(previous.view)
-        self.dialog.set_title(previous.windowTitle())
-        self.dialog.set_status(previous._status_text)
-        previous.close()
-        previous.deleteLater()
-        self._apply_theme()
-        self._apply_chart_options()
-        self._show()
-        series = self._series_for(self.instrument, self.dialog.view)
-        if series.loaded_day is not None:
-            self._render(series, self.dialog.view)
+        if not enabled:
+            self.instrument = self._overview_return_instrument()
+        self._sync_dialog_title()
+        self.window.quotes.sync_market_overview(self.needs_market_overview())
+        self.window.quotes.sync_market_breadth(self.needs_market_breadth())
+        self.window.quotes.set_detail_instrument(self.instrument if self.needs_quote_details() else None)
+        if enabled:
+            self._update_details()
+            self._refresh_overview()
+        else:
+            self._apply_chart_options()
+            self.reload()
+
+    def _refresh_overview(self):
         self._start_next_background()
+        overview_quotes = self.window.quotes.market_overview_quotes()
+        if (len(overview_quotes) < len(MARKET_OVERVIEW_QUOTES)
+                or (self.needs_market_breadth() and self.window.quotes.market_breadth() is None)):
+            self.window.quotes.refresh()
 
     def _show(self):
         self._place_floating(restore=not self.dialog.isVisible())
         self.dialog.show()
-        self.window.quotes.set_detail_instrument(self.instrument if self.dialog.display_mode == "window" else None)
+        self.window.quotes.sync_market_overview(self.needs_market_overview())
+        self.window.quotes.sync_market_breadth(self.needs_market_breadth())
+        self.window.quotes.set_detail_instrument(self.instrument if self.needs_quote_details() else None)
+        self._update_details()
         self.dialog.raise_()
         self.dialog.activateWindow()
+        self.window.sync_refresh_timer()
 
     def _place_floating(self, *, restore=False):
         self.dialog.layout().activate()
+        screens = [screen.availableGeometry().getRect() for screen in QApplication.screens()]
+        options = self.window.view_options
+        saved_pos = options.chart_popup_pos if options.chart_popup_pinned else None
+        if restore and saved_pos is not None:
+            size = options.chart_popup_size
+            bounds = best_screen(saved_pos[0], saved_pos[1], size[0], size[1], screens)
+            if bounds:
+                area = QRect(*bounds)
+                self.dialog.restore_size(size, area)
+                x = max(area.left(), min(area.right() - self.dialog.width() + 1, saved_pos[0]))
+                y = max(area.top(), min(area.bottom() - self.dialog.height() + 1, saved_pos[1]))
+                self.dialog.move(x, y)
+                return
         anchor = (self.window.position_controller.full_geometry() if self._surface == "float"
                   else QRect(self._taskbar_position, QSize(1, 1)))
-        bounds = best_screen(*anchor.getRect(), [screen.availableGeometry().getRect()
-                                                for screen in QApplication.screens()])
-        if bounds:
-            if restore:
-                size = getattr(self.window.view_options, f"chart_{self.dialog.display_mode}_size")
-                self.dialog.restore_size(size, QRect(*bounds))
-            if self.dialog.display_mode == "popup" and restore:
-                self.dialog.move(*adjacent_popup_position(anchor.getRect(), bounds,
-                                                         self.dialog.width(), self.dialog.height(),
-                                                         prefer_above=self._surface == "taskbar"))
-            elif restore:
-                rect = QRect(QPoint(), self.dialog.size())
-                rect.moveCenter(QRect(*bounds).center())
-                self.dialog.move(rect.topLeft())
+        bounds = best_screen(*anchor.getRect(), screens)
+        if bounds and restore:
+            size = options.chart_popup_size
+            self.dialog.restore_size(size, QRect(*bounds))
+            self.dialog.move(*adjacent_popup_position(anchor.getRect(), bounds,
+                                                     self.dialog.width(), self.dialog.height(),
+                                                     prefer_above=self._surface == "taskbar"))
 
     def _apply_theme(self):
         if self.dialog is None:
             return
-        mode = self.window.view_options.color_mode
+        options = self.window.view_options
+        mode = options.color_mode
         dark = mode == "dark" or (mode == "system" and is_dark_theme())
-        palette = theme_palette(dark, self.window.palette())
-        floating = self.dialog.display_mode == "popup"
-        colors = (QColor(self.window.fg), QColor(self.window.bg)) if floating else (None, None)
-        opacity = self.window.windowOpacity() if floating else 1.
-        if floating and not self.window.view_options.chart_sync_opacity:
-            colors[1].setAlpha(round(self.window.view_options.chart_bg_alpha_pct * 2.55))
-            opacity = self.window.view_options.chart_opacity_pct / 100
+        palette = theme_palette(dark, QApplication.palette())
+        colors = (QColor(self.window.fg), QColor(self.window.bg))
+        blur = self.window.chart_blur_active
+        colors[1].setAlpha(round(options.chart_bg_alpha_pct * 2.55))
+        opacity = 1. if blur else options.chart_opacity_pct / 100
         theme = (palette, *colors, QColor(self.window.up_color), QColor(self.window.down_color),
-                 QColor(self.window.neutral_color), opacity)
+                 QColor(self.window.neutral_color), opacity, blur)
         if self.dialog._theme_palette == theme:
             return
         if self.dialog._theme_palette is None or self.dialog._theme_palette[:3] != theme[:3]:
             apply_history_theme(self.dialog, dark, palette, *colors)
+            self.dialog.update_size_limits()
         self.dialog._theme_palette = theme
-        if floating and not is_wayland():
+        if not is_wayland():
             self.dialog.setWindowOpacity(opacity)
+        self.dialog.set_background_blur(blur, dark=colors[1].lightness() < 128)
         self.dialog.chart.up_color = self.window.up_color
         self.dialog.chart.down_color = self.window.down_color
-        self.dialog.chart.neutral_color = self.window.neutral_color if floating else None
-        self.dialog.order_book.neutral_color = self.window.neutral_color if floating else None
+        self.dialog.chart.neutral_color = self.window.neutral_color
+        self.dialog.order_book.neutral_color = self.window.neutral_color
+        self.dialog.market_overview.neutral_color = self.window.neutral_color
+        self.dialog.quote_header.neutral_color = self.window.neutral_color
+        self.dialog.extended_details.neutral_color = self.window.neutral_color
         self.dialog.chart._emit_readout()
         self.dialog.update()
         self._update_details()
@@ -667,38 +1363,85 @@ class HistoryController(QObject):
         self.schedule_history_refresh()
         if not self.window.view_options.chart_enabled:
             self.click_timer.stop()
+            self._restore_pinned_chart = None
             if self.dialog:
                 self.dialog.close()
         else:
+            if not self.window.view_options.chart_popup_pinned:
+                self._restore_pinned_chart = None
+            self.window.quotes.sync_market_overview(self.needs_market_overview())
+            self.window.quotes.sync_market_breadth(self.needs_market_breadth())
             self._apply_theme()
             self._apply_chart_options()
+            self.window.quotes.set_detail_instrument(self.instrument if self.needs_quote_details() else None)
+            if self.needs_market_overview() or self.needs_quote_details():
+                self._start_next_background()
+            if self.needs_market_overview() and self.needs_market_breadth() and self.window.quotes.market_breadth() is None:
+                self.window.quotes.refresh()
 
     def _apply_chart_options(self):
         if self.dialog:
             options = self.window.view_options
+            self.dialog.set_breadth_mode(is_cn_index(self.instrument))
             self.dialog.set_chart_options(options, self.window.unit_mode)
             self._update_details()
 
+    def _sync_navigation_buttons(self):
+        if not self.dialog:
+            return
+        nav_enabled = not self.dialog.overview_mode and len(self.window.checked_codes) > 1
+        self.dialog.ui.btn_previous.setEnabled(nav_enabled)
+        self.dialog.ui.btn_next.setEnabled(nav_enabled)
+
     def _update_details(self):
-        if not self.dialog or not self.instrument:
+        if not self.dialog:
             return
-        if (self.dialog.display_mode == "window" and self.dialog.isVisible()
-                and not any((entry.get("market"), entry.get("code")) == (self.instrument.get("market"), self.instrument.get("code"))
-                            for entry in self.window.checked_codes.values())):
-            self._navigate(1)
+        self._sync_navigation_buttons()
+        if self.dialog.overview_mode:
+            breadth = self.window.quotes.market_breadth()
+            self.dialog.order_book.set_quote(
+                self.instrument, None, self.window.unit_mode,
+                self.window.up_color, self.window.down_color,
+                market_breadth=breadth, force_breadth=True,
+            )
+            overview_quotes = self.window.quotes.market_overview_quotes()
+            turnover_bars = {
+                key: self._series[series_key].result.bars
+                for key, inst in MARKET_TURNOVER_INDICES
+                if (series_key := self._key(inst, "intraday")) in self._series
+            }
+            self.dialog.market_overview.set_overview(
+                overview_quotes, turnover_bars, self.window.unit_mode,
+                self.window.up_color, self.window.down_color,
+            )
             return
-        quote = self.window.quotes.quote_for(self.instrument)
-        self.dialog.order_book.set_quote(self.instrument, quote, self.window.unit_mode,
-                                         self.window.up_color, self.window.down_color)
-        if self.dialog.display_mode == "window":
-            daily = self._series_for(self.instrument, "daily")
-            ratio = None if daily.result.stale else quote_volume_ratio(daily.result.bars, quote, self.instrument)
-            self.dialog.quote_header.set_quote(self.instrument, quote, self.window.unit_mode,
-                                               self.window.up_color, self.window.down_color, ratio,
-                                               self.window.quotes.details_for(self.instrument))
-            enabled = len(self.window.checked_codes) > 1
-            self.dialog.ui.btn_previous.setEnabled(enabled)
-            self.dialog.ui.btn_next.setEnabled(enabled)
+        if self.dialog.isVisible():
+            checked = self.window.checked_codes.values()
+            if (self.instrument or checked) and not any(self._is_current_instrument(entry) for entry in checked):
+                self._navigate(1)
+                return
+        instrument = self.instrument or {}
+        quote = self.window.quotes.quote_for(instrument)
+        breadth = self.window.quotes.market_breadth() if is_cn_index(instrument) else None
+        self.dialog.order_book.set_quote(
+            instrument, quote, self.window.unit_mode,
+            self.window.up_color, self.window.down_color,
+            market_breadth=breadth,
+        )
+        daily = self._series.get(self._key(instrument, "daily")) if self.instrument else None
+        ratio = (quote_volume_ratio(daily.result.bars, quote, instrument)
+                 if daily and not daily.result.stale else None)
+        self.dialog.quote_header.set_quote(
+            instrument, quote, self.window.unit_mode,
+            self.window.up_color, self.window.down_color, ratio,
+            self.window.quotes.details_for(instrument),
+        )
+        self.dialog.extended_details.set_data(
+            self.dialog.quote_header.metric_data,
+            self.window.up_color, self.window.down_color,
+            neutral_color=self.window.neutral_color,
+            exclude_ohl=self.dialog.quote_header.shows_ohl_column(),
+        )
 
     def _closed(self, *_args):
         self.click_timer.stop()
@@ -706,6 +1449,8 @@ class HistoryController(QObject):
         self._generation += 1
         self._pending = None
         self.window.quotes.set_detail_instrument(None)
+        self.window.quotes.sync_market_overview(False)
+        self.window.quotes.sync_market_breadth(False)
 
     def invalidate_quotes(self):
         """Watchlist changes invalidate both consumers of history."""
@@ -714,6 +1459,7 @@ class HistoryController(QObject):
         self._history_pending.clear()
         self._series.clear()
         self._displayed_key = None
+        self._sync_navigation_buttons()
         if self.window.view_options.mini_chart_type == "trend":
             self.window.quotes.reproject()
 
@@ -725,6 +1471,7 @@ class HistoryController(QObject):
     def _discard_cached_history(self):
         self.click_timer.stop()
         self._clicked_instrument = None
+        self._restore_pinned_chart = None
         self._closed()
         self.window.quotes.clear_details()
         self._discard_before = self._generation
@@ -732,8 +1479,15 @@ class HistoryController(QObject):
         self._history_pending.clear()
         self._displayed_key = None
         if self.dialog:
-            self.dialog.close()
-            self.dialog.chart.set_data((), self.dialog.view, self.instrument or {})
+            self._clearing_cache = True
+            try:
+                self.dialog.close()
+                self.dialog.chart.set_data((), self.dialog.view, self.instrument or {})
+                self.dialog.market_overview.set_overview(
+                    {}, {}, self.window.unit_mode, self.window.up_color, self.window.down_color
+                )
+            finally:
+                self._clearing_cache = False
 
     @staticmethod
     def _key(instrument, view):
@@ -751,19 +1505,20 @@ class HistoryController(QObject):
         return series
 
     def _quotes_updated(self):
-        if self.dialog and self.dialog.isVisible() and self.dialog.display_mode == "window" and self.instrument:
+        if self.needs_quote_details():
             self.window.quotes.set_detail_instrument(self.instrument)
         for series in self._series.values():
             quote = self.window.quotes.quote_for(series.instrument)
             if quote:
                 series.update_quote(quote)
-        if self.dialog and self.dialog.isVisible() and self.instrument:
+        if self.chart_visible:
             self._update_details()
-            series = self._series_for(self.instrument, self.dialog.view)
-            if series.loaded_day is not None:
-                self._render(series, self.dialog.view)
-            if not self._busy and series.needs_download(self.cache.clock()):
-                self.reload()
+            if self.instrument and not self.dialog.overview_mode:
+                series = self._series_for(self.instrument, self.dialog.view)
+                if series.loaded_day is not None:
+                    self._render(series, self.dialog.view)
+                if not self._busy and series.needs_download(self.cache.clock()):
+                    self.reload()
             self._start_next_background()
         self.window.quotes.reproject()
         self.schedule_history_refresh()
@@ -799,11 +1554,27 @@ class HistoryController(QObject):
                               for instrument in self.window.quotes.history_instruments(view).values()}
         self._start_next_background()
 
+    def _turnover_baseline_needed(self, instrument, now) -> bool:
+        day = history_day(instrument, now)
+        series = self._series.get(self._key(instrument, "intraday"))
+        if series is None:
+            return True
+        if series.loaded_day == day and series.result.bars:
+            return False
+        return now.timestamp() >= series.retry_after
+
     def _start_next_background(self):
         if self._busy:
             return
-        if (self.dialog and self.dialog.isVisible() and self.dialog.display_mode == "window"
-                and self.instrument and self.instrument.get("market") in {"sh", "sz", "bj"}
+        if self.needs_market_overview() and self.window.view_options.chart_volume_enabled:
+            now = self.cache.clock()
+            for _key, instrument in MARKET_TURNOVER_INDICES:
+                if self._turnover_baseline_needed(instrument, now):
+                    self._start((self._generation, dict(instrument), "intraday",
+                                 history_day(instrument, now), False))
+                    return
+        if (self.needs_quote_details()
+                and self.instrument.get("market") in {"sh", "sz", "bj"}
                 and self.instrument.get("type") not in {"期", "指"}):
             now = self.cache.clock()
             series = self._series_for(self.instrument, "daily")
@@ -825,10 +1596,16 @@ class HistoryController(QObject):
                 return
 
     def reload(self):
-        if not self.dialog or not self.dialog.isVisible() or not self.instrument or not self.window.view_options.chart_enabled:
+        if (not self.dialog or not self.dialog.isVisible()
+                or not self.window.view_options.chart_enabled or self.dialog.overview_mode):
             return
         self._generation += 1
         view = self.dialog.view
+        if not self.instrument:
+            self._displayed_key = self._pending = None
+            self.dialog.chart.set_data((), view, {})
+            self.dialog.set_status("")
+            return
         series = self._series_for(self.instrument, view)
         now = self.cache.clock()
         day = history_day(self.instrument, now)
@@ -839,10 +1616,13 @@ class HistoryController(QObject):
             self.dialog.chart.set_data((), self.dialog.view, self.instrument)
         if not series.needs_download(now):
             self._pending = None
+            self.dialog.chart.set_loading(False)
             self._render(series, view)
             self._start_next_background()
             return
-        self.dialog.set_status("更新中…" if self.dialog.chart.bars else "加载中…")
+        if not self.dialog.chart.bars:
+            self.dialog.chart.set_loading(True)
+            self.dialog.set_status("")
         if self._busy:
             self._pending = request  # At most one worker; latest selection wins.
         else:
@@ -868,18 +1648,20 @@ class HistoryController(QObject):
     def _accept(self, payload):
         self._busy = False
         generation, instrument, view, day, repair, result = payload
-        if generation >= self._discard_before and self.window.widget_visible:
+        if generation >= self._discard_before and (self.window.widget_visible or self.chart_visible):
             series = self._series_for(instrument, view)
             series.set_history(result, day, self.cache.clock())
             if self.dialog and self.dialog.isVisible():
                 self._update_details()
             if (generation == self._generation and self.dialog and self.dialog.isVisible() and self.instrument
+                    and not self.dialog.overview_mode
                     and self._key(instrument, view) == self._key(self.instrument, self.dialog.view)):
                 self._render(series, self.dialog.view)
             self.window.quotes.reproject()
         if self._pending is not None:
             pending, self._pending = self._pending, None
-            if pending[0] == self._generation and self.dialog and self.dialog.isVisible():
+            if (pending[0] == self._generation and self.dialog
+                    and self.dialog.isVisible() and not self.dialog.overview_mode):
                 # The completed worker may have loaded the same minute family
                 # while the user switched from intraday to five-day view.
                 self.reload()

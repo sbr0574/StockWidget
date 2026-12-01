@@ -16,7 +16,7 @@ jobs:
         include:
           - runner: windows-latest
             python_arch: x64
-            arch: amd64
+            arch: x64
           - runner: windows-11-arm
             python_arch: arm64
             arch: arm64
@@ -39,9 +39,8 @@ jobs:
       - name: Generate Qt resources
         run: pyside6-rcc resources/resources.qrc -o resources/resources_rc.py
 
-      - name: Build with PyInstaller
-        run: |
-          pyinstaller --clean --noconfirm StockWidget.spec
+      - name: Build with Nuitka
+        run: python package.py
 
       - name: Verify native build
         run: python .github/scripts/verify-build.py --arch ${{ matrix.arch }}
@@ -54,14 +53,13 @@ jobs:
           $staging = Join-Path $env:RUNNER_TEMP "StockWidget-Windows-$env:PACKAGE_ARCH"
           New-Item -ItemType Directory -Path $staging | Out-Null
 
+          Copy-Item dist\StockWidget\* -Destination $staging -Recurse
           Copy-Item README.md, LICENSE, NOTICE -Destination $staging
-          Copy-Item dist\StockWidget\StockWidget.exe -Destination $staging
-          Copy-Item dist\StockWidget\_internal -Destination (Join-Path $staging "_internal") -Recurse
 
-          $expected = @("_internal", "LICENSE", "NOTICE", "README.md", "StockWidget.exe") | Sort-Object
-          $actual = Get-ChildItem -LiteralPath $staging | ForEach-Object Name | Sort-Object
-          if (Compare-Object -ReferenceObject $expected -DifferenceObject $actual) {
-            throw "Unexpected files in release staging directory: $($actual -join ', ')"
+          foreach ($required in @("LICENSE", "NOTICE", "README.md", "StockWidget.exe")) {
+            if (-not (Test-Path -LiteralPath (Join-Path $staging $required))) {
+              throw "Missing required file in release staging directory: $required"
+            }
           }
 
           $archive = "StockWidget-Windows-$env:PACKAGE_ARCH.zip"

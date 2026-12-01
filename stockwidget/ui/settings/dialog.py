@@ -23,11 +23,14 @@ from PySide6.QtWidgets import (
 )
 
 from stockwidget.constants import APP_VERSION
+from stockwidget.core.view_options import CHART_SHORTCUT_DEFAULTS
 from stockwidget.core.window_rules import MAX_HIDE_TIMES
 from stockwidget.data.update_check import get_update_info, github_available, project_links
 from stockwidget.platform.capabilities import (
     hotkeys_supported,
     click_through_supported,
+    background_blur_supported,
+    background_blur_unsupported_tooltip,
     opacity_supported,
     force_top_supported,
     boundary_check_supported,
@@ -39,13 +42,14 @@ from stockwidget.platform.hotkeys import HotkeyResult
 from stockwidget.platform.window import sync_macos_dock_icon
 from stockwidget.ui.controls.style import (
     LINUX_FONT_RULES,
+    accent_color,
     apply_settings_theme,
     is_dark_theme,
     set_color_button,
     settings_navigation_icon,
     theme_palette,
 )
-from stockwidget.ui.floating.widget import FloatLabel
+from stockwidget.ui.floating.widget import HOTKEY_DEFAULTS, FloatLabel
 from stockwidget.ui.generated.ui_settings import Ui_SettingDialog
 from stockwidget.ui.settings.groups import (
     DataDirectorySettings,
@@ -69,6 +73,15 @@ def _hotkey_error_message(result) -> str:
     if result.reason == "unsupported":
         return "当前平台不支持"
     return "注册失败，请重试"
+
+
+def _chart_shortcut_error_message(result) -> str:
+    """把图表浮窗窗口内快捷键校验结果转成中文提示。"""
+    if result.reason == "conflict":
+        return "快捷键已占用，请更换"
+    if result.reason == "invalid":
+        return "请设置有效快捷键"
+    return "设置无效，请重试"
 
 
 _ICON_FILE_FILTER = (
@@ -116,16 +129,35 @@ class SettingsDialog(QDialog):
         QApplication.instance().installEventFilter(self)
 
     def _init_hotkey_status(self):
-        self._hotkey_rows = (
-            ("hotkey", self.ui.cb_hotkey_hide, self.ui.keyseq_hide),
-            ("hotkey_click_through", self.ui.cb_hotkey_click_through,
-             self.ui.keyseq_click_through),
-        )
+        self._hotkey_rows = []
         self._hotkey_status = {}
-        for key, _checkbox, editor in self._hotkey_rows:
-            editor.setMaximumSequenceLength(1)
+        for key in HOTKEY_DEFAULTS:
+            name = "hide" if key == "hotkey" else key.removeprefix("hotkey_")
+            checkbox = getattr(self.ui, "cb_hotkey_" + name)
+            editor = getattr(self.ui, "keyseq_" + name)
             status = getattr(self.ui, key + "_status")
+            if key == "hotkey_taskbar" and sys.platform != "win32":
+                for control in (checkbox, editor, status):
+                    control.hide()
+                continue
+            self._hotkey_rows.append((key, checkbox, editor))
+            editor.setMaximumSequenceLength(1)
             self._hotkey_status[key] = status
+        self._chart_shortcut_rows = []
+        self._chart_shortcut_status = {}
+        for action in CHART_SHORTCUT_DEFAULTS:
+            checkbox = getattr(self.ui, "cb_chart_shortcut_" + action)
+            editor = getattr(self.ui, "keyseq_chart_shortcut_" + action)
+            status = getattr(self.ui, f"chart_shortcut_{action}_status")
+            self._chart_shortcut_rows.append((action, checkbox, editor))
+            editor.setMaximumSequenceLength(1)
+            self._chart_shortcut_status[action] = status
+
+    def _sync_shortcut_column_widths(self):
+        rows = (*self._hotkey_rows, *self._chart_shortcut_rows)
+        width = max(160, *(checkbox.sizeHint().width() for _key, checkbox, _editor in rows))
+        self.ui.gb_hotkeysLayout.setColumnMinimumWidth(0, width)
+        self.ui.gb_chart_shortcutsLayout.setColumnMinimumWidth(0, width)
 
     def _refresh_hotkey_status(self):
         for key, checkbox, editor in self._hotkey_rows:
@@ -134,6 +166,27 @@ class SettingsDialog(QDialog):
             result = self.win.hotkey_results.get(key, HotkeyResult(False, "failed"))
             message = "已生效" if result else _hotkey_error_message(result)
             status.set_result(result, message)
+
+    def _refresh_chart_shortcut_status(self):
+        results = self.win.chart_shortcut_results
+        for action, checkbox, _editor in self._chart_shortcut_rows:
+            status = self._chart_shortcut_status[action]
+            status.setVisible(checkbox.isChecked() and checkbox.isEnabled())
+            result = results.get(action, HotkeyResult(False, "invalid"))
+            message = "已生效" if result else _chart_shortcut_error_message(result)
+            status.set_result(result, message)
+
+    def _sync_chart_shortcuts(self):
+        options = self.win.view_options
+        for action, checkbox, editor in self._chart_shortcut_rows:
+            enabled = bool(options.chart_shortcuts_enabled.get(action, True))
+            sequence = QKeySequence(options.chart_shortcuts.get(action, ""))
+            with QSignalBlocker(checkbox), QSignalBlocker(editor):
+                checkbox.setChecked(enabled)
+                if editor.keySequence() != sequence:
+                    editor.setKeySequence(sequence)
+                editor.setEnabled(enabled)
+        self._refresh_chart_shortcut_status()
 
     def _start_github_check(self):
         """后台选择关于页链接平台，不阻塞设置窗口构造。"""
@@ -165,9 +218,11 @@ class SettingsDialog(QDialog):
             component.set_theme(dark)
         self._sync_mini_chart()
         self._refresh_color_buttons()
+        self._sync_accent_controls()
         navigation = self.ui.settings_navigation
         for index in range(navigation.count()):
             navigation.item(index).setIcon(settings_navigation_icon(index, self.devicePixelRatioF(), self.palette()))
+        self._sync_shortcut_column_widths()
         self._sync_view_settings()
 
     def _on_settings_page_changed(self, _index):
@@ -176,10 +231,17 @@ class SettingsDialog(QDialog):
         self._clear_metric_selections()
 
     def _refresh_color_buttons(self):
-        """用无描边圆形图标展示五个颜色按钮的当前色值。"""
+        """用无描边圆形图标展示当前配色。"""
         for button, attr, title in self._color_buttons:
             color = QColor(getattr(self.win, attr))
             set_color_button(button, color, title)
+
+    def _sync_accent_controls(self):
+        options = self.win.view_options
+        self._set_checked_blocked(self.ui.cb_accent_follow_system, options.accent_follow_system)
+        self.ui.btn_accent_color.setEnabled(not options.accent_follow_system)
+        color = accent_color() if options.accent_follow_system else QColor(options.accent_color)
+        set_color_button(self.ui.btn_accent_color, color, "强调颜色")
 
     def _connect_controls(self):
         """连接设置控件与浮窗状态，静态控件统一从 self.ui 访问。"""
@@ -206,10 +268,16 @@ class SettingsDialog(QDialog):
             self.ui.cmb_name_length.setItemData(index, value)
         for index, value in enumerate(("auto", "cn", "en")):
             self.ui.cmb_unit_mode.setItemData(index, value)
-        for index, value in enumerate(("system", "light", "dark")):
-            self.ui.cmb_color_mode.setItemData(index, value)
-        self.ui.cmb_color_mode.currentIndexChanged.connect(
-            lambda _: self.win.set_view_options(color_mode=self.ui.cmb_color_mode.currentData()))
+        self._color_mode_buttons = {
+            "system": self.ui.rb_color_system,
+            "light": self.ui.rb_color_light,
+            "dark": self.ui.rb_color_dark,
+        }
+        self._color_mode_group = QButtonGroup(self)
+        for mode, button in self._color_mode_buttons.items():
+            self._color_mode_group.addButton(button)
+            button.toggled.connect(lambda checked, mode=mode: checked and
+                                   self.win.set_view_options(color_mode=mode))
         self.ui.cb_hide_tray_icon.toggled.connect(
             lambda hidden: self.win.set_view_options(hide_tray_icon=hidden))
         self.ui.cb_chart_enabled.toggled.connect(
@@ -231,10 +299,16 @@ class SettingsDialog(QDialog):
 
         self.ui.btn_check_update.clicked.connect(self._check_update_manually)
         self.ui.btn_clear_watchlist.clicked.connect(self.watchlist_editor.clear_watchlist)
+        self.ui.btn_reset_shortcuts.clicked.connect(self._reset_shortcuts)
         self.ui.btn_reset_appearance.clicked.connect(self._reset_appearance)
         self.ui.btn_reset_settings.clicked.connect(self._reset_settings)
+        if hasattr(self.win, "update_availability_changed"):
+            self.win.update_availability_changed.connect(self._sync_about_navigation)
 
-        self.ui.cb_unicolor.toggled.connect(self._on_unicolor_toggled)
+        self.ui.cb_unicolor.toggled.connect(self.win.set_unicolor)
+        self.ui.cb_accent_follow_system.toggled.connect(
+            lambda enabled: self.win.set_view_options(accent_follow_system=enabled))
+        self.ui.btn_accent_color.clicked.connect(self._pick_accent_color)
         color_setters = {
             "bg": self.win.set_bg_rgb_keep_alpha,
             "fg": self.win.set_fg_color,
@@ -243,11 +317,15 @@ class SettingsDialog(QDialog):
             "neutral_color": self.win.set_neutral_color,
         }
         for button, attr, title in self._color_buttons:
-            button.clicked.connect(partial(self._pick_color, attr, title, color_setters[attr]))
+            button.clicked.connect(partial(self._pick_surface_color, attr, title, color_setters[attr]))
+        self.ui.cb_float_blur.toggled.connect(
+            lambda enabled: self.win.set_view_options(float_bg_blur=enabled))
         self.ui.slider_bg_alpha.valueChanged.connect(self.apply_bg_alpha)
         self.ui.slider_all_alpha.valueChanged.connect(self.apply_win_opacity)
         self.ui.cb_chart_sync_opacity.toggled.connect(
             lambda enabled: self.win.set_view_options(chart_sync_opacity=enabled))
+        self.ui.cb_chart_blur.toggled.connect(
+            lambda enabled: self.win.set_view_options(chart_bg_blur=enabled))
         self.ui.slider_chart_bg_alpha.valueChanged.connect(
             lambda value: self.win.set_view_options(chart_bg_alpha_pct=value))
         self.ui.slider_chart_all_alpha.valueChanged.connect(
@@ -265,10 +343,15 @@ class SettingsDialog(QDialog):
         self.ui.slider_line_interval.valueChanged.connect(self._on_line_changed)
         self.ui.slider_line_interval.sliderMoved.connect(
             lambda value: self.ui.label_current_line_interval.setText(f"+{value} px"))
-        self.ui.keyseq_hide.editingFinished.connect(self._on_hotkey_changed)
-        self.ui.keyseq_click_through.editingFinished.connect(self._on_click_through_hotkey_changed)
+        for key, checkbox, editor in self._hotkey_rows:
+            editor.editingFinished.connect(partial(self._on_hotkey_changed, key, editor))
+            checkbox.toggled.connect(partial(self._on_hotkey_enabled_toggled, key, editor))
+        for action, checkbox, editor in self._chart_shortcut_rows:
+            editor.editingFinished.connect(partial(self._on_chart_shortcut_changed, action, editor))
+            checkbox.toggled.connect(partial(self._on_chart_shortcut_enabled_toggled, action, editor))
         self.ui.cb_auto_start.toggled.connect(self._on_start_on_boot_toggled)
         self.ui.cb_float_on_top.toggled.connect(self.win.set_float_on_top)
+        self.ui.cb_force_top_row.setToolTip(self.ui.cb_force_top.toolTip())
         self.ui.cb_force_top.toggled.connect(self.win.set_force_top)
         self.win.topmost_changed.connect(self._sync_topmost_from_win)
         self.ui.cb_click_through.toggled.connect(self.win.set_click_through)
@@ -276,8 +359,6 @@ class SettingsDialog(QDialog):
         # 浮窗右键菜单等外部途径修改显示指标时，同步设置窗口复选框
         self.win.display_flags_changed.connect(self._sync_display_flags_from_win)
         self.win.presentation_changed.connect(self._sync_metric_options)
-        self.ui.cb_hotkey_hide.toggled.connect(self._on_hotkey_hide_enabled_toggled)
-        self.ui.cb_hotkey_click_through.toggled.connect(self._on_click_through_hotkey_enabled_toggled)
         self.ui.cb_head.toggled.connect(self.win.set_header_visible)
         self.ui.cb_grid.toggled.connect(self.win.set_grid_visible)
         self.ui.cb_auto_hide.toggled.connect(
@@ -324,22 +405,20 @@ class SettingsDialog(QDialog):
             self._sync_common_options()
 
             self._set_checked_blocked(self.ui.cb_unicolor, self.win.unicolor)
-            self._update_direction_color_controls()
             self._refresh_color_buttons()
             self._sync_opacity_settings()
 
-            self.ui.cmb_font.setCurrentText(self.win.font.family())
+            self.ui.cmb_font.setCurrentFont(self.win.font)
             self.ui.slider_font_size.setValue(self.win.font.pointSize())
             self.ui.label_current_font_size.setText(f"{self.win.font.pointSize()} pt")
             self.ui.slider_line_interval.setValue(self.win.line_extra_px)
             self.ui.label_current_line_interval.setText(f"+{self.ui.slider_line_interval.value()} px")
 
-            self.ui.keyseq_hide.setKeySequence(QKeySequence(self.win.hotkey))
-            self.ui.keyseq_hide.setEnabled(self.win.hotkey_enabled)
-            self.ui.keyseq_click_through.setKeySequence(QKeySequence(self.win.hotkey_click_through))
-            self.ui.keyseq_click_through.setEnabled(self.win.hotkey_click_through_enabled)
-            self.ui.cb_hotkey_hide.setChecked(self.win.hotkey_enabled)
-            self.ui.cb_hotkey_click_through.setChecked(self.win.hotkey_click_through_enabled)
+            for key, checkbox, editor in self._hotkey_rows:
+                enabled = getattr(self.win, key + "_enabled")
+                checkbox.setChecked(enabled)
+                editor.setKeySequence(QKeySequence(getattr(self.win, key)))
+                editor.setEnabled(enabled)
             self.ui.cb_auto_start.setChecked(bool(self.win.start_on_boot))
             self._sync_topmost_from_win()
             self.ui.cb_click_through.setChecked(self.win.click_through)
@@ -351,6 +430,7 @@ class SettingsDialog(QDialog):
             self._apply_platform_limits()
             self._sync_view_settings()
             self._refresh_hotkey_status()
+            self._sync_chart_shortcuts()
             self._setup_about()
             self.refresh_data_state()
 
@@ -364,12 +444,10 @@ class SettingsDialog(QDialog):
         description = "贴住屏幕边缘收起为窄条，移入时展开。"
         if needs_boundary:
             description += "需开启“保持在屏幕内”。"
-        self.ui.cb_edge_hide_description.setText(description)
         self.ui.cb_edge_hide.setAccessibleDescription(description)
         self.ui.cb_edge_hide.setToolTip(
             unsupported_tooltip("贴边收起") if not supported else
-            "请先开启“保持在屏幕内”" if needs_boundary and not self.win.boundary_check_enabled else
-            "贴住屏幕边缘时收起为窄条，鼠标移入展开。"
+            "请先开启“保持在屏幕内”" if needs_boundary and not self.win.boundary_check_enabled else ""
         )
 
     def _sync_hide_settings(self):
@@ -407,8 +485,6 @@ class SettingsDialog(QDialog):
         duplicate = value in self.win.scheduled_hide_times
         self.ui.btn_add_hide_time.setEnabled(enabled
             and not full and not duplicate)
-        self.ui.btn_add_hide_time.setToolTip("最多设置3个时间，请先删除一个" if full else
-                                           "该时间已添加" if duplicate else "添加每日隐藏时间")
 
     def _add_hide_time(self):
         value = self.ui.hide_time_edit.time().toString("HH:mm")
@@ -424,6 +500,10 @@ class SettingsDialog(QDialog):
             self.win.set_hide_options(scheduled_hide_times=[value for value in self.win.scheduled_hide_times
                                                           if value != time])
 
+    def _reset_shortcuts(self):
+        self.win.reset_shortcuts()
+        self._load_settings()
+
     def _reset_appearance(self):
         self.win.reset_appearance()
         self._clear_custom_icon()
@@ -438,10 +518,10 @@ class SettingsDialog(QDialog):
         """隐藏其他平台的专属设置；受会话限制的通用功能保留说明。"""
         self.ui.settings_navigation.item(5).setHidden(sys.platform != "win32")
         if not hotkeys_supported():
-            for w in (self.ui.cb_hotkey_hide, self.ui.cb_hotkey_click_through,
-                      self.ui.keyseq_hide, self.ui.keyseq_click_through):
-                w.setEnabled(False)
-                w.setToolTip(unsupported_tooltip("全局快捷键"))
+            for _key, checkbox, editor in self._hotkey_rows:
+                for control in (checkbox, editor):
+                    control.setEnabled(False)
+                    control.setToolTip(unsupported_tooltip("全局快捷键"))
         if not click_through_supported():
             self.ui.cb_click_through.setEnabled(False)
             self.ui.cb_click_through.setToolTip(unsupported_tooltip("鼠标穿透"))
@@ -449,13 +529,7 @@ class SettingsDialog(QDialog):
             for w in (self.ui.cb_hotkey_click_through, self.ui.keyseq_click_through):
                 w.setEnabled(False)
                 w.setToolTip(unsupported_tooltip("鼠标穿透"))
-        if not opacity_supported():
-            # 整体不透明度滑块:Wayland 平台插件不支持设置窗口透明度
-            for w in (self.ui.slider_all_alpha, self.ui.label_all, self.ui.label_all_alpha,
-                      self.ui.slider_chart_all_alpha, self.ui.label_chart_all, self.ui.label_chart_all_alpha):
-                w.setEnabled(False)
-            self.ui.slider_all_alpha.setToolTip(unsupported_tooltip("整体不透明度"))
-            self.ui.slider_chart_all_alpha.setToolTip(unsupported_tooltip("整体不透明度"))
+        self._sync_opacity_settings()
         self._sync_topmost_from_win()
         if not start_on_boot_supported():
             self.ui.cb_auto_start.setEnabled(False)
@@ -467,11 +541,6 @@ class SettingsDialog(QDialog):
         supported = force_top_supported()
         self.ui.cb_force_top_row.setVisible(supported)
         self.ui.cb_force_top.setEnabled(self.win.float_on_top and supported)
-        self.ui.cb_force_top.setToolTip(
-            unsupported_tooltip("强制置顶", suggest_x11=False) if not supported else
-            "请先启用浮窗置顶" if not self.win.float_on_top else
-            "每秒恢复浮窗置顶，避免被其他置顶窗口遮盖"
-        )
 
     def _setup_icon_choices(self):
         self.icon_buttons = {
@@ -573,17 +642,20 @@ class SettingsDialog(QDialog):
         self.watchlist_editor.refresh_code_search(self.win.codes_list)
 
     def eventFilter(self, obj, ev):
-        if ev.type() == QEvent.Wheel and isinstance(obj, (QSlider, QComboBox)) and self._widget_in_dialog(obj):
-            parent = obj.parentWidget()
-            while parent and not isinstance(parent, QScrollArea):
-                parent = parent.parentWidget()
-            if parent:
-                viewport = parent.viewport()
-                forwarded = QWheelEvent(viewport.mapFromGlobal(ev.globalPosition()), ev.globalPosition(),
-                                        ev.pixelDelta(), ev.angleDelta(), ev.buttons(), ev.modifiers(),
-                                        ev.phase(), ev.inverted(), ev.source())
-                QApplication.sendEvent(viewport, forwarded)
-            return True
+        if ev.type() == QEvent.Wheel and isinstance(obj, QWidget) and self._widget_in_dialog(obj):
+            schedule_controls = (self.ui.hide_time_edit, self.ui.list_hide_times)
+            if isinstance(obj, (QSlider, QComboBox)) or any(
+                    obj is control or control.isAncestorOf(obj) for control in schedule_controls):
+                parent = obj.parentWidget()
+                while parent and not isinstance(parent, QScrollArea):
+                    parent = parent.parentWidget()
+                if parent:
+                    viewport = parent.viewport()
+                    forwarded = QWheelEvent(viewport.mapFromGlobal(ev.globalPosition()), ev.globalPosition(),
+                                            ev.pixelDelta(), ev.angleDelta(), ev.buttons(), ev.modifiers(),
+                                            ev.phase(), ev.inverted(), ev.source())
+                    QApplication.sendEvent(viewport, forwarded)
+                return True
         if ev.type() == QEvent.MouseButtonPress:
             self._handle_outside_press(obj)
         return super().eventFilter(obj, ev)
@@ -658,20 +730,6 @@ class SettingsDialog(QDialog):
                 self.setFocus()
 
 
-    def _update_direction_color_controls(self):
-        enabled = not self.win.unicolor
-        for widget in (
-            self.ui.btn_up_color,
-            self.ui.btn_down_color,
-            self.ui.btn_neutral_color,
-        ):
-            widget.setEnabled(enabled)
-
-    def _on_unicolor_toggled(self, checked: bool):
-        self.win.set_unicolor(bool(checked))
-        self._update_direction_color_controls()
-        self._refresh_color_buttons()
-
     def _sync_metric_options(self):
         controls = (self.ui.cmb_name_length, self.ui.cb_code_visible,
                     self.ui.cb_type_visible, self.ui.cmb_unit_mode)
@@ -689,9 +747,12 @@ class SettingsDialog(QDialog):
         with QSignalBlocker(self.ui.cmb_average_period):
             self.ui.cmb_average_period.setCurrentIndex(
                 self.ui.cmb_average_period.findData(self.win.view_options.average_period))
-        with QSignalBlocker(self.ui.cmb_color_mode), QSignalBlocker(self.ui.cb_hide_tray_icon):
-            self.ui.cmb_color_mode.setCurrentIndex(self.ui.cmb_color_mode.findData(self.win.view_options.color_mode))
+        self._select_button(self._color_mode_buttons, self.win.view_options.color_mode)
+        with QSignalBlocker(self.ui.cb_hide_tray_icon):
             self.ui.cb_hide_tray_icon.setChecked(self.win.view_options.hide_tray_icon)
+        self._sync_accent_controls()
+        self._sync_opacity_settings()
+        self._sync_chart_shortcuts()
         if self.win.view_options.color_mode != getattr(self, "_applied_color_mode", None):
             self._apply_theme_stylesheet()
 
@@ -720,13 +781,23 @@ class SettingsDialog(QDialog):
             self.app.set_app_icon(key)
             self.app.save_now()
 
-    def _on_hotkey_changed(self):
-        self.win.update_hotkey(self.ui.keyseq_hide.keySequence().toString())
+    def _on_hotkey_changed(self, key, editor):
+        self.win.update_hotkey(editor.keySequence().toString(), key=key)
         self._refresh_hotkey_status()
 
-    def _on_click_through_hotkey_changed(self):
-        self.win.update_click_through_hotkey(self.ui.keyseq_click_through.keySequence().toString())
+    def _on_hotkey_enabled_toggled(self, key, editor, checked):
+        editor.setEnabled(checked)
+        self.win.set_hotkey_enabled(checked, key=key)
         self._refresh_hotkey_status()
+
+    def _on_chart_shortcut_changed(self, action, editor):
+        self.win.update_chart_shortcut(action, editor.keySequence().toString(QKeySequence.PortableText))
+        self._refresh_chart_shortcut_status()
+
+    def _on_chart_shortcut_enabled_toggled(self, action, editor, checked):
+        editor.setEnabled(checked)
+        self.win.set_chart_shortcut_enabled(action, checked)
+        self._refresh_chart_shortcut_status()
 
     def _on_start_on_boot_toggled(self, checked: bool):
         self.win.start_on_boot = bool(checked)
@@ -734,28 +805,68 @@ class SettingsDialog(QDialog):
             self.app.set_start_on_boot(bool(checked))
             self.app.save_now()
 
-    def _pick_color(self, attr, title, setter):
-        base = QColor(getattr(self.win, attr))
-        base.setAlpha(255)
-        color = QColorDialog.getColor(base, self, f"选择{title}")
+    def _pick_surface_color(self, attr, title, setter):
+        color = self._pick_color(getattr(self.win, attr), title)
         if color.isValid():
             setter(color)
             self._refresh_color_buttons()
 
+    def _pick_accent_color(self):
+        color = self._pick_color(self.win.view_options.accent_color, "强调颜色")
+        if color.isValid():
+            self.win.set_view_options(accent_color=color.name(QColor.HexRgb))
+
+    def _pick_color(self, color, title):
+        base = QColor(color)
+        base.setAlpha(255)
+        return QColorDialog.getColor(base, self, f"选择{title}")
+
     def _sync_opacity_settings(self):
         options = self.win.view_options
-        self._set_checked_blocked(self.ui.cb_chart_sync_opacity, options.chart_sync_opacity)
-        for slider, label, value in ((self.ui.slider_bg_alpha, self.ui.label_bg_alpha, round(self.win.bg.alpha() / 2.55)),
-                                     (self.ui.slider_all_alpha, self.ui.label_all_alpha, self.win.opacity_pct),
-                                     (self.ui.slider_chart_bg_alpha, self.ui.label_chart_bg_alpha, options.chart_bg_alpha_pct),
-                                     (self.ui.slider_chart_all_alpha, self.ui.label_chart_all_alpha, options.chart_opacity_pct)):
+        sync = options.chart_sync_opacity
+        blur_ok = background_blur_supported()
+        opacity_ok = opacity_supported()
+        float_blur = self.win.float_blur_active
+        chart_blur = self.win.chart_blur_active
+        blur_tip = "" if blur_ok else background_blur_unsupported_tooltip()
+
+        self._set_checked_blocked(self.ui.cb_float_blur, float_blur)
+        self.ui.cb_float_blur.setEnabled(blur_ok)
+        self.ui.cb_float_blur.setToolTip(blur_tip)
+
+        self._set_checked_blocked(self.ui.cb_chart_sync_opacity, sync)
+        self._set_checked_blocked(self.ui.cb_chart_blur, chart_blur)
+        self.ui.cb_chart_blur.setEnabled(blur_ok and not sync)
+        self.ui.cb_chart_blur.setToolTip(blur_tip)
+
+        float_all_enabled = opacity_ok and not float_blur
+        for control in (self.ui.slider_all_alpha, self.ui.label_all, self.ui.label_all_alpha):
+            control.setEnabled(float_all_enabled)
+        self.ui.slider_all_alpha.setToolTip(
+            unsupported_tooltip("整体不透明度") if not opacity_ok else
+            "开启主浮窗背景模糊时，整体不透明度固定为 100%" if float_blur else ""
+        )
+
+        self.ui.slider_chart_bg_alpha.setEnabled(not sync)
+        chart_all_available = opacity_ok and not chart_blur
+        self.ui.slider_chart_all_alpha.setEnabled(not sync and chart_all_available)
+        for control in (self.ui.label_chart_all, self.ui.label_chart_all_alpha):
+            control.setEnabled(chart_all_available)
+        self.ui.slider_chart_all_alpha.setToolTip(
+            unsupported_tooltip("整体不透明度") if not opacity_ok else
+            "开启图表浮窗背景模糊时，整体不透明度固定为 100%" if chart_blur else ""
+        )
+
+        for slider, label, value in (
+            (self.ui.slider_bg_alpha, self.ui.label_bg_alpha, self.win.bg_alpha_pct),
+            (self.ui.slider_all_alpha, self.ui.label_all_alpha, self.win.opacity_pct),
+            (self.ui.slider_chart_bg_alpha, self.ui.label_chart_bg_alpha, options.chart_bg_alpha_pct),
+            (self.ui.slider_chart_all_alpha, self.ui.label_chart_all_alpha, options.chart_opacity_pct),
+        ):
             if not slider.isSliderDown():
                 with QSignalBlocker(slider):
                     slider.setValue(value)
                 label.setText(f"{slider.value()}%")
-        for control in (self.ui.label_chart_bg, self.ui.slider_chart_bg_alpha, self.ui.label_chart_bg_alpha,
-                        self.ui.label_chart_all, self.ui.slider_chart_all_alpha, self.ui.label_chart_all_alpha):
-            control.setVisible(not options.chart_sync_opacity)
 
     def apply_bg_alpha(self, v: int):
         self.ui.label_bg_alpha.setText(f"{v}%")
@@ -790,27 +901,28 @@ class SettingsDialog(QDialog):
         self._set_checked_blocked(self.ui.cb_head, self.win.header_visible)
         self._set_checked_blocked(self.ui.cb_grid, self.win.grid_visible)
         self._set_checked_blocked(self.ui.cb_unicolor, self.win.unicolor)
-        self._update_direction_color_controls()
         self._refresh_color_buttons()
 
-    def _on_hotkey_hide_enabled_toggled(self, checked: bool):
-        self.ui.keyseq_hide.setEnabled(bool(checked))
-        self.win.set_hotkey_enabled(bool(checked))
-        self._refresh_hotkey_status()
+    def _has_update_available(self) -> bool:
+        return bool(
+            getattr(self.win, "has_update", False)
+            or (self.app is not None and getattr(self.app, "_has_update", False))
+        )
 
-    def _on_click_through_hotkey_enabled_toggled(self, checked: bool):
-        self.ui.keyseq_click_through.setEnabled(bool(checked))
-        self.win.set_click_through_hotkey_enabled(bool(checked))
-        self._refresh_hotkey_status()
+    def _sync_about_navigation(self, *_args):
+        about_item = self.ui.settings_navigation.item(6)
+        if about_item is not None:
+            about_item.setText("关于（更新可用）" if self._has_update_available() else "关于")
 
     def _setup_about(self):
         label = self.ui.label_about_info
         label.setWordWrap(True)
         app_version = self.app.app_version if self.app is not None else APP_VERSION
-        has_update = bool(self.app is not None and getattr(self.app, "_has_update", False))
+        has_update = self._has_update_available()
         latest_version = getattr(self.app, "_latest_version", None) if self.app is not None else None
         if not has_update:
             latest_version = None
+        self._sync_about_navigation()
         links = project_links(use_gitee=self._use_gitee_links)
         github_links = project_links()
         gitee_links = project_links(use_gitee=True)
@@ -879,6 +991,9 @@ class SettingsDialog(QDialog):
         if self.app is not None:
             self.app._has_update = bool(has_update)
             self.app._latest_version = latest_version if has_update else None
+        win = getattr(self, "win", None)
+        if win is not None and hasattr(win, "set_has_update"):
+            win.set_has_update(bool(has_update))
         self._setup_about()
 
         current_version = (

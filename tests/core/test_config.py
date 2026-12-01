@@ -56,6 +56,37 @@ class ConfigStoreTests(unittest.TestCase):
             file.write("{not valid json")
         self.assertEqual(load_file("bad.json"), {})
 
+    def test_packaged_runtime_paths_support_pyinstaller_and_nuitka_modes(self):
+        from types import SimpleNamespace
+        from stockwidget.platform import autostart
+
+        outer_exe = Path(self._tmp) / "release" / "StockWidget.exe"
+        temp_exe = Path(self._tmp) / "onefile_temp" / "StockWidget.exe"
+        standalone_exe = Path(self._tmp) / "StockWidget.dist" / "StockWidget.exe"
+
+        with patch.object(store.sys, "frozen", True, create=True), \
+                patch.object(store.sys, "executable", str(standalone_exe)), \
+                patch.object(autostart.sys, "frozen", True, create=True), \
+                patch.object(autostart.sys, "executable", str(standalone_exe)):
+            self.assertEqual(store.program_directory(), standalone_exe.resolve().parent)
+            self.assertEqual(autostart._launch_command(), f'"{standalone_exe}"')
+
+        standalone_meta = SimpleNamespace(onefile=False, original_argv0=None)
+        with patch.dict(store.__dict__, {"__compiled__": standalone_meta}), \
+                patch.dict(autostart.__dict__, {"__compiled__": standalone_meta}), \
+                patch.object(store.sys, "executable", str(standalone_exe)), \
+                patch.object(autostart.sys, "executable", str(standalone_exe)):
+            self.assertEqual(store.program_directory(), standalone_exe.resolve().parent)
+            self.assertEqual(autostart._launch_command(), f'"{standalone_exe}"')
+
+        onefile_meta = SimpleNamespace(onefile=True, original_argv0=str(outer_exe))
+        with patch.dict(store.__dict__, {"__compiled__": onefile_meta}), \
+                patch.dict(autostart.__dict__, {"__compiled__": onefile_meta}), \
+                patch.object(store.sys, "executable", str(temp_exe)), \
+                patch.object(autostart.sys, "executable", str(temp_exe)):
+            self.assertEqual(store.program_directory(), outer_exe.resolve().parent)
+            self.assertEqual(autostart._launch_command(), f'"{outer_exe.resolve()}"')
+
 
 class DataDirectoryTests(unittest.TestCase):
     def setUp(self):
@@ -294,20 +325,21 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 
 class PageMathTests(unittest.TestCase):
-    def test_chart_opacity_preferences_roundtrip_without_overwriting_independent_values(self):
+    def test_independent_chart_opacity_preferences_roundtrip(self):
         defaults = ViewOptions.from_config({})
         self.assertTrue(defaults.chart_enabled)
-        self.assertTrue(defaults.chart_sync_opacity)
-        options = ViewOptions.from_config({"chart_enabled": False, "chart_sync_opacity": False,
+        self.assertFalse(defaults.float_bg_blur)
+        self.assertFalse(defaults.chart_sync_opacity)
+        self.assertTrue(defaults.chart_bg_blur)
+        options = ViewOptions.from_config({"chart_enabled": False, "chart_sync_opacity": True,
+                                           "float_bg_blur": True, "chart_bg_blur": False,
                                            "chart_bg_alpha_pct": 35, "chart_opacity_pct": 45})
-        synced = ViewOptions.from_config({**options.to_config(), "chart_sync_opacity": True})
-        self.assertEqual((synced.chart_bg_alpha_pct, synced.chart_opacity_pct), (35, 45))
-        self.assertFalse(ViewOptions.from_config(synced.to_config()).chart_enabled)
         self.assertEqual(ViewOptions.from_config(options.to_config()), options)
 
     def test_chart_sizes_migrate_presets_and_roundtrip_without_display_mode(self):
         legacy = ViewOptions.from_config({})
         self.assertTrue(legacy.chart_enabled)
+        self.assertFalse(legacy.chart_popup_pinned)
         self.assertEqual(legacy.chart_popup_size, [480, 340])
         for mode in ("window", "large", "medium", "small", "floating", None, "invalid", True):
             with self.subTest(mode=mode):
@@ -319,10 +351,14 @@ class PageMathTests(unittest.TestCase):
 
     def test_saved_chart_sizes_validate_and_override_legacy_preset(self):
         options = ViewOptions.from_config({"chart_popup_size": [530, 385], "chart_display_mode": "small",
-                                           "chart_window_size": [1030, 650], "chart_order_book_enabled": True})
+                                           "chart_window_size": [1030, 650], "chart_order_book_enabled": True,
+                                           "chart_details_enabled": True, "chart_popup_pinned": True})
         self.assertEqual(options.chart_popup_size, [530, 385])
-        self.assertEqual(options.chart_window_size, [1030, 650])
+        self.assertNotIn("chart_window_size", options.to_config())
         self.assertTrue(options.chart_order_book_enabled)
+        self.assertTrue(options.chart_details_enabled)
+        self.assertTrue(options.chart_popup_pinned)
+        self.assertFalse(ViewOptions.from_config({}).chart_details_enabled)
         self.assertEqual(ViewOptions.from_config(options.to_config()), options)
         for invalid in (None, True, "large", [400], {"w": 400}):
             self.assertEqual(ViewOptions.from_config({"chart_popup_size": invalid}).chart_popup_size, [480, 340])

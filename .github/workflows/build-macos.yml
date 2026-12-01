@@ -4,15 +4,6 @@ on:
   push:
     tags:
       - 'v*'
-  pull_request:
-    branches:
-      - main
-    paths:
-      - '.github/workflows/build-macos.yml'
-      - '.github/pyinstaller-hooks/**'
-      - '.github/scripts/verify-build.py'
-      - 'StockWidget.spec'
-      - 'requirements.txt'
   workflow_dispatch:
 
 jobs:
@@ -28,7 +19,7 @@ jobs:
             arch: arm64
           - runner: macos-15-intel
             python_arch: x64
-            arch: amd64
+            arch: x64
     env:
       MACOSX_DEPLOYMENT_TARGET: "13.0"
 
@@ -50,20 +41,11 @@ jobs:
       - name: Generate Qt resources
         run: pyside6-rcc resources/resources.qrc -o resources/resources_rc.py
 
-      - name: Build with PyInstaller
-        run: |
-          pyinstaller --clean --noconfirm StockWidget.spec
+      - name: Build with Nuitka
+        run: python package.py
 
       - name: Verify native build and deployment target
         run: python .github/scripts/verify-build.py --arch ${{ matrix.arch }} --macos-minimum "$MACOSX_DEPLOYMENT_TARGET"
-
-      - name: Run macOS compatibility tests
-        if: github.event_name == 'pull_request'
-        env:
-          QT_QPA_PLATFORM: offscreen
-        run: |
-          python -m pip install -r scripts/requirements.txt
-          python -m unittest discover -s tests -t .
 
       - name: Ad-hoc codesign
         run: |

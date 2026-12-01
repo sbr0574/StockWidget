@@ -1,6 +1,8 @@
 """Validated view preferences and paging math, independent of Qt."""
 
 from dataclasses import asdict, dataclass, field
+import math
+import re
 
 from stockwidget.core.quote_presentation import DEFAULT_VISIBLE_METRICS, normalize_visible_metrics
 
@@ -11,7 +13,24 @@ MIN_OPACITY_PCT = 10
 MIN_FONT_PT = 5
 MAX_FONT_PT = 15
 TASKBAR_STYLE_KEYS = ("taskbar_color", "taskbar_auto_color", "taskbar_opacity_pct", "taskbar_font_size")
-APPEARANCE_OPTION_KEYS = ("color_mode", "chart_sync_opacity", "chart_bg_alpha_pct", "chart_opacity_pct", *TASKBAR_STYLE_KEYS)
+APPEARANCE_OPTION_KEYS = (
+    "color_mode", "accent_follow_system", "accent_color",
+    "float_bg_blur", "chart_sync_opacity", "chart_bg_blur", "chart_bg_alpha_pct", "chart_opacity_pct",
+    *TASKBAR_STYLE_KEYS,
+)
+CHART_SHORTCUT_DEFAULTS = {
+    "prev_stock": "Left",
+    "next_stock": "Right",
+    "intraday": "1",
+    "five_day": "2",
+    "daily": "3",
+    "volume": "V",
+    "order_book": "B",
+    "details": "D",
+    "overview": "M",
+    "pin": "P",
+    "close": "X",
+}
 
 
 def bounded_int(value, default, low, high):
@@ -40,17 +59,28 @@ def taskbar_font_point_limit(height, dpi, rows):
 class ViewOptions:
     mini_chart_type: str = "kline"
     chart_enabled: bool = True
-    chart_sync_opacity: bool = True
+    float_bg_blur: bool = False
+    chart_sync_opacity: bool = False
+    chart_bg_blur: bool = True
     chart_bg_alpha_pct: int = 75
     chart_opacity_pct: int = 90
+    chart_popup_pinned: bool = False
     chart_popup_size: list[int] = field(default_factory=lambda: [480, 340])
-    chart_window_size: list[int] = field(default_factory=lambda: [900, 560])
+    chart_popup_pos: list[int] | None = None
+    chart_last_instrument: dict[str, str] | None = None
+    chart_details_enabled: bool = False
     chart_order_book_enabled: bool = False
     chart_ma_periods: list[int] = field(default_factory=lambda: [5, 10, 20, 30, 60])
     chart_average_enabled: bool = True
     chart_volume_enabled: bool = True
+    chart_shortcuts: dict[str, str] = field(default_factory=lambda: dict(CHART_SHORTCUT_DEFAULTS))
+    chart_shortcuts_enabled: dict[str, bool] = field(
+        default_factory=lambda: {key: True for key in CHART_SHORTCUT_DEFAULTS}
+    )
     average_period: int = 0
     color_mode: str = "system"
+    accent_follow_system: bool = True
+    accent_color: str = "#0078d4"
     hide_tray_icon: bool = False
     float_split_enabled: bool = False
     float_split_separator: bool = True
@@ -91,23 +121,50 @@ class ViewOptions:
                 setattr(result, key, getattr(defaults, key))
         if result.color_mode not in ("system", "light", "dark"):
             result.color_mode = "system"
+        accent = result.accent_color
+        result.accent_color = (accent.lower() if isinstance(accent, str) and re.fullmatch(r"#[0-9a-fA-F]{6}", accent)
+                               else defaults.accent_color)
         if result.mini_chart_type not in ("kline", "trend", "amplitude"):
             result.mini_chart_type = "kline"
-        # Old presets seed the initial size once; window mode is now opened
-        # directly from the chart instead of being a saved display preference.
+        # Old presets seed the initial popup size once; legacy window-mode keys are ignored.
         legacy_size = {"large": [560, 400], "floating": [560, 400],
                        "medium": [420, 300], "small": [320, 230]}
         if "chart_popup_size" not in cfg and isinstance(cfg.get("chart_display_mode"), str):
             result.chart_popup_size = legacy_size.get(cfg["chart_display_mode"], defaults.chart_popup_size)
-        for key in ("chart_popup_size", "chart_window_size"):
-            size, fallback = getattr(result, key), getattr(defaults, key)
-            if not isinstance(size, (list, tuple)) or len(size) != 2:
-                size = fallback
-            setattr(result, key, [bounded_int(value, default, 200, 16384)
-                                  for value, default in zip(size, fallback)])
+        size, fallback = result.chart_popup_size, defaults.chart_popup_size
+        if not isinstance(size, (list, tuple)) or len(size) != 2:
+            size = fallback
+        result.chart_popup_size = [bounded_int(value, default, 200, 16384)
+                                   for value, default in zip(size, fallback)]
+        pos = result.chart_popup_pos
+        if (isinstance(pos, (list, tuple)) and len(pos) == 2
+                and all(type(value) in (int, float) and math.isfinite(value) and -65536 <= value <= 65536
+                        for value in pos)):
+            result.chart_popup_pos = [round(pos[0]), round(pos[1])]
+        else:
+            result.chart_popup_pos = None
+        last = result.chart_last_instrument
+        if isinstance(last, dict):
+            market = str(last.get("market") or "").strip().lower()
+            code = str(last.get("code") or "").strip().lower()
+            result.chart_last_instrument = {"market": market, "code": code} if code else None
+        else:
+            result.chart_last_instrument = None
         if not isinstance(result.chart_ma_periods, (list, tuple)):
             result.chart_ma_periods = defaults.chart_ma_periods
         result.chart_ma_periods = [period for period in (5, 10, 20, 30, 60) if period in result.chart_ma_periods]
+        raw_shortcuts = result.chart_shortcuts if isinstance(result.chart_shortcuts, dict) else {}
+        result.chart_shortcuts = {
+            action: (raw_shortcuts[action].strip() if isinstance(raw_shortcuts.get(action), str) else default)
+            for action, default in CHART_SHORTCUT_DEFAULTS.items()
+        }
+        raw_shortcuts_enabled = (
+            result.chart_shortcuts_enabled if isinstance(result.chart_shortcuts_enabled, dict) else {}
+        )
+        result.chart_shortcuts_enabled = {
+            action: bool(raw_shortcuts_enabled.get(action, True))
+            for action in CHART_SHORTCUT_DEFAULTS
+        }
         result.average_period = bounded_int(result.average_period, 0, 0, 60)
         if result.average_period not in (0, 5, 10, 20, 30, 60):
             result.average_period = 0
@@ -133,9 +190,10 @@ class ViewOptions:
             result.taskbar_sync_paging = "taskbar_page_mode" not in cfg
         if not isinstance(result.taskbar_color, str):
             result.taskbar_color = defaults.taskbar_color
-        for key in ("chart_enabled", "chart_sync_opacity", "chart_average_enabled", "chart_volume_enabled", "chart_order_book_enabled", "hide_tray_icon",
-                    "float_paging_enabled", "taskbar_enabled", "taskbar_sync_metrics",
-                    "taskbar_sync_paging", "taskbar_auto_color", "taskbar_dual_open",
+        for key in ("chart_enabled", "float_bg_blur", "chart_sync_opacity", "chart_bg_blur", "chart_popup_pinned",
+                    "chart_details_enabled", "chart_average_enabled", "chart_volume_enabled", "chart_order_book_enabled",
+                    "accent_follow_system", "hide_tray_icon", "float_paging_enabled", "taskbar_enabled",
+                    "taskbar_sync_metrics", "taskbar_sync_paging", "taskbar_auto_color", "taskbar_dual_open",
                     "float_split_enabled", "float_split_separator", "taskbar_sync_split",
                     "taskbar_split_enabled", "taskbar_split_separator"):
             setattr(result, key, bool(getattr(result, key)))

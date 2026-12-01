@@ -3,6 +3,7 @@
 from unittest.mock import patch
 
 from PySide6.QtCore import QPoint, Qt
+from PySide6.QtWidgets import QWidget
 from shiboken6 import delete
 
 from stockwidget.ui.history import HistoryDialog
@@ -21,6 +22,20 @@ class SettingsLayoutTests(SettingsTestCase):
         self.assertGreater(button.geometry().left(), title.geometry().right())
         self.assertTrue(dialog.ui.floating_scroll.viewport().rect().contains(
             button.mapTo(dialog.ui.floating_scroll.viewport(), button.rect().bottomRight())))
+        dialog.ui.settings_pages.setCurrentWidget(dialog.ui.shortcuts)
+        self.qt_app.processEvents()
+        reset_btn, shortcuts_title = dialog.ui.btn_reset_shortcuts, dialog.ui.shortcuts_title
+        self.assertTrue(reset_btn.property("destructive"))
+        self.assertGreaterEqual(reset_btn.width(), reset_btn.sizeHint().width())
+        self.assertLessEqual(abs(reset_btn.geometry().center().y() - shortcuts_title.geometry().center().y()), 2)
+        self.assertGreater(reset_btn.geometry().left(), shortcuts_title.geometry().right())
+        self.assertTrue(dialog.ui.shortcuts_scroll.viewport().rect().contains(
+            reset_btn.mapTo(dialog.ui.shortcuts_scroll.viewport(), reset_btn.rect().bottomRight())))
+        window.set_has_update(True)
+        self.qt_app.processEvents()
+        nav = dialog.ui.settings_navigation
+        self.assertEqual(nav.item(6).text(), "关于（更新可用）")
+        self.assertLessEqual(nav.sizeHintForColumn(0), nav.viewport().width())
         dialog.ui.settings_pages.setCurrentWidget(dialog.ui.about)
         dialog.ui.about_scroll.ensureWidgetVisible(dialog.ui.btn_reset_settings)
         self.qt_app.processEvents()
@@ -39,7 +54,7 @@ class SettingsLayoutTests(SettingsTestCase):
         self.qt_app.processEvents()
         self.assertIsNone(dialog.windowHandle().transientParent())
         self.assertFalse(dialog.windowFlags() & Qt.WindowStaysOnTopHint)
-        window.hide_widget()
+        self.assertTrue(window.close())
         self.qt_app.processEvents()
         self.assertTrue(dialog.isVisible())
         dialog.showMinimized()
@@ -50,21 +65,36 @@ class SettingsLayoutTests(SettingsTestCase):
         self.assertFalse(window.isVisible())
 
     def test_dock_policy_follows_all_visible_normal_windows(self):
+        from stockwidget.platform import window as window_platform
+
         dialog, window = self._make_dialog()
-        detached = HistoryDialog(None, "window")
-        self.addCleanup(delete, detached)
-        with patch("stockwidget.platform.window.is_cocoa", return_value=True), \
-                patch("stockwidget.platform.window._set_macos_activation_policy") as policy:
+        extra = QWidget(None, Qt.Window)
+        popup = HistoryDialog(window)
+        self.addCleanup(delete, extra)
+
+        def sync_dock_icon():
+            # 让图表显示等其他窗口事件继续使用实际的 Qt 后端。
+            with patch.object(window_platform, "is_cocoa", return_value=True):
+                window_platform.sync_macos_dock_icon()
+
+        with (
+            patch("stockwidget.ui.settings.dialog.sync_macos_dock_icon", new=sync_dock_icon),
+            patch.object(window_platform, "_set_macos_activation_policy") as policy,
+        ):
             dialog.show()
             self.qt_app.processEvents()
             policy.assert_called_with(0)
-            detached.show()
+            extra.show()
+            popup.show()
+            policy.reset_mock()
             dialog.hide()
             self.qt_app.processEvents()
             policy.assert_called_with(0)
-            detached.hide()
-            self.qt_app.processEvents()
+            extra.hide()
+            sync_dock_icon()
             policy.assert_called_with(1)
+            popup.hide()
+            self.qt_app.processEvents()
 
     def test_data_general_and_appearance_keep_controls_in_their_responsible_group(self):
         dialog, window = self._make_dialog(chart_enabled=True, name_length=2)
@@ -76,16 +106,35 @@ class SettingsLayoutTests(SettingsTestCase):
                                            dialog.ui.cb_type_visible, dialog.ui.cmb_unit_mode,
                                            dialog.ui.cmb_average_period, dialog.ui.mini_chart_options)),
             (dialog.ui.general, (dialog.ui.gb_fcn, dialog.ui.float_row_settings, dialog.ui.float_split_settings)),
-            (dialog.ui.floating, (dialog.ui.gb_text, dialog.ui.gb_color, dialog.ui.gb_opacity,
-                                  dialog.ui.gb_icon, dialog.ui.cmb_color_mode)),
+            (dialog.ui.floating, (dialog.ui.gb_theme, dialog.ui.gb_text, dialog.ui.gb_background, dialog.ui.gb_icon)),
+            (dialog.ui.gb_theme, (dialog.ui.rb_color_system, dialog.ui.rb_color_light, dialog.ui.rb_color_dark,
+                                  dialog.ui.cb_accent_follow_system, dialog.ui.btn_accent_color)),
+            (dialog.ui.gb_text, (dialog.ui.cmb_font, dialog.ui.slider_font_size, dialog.ui.slider_line_interval,
+                                 dialog.ui.btn_fg_color, dialog.ui.cb_unicolor, dialog.ui.btn_up_color,
+                                 dialog.ui.btn_down_color, dialog.ui.btn_neutral_color)),
+            (dialog.ui.gb_background, (dialog.ui.btn_bg_color, dialog.ui.cb_float_blur, dialog.ui.slider_bg_alpha,
+                                       dialog.ui.slider_all_alpha, dialog.ui.cb_chart_sync_opacity,
+                                       dialog.ui.cb_chart_blur, dialog.ui.slider_chart_bg_alpha,
+                                       dialog.ui.slider_chart_all_alpha)),
         ):
             for control in controls:
                 self.assertTrue(group.isAncestorOf(control))
+        dialog.ui.settings_pages.setCurrentWidget(dialog.ui.floating)
+        self.qt_app.processEvents()
+        self.assertLess(dialog.ui.gb_theme.geometry().bottom(), dialog.ui.gb_text.geometry().top())
+        self.assertLess(dialog.ui.gb_text.geometry().bottom(), dialog.ui.gb_background.geometry().top())
+        self.assertLess(dialog.ui.gb_background.geometry().bottom(), dialog.ui.gb_icon.geometry().top())
         for page, scroll in ((dialog.ui.data, dialog.ui.data_scroll), (dialog.ui.general, dialog.ui.general_scroll),
                              (dialog.ui.floating, dialog.ui.floating_scroll)):
             dialog.ui.settings_pages.setCurrentWidget(page)
             self.qt_app.processEvents()
             self.assertEqual(scroll.horizontalScrollBar().maximum(), 0)
+        for title, control in ((dialog.ui.chart_enabled_title, dialog.ui.cb_chart_enabled),
+                               (dialog.ui.cb_auto_hide_title, dialog.ui.cb_auto_hide),
+                               (dialog.ui.cb_unicolor_title, dialog.ui.cb_unicolor)):
+            with self.subTest(setting=title.objectName()):
+                self.assertEqual(title.height(), 28)
+                self.assertLessEqual(abs(title.geometry().center().y() - control.geometry().center().y()), 1)
         dialog.ui.cmb_name_length.setCurrentIndex(dialog.ui.cmb_name_length.findData(0))
         self.assertEqual(window.current_config()["name_length"], 0)
         window.set_name_length(-1)
@@ -93,14 +142,49 @@ class SettingsLayoutTests(SettingsTestCase):
         dialog.ui.cb_chart_enabled.setChecked(False)
         self.assertFalse(window.view_options.chart_enabled)
 
-    def test_taskbar_offset_accepts_and_restores_negative_values(self):
+    def test_taskbar_settings_remain_accessible_without_an_offset_control(self):
         self.enable_windows_taskbar()
-        dialog, window = self._make_dialog(taskbar_enabled=True, taskbar_offset=-80)
-        self.assertEqual(dialog.ui.taskbar_offset.value(), -80)
-        dialog.ui.taskbar_offset.setValue(-120)
-        self.assertEqual(window.current_config()["taskbar_offset"], -120)
-        window.set_taskbar_offset(70)
-        self.assertEqual(dialog.ui.taskbar_offset.value(), 70)
+        dialog, _ = self._make_dialog(taskbar_enabled=True, taskbar_offset=-80)
+        dialog.ui.settings_pages.setCurrentWidget(dialog.ui.taskbar)
+        dialog.show()
+        self.qt_app.processEvents()
+        self.assertIsNone(dialog.findChild(QWidget, "taskbar_offset_row"))
+        self.assertTrue(dialog.ui.btn_taskbar_color.isVisible())
+        self.assertEqual(dialog.ui.taskbar_scroll.horizontalScrollBar().maximum(), 0)
+
+    def test_shortcut_labels_editors_and_status_fit_the_shortcuts_page(self):
+        self.enable_windows_taskbar()
+        dialog, _ = self._make_dialog()
+        dialog.ui.settings_pages.setCurrentWidget(dialog.ui.shortcuts)
+        dialog.show()
+        scroll = dialog.ui.shortcuts_scroll
+        for key, checkbox, editor in dialog._hotkey_rows:
+            with self.subTest(shortcut=key):
+                checkbox.setChecked(True)
+                scroll.ensureWidgetVisible(editor)
+                self.qt_app.processEvents()
+                self.assertGreaterEqual(checkbox.width(), checkbox.sizeHint().width())
+                status = dialog._hotkey_status[key]
+                self.assertLess(checkbox.geometry().right(), editor.geometry().left())
+                self.assertLess(editor.geometry().right(), status.geometry().left())
+                for control in (checkbox, editor, status):
+                    bounds = control.rect().translated(control.mapTo(scroll.viewport(), QPoint()))
+                    self.assertTrue(scroll.viewport().rect().contains(bounds))
+        global_editor_left = dialog.ui.keyseq_hide.mapTo(dialog.ui.shortcuts_content, QPoint()).x()
+        for action, checkbox, editor in dialog._chart_shortcut_rows:
+            with self.subTest(chart_shortcut=action):
+                checkbox.setChecked(True)
+                scroll.ensureWidgetVisible(editor)
+                self.qt_app.processEvents()
+                self.assertGreaterEqual(checkbox.width(), checkbox.sizeHint().width())
+                status = dialog._chart_shortcut_status[action]
+                self.assertLess(checkbox.geometry().right(), editor.geometry().left())
+                self.assertLess(editor.geometry().right(), status.geometry().left())
+                self.assertEqual(editor.mapTo(dialog.ui.shortcuts_content, QPoint()).x(), global_editor_left)
+                for control in (checkbox, editor, status):
+                    bounds = control.rect().translated(control.mapTo(scroll.viewport(), QPoint()))
+                    self.assertTrue(scroll.viewport().rect().contains(bounds))
+        self.assertEqual(scroll.horizontalScrollBar().maximum(), 0)
 
     def test_common_data_and_window_controls_are_reachable_without_scrolling(self):
         dialog, _window = self._make_dialog()

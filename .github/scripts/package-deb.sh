@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 将 PyInstaller 产物 dist/StockWidget 打包成 Debian 包
+# 将独立目录产物 dist/StockWidget 打包成 Debian 包
 set -euo pipefail
 
 if [[ -n "${VERSION:-}" ]]; then
@@ -11,6 +11,11 @@ else
 fi
 
 ARCH="$(dpkg --print-architecture)"
+case "$ARCH" in
+  amd64) PACKAGE_ARCH="x64" ;;
+  arm64) PACKAGE_ARCH="arm64" ;;
+  *) echo "Unsupported Debian architecture: $ARCH" >&2; exit 1 ;;
+esac
 GLIBC_VERSION="$(getconf GNU_LIBC_VERSION)"
 GLIBC_VERSION="${GLIBC_VERSION#glibc }"
 if [[ ! "$GLIBC_VERSION" =~ ^[0-9]+(\.[0-9]+)+$ ]]; then
@@ -22,7 +27,7 @@ PKG="stockwidget_${VER}_${ARCH}"
 rm -rf "$PKG"
 mkdir -p "$PKG/DEBIAN" "$PKG/opt/StockWidget" "$PKG/usr/bin" "$PKG/usr/share/applications"
 
-# 把 PyInstaller 产物装进 /opt/StockWidget
+# 把独立目录产物装进 /opt/StockWidget
 cp -a dist/StockWidget/. "$PKG/opt/StockWidget/"
 
 # 文档：README / LICENSE / NOTICE
@@ -31,7 +36,7 @@ cp -a README.md LICENSE NOTICE "$PKG/usr/share/doc/stockwidget/"
 
 # 应用菜单入口
 # 桌面环境从系统图标主题读取菜单图标，不使用程序内嵌的 Qt 资源。
-install -Dm644 dist/StockWidget/_internal/icons/StockWidget.png \
+install -Dm644 resources/icons/StockWidget.png \
   "$PKG/usr/share/pixmaps/stockwidget.png"
 cat > "$PKG/usr/share/applications/stockwidget.desktop" <<'EOF'
 [Desktop Entry]
@@ -60,5 +65,5 @@ Description: 极简透明盯盘 Widget 浮窗
 EOF
 
 dpkg-deb --build "$PKG"
-mv "$PKG.deb" "StockWidget-Linux-${ARCH}.deb"
-echo "Built StockWidget-Linux-${ARCH}.deb"
+mv "$PKG.deb" "StockWidget-Linux-${PACKAGE_ARCH}.deb"
+echo "Built StockWidget-Linux-${PACKAGE_ARCH}.deb"

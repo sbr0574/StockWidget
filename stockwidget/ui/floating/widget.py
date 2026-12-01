@@ -13,7 +13,7 @@ from stockwidget.core.quote_presentation import (
     visible_metrics_from_config,
 )
 from stockwidget.core.view_options import (
-    APPEARANCE_OPTION_KEYS, MAX_FONT_PT, MIN_BG_ALPHA_PCT, MIN_FONT_PT, MIN_OPACITY_PCT,
+    APPEARANCE_OPTION_KEYS, CHART_SHORTCUT_DEFAULTS, MAX_FONT_PT, MIN_BG_ALPHA_PCT, MIN_FONT_PT, MIN_OPACITY_PCT,
     ViewOptions, bounded_int, taskbar_font_point_limit,
 )
 from stockwidget.core.watchlist import normalize_watchlist
@@ -24,6 +24,7 @@ from stockwidget.platform.capabilities import (
     is_cocoa,
     hotkeys_supported,
     click_through_supported,
+    background_blur_supported,
     opacity_supported,
     force_top_supported,
     default_font_family,
@@ -31,7 +32,7 @@ from stockwidget.platform.capabilities import (
     edge_hide_supported,
 )
 from stockwidget.platform.hotkeys import GlobalHotkeyManager, HotkeyResult
-from stockwidget.platform.window import apply_click_through, ensure_topmost
+from stockwidget.platform.window import apply_background_blur, apply_click_through, ensure_topmost
 from stockwidget.ui.controls.quote_view import (
     DEFAULT_DOWN_COLOR,
     DEFAULT_NEUTRAL_COLOR,
@@ -48,8 +49,23 @@ from stockwidget.ui.floating.interaction import (
     PositionController,
 )
 from stockwidget.ui.floating.presenter import QuotePresenter
-from stockwidget.ui.history import HistoryController
+from stockwidget.ui.history import HistoryController, resolve_chart_shortcuts
 from stockwidget.ui.menus import build_quote_menu
+
+
+HOTKEY_DEFAULTS = {
+    "hotkey": "Ctrl+Alt+F",
+    "hotkey_click_through": "Ctrl+Alt+C",
+    "hotkey_unicolor": "Ctrl+Alt+U",
+    "hotkey_prev_page": "Ctrl+Alt+[",
+    "hotkey_next_page": "Ctrl+Alt+]",
+    "hotkey_taskbar": "Ctrl+Alt+T",
+    "hotkey_chart_open": "Ctrl+Alt+K",
+    "hotkey_chart_pin": "Ctrl+Alt+P",
+    "hotkey_chart_close": "Ctrl+Alt+X",
+    "hotkey_market_overview": "Ctrl+Alt+M",
+    "hotkey_settings": "Ctrl+Alt+S",
+}
 
 
 def _config_color(value, default: QColor) -> QColor:
@@ -75,6 +91,7 @@ class FloatLabel(DragBehaviorMixin, QWidget):
     taskbar_geometry_changed = Signal()
     hide_options_changed = Signal()
     position_options_changed = Signal()
+    update_availability_changed = Signal(bool)
 
     def __init__(self, cfg: dict, codes_list: dict):
         super().__init__()
@@ -85,6 +102,7 @@ class FloatLabel(DragBehaviorMixin, QWidget):
         self.taskbar_status = "任务栏显示已关闭"
         self._taskbar_geometry = None
         self.widget_visible = True
+        self.has_update = False
         self.taskbar_preview_active = False
         self._updating_topmost = False
         self.quotes = QuotePresenter(self)
@@ -106,25 +124,16 @@ class FloatLabel(DragBehaviorMixin, QWidget):
         # 平台能力限制:当前平台不支持时强制关闭对应功能
         # (如 Wayland 下无法实现全局快捷键/鼠标穿透,Linux 下强制置顶不可靠),
         # 并交由设置面板/托盘菜单将相关控件置为不可点按。
-        if not hotkeys_supported():
-            self.hotkey_enabled = False
-            self.hotkey_click_through_enabled = False
         if not click_through_supported():
             self.click_through = False
-            # 鼠标穿透不可用时，其快捷键一并关闭，避免"按了没效果"
-            self.hotkey_click_through_enabled = False
+        if self.float_blur_active and self.click_through:
+            self.click_through = False
         if not force_top_supported():
             self.force_top = False
         self.setWindowFlag(Qt.WindowTransparentForInput, (is_x11() or is_cocoa()) and self.click_through)
 
         # Wayland 会话下窗口位置由合成器接管,须用系统级拖动(startSystemMove)
         self._wayland_drag = is_wayland()
-
-        self.hotkey_triggered.connect(self.toggle_win)
-        self.click_through_hotkey_triggered.connect(self.toggle_click_through)
-        # 全局快捷键管理器:Windows 用官方 RegisterHotKey,Linux/X11 用 XGrabKey,Wayland 不支持
-        self._hotkeys = GlobalHotkeyManager(self)
-        self._register_current()
 
         # UI
         from stockwidget.ui.generated.ui_floating_widget import Ui_FloatingWidget
@@ -206,6 +215,7 @@ class FloatLabel(DragBehaviorMixin, QWidget):
 
         self.position_controller.restore_config(cfg.get("pos"))
         self.hide_controller = HideController(self)
+        self._sync_background_blur()
 
         # 定时刷新数据
         self.timer = QTimer(self)
@@ -223,6 +233,10 @@ class FloatLabel(DragBehaviorMixin, QWidget):
             self._keep_top_timer.start()
 
         self.set_click_through(self.click_through)
+        self.hotkey_triggered.connect(self.toggle_win)
+        self.click_through_hotkey_triggered.connect(self.toggle_click_through)
+        self._hotkeys = GlobalHotkeyManager(self)
+        self._register_current()
 
     def _load_appearance_config(self, cfg: dict):
         self.header_visible = bool(cfg.get("header_visible", False))
@@ -262,19 +276,20 @@ class FloatLabel(DragBehaviorMixin, QWidget):
         self.float_on_top = bool(cfg.get("float_on_top", True))
         self.force_top = self.float_on_top and bool(cfg.get("force_top", False))
         self.click_through = bool(cfg.get("click_through", False))
-        self.hotkey_enabled = bool(cfg.get("hotkey_enabled", False))
-        self.hotkey = cfg.get("hotkey", "Ctrl+Alt+F")
-        self.hotkey_click_through_enabled = bool(cfg.get("hotkey_click_through_enabled", False))
-        self.hotkey_click_through = cfg.get("hotkey_click_through", "Ctrl+Alt+C")
+        for key, default in HOTKEY_DEFAULTS.items():
+            sequence = cfg.get(key, default)
+            setattr(self, key, sequence if isinstance(sequence, str) else default)
+            setattr(self, key + "_enabled", bool(cfg.get(key + "_enabled", key == "hotkey")))
         self.start_on_boot = bool(cfg.get("start_on_boot", False))
         self.taskbar_screen = cfg.get("taskbar_screen", "") if isinstance(cfg.get("taskbar_screen", ""), str) else ""
         mode = cfg.get("display_mode", "float")
         self.display_mode = mode if sys.platform == "win32" and mode in ("float", "taskbar", "both") else "float"
-        try:
-            self.taskbar_offset = max(-2000, min(2000, int(cfg.get("taskbar_offset", 0))))
-        except (TypeError, ValueError):
-            self.taskbar_offset = 0
+        # 以 96 DPI 像素保存任务栏左侧距离，保留高 DPI 下的像素精度。
+        x = cfg.get("taskbar_x")
+        self.taskbar_x = x if type(x) in (int, float) and 0 <= x < 2**31 else None
+        self._legacy_taskbar_offset = bounded_int(cfg.get("taskbar_offset"), 0, -2000, 2000)
         self.view_options = ViewOptions.from_config(cfg, metrics=self.visible_metrics)
+        self._sync_chart_opacity(self.view_options)
         if not self.view_options.taskbar_enabled:
             self.display_mode = "float"
         elif self.display_mode != "float":
@@ -285,6 +300,7 @@ class FloatLabel(DragBehaviorMixin, QWidget):
         defaults = ViewOptions.from_config({})
         for key in APPEARANCE_OPTION_KEYS:
             setattr(self.view_options, key, getattr(defaults, key))
+        self._sync_chart_opacity(self.view_options)
         self.view_options_changed.emit()
         self._sync_colors_to_views()
         self.k_delegate.set_point_size(self.font.pointSize())
@@ -294,7 +310,27 @@ class FloatLabel(DragBehaviorMixin, QWidget):
         self.set_window_opacity_percent(self.opacity_pct)
         self.display_flags_changed.emit()
 
+    def reset_shortcuts(self):
+        for key, default in HOTKEY_DEFAULTS.items():
+            setattr(self, key, default)
+            setattr(self, key + "_enabled", key == "hotkey")
+        self._register_current()
+        self.view_options.chart_shortcuts = dict(CHART_SHORTCUT_DEFAULTS)
+        self.view_options.chart_shortcuts_enabled = {key: True for key in CHART_SHORTCUT_DEFAULTS}
+        self.view_options_changed.emit()
+        self._notify_change()
+
+    def set_has_update(self, available: bool):
+        available = bool(available)
+        if self.has_update == available:
+            return
+        self.has_update = available
+        self.update_availability_changed.emit(available)
+
     def reset_settings(self):
+        self.position_controller.set_locating(False)
+        if self._drag_pos is not None:
+            self.finish_drag(False)
         self._load_settings_config({key: getattr(self.view_options, key) for key in APPEARANCE_OPTION_KEYS})
         self.position_controller.recheck()
         self.position_options_changed.emit()
@@ -309,7 +345,7 @@ class FloatLabel(DragBehaviorMixin, QWidget):
         self.quotes.clear_sort()
         self._register_current()
         self._keep_top_timer.stop()
-        apply_click_through(self, self.click_through)
+        apply_click_through(self, self._float_click_through())
         self.click_through_changed.emit(self.click_through)
         self.timer.setInterval(max(1, self.refresh_seconds) * 1000)
         self.quotes.refresh()
@@ -361,9 +397,11 @@ class FloatLabel(DragBehaviorMixin, QWidget):
                 "name_length", "unit_mode", "header_visible", "grid_visible", "opacity_pct", "unicolor",
                 "refresh_seconds", "hide_enabled", "scheduled_hide_enabled", "auto_hide_enabled",
                 "boundary_check_enabled", "edge_hide_enabled", "float_on_top", "force_top", "click_through",
-                "hotkey_enabled", "hotkey", "hotkey_click_through_enabled", "hotkey_click_through",
-                "start_on_boot", "display_mode", "taskbar_offset", "taskbar_screen",
+                "start_on_boot", "display_mode", "taskbar_x", "taskbar_screen",
             )},
+            **{attr: getattr(self, attr) for key in HOTKEY_DEFAULTS for attr in (key, key + "_enabled")},
+            **({"taskbar_offset": self._legacy_taskbar_offset}
+               if self.taskbar_x is None and self._legacy_taskbar_offset else {}),
             **self.view_options.to_config(),
             "pos": {"x": self.position_controller.full_geometry().x(),
                     "y": self.position_controller.full_geometry().y()},
@@ -406,10 +444,11 @@ class FloatLabel(DragBehaviorMixin, QWidget):
         grid_color.setAlpha(80)
         for table in self.float_tables:
             table.set_grid_appearance(self.grid_visible, grid_color)
+        radius = 0 if (sys.platform == "win32" and self.float_blur_active) else 5
         self.panel.setStyleSheet(f"""
             QWidget#panel {{
                 background: rgba({r},{g},{b},{a});
-                border-radius: 5px;
+                border-radius: {radius}px;
             }}
             QTableView {{
                 background: transparent;
@@ -432,6 +471,7 @@ class FloatLabel(DragBehaviorMixin, QWidget):
                 color: {line_col};
             }}
         """)
+        self._sync_background_blur()
         self._defer_fit()
 
     def _apply_row_heights(self):
@@ -519,12 +559,22 @@ class FloatLabel(DragBehaviorMixin, QWidget):
         previous = self.view_options
         old = previous.to_config()
         options = ViewOptions.from_config({**old, **{key: value for key, value in changes.items() if key in old}})
+        self._sync_chart_opacity(options)
         if options.to_config() == old:
             return
-        if old["taskbar_enabled"] and (not options.taskbar_enabled
-                                       or old["taskbar_dual_open"] != options.taskbar_dual_open):
-            self.finish_drag(False)
+        if (old["taskbar_enabled"], old["taskbar_dual_open"]) != (
+                options.taskbar_enabled, options.taskbar_dual_open):
+            self.position_controller.set_locating(False)
+            if old["taskbar_enabled"]:
+                self.finish_drag(False)
         self.view_options = options
+        if self.float_blur_active and self.click_through:
+            self.click_through = False
+            self._sync_click_through()
+            self.click_through_changed.emit(False)
+        if old["float_bg_blur"] != options.float_bg_blur:
+            self._apply_window_opacity()
+            self.apply_style()
         if not old["taskbar_enabled"] and options.taskbar_enabled:
             self.taskbar_screen = ""
         if not options.taskbar_enabled:
@@ -663,20 +713,48 @@ class FloatLabel(DragBehaviorMixin, QWidget):
             self.apply_style()
             self._notify_change()
 
+    @property
+    def bg_alpha_pct(self):
+        return round(self.bg.alpha() / 2.55)
+
+    @property
+    def float_blur_active(self) -> bool:
+        return bool(self.view_options.float_bg_blur and background_blur_supported())
+
+    @property
+    def chart_blur_active(self) -> bool:
+        return bool(self.view_options.chart_bg_blur and background_blur_supported())
+
+    def _sync_background_blur(self):
+        collapsed = hasattr(self, "position_controller") and self.position_controller.collapsed
+        active = self.float_blur_active and not collapsed
+        apply_background_blur(self, active, corner_radius=5, dark=self.bg.lightness() < 128)
+
+    def _sync_chart_opacity(self, options):
+        if options.chart_sync_opacity:
+            options.chart_bg_blur = options.float_bg_blur
+            options.chart_bg_alpha_pct = self.bg_alpha_pct
+            options.chart_opacity_pct = self.opacity_pct
+
     def set_bg_alpha_percent(self, percent: int):
         p = max(MIN_BG_ALPHA_PCT, min(100, int(percent)))
         self.bg.setAlpha(int(round(p*2.55)))
+        self._sync_chart_opacity(self.view_options)
         self.apply_style()
         self._notify_change()
 
     def set_window_opacity_percent(self, percent: int):
-        p = max(MIN_OPACITY_PCT, min(100, int(percent)))
-        self.opacity_pct = p
-        if opacity_supported():
-            # Wayland 平台插件不支持设置窗口透明度,跳过以避免终端告警
-            self.setWindowOpacity(p / 100.0)
+        self.opacity_pct = max(MIN_OPACITY_PCT, min(100, int(percent)))
+        self._sync_chart_opacity(self.view_options)
+        self._apply_window_opacity()
         self._defer_fit()
         self._notify_change()
+
+    def _apply_window_opacity(self):
+        if opacity_supported():
+            locating_float = self.position_controller.location_surface == "float"
+            opacity = 1.0 if (locating_float or self.float_blur_active) else self.opacity_pct / 100.0
+            self.setWindowOpacity(opacity)
 
     def set_font_size(self, pt: int):
         pt = max(MIN_FONT_PT, min(MAX_FONT_PT, int(pt)))
@@ -726,12 +804,30 @@ class FloatLabel(DragBehaviorMixin, QWidget):
         self._defer_fit()
         self.display_flags_changed.emit()
 
+    def toggle_unicolor(self):
+        self.set_unicolor(not self.unicolor)
+
+    def open_settings(self):
+        if callable(self._open_settings_cb):
+            self._open_settings_cb()
+
+    def step_page(self, delta: int):
+        if not self.widget_visible:
+            return
+        if self.isVisible() and not self.position_controller.collapsed:
+            self.quotes.change_page("float", delta)
+        if self.taskbar_visible:
+            self.quotes.change_page("taskbar", delta)
+
     # ----- 鼠标穿透 / 浮窗置顶 / 强制置顶 / 快捷键开关 -----
     def set_display_mode(self, mode, *, taskbar_screen=None):
         if mode not in ("float", "taskbar", "both"):
             return
+        self.position_controller.set_locating(False)
         if sys.platform != "win32" or not self.view_options.taskbar_enabled:
             mode = "float"
+        if mode != self.display_mode and self._drag_pos is not None:
+            self.finish_drag(False)
         if taskbar_screen is not None:
             self.taskbar_screen = taskbar_screen
         elif self.display_mode == "float" and mode != "float":
@@ -750,18 +846,14 @@ class FloatLabel(DragBehaviorMixin, QWidget):
         self.taskbar_options_changed.emit()
         self._notify_change()
 
-    def set_taskbar_offset(self, value):
-        self.taskbar_offset = max(-2000, min(2000, int(value)))
-        self.taskbar_options_changed.emit()
-        self._notify_change()
-
     @property
     def taskbar_visible(self):
         return self.widget_visible and self._taskbar_visibility_provider() and (
             self.display_mode != "float" or self.taskbar_preview_active)
 
     def sync_refresh_timer(self):
-        if (self.isVisible() and not self.position_controller.collapsed) or self.taskbar_visible:
+        float_visible = self.isVisible() and not self.position_controller.collapsed
+        if float_visible or self.taskbar_visible or self.history.chart_visible:
             if not self.timer.isActive():
                 self.timer.start()
                 self.quotes.refresh()
@@ -787,8 +879,13 @@ class FloatLabel(DragBehaviorMixin, QWidget):
         if enable and self._drag_pos is not None:
             self.finish_drag(False)
         self.click_through = enable
-        self._apply_window_options()
-        apply_click_through(self, self.click_through)
+        if enable and self.view_options.float_bg_blur:
+            self.view_options.float_bg_blur = False
+            self._sync_chart_opacity(self.view_options)
+            self._apply_window_opacity()
+            self.apply_style()
+            self.view_options_changed.emit()
+        self._sync_click_through()
         self._ensure_on_top()
         self.click_through_changed.emit(self.click_through)
         self._notify_change()
@@ -796,10 +893,18 @@ class FloatLabel(DragBehaviorMixin, QWidget):
     def toggle_click_through(self):
         self.set_click_through(not self.click_through)
 
+    def _float_click_through(self):
+        return self.click_through and self.position_controller.location_surface != "float"
+
+    def _sync_click_through(self):
+        self._apply_window_options()
+        apply_click_through(self, self._float_click_through())
+
     def _apply_window_options(self):
         flags = self.windowFlags()
+        through = self._float_click_through()
         for flag, enabled in ((Qt.WindowStaysOnTopHint, self.float_on_top),
-                              (Qt.WindowTransparentForInput, (is_x11() or is_cocoa()) and self.click_through)):
+                              (Qt.WindowTransparentForInput, (is_x11() or is_cocoa()) and through)):
             flags = flags | flag if enabled else flags & ~flag
         if flags == self.windowFlags():
             return
@@ -814,8 +919,9 @@ class FloatLabel(DragBehaviorMixin, QWidget):
             if visible:
                 self.setAttribute(Qt.WA_ShowWithoutActivating, True)
                 self.show()
-                if (is_x11() or is_cocoa()) and self.click_through:
+                if (is_x11() or is_cocoa()) and through:
                     apply_click_through(self, True)
+                self._sync_background_blur()
         finally:
             self.setAttribute(Qt.WA_ShowWithoutActivating, show_without_activating)
             self._updating_topmost = False
@@ -853,7 +959,7 @@ class FloatLabel(DragBehaviorMixin, QWidget):
     def _set_hotkey_option(self, attr: str, value, *, register: bool = True) -> HotkeyResult:
         """保留用户设置；注册失败仍允许修改，并单独记录每个快捷键的生效状态。"""
         old = getattr(self, attr)
-        key = "hotkey_click_through" if attr.startswith("hotkey_click_through") else "hotkey"
+        key = attr.removesuffix("_enabled")
         if value == old and self.hotkey_results.get(key, HotkeyResult(True)):
             return HotkeyResult(True)
         setattr(self, attr, value)
@@ -863,22 +969,43 @@ class FloatLabel(DragBehaviorMixin, QWidget):
             self._notify_change()
         return self.hotkey_results.get(key, HotkeyResult(True)) if register else HotkeyResult(True)
 
-    def set_hotkey_enabled(self, enabled: bool) -> HotkeyResult:
-        return self._set_hotkey_option("hotkey_enabled", bool(enabled))
+    def set_hotkey_enabled(self, enabled: bool, *, key="hotkey") -> HotkeyResult:
+        return self._set_hotkey_option(key + "_enabled", bool(enabled))
 
     def set_click_through_hotkey_enabled(self, enabled: bool) -> HotkeyResult:
-        return self._set_hotkey_option("hotkey_click_through_enabled", bool(enabled))
+        return self.set_hotkey_enabled(enabled, key="hotkey_click_through")
 
-    def update_hotkey(self, new_hotkey: str) -> HotkeyResult:
+    def update_hotkey(self, new_hotkey: str, *, key="hotkey") -> HotkeyResult:
         return self._set_hotkey_option(
-            "hotkey", new_hotkey.strip(), register=self.hotkey_enabled,
+            key, new_hotkey.strip(), register=getattr(self, key + "_enabled"),
         )
 
     def update_click_through_hotkey(self, new_hotkey: str) -> HotkeyResult:
-        return self._set_hotkey_option(
-            "hotkey_click_through", new_hotkey.strip(),
-            register=self.hotkey_click_through_enabled,
+        return self.update_hotkey(new_hotkey, key="hotkey_click_through")
+
+    @property
+    def chart_shortcut_results(self) -> dict[str, HotkeyResult]:
+        _, results = resolve_chart_shortcuts(
+            self.view_options.chart_shortcuts,
+            self.view_options.chart_shortcuts_enabled,
         )
+        return results
+
+    def set_chart_shortcut_enabled(self, action: str, enabled: bool) -> HotkeyResult:
+        if action not in CHART_SHORTCUT_DEFAULTS:
+            return HotkeyResult(False, "invalid")
+        updated = dict(self.view_options.chart_shortcuts_enabled)
+        updated[action] = bool(enabled)
+        self.set_view_options(chart_shortcuts_enabled=updated)
+        return self.chart_shortcut_results.get(action, HotkeyResult(True))
+
+    def update_chart_shortcut(self, action: str, sequence: str) -> HotkeyResult:
+        if action not in CHART_SHORTCUT_DEFAULTS:
+            return HotkeyResult(False, "invalid")
+        updated = dict(self.view_options.chart_shortcuts)
+        updated[action] = sequence.strip()
+        self.set_view_options(chart_shortcuts=updated)
+        return self.chart_shortcut_results.get(action, HotkeyResult(True))
 
     # ----- 交互 -----
     def contextMenuEvent(self, event):
@@ -911,7 +1038,8 @@ class FloatLabel(DragBehaviorMixin, QWidget):
             menu.deleteLater()
 
     def closeEvent(self, event):
-        event.ignore()
+        # 接受关闭事件，让 Qt 退出时能继续关闭其他窗口。
+        event.accept()
         self.hide_widget()
 
     def showEvent(self, event):
@@ -924,17 +1052,25 @@ class FloatLabel(DragBehaviorMixin, QWidget):
         self.history.schedule_history_refresh()
         if self.force_top and self._keep_top_timer and not self._keep_top_timer.isActive():
             self._keep_top_timer.start()
-        apply_click_through(self, self.click_through)
-        if (is_x11() or is_cocoa()) and self.click_through:
+        apply_click_through(self, self._float_click_through())
+        self._sync_background_blur()
+        if (is_x11() or is_cocoa()) and self._float_click_through():
             # showEvent 先于原生映射 / 重建，呼出时在映射完成后恢复输入区域。
-            QTimer.singleShot(0, self, lambda: apply_click_through(self, self.click_through))
+            QTimer.singleShot(0, self, lambda: apply_click_through(self, self._float_click_through()))
         self._defer_fit()
         self._ensure_on_top()
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        if is_cocoa() and self.float_blur_active:
+            self._sync_background_blur()
 
     def hideEvent(self, event):
         super().hideEvent(event)
         if self._updating_topmost:
             return
+        if self.position_controller.location_surface == "float":
+            self.position_controller.set_locating(False)
         if self.display_mode != "taskbar" and self.widget_visible and not self.taskbar_preview_active:
             self.widget_visible = False
             self.widget_visibility_changed.emit()
@@ -957,16 +1093,31 @@ class FloatLabel(DragBehaviorMixin, QWidget):
         ensure_topmost(self)
 
     def _register_current(self) -> HotkeyResult:
-        """分别注册两个快捷键，某个失败不妨碍另一个生效。"""
+        """分别注册已启用的快捷键，并保留各自的注册结果。"""
         self._hotkeys.unregister_all()
         self.hotkey_results = {}
-        if self.hotkey_enabled:
-            self.hotkey_results["hotkey"] = self._hotkeys.register(
-                self.hotkey, self.hotkey_triggered.emit)
-        if self.hotkey_click_through_enabled:
-            self.hotkey_results["hotkey_click_through"] = self._hotkeys.register(
-                self.hotkey_click_through, self.click_through_hotkey_triggered.emit,
-            )
+        actions = {
+            "hotkey": self.hotkey_triggered.emit,
+            "hotkey_click_through": self.click_through_hotkey_triggered.emit,
+            "hotkey_unicolor": self.toggle_unicolor,
+            "hotkey_prev_page": lambda: self.step_page(-1),
+            "hotkey_next_page": lambda: self.step_page(1),
+            "hotkey_taskbar": lambda: self.set_view_options(taskbar_enabled=not self.view_options.taskbar_enabled),
+            "hotkey_chart_open": self.history.open_chart,
+            "hotkey_chart_pin": self.history.toggle_popup_pin,
+            "hotkey_chart_close": self.history.close_popup,
+            "hotkey_market_overview": self.history.open_market_overview,
+            "hotkey_settings": self.open_settings,
+        }
+        supported = hotkeys_supported()
+        for key, action in actions.items():
+            if not getattr(self, key + "_enabled"):
+                continue
+            if (not supported or key == "hotkey_taskbar" and sys.platform != "win32"
+                    or key == "hotkey_click_through" and not click_through_supported()):
+                self.hotkey_results[key] = HotkeyResult(False, "unsupported")
+            else:
+                self.hotkey_results[key] = self._hotkeys.register(getattr(self, key), action)
         for result in self.hotkey_results.values():
             if not result:
                 return result
@@ -975,8 +1126,11 @@ class FloatLabel(DragBehaviorMixin, QWidget):
     def set_widget_visible(self, visible):
         """Visibility belongs to the widget, independently of its display location."""
         visible = bool(visible)
+        self.position_controller.set_locating(False)
         if visible == self.widget_visible:
             return
+        if not visible and self._drag_pos is not None:
+            self.finish_drag(False)
         self.widget_visible = visible
         if visible and self.display_mode != "taskbar":
             self.show()
@@ -990,7 +1144,6 @@ class FloatLabel(DragBehaviorMixin, QWidget):
         self._notify_change()
 
     def hide_widget(self):
-        self.finish_drag(False)
         self.set_widget_visible(False)
 
     def toggle_win(self):

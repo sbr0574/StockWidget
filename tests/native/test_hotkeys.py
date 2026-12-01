@@ -67,9 +67,16 @@ class HotkeyReservationTests(QtTestCase):
         combinations = (
             "Ctrl+C", "Ctrl+9", "Ctrl+Space", "Alt+F", "Alt+1",
             "Ctrl+Shift+F", "Ctrl+Shift+S", "Meta+G", "Win+Alt+G",
+            "Ctrl+Alt+S", "Ctrl+Alt+U", "Ctrl+Alt+[", "Ctrl+Alt+]",
+            "Ctrl+Alt+PgUp", "Ctrl+Alt+PgDown",
             "Alt+Tab", "Alt+F4", "Alt+Esc", "Alt+Space", "Ctrl+Esc",
             "Ctrl+Shift+Esc", "Ctrl+Alt+Shift+Delete",
         )
+        for combo in ("Ctrl+Alt+S", "Ctrl+Alt+U", "Ctrl+Alt+[", "Ctrl+Alt+]",
+                      "Ctrl+Alt+PgUp", "Ctrl+Alt+PgDown"):
+            with self.subTest(parse_combo=combo):
+                self.assertIsNotNone(_parse_hotkey(combo))
+                self.assertIsNotNone(_parse_hotkey_macos(combo))
         manager = GlobalHotkeyManager()
         callback = Mock()
         try:
@@ -153,6 +160,17 @@ class X11HotkeyTests(QtTestCase):
         self.assertEqual(self.handler, self.original_handler)
         self.assertEqual(self.manager._register_x11("Alt+Ctrl+F", Mock()).reason, "conflict")
         self.assertEqual(self.lib.XGrabKey.call_count, 8)
+        for combo, expected_sym in (
+            ("Ctrl+Alt+[", b"bracketleft"),
+            ("Ctrl+Alt+]", b"bracketright"),
+            ("Ctrl+Alt+PgUp", b"Page_Up"),
+            ("Ctrl+Alt+PgDown", b"Page_Down"),
+        ):
+            with self.subTest(x11_combo=combo):
+                self.manager._unregister_all_x11()
+                self.lib.XStringToKeysym.reset_mock()
+                self.assertTrue(self.manager._register_x11(combo, Mock()))
+                self.lib.XStringToKeysym.assert_called_once_with(expected_sym)
 
     def test_bare_function_keys_register_but_other_bare_keys_do_not(self):
         for number in range(1, 13):

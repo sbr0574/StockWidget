@@ -51,6 +51,9 @@ class App(QApplication):
     save_state_changed = Signal()
 
     def __init__(self, argv):
+        if sys.platform == "win32":
+            # Keep small strokes grid-fitted with grayscale antialiasing in the Windows Qt backend.
+            os.environ.setdefault("QT_QPA_PLATFORM", "windows:fontengine=freetype")
         super().__init__(argv)
         sync_macos_dock_icon()
         self.app_version = APP_VERSION
@@ -144,7 +147,7 @@ class App(QApplication):
 
     def _sync_application_options(self):
         options = self.win.view_options
-        self.theme.set_mode(options.color_mode)
+        self.theme.set_mode(options.color_mode, accent=None if options.accent_follow_system else options.accent_color)
         self.tray.setVisible(not (sys.platform == "win32" and options.hide_tray_icon))
 
     def open_settings(self):
@@ -169,6 +172,8 @@ class App(QApplication):
         cx = screen.left() + (screen.width() - self.settings_dlg.width()) // 2
         cy = screen.top() + (screen.height() - self.settings_dlg.height()) // 2
         self.settings_dlg.move(QPoint(cx, cy))
+        if self.settings_dlg.isMinimized():
+            self.settings_dlg.showNormal()
         self.settings_dlg.show()
         self.settings_dlg.raise_()
         self.settings_dlg.activateWindow()
@@ -243,6 +248,7 @@ class App(QApplication):
     def _on_network_finished(self, result: dict):
         self._has_update = bool(result.get("has_update"))
         self._latest_version = result.get("latest_version") if self._has_update else None
+        self.win.set_has_update(self._has_update)
         if self.settings_dlg is not None and self.settings_dlg.isVisible():
             try:
                 self.settings_dlg.refresh_about()
@@ -271,6 +277,9 @@ class App(QApplication):
 
     def quit_app(self):
         try:
+            win = getattr(self, "win", None)
+            if win is not None and hasattr(win, "history"):
+                win.history.flush_popup_state()
             self.save_now()
         finally:
             self.tray.hide()

@@ -11,6 +11,7 @@ import threading
 from PySide6.QtCore import QObject, Qt, QTimer, Signal
 
 from stockwidget.core.quote_presentation import (
+    MARKET_OVERVIEW_QUOTES,
     NAME_METRIC_ID,
     MiniChartCell,
     amplitude_limits,
@@ -23,7 +24,23 @@ from stockwidget.core.quote_presentation import (
 )
 from stockwidget.core.view_options import column_ranges, page_slice
 from stockwidget.core.window_rules import quote_timestamp
-from stockwidget.data.quotes import fetch_quote_result, request_quote_details
+from stockwidget.data.quotes import MARKET_BREADTH_KEY, fetch_quote_result, request_quote_details
+
+
+def _is_newer_breadth(previous, candidate) -> bool:
+    if previous is None:
+        return True
+    old_time = quote_timestamp(previous)
+    new_time = quote_timestamp(candidate)
+    if old_time is not None:
+        if new_time is None or new_time < old_time:
+            return False
+        if new_time > old_time:
+            return True
+    old_seq, new_seq = previous.get("seq"), candidate.get("seq")
+    if old_seq is not None and new_seq is not None and new_seq < old_seq:
+        return False
+    return True
 
 
 class QuotePresenter(QObject):
@@ -55,6 +72,8 @@ class QuotePresenter(QObject):
         self._detail_busy = False
         self._detail_values = {}
         self._fundamentals = {}
+        self._market_breadth = None
+        self._overview_quotes = {}
         self.page_timers = {}
         for surface in ("float", "taskbar"):
             timer = QTimer(self)
@@ -159,9 +178,50 @@ class QuotePresenter(QObject):
         self.set_detail_instrument(None)
         self._detail_values.clear()
         self._fundamentals.clear()
+        self._market_breadth = None
+        self._overview_quotes.clear()
+
+    def market_breadth(self):
+        return dict(self._market_breadth) if self._market_breadth is not None else None
+
+    def _needs_market_breadth(self) -> bool:
+        history = getattr(self.window, "history", None)
+        return bool(history is not None and history.needs_market_breadth())
+
+    def sync_market_breadth(self, active: bool):
+        if not active:
+            self._market_breadth = None
+
+    def _needs_market_overview(self) -> bool:
+        history = getattr(self.window, "history", None)
+        return bool(history is not None and history.needs_market_overview())
+
+    def sync_market_overview(self, active: bool):
+        if not active:
+            self._overview_quotes.clear()
+
+    def market_overview_quotes(self) -> dict:
+        """Return latest accepted quotes for the overview indices without leaking them into watchlist."""
+        merged = {}
+        for key in MARKET_OVERVIEW_QUOTES:
+            candidate = self._overview_quotes.get(key)
+            watched = self._latest_quotes.get(key)
+            if candidate is None:
+                if watched is not None:
+                    merged[key] = dict(watched)
+            elif watched is None:
+                merged[key] = dict(candidate)
+            else:
+                cand_time = quote_timestamp(candidate)
+                watch_time = quote_timestamp(watched)
+                if watch_time is not None and (cand_time is None or watch_time > cand_time):
+                    merged[key] = dict(watched)
+                else:
+                    merged[key] = dict(candidate)
+        return merged
 
     def set_detail_instrument(self, instrument):
-        """One active detached chart; selection/close invalidates late results."""
+        """One active chart detail subscription; selection/close invalidates late results."""
         key = self._detail_key(instrument) if instrument else None
         old_key = self._detail_key(self._detail_instrument) if self._detail_instrument else None
         if old_key != key:
@@ -178,7 +238,8 @@ class QuotePresenter(QObject):
 
     def _refresh_details(self):
         instrument = self._detail_instrument
-        if not instrument or self._detail_busy or not self.window.widget_visible:
+        if (not instrument or self._detail_busy
+                or not (self.window.widget_visible or self.window.history.chart_visible)):
             return
         if not any((entry.get("market"), entry.get("code")) == (instrument.get("market"), instrument.get("code"))
                    for entry in self.window.checked_codes.values()):
@@ -219,8 +280,8 @@ class QuotePresenter(QObject):
         self._detail_busy = False
         generation, instrument, date, fundamental, activity, saved_at, cache_generation, downloaded = payload
         cache = self.window.history.cache
-        if (generation != self._detail_generation or not self._detail_instrument
-                or not self.window.widget_visible or cache_generation != cache.generation):
+        if (generation != self._detail_generation or not self._detail_instrument or cache_generation != cache.generation
+                or not (self.window.widget_visible or self.window.history.chart_visible)):
             self._refresh_details()
             return
         key = self._detail_key(instrument)
@@ -389,24 +450,29 @@ class QuotePresenter(QObject):
     def refresh(self):
         """定时入口：将网络请求丢到后台线程执行，避免阻塞 UI。
         若上一轮请求尚未完成则跳过本次刷新，防止请求重叠。"""
-        if self.window.position_controller.collapsed and not self.window.taskbar_visible:
+        if self.window.position_controller.collapsed and not (self.window.taskbar_visible or self.window.history.chart_visible):
             return
         checked_codes = self.window.checked_codes
-        if not checked_codes:
+        include_overview = self._needs_market_overview()
+        if not checked_codes and not include_overview:
             self.accept_result((True, {}, None))
             return
         if self._refresh_thread is not None and self._refresh_thread.is_alive():
             return
+        include_breadth = self._needs_market_breadth()
+        request_codes = ({**MARKET_OVERVIEW_QUOTES, **checked_codes}
+                         if include_overview else checked_codes)
         self._refresh_thread = threading.Thread(
             target=self._fetch_worker,
-            args=(checked_codes, self._quote_generation),
+            args=(request_codes, self._quote_generation, include_breadth),
             daemon=True,
         )
         self._refresh_thread.start()
 
-    def _fetch_worker(self, codes: dict, generation: int):
+    def _fetch_worker(self, codes: dict, generation: int, include_breadth: bool = False):
         """后台线程：执行网络请求，结果经 data_ready 信号回到主线程。"""
-        payload = fetch_quote_result(codes)
+        payload = (fetch_quote_result(codes, include_breadth=True)
+                   if include_breadth else fetch_quote_result(codes))
         try:
             self.data_ready.emit((*payload, generation))
         except RuntimeError:
@@ -446,11 +512,16 @@ class QuotePresenter(QObject):
 
     def accept_result(self, payload):
         """主线程：处理请求结果并更新表格。payload = (ok, data, error)"""
-        if self.window.position_controller.collapsed and not self.window.taskbar_visible:
+        if self.window.position_controller.collapsed and not (self.window.taskbar_visible or self.window.history.chart_visible):
             return
         ok, data, error = payload[:3]
         if len(payload) > 3 and payload[3] != self._quote_generation:
             return
+        raw_breadth = data.get(MARKET_BREADTH_KEY) if ok and isinstance(data, dict) else None
+        raw_overview = (
+            {code: data[code] for code in MARKET_OVERVIEW_QUOTES if code in data}
+            if ok and isinstance(data, dict) else {}
+        )
         checked_codes = self.window.checked_codes
         if not checked_codes:
             ok, data = True, {}
@@ -486,6 +557,20 @@ class QuotePresenter(QObject):
             self.window._show_message("请在设置面板中添加自选股", is_error=True)
         self.project_rows(self._last_full_rows, self._last_color_roles, self._last_sort_values)
         self.window.hide_controller.quotes_refreshed(data)
+        if not self._needs_market_breadth():
+            self._market_breadth = None
+        elif isinstance(raw_breadth, dict) and _is_newer_breadth(self._market_breadth, raw_breadth):
+            self._market_breadth = dict(raw_breadth)
+        if not self._needs_market_overview():
+            self._overview_quotes.clear()
+        else:
+            for code, quote in raw_overview.items():
+                old = self._overview_quotes.get(code)
+                old_time = quote_timestamp(old) if old is not None else None
+                new_time = quote_timestamp(quote)
+                if old_time is not None and (new_time is None or new_time < old_time):
+                    continue
+                self._overview_quotes[code] = dict(quote)
         self.quotes_updated.emit()
         self._refresh_details()
 

@@ -2,11 +2,15 @@
 
 from unittest.mock import Mock, patch
 
-from PySide6.QtCore import Qt
-from PySide6.QtGui import QColor, QIcon
+from PySide6.QtCore import QPoint, Qt
+from PySide6.QtGui import QColor, QIcon, QImage, QPalette
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QStyleOptionMenuItem
 from shiboken6 import delete
 
-from stockwidget.ui.menus import TrayIcon
+from stockwidget.ui.controls.style import accent_color
+from stockwidget.ui.history import HistoryDialog
+from stockwidget.ui.menus import TrayIcon, build_history_menu
 from tests.support import PagingTestCase
 
 
@@ -135,6 +139,144 @@ class MenuBehaviorTests(PagingTestCase):
         self.assertFalse(self.win.current_config()["taskbar_auto_color"])
         self.assertFalse(self.win.get_taskbar_appearance()[3])
 
+    def test_quote_menus_apply_and_check_opacity_for_their_own_surfaces(self):
+        menu = actions(self.menu())["不透明度"].menu()
+        self.assertEqual(list(actions(menu)), ["20%", "40%", "60%", "80%", "100%", "背景模糊"])
+        self.assertFalse(any(action.isChecked() for action in menu.actions()))
+        actions(menu)["40%"].trigger()
+        self.assertEqual(self.win.current_config()["opacity_pct"], 40)
+        self.assertAlmostEqual(self.win.windowOpacity(), .4, delta=1/255)
+        self.assertTrue(actions(actions(self.menu())["不透明度"].menu())["40%"].isChecked())
+        self.assertEqual(self.win.view_options.taskbar_opacity_pct, 50)
+
+        taskbar = actions(self.menu("taskbar"))["不透明度"].menu()
+        self.assertEqual(list(actions(taskbar)), ["20%", "40%", "60%", "80%", "100%"])
+        actions(taskbar)["80%"].trigger()
+        self.assertEqual(self.win.current_config()["taskbar_opacity_pct"], 80)
+        self.assertEqual(self.win.current_config()["opacity_pct"], 40)
+        reopened = actions(self.menu("taskbar"))["不透明度"].menu()
+        self.assertTrue(actions(reopened)["80%"].isChecked())
+
+    def test_quit_item_is_red_on_all_quote_menus(self):
+        tray = TrayIcon(QIcon(), "Test", on_toggle=self.win.toggle_win,
+                        on_open_settings=Mock(), on_quit=Mock(), source=self.win)
+        try:
+            for menu in (tray.contextMenu(), self.menu(), self.menu("taskbar")):
+                for dark in (False, True):
+                    palette = menu.palette()
+                    palette.setColor(QPalette.Window, QColor("black" if dark else "white"))
+                    menu.setPalette(palette)
+                    item = QStyleOptionMenuItem()
+                    menu.initStyleOption(item, actions(menu)["退出"])
+                    color = item.palette.color(QPalette.Text)
+                    self.assertGreater(color.red(), color.green() + 50)
+        finally:
+            delete(tray.contextMenu())
+            delete(tray)
+
+    def test_cocoa_tray_opens_the_styled_menu_from_either_mouse_button(self):
+        with patch("stockwidget.ui.menus.is_cocoa", return_value=True), \
+                patch("stockwidget.ui.menus.tray_click_toggles", return_value=False):
+            toggle = Mock()
+            tray = TrayIcon(QIcon(), "Test", on_toggle=toggle, on_open_settings=Mock(),
+                            on_quit=Mock(), source=self.win)
+            try:
+                self.assertIsNone(tray.contextMenu())
+                with patch.object(tray._menu, "popup") as popup:
+                    tray.activated.emit(TrayIcon.Trigger)
+                    tray.activated.emit(TrayIcon.Context)
+                    self.assertEqual(popup.call_count, 2)
+                toggle.assert_not_called()
+            finally:
+                delete(tray._menu)
+                delete(tray)
+
+    def test_tray_location_stops_on_pointer_press_and_keeps_the_same_drag(self):
+        self.win.show()
+        self.win.set_window_opacity_percent(40)
+        self.app.processEvents()
+        tray = TrayIcon(QIcon(), "Test", on_toggle=self.win.toggle_win,
+                        on_open_settings=Mock(), on_quit=Mock(), source=self.win)
+        try:
+            menu = tray.contextMenu()
+            locate = actions(menu)["显示浮窗位置"]
+            before = self.win.current_config()
+            locate.trigger()
+            self.assertEqual(self.win.windowOpacity(), 1.0)
+            image = self.win.grab().toImage()
+            self.assertEqual(image.pixelColor(image.width() // 2, 1), accent_color())
+            self.assertEqual(self.win.current_config(), before)
+
+            menu.aboutToShow.emit()
+            self.assertTrue(locate.isChecked())
+            locate.trigger()
+            self.assertFalse(self.win.position_controller.locating)
+            self.assertAlmostEqual(self.win.windowOpacity(), .4, delta=1/255)
+
+            locate.trigger()
+            start = self.win.table.viewport().mapTo(self.win, QPoint(4, 4))
+            window_handle = self.win.windowHandle()
+            QTest.mousePress(window_handle, Qt.LeftButton, pos=start)
+            self.assertFalse(self.win.position_controller.locating)
+            self.assertAlmostEqual(self.win.windowOpacity(), .4, delta=1/255)
+            self.assertIsNotNone(self.win._drag_pos)
+            original = self.win.pos()
+            delta = QPoint(22, 20)
+            QTest.mouseMove(window_handle, start + delta)
+            self.assertEqual(self.win.pos(), original + delta)
+            QTest.mouseRelease(window_handle, Qt.LeftButton, pos=self.win.mapFromGlobal(original + start + delta))
+            menu.aboutToShow.emit()
+            self.assertFalse(locate.isChecked())
+        finally:
+            delete(tray.contextMenu())
+            delete(tray)
+
+    def test_tray_locates_the_taskbar_in_place_and_disables_location_when_hidden(self):
+        controller = self.make_controller()
+        self.win.set_display_mode("taskbar")
+        self.win.set_view_options(taskbar_opacity_pct=20)
+        self.app.processEvents()
+        self.assertTrue(controller._active)
+        self.assertFalse(self.win.isVisible())
+        location = self.win.position_controller
+        tray = TrayIcon(QIcon(), "Test", on_toggle=self.win.toggle_win,
+                        on_open_settings=Mock(), on_quit=Mock(), source=self.win)
+        try:
+            menu = tray.contextMenu()
+            locate = actions(menu)["显示浮窗位置"]
+            self.assertTrue(locate.isEnabled())
+            before = self.win.current_config()
+            original = self.native.present.call_args
+            locate.trigger()
+            self.app.processEvents()
+            self.assertEqual(location.location_surface, "taskbar")
+            self.assertFalse(self.win.isVisible())
+            highlighted = self.native.present.call_args
+            self.assertEqual(highlighted.args[:3], original.args[:3])
+            self.assertEqual(highlighted.kwargs["x"], original.kwargs["x"])
+            self.assertEqual(self.win.current_config(), before)
+            width, height, pixels = highlighted.args[1:]
+            image = QImage(pixels, width, height, QImage.Format_ARGB32_Premultiplied)
+            self.assertEqual(image.pixelColor(width // 2, 0), accent_color())
+
+            self.native_mouse("press", 4, 4, QPoint(600, 750), bar=1)
+            self.assertFalse(location.locating)
+            self.assertIsNotNone(self.win._drag_pos)
+            self.app.processEvents()
+            self.assertEqual(self.native.present.call_args.args, original.args)
+            self.native_mouse("cancel", 4, 4, QPoint(600, 750), bar=1)
+
+            self.win.hide_widget()
+            self.assertFalse(locate.isEnabled())
+            locate.trigger()
+            location.set_locating(True)
+            self.assertFalse(location.locating)
+            self.assertFalse(self.win.isVisible())
+            self.assertFalse(controller._active)
+        finally:
+            delete(tray.contextMenu())
+            delete(tray)
+
     def test_tray_visibility_label_and_split_follow_current_surface_each_time_it_opens(self):
         self.win.set_view_options(taskbar_sync_split=False, float_split_enabled=False,
                                   taskbar_split_enabled=True)
@@ -160,6 +302,40 @@ class MenuBehaviorTests(PagingTestCase):
             finally:
                 delete(tray.contextMenu())
                 delete(tray)
+
+    def test_update_availability_updates_settings_label_in_all_context_and_tray_menus(self):
+        open_settings = Mock()
+        self.win.set_open_settings_callback(open_settings)
+        tray = TrayIcon(QIcon(), "Test", on_toggle=self.win.toggle_win,
+                        on_open_settings=open_settings, on_quit=Mock(), source=self.win)
+        popup = HistoryDialog(self.win)
+        try:
+            self.assertIn("设置…", actions(tray.contextMenu()))
+            self.assertIn("设置…", actions(self.menu("float")))
+            self.assertIn("设置…", actions(self.menu("taskbar")))
+            chart_menu = build_history_menu(popup)
+            self.assertIn("设置", actions(chart_menu))
+
+            self.win.set_has_update(True)
+            for menu in (tray.contextMenu(), self.menu("float"), self.menu("taskbar")):
+                self.assertIn("设置（更新可用）", actions(menu))
+                self.assertNotIn("设置…", actions(menu))
+            chart_menu_updated = build_history_menu(popup)
+            self.assertIn("设置（更新可用）", actions(chart_menu_updated))
+            self.assertNotIn("设置", actions(chart_menu_updated))
+            actions(chart_menu_updated)["设置（更新可用）"].trigger()
+            open_settings.assert_called_once_with()
+
+            self.win.set_has_update(False)
+            self.assertIn("设置…", actions(tray.contextMenu()))
+            self.assertIn("设置…", actions(self.menu("float")))
+            self.assertIn("设置…", actions(self.menu("taskbar")))
+            chart_menu_reset = build_history_menu(popup)
+            self.assertIn("设置", actions(chart_menu_reset))
+        finally:
+            delete(popup)
+            delete(tray.contextMenu())
+            delete(tray)
 
 
 if __name__ == "__main__":

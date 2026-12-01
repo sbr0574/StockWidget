@@ -1,9 +1,9 @@
 """系统调色板、设置页样式与颜色预览图标，供自绘控件共用。"""
 
 from PySide6.QtCore import QByteArray, QObject, QRectF, Qt
-from PySide6.QtGui import QColor, QFont, QFontInfo, QFontMetrics, QGuiApplication, QPalette, QIcon, QPainter, QPixmap
+from PySide6.QtGui import QColor, QFont, QFontInfo, QFontMetrics, QGuiApplication, QPalette, QPen, QIcon, QPainter, QPixmap
 from PySide6.QtSvg import QSvgRenderer
-from PySide6.QtWidgets import QApplication, QCheckBox, QGroupBox, QRadioButton, QWidget
+from PySide6.QtWidgets import QApplication, QCheckBox, QGroupBox, QProxyStyle, QRadioButton, QStyle, QWidget
 
 from stockwidget.ui.controls.settings_widgets import FilledCheckBox
 
@@ -33,6 +33,7 @@ def theme_palette(dark: bool, base: QPalette) -> QPalette:
         palette.setColor(role, QColor(color))
     for role in (QPalette.WindowText, QPalette.Text, QPalette.ButtonText):
         palette.setColor(QPalette.Disabled, role, QColor("#888888"))
+    palette.setColor(QPalette.Mid, QColor("#3c4049" if dark else "#dfe3ea"))
     palette.setColor(QPalette.PlaceholderText, QColor("#aaaaaa" if dark else "#707070"))
     return palette
 
@@ -45,19 +46,20 @@ class ApplicationTheme(QObject):
         self.app = app
         self.system_palette = QPalette(app.palette())
         self.mode = "system"
+        self.custom_accent = None
         self._applying = False
         app.paletteChanged.connect(self._system_palette_changed)
         QGuiApplication.styleHints().colorSchemeChanged.connect(self._system_scheme_changed)
 
-    def set_mode(self, mode):
-        if mode != self.mode:
-            self.mode = mode
+    def set_mode(self, mode, *, accent=None):
+        if (mode, accent) != (self.mode, self.custom_accent):
+            self.mode, self.custom_accent = mode, accent
             self._apply()
 
     def _system_palette_changed(self, palette):
         if not self._applying:
             self.system_palette = QPalette(palette)
-            if self.mode != "system":
+            if self.mode != "system" or self.custom_accent is not None:
                 self._apply()
 
     def _system_scheme_changed(self, *_args):
@@ -74,7 +76,16 @@ class ApplicationTheme(QObject):
             return
         self._applying = True
         try:
-            palette = self.system_palette if self.mode == "system" else theme_palette(self.mode == "dark", self.system_palette)
+            palette = (QPalette(self.system_palette) if self.mode == "system"
+                       else theme_palette(self.mode == "dark", self.system_palette))
+            if self.custom_accent is not None:
+                accent = QColor(self.custom_accent)
+                palette.setColor(QPalette.Accent, accent)
+                palette.setColor(QPalette.Highlight, accent)
+                rgb = (v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4
+                       for v in accent.getRgbF()[:3])
+                luminance = sum(v * weight for v, weight in zip(rgb, (0.2126, 0.7152, 0.0722)))
+                palette.setColor(QPalette.HighlightedText, QColor(Qt.black if luminance > 0.179 else Qt.white))
             self.app.setPalette(palette)
         finally:
             self._applying = False
@@ -107,27 +118,56 @@ def settings_navigation_icon(index: int, device_pixel_ratio: float = 1.0, palett
 
 
 def navigation_arrow_icon(direction: int, device_pixel_ratio: float = 1.0, palette=None) -> QIcon:
-    path = 'M6 15l6-6 6 6' if direction < 0 else 'M6 9l6 6 6-6'
+    path = 'M15 6l-6 6 6 6' if direction < 0 else 'M9 6l6 6-6 6'
     return _line_icon(path, 14, device_pixel_ratio, palette)
+
+
+def details_icon(device_pixel_ratio: float = 1.0, palette=None) -> QIcon:
+    return _line_icon('M4 5h16v14H4zM4 10h16M12 10v9', 14, device_pixel_ratio, palette)
 
 
 def pin_icon(device_pixel_ratio: float = 1.0, palette=None) -> QIcon:
     return _line_icon('M8 3h8M9 3v6l-3 3v2h12v-2l-3-3V3M12 14v7', 14, device_pixel_ratio, palette)
 
 
+def market_overview_icon(device_pixel_ratio: float = 1.0, palette=None) -> QIcon:
+    return _line_icon('M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z', 14, device_pixel_ratio, palette)
+
+
+def volume_icon(device_pixel_ratio: float = 1.0, palette=None) -> QIcon:
+    return _line_icon('M4 20h16M5.5 13h3v7h-3zM10.5 6h3v14h-3zM15.5 10h3v10h-3z', 14, device_pixel_ratio, palette)
+
+
+def order_book_icon(device_pixel_ratio: float = 1.0, palette=None) -> QIcon:
+    return _line_icon('M4 6h16M4 10h11M4 14h14M4 18h8', 14, device_pixel_ratio, palette)
+
+
 def _line_icon(path, size, device_pixel_ratio, palette):
-    color = (palette or QApplication.palette()).color(QPalette.ColorRole.WindowText).name()
-    svg = (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">'
-           f'<path d="{path}" fill="none" stroke="{color}" '
-           'stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>')
+    base = (palette or QApplication.palette()).color(QPalette.ColorRole.WindowText)
     ratio = max(1.0, float(device_pixel_ratio))
-    pixmap = QPixmap(round(size * ratio), round(size * ratio))
-    pixmap.setDevicePixelRatio(ratio)
-    pixmap.fill(Qt.GlobalColor.transparent)
-    painter = QPainter(pixmap)
-    QSvgRenderer(QByteArray(svg.encode())).render(painter, QRectF(0, 0, size, size))
-    painter.end()
-    return QIcon(pixmap)
+    pixel_size = round(size * ratio)
+
+    def render(opacity: float) -> QPixmap:
+        svg = (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">'
+               f'<path d="{path}" fill="none" stroke="{base.name()}" '
+               f'stroke-opacity="{opacity:.3f}" '
+               'stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>')
+        pixmap = QPixmap(pixel_size, pixel_size)
+        pixmap.setDevicePixelRatio(ratio)
+        pixmap.fill(Qt.GlobalColor.transparent)
+        painter = QPainter(pixmap)
+        QSvgRenderer(QByteArray(svg.encode())).render(painter, QRectF(0, 0, size, size))
+        painter.end()
+        return pixmap
+
+    normal = render(base.alphaF())
+    disabled = render(base.alphaF() * 0.35)
+    icon = QIcon()
+    icon.addPixmap(normal, QIcon.Mode.Normal, QIcon.State.Off)
+    icon.addPixmap(normal, QIcon.Mode.Normal, QIcon.State.On)
+    icon.addPixmap(disabled, QIcon.Mode.Disabled, QIcon.State.Off)
+    icon.addPixmap(disabled, QIcon.Mode.Disabled, QIcon.State.On)
+    return icon
 
 
 def color_swatch_icon(color: QColor, device_pixel_ratio: float = 1.0) -> QIcon:
@@ -157,7 +197,7 @@ def set_color_button(button, color: QColor, title: str):
     button.setText("  " + name)
     button.setToolTip(f"{title}: {name}")
     button.setAccessibleName(f"{title}: {name}")
-    button.setIcon(color_swatch_icon(color, button.devicePixelRatioF()))
+    button.setIcon(color_swatch_icon(QColor(name), button.devicePixelRatioF()))
 
 
 def build_settings_stylesheet(dark: bool, *, linux_fonts: bool = False, palette: QPalette | None = None,
@@ -190,6 +230,7 @@ QGroupBox::title {{
     scrollbar = "rgba(255, 255, 255, 0.30)" if dark else "rgba(0, 0, 0, 0.25)"
     description = "rgba(255, 255, 255, 0.55)" if dark else "rgba(0, 0, 0, 0.52)"
     slider_track = "rgba(255, 255, 255, 0.20)" if dark else "rgba(0, 0, 0, 0.18)"
+    slider_disabled = "rgba(255, 255, 255, 0.28)" if dark else "rgba(0, 0, 0, 0.24)"
     if dark:
         header_bg, header_line = "rgba(255, 255, 255, 0.10)", "rgba(255, 255, 255, 0.30)"
         empty_hint = "rgba(255, 255, 255, 0.28)"
@@ -236,15 +277,9 @@ QPushButton:checked:hover {{
 QPushButton:checked:pressed {{
     background-color: {selected_pressed_bg};
 }}
-QPushButton[chartTab="true"]:checked, QPushButton[chartTab="true"]:checked:hover {{
-    background-color: {color_hover_bg};
-    border: 1px solid transparent;
-}}
-QPushButton[chartTab="true"]:checked:pressed {{
-    background-color: {color_pressed_bg};
-}}
 QPushButton:disabled {{
     background-color: {color_disabled_bg};
+    border: 1px solid transparent;
     color: {color_disabled_text};
 }}
 """
@@ -316,15 +351,14 @@ QLabel#shortcuts_title, QLabel#floating_title, QLabel#taskbar_title, QLabel#abou
     font-size: 20px;
     font-weight: 600;
 }}
-QLabel[settingTitle="true"] {{
-    font-weight: 600;
-}}
-QLabel#label_interval {{
-    font-weight: 700;
+QLabel[settingTitle="true"], QCheckBox[settingTitle="true"] {{
+    font-size: 13px;
+    font-weight: normal;
 }}
 QLabel[settingDescription="true"] {{
     color: {description};
     font-size: 12px;
+    font-weight: normal;
 }}
 QLabel[quoteCaption="true"] {{
     color: {description};
@@ -354,7 +388,7 @@ QSlider::handle:horizontal {{
     background: {accent_color().name()};
 }}
 QSlider::handle:horizontal:disabled, QSlider::sub-page:horizontal:disabled {{
-    background: palette(mid);
+    background: {slider_disabled};
 }}
 QScrollArea {{
     border: none;
@@ -394,6 +428,51 @@ QLabel#empty_watchlist_hint {{
 """
 
 
+class _Windows11RadioStyle(QProxyStyle):
+    """Fix Qt 6.11 windows11 QStyle missing inner dot on native QRadioButton."""
+
+    def drawPrimitive(self, element, option, painter, widget=None):
+        if element != QStyle.PrimitiveElement.PE_IndicatorRadioButton:
+            return super().drawPrimitive(element, option, painter, widget)
+        rect = QRectF(option.rect)
+        diameter = min(rect.width(), rect.height(), 18.0)
+        circle = QRectF(
+            rect.center().x() - diameter / 2,
+            rect.center().y() - diameter / 2,
+            diameter,
+            diameter,
+        )
+        enabled = bool(option.state & QStyle.StateFlag.State_Enabled)
+        checked = bool(option.state & QStyle.StateFlag.State_On)
+        hovered = bool(option.state & QStyle.StateFlag.State_MouseOver)
+        dark = option.palette.color(QPalette.ColorRole.Window).lightness() < 128
+
+        painter.save()
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        if not enabled:
+            painter.setOpacity(0.45)
+        if checked:
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(accent_color())
+            painter.drawEllipse(circle)
+            dot_d = diameter * (0.50 if hovered else 0.44)
+            dot = QRectF(
+                circle.center().x() - dot_d / 2,
+                circle.center().y() - dot_d / 2,
+                dot_d,
+                dot_d,
+            )
+            painter.setBrush(option.palette.color(QPalette.ColorRole.HighlightedText))
+            painter.drawEllipse(dot)
+        else:
+            fill = QColor(255, 255, 255, 22 if hovered else 12) if dark else QColor(0, 0, 0, 14 if hovered else 6)
+            border = QColor(255, 255, 255, 165 if hovered else 125) if dark else QColor(0, 0, 0, 150 if hovered else 110)
+            painter.setBrush(fill)
+            painter.setPen(QPen(border, 1.0))
+            painter.drawEllipse(circle.adjusted(0.5, 0.5, -0.5, -0.5))
+        painter.restore()
+
+
 def apply_settings_theme(widget: QWidget, dark: bool, palette: QPalette, *,
                          linux_fonts: bool = False, macos_groups: bool = False,
                          extra_stylesheet: str = "") -> None:
@@ -420,7 +499,17 @@ def apply_settings_theme(widget: QWidget, dark: bool, palette: QPalette, *,
     widget.setStyleSheet(build_settings_stylesheet(dark, linux_fonts=linux_fonts, palette=palette,
                                                    macos_group_font=widget.font() if macos_groups else None)
                         + "\n" + extra_stylesheet)
+    app_style = QApplication.style()
+    win11_radio = None
+    if app_style is not None and app_style.objectName().lower() == "windows11":
+        win11_radio = getattr(widget, "_win11_radio_style", None)
+        if win11_radio is None:
+            win11_radio = _Windows11RadioStyle()
+            win11_radio.setParent(widget)
+            widget._win11_radio_style = win11_radio
     for control in widgets:
+        if win11_radio is not None and isinstance(control, QRadioButton) and control.style() is not win11_radio:
+            control.setStyle(win11_radio)
         control.setPalette(choice_palette if isinstance(control, (QRadioButton, QCheckBox)) else palette)
 
 
@@ -434,6 +523,15 @@ def apply_history_theme(widget, dark, palette, foreground=None, background=None)
             palette.setColor(role, foreground)
         for role in (QPalette.Window, QPalette.Base):
             palette.setColor(role, background)
+    else:
+        window, base, button, mid, placeholder = (
+            ("#181a1f", "#21242b", "#2a2e37", "#343944", "#9ca3af") if dark
+            else ("#f5f7fa", "#ffffff", "#ebeef3", "#dfe3ea", "#6b7280")
+        )
+        for role, color in ((QPalette.Window, window), (QPalette.Base, base),
+                            (QPalette.Button, button), (QPalette.Mid, mid),
+                            (QPalette.PlaceholderText, placeholder)):
+            palette.setColor(role, QColor(color))
     extra = "QPushButton:disabled { color: palette(button-text); }" if floating else ""
     apply_settings_theme(widget, dark, palette, extra_stylesheet=extra)
     for control, color in ma_colors:

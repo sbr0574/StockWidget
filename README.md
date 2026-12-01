@@ -56,47 +56,77 @@
 
 ### 行情图表
 
-单击浮窗中的个股，可打开行情图表，展示 **当日分时** / **5日分时** / **30日K线**，可选**成交量**、**均线**、**五档盘口**数据显示。
+单击浮窗中的个股，可打开行情图表，展示 **当日分时** / **5日分时** / **30日K线**，可选**成交量**、**均线**、**五档盘口**、**扩展数据**、**大盘总览**数据显示。
 
-- 图表颜色与主浮窗一致，不透明度可随主浮窗调整，也可独立设置；
+- 图表背景颜色与主浮窗一致。不透明度可以独立调整，Windows 和 macOS 支持模糊背景；
 
-    <img width="300" height="300" alt="image" src="https://github.com/user-attachments/assets/b3ad942d-d682-4b08-9ded-7ee17a59456c" />
+    <img width="319" height="236" alt="image" src="https://github.com/user-attachments/assets/1f6054e0-5e90-40bd-818e-6cf9c0cded19" />
 
-- 图表默认临时显示，可拖动改变位置和大小，点击外部或按 ESC 可关闭；也可点击右上角**固定按钮**将图表**固定在屏幕上显示**；
+- 在图表浮窗的非按钮区域拖动可移动图表，拖动边缘可调整大小；
 
-- 点击图表右上角第二个按钮可**在独立窗口打开图表**，并展示包含个股换手率、量比、市盈率、市值、股本等主要指标，可通过上下按钮循环切换自选股；
+- **显示数据**按钮：可在图表上方展示基础行情数据，点击基础数据可进一步展开扩展数据面板；
 
-    <img width="520" height="345" alt="image" src="https://github.com/user-attachments/assets/5b96e8d5-16df-400f-8901-ef5d17c5bf91" />
+- **固定**按钮：可切换固定状态。固定后点击图表外部或按 Esc 不会关闭图表，关闭或隐藏再打开时会恢复上次关闭时的位置；
+
+- **大盘总览**按钮：可查看主要指数情况，打开成交量显示沪深北总成交量较昨日变化，打开涨跌分布（五档按钮）显示全市场涨跌家数分布。
+
+    <img width="314" height="221" alt="image" src="https://github.com/user-attachments/assets/3998abb3-1681-4e6c-84b2-cc0ad40e313d" />
+
 
 
 ### 浮窗外观与操作
 
 浮窗用于展示自选股行情指标，支持全区域**拖动**、**双击隐藏**、**鼠标穿透**。
 
-- 支持**自定义颜色、不透明度、字体、字号、行距**，支持自定义涨跌色；
+- 支持**自定义颜色、不透明度、字体、字号和行距**。强调色可跟随系统或单独设置，涨跌色可随时调整。
 
-    <img width="336" height="264" alt="image" src="https://github.com/user-attachments/assets/941f157d-d9a7-4696-b4ed-f423ae9c9a2c" />
+    <img width="491" height="331" alt="image" src="https://github.com/user-attachments/assets/2910ae74-d9da-412e-ae02-e9f7774db9b3" />
+
 
 - 默认**置顶**显示；
 
-- 右键打开**快捷菜单**；
+- 右键打开**快捷菜单**，可将整体不透明度快速设为 20%、40%、60%、80% 或 100%。
 
 - 支持**双栏**显示，支持**浮窗高度限制**和**翻页**；
 
     <img width="341" height="123" alt="image" src="https://github.com/user-attachments/assets/e3e3adc0-6ee3-4ded-aa69-2cce16e42b4b" />
 
-- Windows 支持单击任务栏托盘图标显示 / 隐藏浮窗，也可在设置中隐藏托盘图标；
+- 托盘菜单中的**显示浮窗位置**会在当前显示位置高亮行情，并暂时将其不透明度设为 100%。再次选择该项，或按下高亮的行情窗口，即可结束定位。行情隐藏时，该项不可用。
+
+- Windows 支持单击任务栏托盘图标显示 / 隐藏浮窗，也可在设置中隐藏托盘图标。
 
 - Windows 支持将浮窗固定在任务栏，可单独设置外观和显示指标等。
 
     <img width="172" height="74" alt="image" src="https://github.com/user-attachments/assets/7cdc5c21-0f44-4035-a712-2df3aadb97fb" />
 
-**全局快捷键**默认关闭，可在“快捷键”中启用，支持组合键或功能键。
+在“设置 → 快捷键”中可逐项启用或修改**全局快捷键**。首次使用时，只有显示 / 隐藏行情默认开启。支持组合键，Windows 和 Linux X11 也支持单独使用 F1–F12。
 
 | 默认快捷键 | 操作 |
 | --- | --- |
 | `Ctrl+Alt+F` | 显示 / 隐藏行情组件 |
 | `Ctrl+Alt+C` | 开启 / 关闭鼠标穿透 |
+| `Ctrl+Alt+U` | 开启 / 关闭统一颜色 |
+| `Ctrl+Alt+[` | 当前显示的行情翻到上一页 |
+| `Ctrl+Alt+]` | 当前显示的行情翻到下一页 |
+| `Ctrl+Alt+T` | 启用 / 关闭任务栏行情模式（Windows） |
+| `Ctrl+Alt+K` | 打开图表浮窗（恢复上次关闭前的个股） |
+| `Ctrl+Alt+P` | 固定 / 取消固定当前图表浮窗 |
+| `Ctrl+Alt+X` | 关闭当前图表浮窗 |
+| `Ctrl+Alt+M` | 打开大盘总览 |
+| `Ctrl+Alt+S` | 打开设置窗口 |
+
+在“设置 → 快捷键 → 图表浮窗快捷键”中可逐项启用或修改**图表浮窗窗口内快捷键**（仅在图表浮窗获焦时生效，支持单键或组合键，默认全部开启，跨平台可用）：
+
+| 默认快捷键 | 操作 |
+| --- | --- |
+| `Left` / `Right` | 切换上一只 / 下一只自选 |
+| `1` / `2` / `3` | 切换分时 / 5日 / 日K（兼容小键盘数字键） |
+| `V` | 开关成交量 |
+| `B` | 开关五档 / 涨跌分布 |
+| `D` | 开关显示数据 |
+| `M` | 开关大盘总览 |
+| `P` | 固定 / 取消固定图表浮窗 |
+| `X` | 关闭图表浮窗 |
 
 ### 数据目录与缓存
 
@@ -120,15 +150,15 @@
 
 在“设置 → 任务栏”开启“任务栏行情模式”。
 
-- 默认显示在浮窗所在屏幕**任务栏右侧空白处**，可设置**偏移值**，偏移正值向左、负值向右；
+- 默认显示在浮窗所在屏幕**任务栏右侧空白处**。可沿任务栏左右拖动行情，也可拖到另一屏幕的任务栏。松手保存屏幕和位置，按 Esc 撤销拖动。
 
 - 限制最多显示 **4 行**，支持翻页、分栏；指标、翻页和分栏可分别同步浮窗，或独立设置；
 
-- 任务栏文字大小、颜色与不透明度独立设置；开启**自动文字颜色**，随系统深浅模式切换；
+- 任务栏文字大小、颜色与不透明度独立设置。可从右键菜单快捷调整任务栏不透明度，也可开启**自动文字颜色**跟随系统深浅模式。
 
-- 可将浮窗拖出任务栏，自由浮窗可再拖入任务栏停靠；也可在多显示器的任务栏之间拖动；
+- 单开时可将行情拖出任务栏。浮窗拖入时只在垂直方向吸附，横向随鼠标移动。
 
-- 开启“**允许浮窗与任务栏同时显示**”后，任务栏固定不可拖动，浮窗可自由移动；
+- 开启“**允许浮窗与任务栏同时显示**”后，任务栏行情在拖动过程中保持停靠，浮窗可独立拖动。
 
 - 可隐藏托盘图标，随后通过行情右键菜单或快捷键操作程序。
 
@@ -146,18 +176,18 @@ Windows 需先开启“保持在屏幕内”。Linux - Wayland 下无法可靠�
 
 | 平台与处理器 | 系统版本要求 | ZIP 发布包 |
 | --- | --- | --- |
-| Windows，Intel / AMD 64位 | Windows 10 1809及以上，或 Windows 11 | `StockWidget-Windows-amd64.zip` |
+| Windows，Intel / AMD 64位 | Windows 10 1809及以上，或 Windows 11 | `StockWidget-Windows-x64.zip` |
 | Windows，ARM64 | Windows 11 ARM64 | `StockWidget-Windows-arm64.zip` |
-| macOS，Intel | macOS 13 Ventura及以上 | `StockWidget-macOS-amd64.zip` |
+| macOS，Intel | macOS 13 Ventura及以上 | `StockWidget-macOS-x64.zip` |
 | macOS，Apple Silicon（M系列） | macOS 13 Ventura及以上 | `StockWidget-macOS-arm64.zip` |
-| Linux，Intel / AMD 64位 | Ubuntu 22.04及以上，或提供 glibc 2.35及以上的同类发行版 | `StockWidget-Linux-amd64.zip` |
+| Linux，Intel / AMD 64位 | Ubuntu 22.04及以上，或提供 glibc 2.35及以上的同类发行版 | `StockWidget-Linux-x64.zip` |
 | Linux，ARM64 | Ubuntu 24.04及以上，或提供 glibc 2.39及以上的同类发行版 | `StockWidget-Linux-arm64.zip` |
 
-`amd64`、`x64`、`x86_64` 指同一种架构；`arm64` 是另一种架构，请同时匹配操作系统和处理器类型。
+`x64`（也写作 `x86_64`、`amd64`）与 `arm64`（也写作 `aarch64`）是两种不同的 64 位处理器架构，请同时匹配操作系统和处理器类型。
 
 - Windows：解压后运行 `StockWidget.exe`，或在桌面和开始菜单创建快捷链接启动。
 - macOS：解压后将 `StockWidget.app` 拷贝到“应用程序”并运行。
-- Linux：解压后在该文件夹的终端运行 `./StockWidget`；两种架构同时提供同名的 `.deb`、`.rpm` 安装包，例如 `StockWidget-Linux-arm64.deb`。安装包会检查对应的 glibc 最低版本。
+- Linux：解压后在该文件夹的终端运行 `./StockWidget`；两种架构同时提供同名的 `.deb`、`.rpm` 安装包，例如 `StockWidget-Linux-x64.deb`、`StockWidget-Linux-arm64.deb`。安装包会检查对应的 glibc 最低版本。
 
 **若设备未在上表中支持，可尝试下载源码使用**，需要 python 3.12 以上版本：
 
@@ -165,7 +195,7 @@ Windows 需先开启“保持在屏幕内”。Linux - Wayland 下无法可靠�
 
 然后编译资源文件：`pyside6-rcc resources/resources.qrc -o resources/resources_rc.py`
 
-最后直接运行 `python main.py` 或打包使用 `pyinstaller --clean --noconfirm StockWidget.spec`
+最后直接运行 `python main.py` 或打包使用 `python package.py`
 
 ### 第一次打开的安全提示
 
@@ -184,11 +214,11 @@ Windows 需先开启“保持在屏幕内”。Linux - Wayland 下无法可靠�
 
 **Windows下任务栏遮挡浮窗**
 
-在“常规 → 窗口行为”中开启强制置顶，或打开任务栏行情模式开关，将行情显示固定在任务栏上。
+在“常规 → 窗口行为”中开启**增强置顶效果**，或打开任务栏行情模式开关，将行情显示固定在任务栏上。
 
 **隐藏或开启鼠标穿透后如何操作？**
 
-通过托盘菜单或已启用的快捷键恢复显示、关闭穿透。关闭托盘图标显示和快捷键时，不建议使用鼠标穿透
+通过托盘菜单或已启用的快捷键恢复显示、关闭穿透。关闭托盘图标显示和快捷键时，不建议使用鼠标穿透。
 
 **为什么部分设置没有显示或无法使用？**
 

@@ -7,14 +7,15 @@ import os
 import sys
 import unittest
 
-from PySide6.QtCore import QPoint
-from PySide6.QtGui import QCursor
+from PySide6.QtCore import QPoint, QRect, Qt
+from PySide6.QtGui import QCursor, QFontInfo
 from PySide6.QtTest import QTest
 from shiboken6 import delete
 
 from stockwidget.data.quotes import _new_entry
 from stockwidget.core.view_options import taskbar_content_height, taskbar_font_point_limit
-from stockwidget.platform.taskbar import NativeTaskbarWindow, TaskbarArea, _api, _taskbar_windows, cursor_over_taskbar, find_taskbar
+from stockwidget.platform.taskbar import NativeTaskbarWindow, TaskbarArea, _api, _taskbar_windows, find_taskbar, taskbar_pointer
+from stockwidget.platform.window import apply_click_through, get_user32
 from stockwidget.app import App
 from stockwidget.ui.floating.presenter import QuotePresenter
 from stockwidget.ui.floating.taskbar import TaskbarController
@@ -26,8 +27,72 @@ from tests.support import QtTestCase, SettingsTestCase
 @unittest.skipUnless(sys.platform == "win32" and os.environ.get("STOCKWIDGET_TEST_WINDOWS") == "1",
                      "Requires an opt-in Windows desktop session")
 class NativeSettingsWindowTests(SettingsTestCase):
+    def test_location_highlights_the_embedded_window_until_native_right_press(self):
+        from ctypes import wintypes
+
+        _, window = self._make_dialog(taskbar_enabled=True, display_mode="taskbar",
+                                      taskbar_opacity_pct=40, click_through=True)
+        controller = TaskbarController(window, Mock())
+        try:
+            controller.apply_mode()
+            self.assertTrue(controller._active, window.taskbar_status)
+            native = controller.native
+            hwnd = native.hwnd
+            original = native._last_frame
+            bounds = QRect(controller._frame)
+            locator = window.position_controller
+            locator.set_locating(True)
+            QTest.qWait(20)
+            self.assertEqual(locator.location_surface, "taskbar")
+            self.assertFalse(window.isVisible())
+            self.assertEqual(controller._frame, bounds)
+            self.assertEqual(native.hwnd, hwnd)
+            self.assertNotEqual(native._last_frame, original)
+            self.assertFalse(native.user.GetWindowLongW(hwnd, -20) & 0x20)
+
+            send = native.user.SendMessageW
+            send.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
+            send.restype = ctypes.c_ssize_t
+            send(hwnd, 0x204, 2, (4 << 16) | 4)  # WM_RBUTTONDOWN
+            QTest.qWait(20)
+            self.assertFalse(locator.locating)
+            self.assertEqual(native._last_frame, original)
+            self.assertTrue(native.user.GetWindowLongW(hwnd, -20) & 0x20)
+            self.assertEqual(window.view_options.taskbar_opacity_pct, 40)
+        finally:
+            controller.close()
+            delete(controller)
+
+    def test_location_restores_native_click_through_and_opacity_on_press(self):
+        _, window = self._make_dialog(click_through=True, opacity_pct=40)
+        locator = window.position_controller
+        with patch("stockwidget.ui.floating.widget.apply_click_through", wraps=apply_click_through):
+            window.show()
+            self.app.processEvents()
+            user = get_user32()
+            hwnd = int(window.winId())
+            self.assertTrue(user.GetWindowLongW(hwnd, -20) & 0x20)
+            original = window.geometry()
+            locator.set_locating(True)
+            self.assertEqual(window.windowOpacity(), 1)
+            self.assertFalse(user.GetWindowLongW(hwnd, -20) & 0x20)
+            self.assertEqual(window.geometry(), original)
+            handle = window.windowHandle()
+            QTest.mousePress(handle, Qt.LeftButton, pos=window.rect().center())
+            try:
+                self.assertFalse(locator.locating)
+                self.assertTrue(user.GetWindowLongW(hwnd, -20) & 0x20)
+                self.assertAlmostEqual(window.windowOpacity(), .4, delta=1/255)
+                self.assertTrue(window.current_config()["click_through"])
+            finally:
+                QTest.mouseRelease(handle, Qt.LeftButton, pos=window.rect().center())
+
     def test_taskbar_size_control_uses_real_geometry_and_preserves_font_family(self):
-        dialog, window = self._make_dialog(taskbar_enabled=True, display_mode="taskbar", taskbar_rows=1)
+        dialog, window = self._make_dialog(taskbar_enabled=True, display_mode="taskbar", taskbar_rows=1,
+                                           font_family="Microsoft YaHei")
+        self.assertEqual(QFontInfo(dialog.ui.cmb_font.currentFont()).family(),
+                         QFontInfo(window.font).family())
+        self.assertEqual(window.font.family(), "Microsoft YaHei")
         controller = TaskbarController(window, Mock())
         try:
             controller.apply_mode()
@@ -197,6 +262,7 @@ class NativeTaskbarDragTests(QtTestCase):
         self.assertEqual(self.user.WindowFromPoint(w.POINT(point.x(), point.y())), hwnd)
         self.user.mouse_event(2, 0, 0, 0, 0)
         QTest.qWait(80)
+        return point
 
     def test_one_physical_drag_can_enter_leave_and_reenter_the_taskbar(self):
         self.press(int(self.source.winId()))
@@ -208,6 +274,14 @@ class NativeTaskbarDragTests(QtTestCase):
             self.assertFalse(self.source.isVisible())
             self.assertTrue(self.source._dragging)
             self.assertEqual(self.user.GetCapture(), self.controller.native.hwnd)
+            area = self.controller._area
+            hwnd = self.controller.native.hwnd
+            grab_x = round(self.source._drag_pos.x() * area.dpi / 96)
+            self.assertEqual(self.rect(hwnd).left, self.bar_point.x() - grab_x)
+            for dx in (40, 80):
+                target = self.bar_point + QPoint(dx, 0)
+                self.move_pointer(target)
+                self.assertEqual(self.rect(hwnd).left, target.x() - grab_x)
             self.move_pointer(self.outside)
             self.assertTrue(self.source.isVisible())
             self.assertTrue(self.source._dragging)
@@ -219,29 +293,44 @@ class NativeTaskbarDragTests(QtTestCase):
         self.assertIsNone(self.source._drag_pos)
         self.assertIsNone(self.user.GetCapture())
 
-    def test_dual_mode_fixes_the_taskbar_and_freely_drags_the_float_over_it(self):
+    def test_dual_mode_moves_between_taskbars_and_keeps_float_drag_independent(self):
         self.source.set_display_mode("both")
         self.app.processEvents()
         native = self.controller.native
         parent, origin = native.parent, self.source.pos()
-        self.press(native.hwnd)
-        self.assertIsNone(self.source._drag_pos)
-        points = [self.outside, self.bar_point]
+        child = native.hwnd
+        rect = self.rect(child)
+        press = self.press(child)
+        self.move_pointer(press - QPoint(80, 200))
+        moved = self.rect(native.hwnd)
+        self.assertEqual(moved.left, rect.left - 80)
+        self.assertEqual(moved.top, rect.top)
+        self.assertEqual(self.source.pos(), origin)
+        self.assertTrue(self.source.isVisible())
+        points = [(self.outside, parent), (self.bar_point, parent)]
         for hwnd in _taskbar_windows(self.user):
             if hwnd != parent:
                 rect = self.rect(hwnd)
-                points.append(QPoint((rect.left + rect.right) // 2, (rect.top + rect.bottom) // 2))
-        for point in points:
+                center = QPoint((rect.left + rect.right) // 2, (rect.top + rect.bottom) // 2)
+                points.append((center, hwnd))
+        for point, bar in points:
             self.move_pointer(point)
-            self.assertFalse(self.controller._dragging)
-            self.assertEqual(native.parent, parent)
+            self.assertTrue(self.controller._dragging)
+            self.assertEqual(native.hwnd, child)
+            self.assertEqual(self.user.GetParent(child), bar)
+            self.assertEqual(self.user.GetCapture(), child)
+            self.assertEqual(self.source.pos(), origin)
+            self.assertTrue(self.source.isVisible())
         self.user.mouse_event(4, 0, 0, 0, 0)
         QTest.qWait(120)
-        self.assertEqual(native.parent, parent)
+        destination = points[-1][1]
+        self.assertEqual(native.parent, destination)
+        self.assertEqual(self.source.taskbar_screen, self.controller._area.device_name)
+        self.assertIsNone(self.user.GetCapture())
         self.assertEqual(self.source.pos(), origin)
         self.assertIsNone(self.source._drag_pos)
         self.press(int(self.source.winId()))
-        for point in points:
+        for point, _bar in points:
             self.move_pointer(point)
             self.assertTrue(self.source.isVisible())
             self.assertTrue(self.source.widget_visible)
@@ -249,7 +338,7 @@ class NativeTaskbarDragTests(QtTestCase):
             self.assertFalse(self.controller._dragging)
             self.assertFalse(self.source.taskbar_preview_active)
             self.assertTrue(self.source.geometry().contains(QCursor.pos()))
-            self.assertEqual(native.parent, parent)
+            self.assertEqual(native.parent, destination)
         self.user.mouse_event(4, 0, 0, 0, 0)
         QTest.qWait(120)
         self.assertEqual(self.source.display_mode, "both")
@@ -284,6 +373,11 @@ class TaskbarMonitorTests(unittest.TestCase):
             return True
         self.user.GetWindowRect.side_effect = window_rect
         self.user.GetDpiForWindow.side_effect = lambda hwnd: 144 if hwnd == 200 else 96
+        def map_point(source, target, pointer, _count):
+            if source == 200 and target is None:
+                pointer._obj.x -= 1920
+            return pointer._obj.x
+        self.user.MapWindowPoints.side_effect = map_point
 
     def test_primary_secondary_and_removed_displays_choose_the_expected_taskbar(self):
         for kwargs, expected in (({}, 100), ({"window": 900}, 200),
@@ -295,6 +389,7 @@ class TaskbarMonitorTests(unittest.TestCase):
                 self.assertEqual(area.hwnd, expected)
                 self.assertEqual(area.dpi, 144 if expected == 200 else 96)
                 self.assertEqual(area.device_name, rf"\\.\DISPLAY{2 if expected == 200 else 1}")
+                self.assertEqual(area.left, -1920 if expected == 200 else 0)
                 self.assertGreater(area.right, 0)
                 self.assertLess(area.right, area.width)
         self.assertIsNone(find_taskbar(hwnd=999))
@@ -311,7 +406,7 @@ class TaskbarMonitorTests(unittest.TestCase):
                         pointer._obj.x, pointer._obj.y = position
                         return True
                     self.user.GetCursorPos.side_effect = cursor
-                    self.assertEqual(cursor_over_taskbar(), expected)
+                    self.assertEqual(taskbar_pointer(), (expected, position[0]))
 
     def test_reparent_preserves_the_existing_input_owner_and_pointer_capture(self):
         native = NativeTaskbarWindow.__new__(NativeTaskbarWindow)
@@ -378,7 +473,8 @@ class NativeMultiscreenTaskbarTests(QtTestCase):
                     (0x200, areas[target_index].hwnd, screens[target_index].geometry().topLeft() + QPoint(300, 300)),
                 ):
                     with patch("stockwidget.ui.floating.taskbar.QCursor.pos", return_value=position), \
-                            patch("stockwidget.ui.floating.taskbar.cursor_over_taskbar", return_value=bar):
+                            patch("stockwidget.ui.floating.taskbar.taskbar_pointer",
+                                  return_value=(bar, position.x())):
                         user.SendMessageW(hwnd, message, 1, (20 << 16) | 100)
                         self.app.processEvents()
                 self.assertEqual(controller.native.hwnd, hwnd)
@@ -386,9 +482,11 @@ class NativeMultiscreenTaskbarTests(QtTestCase):
                 self.assertEqual(user.GetCapture(), hwnd)
                 self.assertTrue(source._dragging)
                 self.assertFalse(source.isVisible())
-                self.assertEqual(source.taskbar_screen, areas[target_index].device_name)
+                self.assertEqual(source.taskbar_screen, previous_screen)
+                self.assertEqual(controller._area.device_name, areas[target_index].device_name)
                 with patch("stockwidget.ui.floating.taskbar.QCursor.pos", return_value=position), \
-                        patch("stockwidget.ui.floating.taskbar.cursor_over_taskbar", return_value=areas[target_index].hwnd):
+                        patch("stockwidget.ui.floating.taskbar.taskbar_pointer",
+                              return_value=(areas[target_index].hwnd, position.x())):
                     user.SendMessageW(hwnd, 0x202 if accepted else 0x100, 0 if accepted else 0x1B, (20 << 16) | 100)
                     self.app.processEvents()
                 self.assertIsNone(user.GetCapture())

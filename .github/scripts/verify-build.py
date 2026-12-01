@@ -18,7 +18,7 @@ if str(ROOT) not in sys.path:
 def verify_binary(path, system, arch):
     if system == "darwin":
         actual = subprocess.check_output(["lipo", "-archs", str(path)], text=True).split()
-        expected = "x86_64" if arch == "amd64" else "arm64"
+        expected = "x86_64" if arch == "x64" else "arm64"
         if actual != [expected]:
             raise ValueError(f"{path.name}: expected {expected}, found {actual}")
         return
@@ -32,12 +32,12 @@ def verify_binary(path, system, arch):
             if len(header) < 24 or header[:4] != b"PE\0\0":
                 raise ValueError(f"{path.name}: invalid PE signature")
             machine = struct.unpack_from("<H", header, 4)[0]
-            expected = {"amd64": 0x8664, "arm64": 0xAA64}[arch]
+            expected = {"x64": 0x8664, "arm64": 0xAA64}[arch]
         elif system == "linux":
             if len(header) < 20 or header[:6] != b"\x7fELF\x02\x01":
                 raise ValueError(f"{path.name}: expected a 64-bit little-endian ELF executable")
             machine = struct.unpack_from("<H", header, 18)[0]
-            expected = {"amd64": 62, "arm64": 183}[arch]
+            expected = {"x64": 62, "arm64": 183}[arch]
         else:
             raise ValueError(f"Unsupported build platform: {system}")
     if machine != expected:
@@ -96,10 +96,10 @@ def smoke_qt():
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--arch", choices=("amd64", "arm64"), required=True)
+    parser.add_argument("--arch", choices=("x64", "arm64"), required=True)
     parser.add_argument("--macos-minimum", default="13.0")
     args = parser.parse_args()
-    aliases = {"amd64": {"amd64", "x86_64"}, "arm64": {"arm64", "aarch64"}}
+    aliases = {"x64": {"x64", "amd64", "x86_64"}, "arm64": {"arm64", "aarch64"}}
     if platform.machine().lower() not in aliases[args.arch] or struct.calcsize("P") != 8:
         parser.error(f"Python architecture {platform.machine()} does not match {args.arch}")
     if sys.platform == "darwin":

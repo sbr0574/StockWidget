@@ -8,7 +8,7 @@ import os
 import tempfile
 import unittest
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QColor, QIcon, QPalette, QPixmap
 from shiboken6 import delete
 import requests
@@ -19,7 +19,7 @@ from stockwidget.constants import CONFIG_FILE, CODE_LIST_FILES
 from stockwidget.data import update_check
 from stockwidget.ui.controls.style import ApplicationTheme, is_dark_theme, theme_palette
 
-from tests.support import QtTestCase
+from tests.support import QtTestCase, SettingsTestCase
 
 
 class ApplicationThemeTests(QtTestCase):
@@ -32,17 +32,22 @@ class ApplicationThemeTests(QtTestCase):
         try:
             light = theme_palette(False, original)
             app.setPalette(light)
-            theme.set_mode("dark")
+            custom = QColor("#ffcd00")
+            theme.set_mode("dark", accent=custom.name())
             self.assertLess(app.palette().color(QPalette.Window).lightness(), 128)
+            self.assertEqual(app.palette().color(QPalette.Accent), custom)
+            self.assertEqual(app.palette().color(QPalette.HighlightedText), QColor(Qt.black))
             with patch("stockwidget.ui.controls.style.QGuiApplication.styleHints") as hints:
                 hints.return_value.colorScheme.return_value = Qt.ColorScheme.Unknown
                 self.assertFalse(is_dark_theme())
                 dark = theme_palette(True, original)
                 dark.setColor(QPalette.Window, QColor("#18191a"))
+                dark.setColor(QPalette.Accent, QColor("#045cd9"))
                 app.setPalette(dark)
-                theme.set_mode("light")
+                theme.set_mode("light", accent=custom.name())
                 self.assertGreater(app.palette().color(QPalette.Window).lightness(), 128)
                 self.assertTrue(is_dark_theme())
+                self.assertEqual(app.palette().color(QPalette.Highlight), custom)
                 theme.set_mode("system")
                 self.assertEqual(app.palette(), dark)
         finally:
@@ -235,6 +240,51 @@ class AppCodeRefreshTests(unittest.TestCase):
         settings.refresh_code_search.assert_called_once_with()
         app._schedule_codes_refresh.assert_called_once_with(1800)
 
+    def test_network_finished_propagates_update_availability_to_window_and_settings(self):
+        settings = Mock()
+        settings.isVisible.return_value = True
+        app = SimpleNamespace(
+            _has_update=False,
+            _latest_version=None,
+            win=Mock(),
+            settings_dlg=settings,
+        )
+        App._on_network_finished(app, {"has_update": True, "latest_version": "2.2.0"})
+        self.assertTrue(app._has_update)
+        self.assertEqual(app._latest_version, "2.2.0")
+        app.win.set_has_update.assert_called_once_with(True)
+        settings.refresh_about.assert_called_once_with()
+
+
+class AppShutdownTests(SettingsTestCase):
+    def test_quote_menu_exit_closes_unfocused_settings(self):
+        dialog, window = self._make_dialog()
+        app = SimpleNamespace(tray=Mock(), save_now=Mock(), quit=self.qt_app.quit)
+        window.set_quit_callback(lambda: App.quit_app(app))
+        window.show()
+        dialog.show()
+        self.qt_app.processEvents()
+        window.activateWindow()
+        self.qt_app.processEvents()
+        self.assertTrue(dialog.isVisible())
+        self.assertFalse(dialog.isActiveWindow())
+
+        menu = window.build_context_menu()
+        timeout = QTimer()
+        timeout.setSingleShot(True)
+        timeout.timeout.connect(lambda: self.qt_app.exit(1))
+        try:
+            quit_action = next(action for action in menu.actions() if action.text() == "退出")
+            QTimer.singleShot(0, quit_action.trigger)
+            timeout.start(1000)
+            exit_code = self.qt_app.exec()
+            self.assertFalse(dialog.isVisible())
+            self.assertFalse(window.isVisible())
+            self.assertEqual(exit_code, 0)
+        finally:
+            timeout.stop()
+            delete(menu)
+
 
 class AppSavingTests(unittest.TestCase):
     def make_owner(self):
@@ -355,3 +405,18 @@ class UpdateCheckTests(unittest.TestCase):
         self.assertEqual(errors, ["GitHub：HTTP 403：访问被拒绝", "Gitee：响应不是有效 JSON"])
         with patch.object(update_check.requests, "get", side_effect=requests.ConnectTimeout()):
             self.assertIsNone(update_check.get_latest_release())
+
+    def test_two_part_version_compares_equivalently_with_zero_patch(self):
+        cases = (
+            ("2.1.0", "v2.2", (True, "2.2")),
+            ("2.2", "v2.2", (False, "2.2")),
+            ("2.2", "v2.2.0", (False, "2.2.0")),
+            ("2.2", "v2.2.1", (True, "2.2.1")),
+            ("2.2", "v2.3", (True, "2.3")),
+        )
+        for current, remote_tag, expected in cases:
+            with self.subTest(current=current, remote_tag=remote_tag):
+                response = Mock(status_code=200)
+                response.json.return_value = {"tag_name": remote_tag}
+                with patch.object(update_check.requests, "get", return_value=response):
+                    self.assertEqual(update_check.get_update_info(current), expected)

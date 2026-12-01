@@ -25,6 +25,11 @@ def default_data_directory() -> str:
 
 
 def program_directory() -> Path:
+    compiled = globals().get("__compiled__")
+    if compiled is not None:
+        if getattr(compiled, "onefile", False):
+            return Path(getattr(compiled, "original_argv0", None) or sys.argv[0]).resolve().parent
+        return Path(sys.executable).resolve().parent
     return Path(sys.executable).resolve().parent if getattr(sys, "frozen", False) else Path(__file__).resolve().parents[2]
 
 

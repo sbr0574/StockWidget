@@ -4,7 +4,7 @@ import math
 from datetime import datetime
 
 from PySide6.QtCore import QPointF, QRectF, Qt, Signal
-from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen
+from PySide6.QtGui import QColor, QFont, QFontInfo, QFontMetrics, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import QWidget
 
 from stockwidget.core.quote_presentation import format_value, price_precision, should_use_english_units, volume_lot_size
@@ -12,6 +12,11 @@ from stockwidget.data.bars import MA_PERIODS, five_minute_bars, five_minute_time
 
 
 MA_COLORS = ("#e3ac28", "#ba6ee0", "#2a9fd6", "#d97839", "#6fa84c")
+EMPTY_MINUTE_READOUT = "价格 — (—)  均 —  量 —"
+VOLUME_GAP = 10
+VOLUME_HEIGHT_RATIO = 0.26
+CARD_RADIUS = 10.0
+AXIS_FONT_SCALE = 0.85
 
 
 class HistoryChart(QWidget):
@@ -36,6 +41,7 @@ class HistoryChart(QWidget):
         self.session_range = ()
         self.flat = False
         self.neutral_color = None
+        self._loading = False
         self.up_color, self.down_color = QColor("#ff4444"), QColor("#00b060")
         self._hover = None
         self._cursor_pos = None
@@ -47,8 +53,16 @@ class HistoryChart(QWidget):
         self._positions = ()
         self._indices = {}
         self._day_ranges = ()
+        self._daily_centers = ()
+
+    def set_loading(self, loading: bool):
+        loading = bool(loading)
+        if self._loading != loading:
+            self._loading = loading
+            self.update()
 
     def set_data(self, bars, view, instrument, *, reference_price=None, session_range=(), now=None):
+        self._loading = False
         if self.view != view or any(self.instrument.get(key) != instrument.get(key) for key in ("market", "code", "type")):
             self._cursor_pos = None
         self.view, self.instrument = view, instrument
@@ -89,6 +103,7 @@ class HistoryChart(QWidget):
         self._positions = tuple(slots[datetime.fromisoformat(bar.time).strftime("%Y-%m-%d %H:%M:00")]
                                 for bar in self.bars) if timeline else tuple(range(len(self.bars)))
         self._indices = {slot: i for i, slot in enumerate(self._positions)}
+        self._daily_centers = ()
         self._locate_cursor()
         self._emit_readout()
         self.readout_layout_changed.emit()
@@ -108,6 +123,19 @@ class HistoryChart(QWidget):
     def _price(self, value):
         precision = price_precision(self.instrument.get("type"), self.instrument.get("market", ""))
         return f"{value:.{precision}f}"
+
+    def _axis_font(self) -> QFont:
+        base = self.font()
+        font = QFont(base)
+        if base.pointSizeF() > 0:
+            font.setPointSizeF(max(6.5, base.pointSizeF() * AXIS_FONT_SCALE))
+        elif base.pixelSize() > 0:
+            font.setPixelSize(max(9, round(base.pixelSize() * AXIS_FONT_SCALE)))
+        else:
+            px = QFontInfo(base).pixelSize()
+            if px > 0:
+                font.setPixelSize(max(9, round(px * AXIS_FONT_SCALE)))
+        return font
 
     def _indicator_width(self):
         return max(.65, min(1.5, 1.5 * min(self.width() / 740, self.height() / 420)))
@@ -147,63 +175,143 @@ class HistoryChart(QWidget):
             return self.reference_price - radius, self.reference_price + radius
         return (max(0, low - padding) if low > 0 else low - padding), high + padding
 
+    @staticmethod
+    def _choose_daily_bar_width(pitch: int, stroke: int) -> int:
+        if pitch <= 2:
+            return 1
+        if pitch == 3:
+            return 2
+        min_gap = stroke if pitch >= stroke + 3 else 1
+        max_width = max(1, pitch - min_gap)
+        target = pitch * 0.82
+        width = max(1, min(max_width, round(target)))
+        if width >= 3 and (width - stroke) % 2 != 0:
+            candidates = [candidate for candidate in (width + 1, width - 1) if 1 <= candidate <= max_width]
+            if candidates:
+                width = min(candidates, key=lambda candidate: (abs(candidate - target), -candidate))
+        return width
+
+    @classmethod
+    def _daily_slot_layout(cls, plot: QRectF, count: int, ratio: float):
+        """Compute uniform physical-pixel bar width and left edges for daily K-line & volume bars."""
+        stroke = max(1, round(ratio))
+        if count <= 0:
+            return stroke, 1, ()
+        inner_left = round(plot.left() * ratio) + stroke
+        inner_right = round(plot.right() * ratio) - stroke
+        inner_w = max(1, inner_right - inner_left)
+        if count == 1:
+            bar_w = cls._choose_daily_bar_width(inner_w, stroke)
+            return stroke, bar_w, (inner_left + (inner_w - bar_w) // 2,)
+        if inner_w < count:
+            step_px = inner_w / count
+            return stroke, 1, tuple(inner_left + round(step_px * i) for i in range(count))
+        base_pitch = max(1, inner_w // count)
+        bar_w, pitch, span = 1, base_pitch, count + (count - 1) * max(0, base_pitch - 1)
+        for candidate_pitch in (base_pitch + 1, base_pitch):
+            candidate_w = cls._choose_daily_bar_width(candidate_pitch, stroke)
+            gap = max(0, candidate_pitch - candidate_w)
+            candidate_span = count * candidate_w + (count - 1) * gap
+            if candidate_span <= inner_w:
+                bar_w, pitch, span = candidate_w, candidate_pitch, candidate_span
+                break
+        start_left = inner_left + (inner_w - span) // 2
+        return stroke, bar_w, tuple(start_left + i * pitch for i in range(count))
+
+    @staticmethod
+    def _draw_hollow_rect_px(painter: QPainter, x: int, y: int, width: int, height: int, stroke: int, color: QColor):
+        if width <= 2 * stroke or height <= 2 * stroke:
+            painter.fillRect(x, y, width, height, color)
+            return
+        painter.fillRect(x, y, width, stroke, color)
+        painter.fillRect(x, y + height - stroke, width, stroke, color)
+        painter.fillRect(x, y + stroke, stroke, height - 2 * stroke, color)
+        painter.fillRect(x + width - stroke, y + stroke, stroke, height - 2 * stroke, color)
+
     def paintEvent(self, event):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.Antialiasing)
         palette = self.palette()
         if not self.flat:
-            painter.fillRect(self.rect(), palette.base())
+            card = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+            painter.setBrush(palette.base())
+            painter.setPen(QPen(palette.mid().color(), 1))
+            painter.drawRoundedRect(card, CARD_RADIUS, CARD_RADIUS)
+            painter.setBrush(Qt.NoBrush)
         self._reference_y = None
         if not self.bars:
+            self._daily_centers = ()
             painter.setPen(palette.text().color())
-            painter.drawText(self.rect(), Qt.AlignCenter, "暂无可用历史数据")
+            painter.drawText(self.rect(), Qt.AlignCenter, "加载中…" if self._loading else "暂无可用历史数据")
             return
+        axis_font = self._axis_font()
+        axis_metrics = QFontMetrics(axis_font)
+        painter.setFont(axis_font)
         low, high = self.price_range()
         reference = self.reference_price if self.view != "daily" else None
         max_volume = max(bar.volume for bar in self.bars)
         labels = [self._price(price) for price in (low, high)]
         if self.show_volume:
             labels.append(self._volume(max_volume))
-        left = max(48, max(self.fontMetrics().horizontalAdvance(label) for label in labels) + 8)
-        right = (max(self.fontMetrics().horizontalAdvance(self._percent(price))
-                     for price in (low, high, reference)) + 8 if reference else 12)
-        label_height = self.fontMetrics().height() + 4
-        height = max(1, self.height() - 44)
-        volume_gap = min(label_height + 4, max(5, height * .08))
-        volume_height = min(height / 2, max(12, height * .25)) if self.show_volume else 0
-        plot = self._plot = QRectF(left, 12, max(1, self.width() - left - right),
-                                  max(1, height - volume_height - volume_gap) if self.show_volume else height)
+        card_pad = 4 if not self.flat else 0
+        left = max(42, max(axis_metrics.horizontalAdvance(label) for label in labels) + 8) + card_pad
+        right = (max(axis_metrics.horizontalAdvance(self._percent(price))
+                     for price in (low, high, reference)) + 8 if reference else 10) + card_pad
+        label_height = axis_metrics.height() + 3
+        time_height = axis_metrics.height() + 4
+        height = max(1, self.height() - 10 - time_height - 6)
+        if self.show_volume:
+            volume_gap = min(VOLUME_GAP, max(4, height // 8))
+            usable = max(2, height - volume_gap)
+            volume_height = max(1.0, usable * VOLUME_HEIGHT_RATIO)
+            plot_height = max(1.0, usable - volume_height)
+        else:
+            volume_gap = 0
+            volume_height = 0.0
+            plot_height = float(height)
+        plot = self._plot = QRectF(left, 10, max(1, self.width() - left - right), plot_height)
         volume_rect = self._volume_plot = QRectF(plot.left(), plot.bottom() + volume_gap, plot.width(), volume_height)
         step = plot.width() / len(self._time_axis)
-        x_at = lambda i: plot.left() + step * (self._positions[i] + .5)
+        ratio = self.devicePixelRatioF()
+        if self.view == "daily":
+            daily_stroke, daily_bar_w, daily_lefts = self._daily_slot_layout(plot, len(self._time_axis), ratio)
+            self._daily_centers = tuple((slot_left + daily_bar_w / 2.0) / ratio for slot_left in daily_lefts)
+            x_at = lambda i: self._daily_centers[self._positions[i]]
+        else:
+            daily_stroke, daily_bar_w, daily_lefts = 1, 1, ()
+            self._daily_centers = ()
+            x_at = lambda i: plot.left() + step * (self._positions[i] + .5)
         y_at = lambda price: plot.bottom() - (price - low) / (high - low) * plot.height()
         text_color = palette.text().color()
-        grid_color = palette.mid().color()
-        grid_color.setAlpha(80)
+        grid_color = QColor(text_color)
+        grid_color.setAlpha(56 if self.flat else 46)
+        frame_color = QColor(text_color)
+        frame_color.setAlpha(95 if self.flat else 82)
         reference_y = self._reference_y = y_at(reference) if reference else None
 
         def axis_label(price, y):
             painter.setPen(text_color)
-            painter.drawText(QRectF(0, y - label_height / 2, left - 8, label_height),
+            painter.drawText(QRectF(card_pad, y - label_height / 2, left - card_pad - 8, label_height),
                              Qt.AlignRight | Qt.AlignVCenter, self._price(price))
             if reference:
-                painter.drawText(QRectF(plot.right() + 4, y - label_height / 2, right - 4, label_height),
+                painter.drawText(QRectF(plot.right() + 4, y - label_height / 2, right - card_pad - 4, label_height),
                                  Qt.AlignLeft | Qt.AlignVCenter, self._percent(price))
 
-        painter.setPen(QPen(grid_color, 1))
         for i in range(5):
             fraction = i / 4
             y = plot.top() + plot.height() * fraction
+            painter.setPen(QPen(frame_color if i in {0, 4} else grid_color, 1))
             painter.drawLine(QPointF(plot.left(), y), QPointF(plot.right(), y))
             if plot.height() >= 4 * label_height or i in {0, 2, 4}:
                 axis_label(high - (high - low) * fraction, y)
-            painter.setPen(QPen(grid_color, 1))
         dates = [trading_date(bar, self.instrument) for bar in self.bars]
         boundaries = ([plot.left() + plot.width() * i / 4 for i in range(5)] if self.view == "intraday" else
                       [plot.left() + step * start for start, stop, day in self._day_ranges] + [plot.right()]
-                      if self.view == "five_day" else [])
-        for x in boundaries:
-            painter.drawLine(QPointF(x, plot.top()), QPointF(x, volume_rect.bottom() if self.show_volume else plot.bottom()))
+                      if self.view == "five_day" else [plot.left(), plot.right()])
+        for idx, x in enumerate(boundaries):
+            edge = idx == 0 or idx == len(boundaries) - 1
+            painter.setPen(QPen(frame_color if edge else grid_color, 1))
+            painter.drawLine(QPointF(x, plot.top()), QPointF(x, plot.bottom()))
         if reference_y is not None:
             zero_color = QColor(text_color)
             zero_color.setAlpha(150)
@@ -211,13 +319,33 @@ class HistoryChart(QWidget):
             painter.drawLine(QPointF(plot.left(), reference_y), QPointF(plot.right(), reference_y))
             axis_label(reference, reference_y)
         if self.view == "daily":
+            painter.save()
+            painter.setRenderHint(QPainter.Antialiasing, False)
+            painter.scale(1.0 / ratio, 1.0 / ratio)
             for i, bar in enumerate(self.bars):
-                color = self.up_color if bar.close >= bar.open else self.down_color
-                painter.setPen(QPen(color, 1))
-                x = x_at(i)
-                painter.drawLine(QPointF(x, y_at(bar.high)), QPointF(x, y_at(bar.low)))
-                top, bottom = sorted((y_at(bar.open), y_at(bar.close)))
-                painter.fillRect(QRectF(x - step * .3, top, step * .6, max(1, bottom - top)), color)
+                bullish = bar.close >= bar.open
+                color = self.up_color if bullish else self.down_color
+                left_px = daily_lefts[self._positions[i]]
+                wick_x = left_px + (daily_bar_w - daily_stroke) // 2
+                high_y = round(y_at(bar.high) * ratio)
+                low_y = round(y_at(bar.low) * ratio)
+                open_y = round(y_at(bar.open) * ratio)
+                close_y = round(y_at(bar.close) * ratio)
+                body_top = min(open_y, close_y)
+                body_bottom = max(open_y, close_y)
+                if body_bottom - body_top < daily_stroke:
+                    body_top = round((open_y + close_y) / 2) - daily_stroke // 2
+                    body_bottom = body_top + daily_stroke
+                if high_y < body_top:
+                    painter.fillRect(wick_x, high_y, daily_stroke, body_top - high_y, color)
+                if low_y > body_bottom:
+                    painter.fillRect(wick_x, body_bottom, daily_stroke, low_y - body_bottom, color)
+                body_h = body_bottom - body_top
+                if bullish:
+                    self._draw_hollow_rect_px(painter, left_px, body_top, daily_bar_w, body_h, daily_stroke, color)
+                else:
+                    painter.fillRect(left_px, body_top, daily_bar_w, body_h, color)
+            painter.restore()
             for period, color in zip(MA_PERIODS, MA_COLORS):
                 if period in self.periods:
                     self._line(painter, self.averages[period], x_at, y_at, QColor(color),
@@ -237,25 +365,38 @@ class HistoryChart(QWidget):
         painter.setPen(text_color)
         if self.show_volume:
             painter.setRenderHint(QPainter.Antialiasing, False)
-            separator = QColor(text_color)
-            separator.setAlpha(110)
-            painter.setPen(QPen(separator, 1))
-            separator_y = (plot.bottom() + volume_rect.top()) / 2
-            painter.drawLine(QPointF(0, separator_y), QPointF(self.width(), separator_y))
+            for idx, x in enumerate(boundaries):
+                edge = idx == 0 or idx == len(boundaries) - 1
+                painter.setPen(QPen(frame_color if edge else grid_color, 1))
+                painter.drawLine(QPointF(x, volume_rect.top()), QPointF(x, volume_rect.bottom()))
+            painter.setPen(QPen(frame_color, 1))
+            painter.drawLine(volume_rect.topLeft(), volume_rect.topRight())
             painter.drawLine(volume_rect.bottomLeft(), volume_rect.bottomRight())
             scale_volume = max(1, max_volume)
-            ratio = self.devicePixelRatioF()
             bottom = round(volume_rect.bottom() * ratio)
-            gap = 1 if step * ratio >= 3 else 0
-            for i, bar in enumerate(self.bars):
-                direction = self.volume_directions[i]
-                color = self._direction_color(direction)
-                if bar.volume > 0:
-                    if self.view == "daily":
-                        width = max(1, round(step * .6))
-                        height = max(1, round(bar.volume / scale_volume * volume_rect.height()))
-                        rect = QRectF(round(x_at(i)) - width // 2, round(volume_rect.bottom()) - height, width, height)
+            if self.view == "daily":
+                vol_height_px = max(1, bottom - round(volume_rect.top() * ratio))
+                painter.save()
+                painter.scale(1.0 / ratio, 1.0 / ratio)
+                for i, bar in enumerate(self.bars):
+                    if bar.volume <= 0:
+                        continue
+                    direction = self.volume_directions[i]
+                    color = self._direction_color(direction)
+                    left_px = daily_lefts[self._positions[i]]
+                    height_px = max(daily_stroke, min(vol_height_px, round(bar.volume / scale_volume * vol_height_px)))
+                    top_px = bottom - height_px
+                    if direction > 0:
+                        self._draw_hollow_rect_px(painter, left_px, top_px, daily_bar_w, height_px, daily_stroke, color)
                     else:
+                        painter.fillRect(left_px, top_px, daily_bar_w, height_px, color)
+                painter.restore()
+            else:
+                gap = 1 if step * ratio >= 3 else 0
+                for i, bar in enumerate(self.bars):
+                    direction = self.volume_directions[i]
+                    color = self._direction_color(direction)
+                    if bar.volume > 0:
                         left_px = round((plot.left() + step * self._positions[i]) * ratio)
                         right_px = round((plot.left() + step * (self._positions[i] + 1)) * ratio)
                         if right_px - left_px <= gap:
@@ -263,11 +404,12 @@ class HistoryChart(QWidget):
                         height = max(1, round(bar.volume / scale_volume * volume_rect.height() * ratio))
                         rect = QRectF((left_px + gap) / ratio, (bottom - height) / ratio,
                                       (right_px - left_px - gap) / ratio, height / ratio)
-                    painter.fillRect(rect, color)
+                        painter.fillRect(rect, color)
             painter.setPen(text_color)
-            painter.drawText(QRectF(0, volume_rect.top(), left - 8, label_height), Qt.AlignRight, self._volume(max_volume))
+            painter.drawText(QRectF(card_pad, volume_rect.top(), left - card_pad - 8, label_height),
+                             Qt.AlignRight, self._volume(max_volume))
             if volume_rect.height() >= label_height * 2 + 4:
-                painter.drawText(QRectF(0, volume_rect.bottom() - label_height, left - 8, label_height),
+                painter.drawText(QRectF(card_pad, volume_rect.bottom() - label_height, left - card_pad - 8, label_height),
                                  Qt.AlignRight | Qt.AlignBottom, "0")
             painter.setRenderHint(QPainter.Antialiasing, True)
         painter.setPen(text_color)
@@ -279,23 +421,27 @@ class HistoryChart(QWidget):
         """Keep both endpoints and omit intermediate ticks that would overlap."""
         if not self.bars:
             return []
+        axis_metrics = QFontMetrics(self._axis_font())
+        time_height = axis_metrics.height() + 4
+        time_top = self.height() - time_height - 2
         times = self._time_axis
         step = self._plot.width() / len(times)
         labels = []
         if self.view == "five_day":
             for start, stop, day in self._day_ranges:
                 label = day[5:10]
-                width = self.fontMetrics().horizontalAdvance(label) + 4
+                width = axis_metrics.horizontalAdvance(label) + 4
                 center = self._plot.left() + (start + stop) / 2 * step
-                labels.append((QRectF(center - width / 2, self.height() - 28, width, 22), label))
+                labels.append((QRectF(center - width / 2, time_top, width, time_height), label))
             return labels
         for i in sorted({0, len(times) // 4, len(times) // 2, 3 * len(times) // 4, len(times) - 1}):
             label = (times[i][5:10] if self.view == "daily" else
                      times[i][11:16] if self.view == "intraday" else times[i][5:16])
-            width = self.fontMetrics().horizontalAdvance(label) + 4
-            x = min(self.width() - width - 8, max(8,
-                                                self._plot.left() + step * (i + .5) - width / 2))
-            labels.append((QRectF(x, self.height() - 28, width, 22), label))
+            width = axis_metrics.horizontalAdvance(label) + 4
+            center = (self._daily_centers[i] if self.view == "daily" and len(self._daily_centers) == len(times)
+                      else self._plot.left() + step * (i + .5))
+            x = min(self.width() - width - 8, max(8, center - width / 2))
+            labels.append((QRectF(x, time_top, width, time_height), label))
         visible = labels[:1]
         for rect, label in labels[1:-1]:
             if rect.left() >= visible[-1][0].right() + 8 and rect.right() + 8 <= labels[-1][0].left():
@@ -347,9 +493,15 @@ class HistoryChart(QWidget):
         self.update()
 
     def _locate_cursor(self):
-        self._hover_slot = (min(len(self._time_axis) - 1, max(0, int(
-            (self._cursor_pos.x() - self._plot.left()) / self._plot.width() * len(self._time_axis))))
-            if self._cursor_pos is not None and self._time_axis and self._plot.width() else None)
+        if self._cursor_pos is None or not self._time_axis or not self._plot.width():
+            self._hover_slot = None
+        elif self.view == "daily" and len(self._daily_centers) == len(self._time_axis):
+            cursor_x = self._cursor_pos.x()
+            self._hover_slot = min(range(len(self._daily_centers)),
+                                   key=lambda idx: abs(self._daily_centers[idx] - cursor_x))
+        else:
+            self._hover_slot = min(len(self._time_axis) - 1, max(0, int(
+                (self._cursor_pos.x() - self._plot.left()) / self._plot.width() * len(self._time_axis))))
         self._hover = self._indices.get(self._hover_slot)
 
     def _emit_readout(self):
@@ -363,32 +515,40 @@ class HistoryChart(QWidget):
 
     def readout_text(self, i=None, *, rich=False):
         if not self.bars:
-            return ("开 —  高 —  低 —  收 —  量 —" if self.view == "daily" else "均 —  价格 — (—)  量 —")
+            return "开 —  高 —  低 —  收 —  量 —" if self.view == "daily" else EMPTY_MINUTE_READOUT
         if i is None:
             if self._cursor_pos is not None and self._hover is None and self._hover_slot is not None:
-                return "均 —  价格 — (—)  量 —"
+                return EMPTY_MINUTE_READOUT
             i = self._hover if self._hover is not None else len(self.bars) - 1
         bar = self.bars[i]
         if self.view != "daily":
             average = self.minute_averages[i]
             change = f"{(bar.close / self.reference_price - 1) * 100:+.2f}%" if self.reference_price else "—"
+            price = f"{self._price(bar.close)} ({change})"
             if rich:
                 def colored(text, value):
                     color = self._direction_color(value - self.reference_price if self.reference_price else 0)
                     return f'<span style="color:{color.name()}">{text}</span>'
-                return ("均 " + colored(self._price(average), average) + "&nbsp; 价格 " +
-                        colored(f"{self._price(bar.close)} ({change})", bar.close) +
+                return ("价格 " + colored(price, bar.close) +
+                        "&nbsp; 均 " + colored(self._price(average), average) +
                         f"&nbsp; 量 {self._volume(bar.volume)}")
-            return f"均 {self._price(average)}  价格 {self._price(bar.close)} ({change})  量 {self._volume(bar.volume)}"
-        text = (f"开 {self._price(bar.open)}  高 {self._price(bar.high)}  "
+            return f"价格 {price}  均 {self._price(average)}  量 {self._volume(bar.volume)}"
+        return (f"开 {self._price(bar.open)}  高 {self._price(bar.high)}  "
                 f"低 {self._price(bar.low)}  收 {self._price(bar.close)}  量 {self._volume(bar.volume)}")
-        averages = []
-        for period in sorted(self.periods):
-            value = self.averages[period][i]
-            averages.append(f"MA{period}: {self._price(value) if value is not None else '—'}")
-        if averages:
-            text += "\n" + "  ".join(averages)
-        return text
+
+    def ma_values(self, i=None):
+        if self.view != "daily" or not self.bars:
+            return {period: "—" for period in MA_PERIODS}
+        if i is None:
+            if self._cursor_pos is not None and self._hover is None and self._hover_slot is not None:
+                return {period: "—" for period in MA_PERIODS}
+            i = self._hover if self._hover is not None else len(self.bars) - 1
+        values = {}
+        for period in MA_PERIODS:
+            series = self.averages.get(period, ())
+            value = series[i] if 0 <= i < len(series) else None
+            values[period] = self._price(value) if value is not None else "—"
+        return values
 
     def readout_size_sample(self):
         """Reserve footer space independently of which minute is hovered."""
@@ -400,11 +560,8 @@ class HistoryChart(QWidget):
         volume = max((self._volume(bar.volume) for bar in self.bars), key=len)
         if self.view != "daily":
             change = max((f"{(bar.close / self.reference_price - 1) * 100:+.2f}%" for bar in self.bars), key=len) if self.reference_price else "—"
-            return f"均 {price}  价格 {price} ({change})  量 {volume}"
-        text = f"开 {price}  高 {price}  低 {price}  收 {price}  量 {volume}"
-        if self.periods:
-            text += "\n" + "  ".join(f"MA{period}: {price}" for period in sorted(self.periods))
-        return text
+            return f"价格 {price} ({change})  均 {price}  量 {volume}"
+        return f"开 {price}  高 {price}  低 {price}  收 {price}  量 {volume}"
 
     def _draw_crosshair(self, painter, low, high, max_volume, left, right, label_height):
         if self._cursor_pos is None or self._hover_slot is None:
@@ -413,29 +570,87 @@ class HistoryChart(QWidget):
         point = self._cursor_pos
         if not (plot.contains(point) or self.show_volume and volume.contains(point)):
             return
+        step = plot.width() / len(self._time_axis)
+        if self.view == "daily":
+            crosshair_x = (self._daily_centers[self._hover_slot]
+                           if 0 <= self._hover_slot < len(self._daily_centers)
+                           else plot.left() + step * (self._hover_slot + .5))
+        else:
+            crosshair_x = point.x()
         color = self.palette().text().color() if self.flat else self.palette().highlight().color()
         painter.setPen(QPen(color, 1, Qt.DashLine))
-        painter.drawLine(QPointF(point.x(), plot.top()), QPointF(point.x(), volume.bottom() if self.show_volume else plot.bottom()))
+        painter.drawLine(QPointF(crosshair_x, plot.top()), QPointF(crosshair_x, plot.bottom()))
+        if self.show_volume:
+            painter.drawLine(QPointF(crosshair_x, volume.top()), QPointF(crosshair_x, volume.bottom()))
+        tracked_price = None
+        tracked_y = None
+        if self.view != "daily" and self._hover is not None:
+            tracked_price = self.bars[self._hover].close
+            tracked_y = max(plot.top(), min(plot.bottom(), plot.bottom() - (tracked_price - low) / (high - low) * plot.height()))
+            if abs(tracked_y - point.y()) >= .5:
+                painter.drawLine(QPointF(plot.left(), tracked_y), QPointF(plot.right(), tracked_y))
         painter.drawLine(QPointF(plot.left(), point.y()), QPointF(plot.right(), point.y()))
 
-        def badge(rect, text):
-            painter.fillRect(rect, self.palette().base() if self.flat else color)
+        card_pad = 4 if not self.flat else 0
+
+        def badge(rect, text, *, border=None):
+            if self.flat:
+                bg = QColor(self.palette().base().color())
+                bg.setAlpha(255)
+                painter.fillRect(rect, bg)
+                if border is not None:
+                    painter.save()
+                    painter.setBrush(Qt.NoBrush)
+                    painter.setPen(QPen(border, 1))
+                    painter.drawRect(rect.adjusted(0.5, 0.5, -0.5, -0.5))
+                    painter.restore()
+            else:
+                bg = QColor(color)
+                bg.setAlpha(255)
+                painter.save()
+                painter.setPen(QPen(border, 1) if border is not None else Qt.NoPen)
+                painter.setBrush(bg)
+                painter.drawRoundedRect(rect, 4.0, 4.0)
+                painter.restore()
             painter.setPen(color if self.flat else self.palette().highlightedText().color())
             painter.drawText(rect, Qt.AlignCenter, text)
 
+        def overlap_border(target_rect, other_rect):
+            if other_rect is None or not other_rect.intersects(target_rect) or abs(tracked_y - point.y()) < .5:
+                return None
+            if self.flat:
+                outline = QColor(color)
+                outline.setAlpha(120)
+                return outline
+            return self.palette().base().color()
+
+        tracked_left = None
+        if tracked_price is not None and tracked_y is not None:
+            tracked_left = QRectF(card_pad, tracked_y - label_height / 2, left - card_pad - 3, label_height)
+            badge(tracked_left, self._price(tracked_price))
+            if self.reference_price:
+                badge(QRectF(plot.right() + 2, tracked_y - label_height / 2, right - card_pad - 2, label_height),
+                      self._percent(tracked_price))
+
         if plot.contains(point):
             price = low + (plot.bottom() - point.y()) / plot.height() * (high - low)
-            badge(QRectF(0, point.y() - label_height / 2, left - 3, label_height), self._price(price))
+            cursor_left = QRectF(card_pad, point.y() - label_height / 2, left - card_pad - 3, label_height)
+            border = overlap_border(cursor_left, tracked_left)
+            badge(cursor_left, self._price(price), border=border)
             if self.reference_price and self.view != "daily":
-                badge(QRectF(plot.right() + 2, point.y() - label_height / 2, right - 2, label_height), self._percent(price))
+                badge(QRectF(plot.right() + 2, point.y() - label_height / 2, right - card_pad - 2, label_height),
+                      self._percent(price), border=border)
         else:
             value = (volume.bottom() - point.y()) / volume.height() * max(1, max_volume)
-            badge(QRectF(0, point.y() - label_height / 2, left - 3, label_height), self._volume(value))
+            cursor_left = QRectF(card_pad, point.y() - label_height / 2, left - card_pad - 3, label_height)
+            badge(cursor_left, self._volume(value), border=overlap_border(cursor_left, tracked_left))
+        axis_metrics = QFontMetrics(self._axis_font())
+        time_height = axis_metrics.height() + 4
         stamp = self._time_axis[self._hover_slot]
         label = stamp[11:16] if self.view == "intraday" else stamp[5:16] if self.view == "five_day" else stamp[5:10]
-        width = self.fontMetrics().horizontalAdvance(label) + 8
-        x = max(0, min(self.width() - width, point.x() - width / 2))
-        badge(QRectF(x, self.height() - 28, width, 22), label)
+        width = axis_metrics.horizontalAdvance(label) + 8
+        x = max(card_pad, min(self.width() - card_pad - width, crosshair_x - width / 2))
+        badge(QRectF(x, self.height() - time_height - 2, width, time_height), label)
 
     def leaveEvent(self, event):
         self._hover = None

@@ -8,9 +8,10 @@ from PySide6.QtWidgets import QApplication
 
 from stockwidget.core.quote_presentation import BidAskCell, MiniChartCell
 from stockwidget.core.view_options import column_ranges, taskbar_content_height, taskbar_font_pixels
-from stockwidget.platform.taskbar import NativeTaskbarWindow, cursor_over_taskbar, find_taskbar
+from stockwidget.platform.taskbar import NativeTaskbarWindow, find_taskbar, taskbar_pointer
 from stockwidget.ui.controls.quote_view import bid_ask_width, paint_bid_ask, paint_pager, paint_quote_grid, pager_hit, pager_size
 from stockwidget.ui.controls.mini_chart import mini_chart_width, paint_amplitude_axis
+from stockwidget.ui.controls.style import accent_color
 
 
 def taskbar_message(source):
@@ -35,7 +36,7 @@ def taskbar_pager_rect(source, height, dpi):
     return QRect()
 
 
-def render_taskbar(source, height, dpi=96, max_width=480, hit_regions=None):
+def render_taskbar(source, height, dpi=96, max_width=480, hit_regions=None, *, opacity_override=None):
     """Render independent metrics/style at physical taskbar DPI."""
     scale = dpi / 96
     if hit_regions is not None:
@@ -44,6 +45,8 @@ def render_taskbar(source, height, dpi=96, max_width=480, hit_regions=None):
     options = source.view_options
     row_height = max(1, (height - 4) // options.taskbar_rows)
     appearance_font, color, opacity, _unicolor = source.get_taskbar_appearance()
+    if opacity_override is not None:
+        opacity = opacity_override
     font = QFont(appearance_font)
     font.setPixelSize(taskbar_font_pixels(height, dpi, options.taskbar_rows, font.pointSizeF()))
     fm = QFontMetrics(font)
@@ -165,13 +168,15 @@ class TaskbarController(QObject):
         self._active = False
         self._closed = False
         self._dragging = False
-        self._drag_over = False
-        self._pointer_over = None
+        self._drag_over = None
+        self._drag_screen_x = None
+        self._pointer_sample = None
         self._native_press = None
         self._dpi = 96
         self._pager_rect = QRect()
         self._hit_regions = []
         self._area = None
+        self._frame = QRect()
         self.timer = QTimer(self)
         self.timer.setInterval(1000)
         self.timer.timeout.connect(self.refresh)
@@ -182,6 +187,7 @@ class TaskbarController(QObject):
         source.widget_visibility_changed.connect(self.apply_mode)
         source.presentation_changed.connect(self.schedule_refresh)
         source.click_through_changed.connect(self.schedule_refresh)
+        source.position_controller.taskbar_location_changed.connect(self.schedule_refresh)
         source.drag_started.connect(self.drag_started)
         source.drag_moved.connect(self.drag_moved)
         source.drag_finished.connect(self.drag_finished)
@@ -190,9 +196,10 @@ class TaskbarController(QObject):
 
     @property
     def enabled(self):
-        return self.source.view_options.taskbar_enabled and self.source.widget_visible and (
-            self._drag_over if self._dragging
-            else self.source.display_mode != "float")
+        visible = self.source.display_mode != "float"
+        if self._dragging and not self.source.view_options.taskbar_dual_open:
+            visible = self._drag_over is not None
+        return self.source.view_options.taskbar_enabled and self.source.widget_visible and visible
 
     def _status(self, text):
         if self.source.taskbar_status != text:
@@ -225,7 +232,7 @@ class TaskbarController(QObject):
             self.timer.stop()
             if self.native:
                 self.native.hide()
-            self._active = False
+            self._set_inactive()
             self._status("已隐藏" if not self.source.widget_visible else "任务栏显示已关闭")
         if self._dragging:
             return
@@ -235,49 +242,92 @@ class TaskbarController(QObject):
             self.source.show()
         self.source.sync_refresh_timer()
 
+    def _set_inactive(self):
+        self._active = False
+        location = self.source.position_controller
+        if location.location_surface == "taskbar":
+            location.set_locating(False)
+
     def schedule_refresh(self):
         if not self._closed and self.enabled and not self._refresh_pending:
             self._refresh_pending = True
             QTimer.singleShot(0, self, self.refresh)
+
+    def _taskbar_left(self, area, width):
+        scale = area.dpi / 96
+        if self._dragging and self._drag_screen_x is not None:
+            return self._drag_screen_x - area.left - round(self._drag_grab_x * scale)
+        if self.source.taskbar_x is not None:
+            return round(self.source.taskbar_x * scale)
+        return area.right - width - round(self.source._legacy_taskbar_offset * scale)
+
+    def _present_taskbar(self, hwnd):
+        area = find_taskbar(window=int(self.source.winId()), device_name=self.source.taskbar_screen, hwnd=hwnd)
+        if area is None:
+            raise OSError("等待 Windows 任务栏恢复")
+        height = taskbar_content_height(area.height, area.dpi)
+        max_width = min(round(480 * area.dpi / 96), area.right)
+        if max_width < 80 or height < 24:
+            raise OSError("任务栏空间不足，请使用标准高度的横向任务栏")
+        locating = self.source.position_controller.location_surface == "taskbar"
+        image = render_taskbar(self.source, height, area.dpi, max_width, self._hit_regions,
+                               opacity_override=100 if locating else None)
+        width = image.width()
+        if locating:
+            scale = area.dpi / 96
+            painter = QPainter(image)
+            painter.scale(scale, scale)
+            border = QRectF(0, 0, width / scale, height / scale).adjusted(.5, .5, -.5, -.5)
+            paint_quote_grid(painter, border, accent_color())
+            painter.end()
+        if self.native is None:
+            self.native = NativeTaskbarWindow(self._native_pointer, self._context_menu)
+        x, y = area.position(width, height, self._taskbar_left(area, width))
+        self.native.present(area, width, height, bytes(image.constBits()), x=x,
+                            click_through=self.source.click_through and not locating)
+        self.source.set_taskbar_geometry(height, area.dpi)
+        self._pager_rect = taskbar_pager_rect(self.source, height, area.dpi)
+        self._dpi = area.dpi
+        self._area = area
+        self._frame.setRect(x, y, width, height)
+        return area
 
     def refresh(self):
         self._refresh_pending = False
         if self._closed or not self.enabled:
             return
         was_active = self._active
+        dual = self.source.view_options.taskbar_dual_open
+        # In dual mode the last attached bar remains active across gaps.
+        previous = self._area.hwnd if self._dragging and dual and self._area is not None else None
+        target = self._drag_over or previous
         try:
             if QApplication.platformName() != "windows":
                 raise OSError("任务栏显示需要 Windows 桌面会话")
-            target = self._drag_over if self._dragging and not isinstance(self._drag_over, bool) else None
-            area = find_taskbar(window=int(self.source.winId()), device_name=self.source.taskbar_screen, hwnd=target)
-            if area is None:
-                raise OSError("等待 Windows 任务栏恢复")
-            height = taskbar_content_height(area.height, area.dpi)
-            max_width = min(round(480 * area.dpi / 96), area.right)
-            if max_width < 80 or height < 24:
-                raise OSError("任务栏空间不足，请使用标准高度的横向任务栏")
-            self.source.set_taskbar_geometry(height, area.dpi)
-            image = render_taskbar(self.source, height, area.dpi, max_width, self._hit_regions)
-            self._pager_rect = taskbar_pager_rect(self.source, height, area.dpi)
-            self._dpi = area.dpi
-            if self.native is None:
-                self.native = NativeTaskbarWindow(self._native_pointer, self._context_menu)
-            self.native.present(area, image.width(), image.height(), bytes(image.constBits()),
-                                round(self.source.taskbar_offset * area.dpi / 96),
-                                click_through=self.source.click_through)
-            if area.device_name:
+            try:
+                area = self._present_taskbar(target)
+            except (OSError, ValueError):
+                if previous is None or previous == target:
+                    raise
+                area = self._present_taskbar(previous)
+            if area.device_name and not self._dragging:
                 self.source.taskbar_screen = area.device_name
-            self._area = area
             self._active = True
             page = self.source.quotes.get_page("taskbar")
             screen = area.device_name or "当前屏幕"
             self._status(f"已显示在 {screen} 任务栏 · 第 {page.index + 1}/{page.count} 页")
-            if not was_active and self.source.display_mode == "taskbar" and not self._dragging:
+            if not dual and self._drag_over is not None and self.source.isVisible():
+                self.native.release_pointer()
+                self.source.hide()
+                # Qt hiding releases capture; reacquire it after the handoff.
+                self.native.capture_pointer()
+                self.input_timer.start()
+            elif not was_active and self.source.display_mode == "taskbar" and not self._dragging:
                 self.source.hide()
         except (OSError, ValueError) as error:
             if self.native:
                 self.native.hide()
-            self._active = False
+            self._set_inactive()
             status = f"{error}；暂用浮窗，将自动重试"
             if self.source.taskbar_status != status:
                 logging.getLogger(__name__).warning("%s", status)
@@ -303,61 +353,56 @@ class TaskbarController(QObject):
     def _native_pointer(self, kind, x, y):
         # Snapshot before queuing: the pointer can move again before Qt runs.
         position = QCursor.pos()
-        over = False if self.source.view_options.taskbar_dual_open else cursor_over_taskbar() or False
-        QTimer.singleShot(0, self, lambda: self._dispatch_pointer(kind, x, y, position, over))
+        pointer = taskbar_pointer()
+        QTimer.singleShot(0, self, lambda: self._dispatch_pointer(kind, x, y, position, pointer))
 
-    def _dispatch_pointer(self, kind, x, y, position, over):
+    def _dispatch_pointer(self, kind, x, y, position, pointer):
         if self._closed:
             return
-        fixed = self.source.view_options.taskbar_dual_open
-        self._pointer_over = over
+        self._pointer_sample = pointer
         try:
+            if kind in ("press", "other_press"):
+                self.source.position_controller.dismiss_location_on_press("taskbar")
+            if kind == "other_press":
+                return
             if kind == "press":
-                self.input_timer.start()
-                self._native_press = (pager_hit(self._pager_rect, x, y), QPoint(position))
+                if not self._active or self.source.click_through:
+                    self._release_pointer()
+                    return
+                grab_x = x * 96 / self._dpi
+                self._native_press = (pager_hit(self._pager_rect, x, y), grab_x)
                 full = self.source.position_controller.full_geometry()
-                offset = QPoint(max(0, min(round(x * 96 / self._dpi), full.width() - 1)),
+                offset = QPoint(max(0, min(round(grab_x), full.width() - 1)),
                                 max(0, min(round(y * 96 / self._dpi), full.height() - 1)))
                 self.source.begin_drag(position, surface="taskbar", offset=offset)
-            elif kind == "move" and self._native_press is not None:
-                if fixed:
-                    if (position - self._native_press[1]).manhattanLength() >= QApplication.startDragDistance():
-                        self._native_press = None
-                else:
-                    self.source.move_drag(position)
-            elif kind in ("release", "cancel"):
-                self.input_timer.stop()
+                self.input_timer.start()
+            elif kind == "move" and self.input_timer.isActive():
+                self.source.move_drag(position)
+            elif kind in ("release", "cancel") and self.input_timer.isActive():
                 clicked = (kind == "release" and self._native_press is not None
-                           and (position - self._native_press[1]).manhattanLength() < QApplication.startDragDistance()
-                           and (fixed or (self.source._drag_pos is not None and not self.source._is_drag_position(position)))
+                           and self.source._drag_pos is not None and not self.source._is_drag_position(position)
                            and self._native_press[0] == pager_hit(self._pager_rect, x, y))
-                if fixed and self.native:
-                    self.native.release_pointer()
-                elif not fixed:
-                    self.source.finish_drag(kind == "release")
+                self.source.finish_drag(kind == "release", global_pos=position)
+                if self.input_timer.isActive():
+                    self._release_pointer()
                 if clicked:
                     self._click(x, y, position)
-                self._native_press = None
-                if not self._dragging:
-                    self.apply_mode()
             elif kind == "double_click":
-                self.input_timer.stop()
-                self._native_press = None
                 self._double_click(x, y)
         finally:
-            self._pointer_over = None
+            self._pointer_sample = None
 
     def drag_started(self):
-        if (not self.source.view_options.taskbar_enabled
-                or self.source.view_options.taskbar_dual_open
+        options = self.source.view_options
+        if (not options.taskbar_enabled
+                or (options.taskbar_dual_open and self.source._drag_surface == "float")
                 or QApplication.platformName() != "windows"):
             return
         self._dragging = True
-        self._drag_over = None  # force the first hover update, even outside the bar
-        self._drag_origin_mode = self.source.display_mode
-        self._drag_origin_screen = self.source.taskbar_screen
+        if self._active:
+            self._drag_over = self._area.hwnd
+        self._drag_grab_x = self._native_press[1] if self._native_press is not None else self.source._drag_pos.x()
         self._drag_origin_position = self.source._drag_start_window_pos
-        self.drag_moved()
 
     def _poll_pointer(self):
         if self.native:
@@ -368,56 +413,74 @@ class TaskbarController(QObject):
     def drag_moved(self):
         if not self._dragging:
             return
-        over = (cursor_over_taskbar() or False) if self._pointer_over is None else self._pointer_over
-        if over == self._drag_over:
+        over, self._drag_screen_x = self._pointer_sample or taskbar_pointer()
+        if over != self._drag_over:
+            self._drag_over = over
+            if not self.source.view_options.taskbar_dual_open:
+                self._preview_taskbar()
+                return
+            if over is not None and (not self._active or over != self._area.hwnd):
+                self.refresh()
+                return
+        if not self._active or self._drag_screen_x is None:
             return
-        self._drag_over = over
-        self.source.taskbar_preview_active = bool(over)
+        area, frame = self._area, self._frame
+        x, y = area.position(frame.width(), frame.height(), self._taskbar_left(area, frame.width()))
+        if x == frame.x():
+            return
+        try:
+            self.native.move(x, y)
+        except OSError:
+            self.refresh()
+        else:
+            frame.moveLeft(x)
+
+    def _preview_taskbar(self):
+        self.source.taskbar_preview_active = self._drag_over is not None
         self.apply_mode()
-        if over and self._active:
-            if self.native:
-                self.native.release_pointer()
-            self.source.hide()
-            if self.native:
-                # Qt hiding releases capture; reacquire it after the handoff.
-                if self.source._drag_surface == "float":
-                    self._native_press = (0, QCursor.pos())
-                self.native.capture_pointer()
-                self.input_timer.start()
-        elif self.source.widget_visible:
-            # Showing a preview must not steal the native pointer capture.
-            previous = self.source.testAttribute(Qt.WA_ShowWithoutActivating)
-            self.source.setAttribute(Qt.WA_ShowWithoutActivating, True)
-            try:
-                self.source.show()
-                self.source.raise_()
-            finally:
-                self.source.setAttribute(Qt.WA_ShowWithoutActivating, previous)
+        if self._active or not self.source.widget_visible:
+            return
+        # Showing a preview must not steal the native pointer capture.
+        previous = self.source.testAttribute(Qt.WA_ShowWithoutActivating)
+        self.source.setAttribute(Qt.WA_ShowWithoutActivating, True)
+        try:
+            self.source.show()
+            self.source.raise_()
+        finally:
+            self.source.setAttribute(Qt.WA_ShowWithoutActivating, previous)
         self.source.sync_refresh_timer()
 
-    def drag_finished(self, accepted):
-        if self._dragging and accepted:
-            self.drag_moved()
+    def _release_pointer(self):
         self.input_timer.stop()
         self._native_press = None
         if self.native:
             self.native.release_pointer()
+
+    def drag_finished(self, accepted):
         if not self._dragging:
+            if self._native_press is not None:
+                self._release_pointer()
             return
-        docked = accepted and self._drag_over and self._active
-        self._dragging = self._drag_over = False
+        if accepted:
+            self.drag_moved()
+        self._release_pointer()
+        dual = self.source.view_options.taskbar_dual_open
+        docked = accepted and self._active and (dual or self._drag_over is not None)
+        if docked:
+            self.source.taskbar_x = self._frame.x() * 96 / self._area.dpi
+            if self._area.device_name:
+                self.source.taskbar_screen = self._area.device_name
+        self._dragging = False
+        self._drag_over = self._drag_screen_x = None
         self.source.taskbar_preview_active = False
-        if not accepted:
-            mode = self._drag_origin_mode
-            self.source.taskbar_screen = self._drag_origin_screen
-            self.source.move(self._drag_origin_position)
-        elif docked:
-            mode = "taskbar"
-            # Remember a usable position for a later drag out of the bar.
-            self.source.move(self._drag_origin_position)
-        else:
-            mode = "float"
-        self.source.set_display_mode(mode, taskbar_screen=self.source.taskbar_screen)
+        if accepted and not dual:
+            if docked:
+                # Remember a usable position for a later drag out of the bar.
+                self.source.move(self._drag_origin_position)
+            mode = "taskbar" if docked else "float"
+            if mode != self.source.display_mode:
+                self.source.set_display_mode(mode, taskbar_screen=self.source.taskbar_screen)
+                return
         self.apply_mode()
 
     def _context_menu(self):
@@ -430,6 +493,7 @@ class TaskbarController(QObject):
         self._closed = True
         self.timer.stop()
         self.input_timer.stop()
+        self._set_inactive()
         self.source.taskbar_preview_active = False
         if self.native:
             self.native.close()

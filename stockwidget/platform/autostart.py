@@ -1,14 +1,28 @@
 # -*- coding: utf-8 -*-
 """开机自启的原生实现（Windows: 注册表 Run 键；Linux: XDG autostart；macOS: LaunchAgent）。"""
 
+from pathlib import Path
 import os
 import sys
 
 
+def _packaged_executable() -> str | None:
+    """返回打包后（PyInstaller 或 Nuitka standalone/onefile）的真实可执行文件路径；源码环境返回 None。"""
+    compiled = globals().get("__compiled__")
+    if compiled is not None:
+        if getattr(compiled, "onefile", False):
+            return str(Path(getattr(compiled, "original_argv0", None) or sys.argv[0]).resolve())
+        return sys.executable
+    if getattr(sys, "frozen", False):
+        return sys.executable
+    return None
+
+
 def _launch_command() -> str:
-    """返回开机自启要执行的启动命令（冻结环境为可执行文件，开发环境为解释器 + 入口脚本）。"""
-    if getattr(sys, 'frozen', False):
-        return f'"{sys.executable}"'
+    """返回开机自启要执行的启动命令（打包环境为可执行文件，开发环境为解释器 + 入口脚本）。"""
+    executable = _packaged_executable()
+    if executable:
+        return f'"{executable}"'
     return f'"{sys.executable}" "{os.path.abspath(sys.argv[0])}"'
 
 
@@ -78,12 +92,12 @@ def _start_on_boot_macos(enabled: bool, app_name: str) -> None:
             subprocess.run(["launchctl", "bootout", f"gui/{uid}", plist_path],
                            capture_output=True, timeout=10)
             return
-        args = [sys.executable] if getattr(sys, 'frozen', False) else \
-            [sys.executable, os.path.abspath(sys.argv[0])]
+        executable = _packaged_executable()
+        args = [executable] if executable else [sys.executable, os.path.abspath(sys.argv[0])]
         payload = {
             "Label": label,
             "ProgramArguments": args,
-            "WorkingDirectory": os.path.dirname(os.path.abspath(sys.argv[0])),
+            "WorkingDirectory": os.path.dirname(executable or os.path.abspath(sys.argv[0])),
             "RunAtLoad": True,
             "ProcessType": "Interactive",
         }
