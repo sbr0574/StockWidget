@@ -65,24 +65,33 @@ class SettingsLayoutTests(SettingsTestCase):
         self.assertFalse(window.isVisible())
 
     def test_dock_policy_follows_all_visible_normal_windows(self):
-        from stockwidget.platform.window import sync_macos_dock_icon
+        from stockwidget.platform import window as window_platform
 
         dialog, window = self._make_dialog()
         extra = QWidget(None, Qt.Window)
         popup = HistoryDialog(window)
         self.addCleanup(delete, extra)
-        with patch("stockwidget.platform.window.is_cocoa", return_value=True), \
-                patch("stockwidget.platform.window._set_macos_activation_policy") as policy:
+
+        def sync_dock_icon():
+            # 让图表显示等其他窗口事件继续使用实际的 Qt 后端。
+            with patch.object(window_platform, "is_cocoa", return_value=True):
+                window_platform.sync_macos_dock_icon()
+
+        with (
+            patch("stockwidget.ui.settings.dialog.sync_macos_dock_icon", new=sync_dock_icon),
+            patch.object(window_platform, "_set_macos_activation_policy") as policy,
+        ):
             dialog.show()
             self.qt_app.processEvents()
             policy.assert_called_with(0)
             extra.show()
             popup.show()
+            policy.reset_mock()
             dialog.hide()
             self.qt_app.processEvents()
             policy.assert_called_with(0)
             extra.hide()
-            sync_macos_dock_icon()
+            sync_dock_icon()
             policy.assert_called_with(1)
             popup.hide()
             self.qt_app.processEvents()
