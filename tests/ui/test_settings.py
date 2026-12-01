@@ -1152,11 +1152,18 @@ class SettingsDialogTests(SettingsTestCase):
     def test_macos_click_through_requires_cocoa_and_remains_available_from_settings_and_hotkey(self):
         from stockwidget.platform.capabilities import click_through_supported
         with patch("sys.platform", "darwin"):
-            with patch("PySide6.QtWidgets.QApplication.platformName", return_value="offscreen"):
+            with patch.object(QApplication, "platformName", return_value="offscreen"):
                 self.assertFalse(click_through_supported())
-            with patch("PySide6.QtWidgets.QApplication.platformName", return_value="cocoa"):
-                dialog, window = self._make_dialog()
+            with patch.object(QApplication, "platformName", return_value="cocoa"):
                 self.assertTrue(click_through_supported())
+
+            # 创建窗口时让 Qt 保留实际后端，只模拟穿透所需的 Cocoa 能力。
+            with (
+                patch("stockwidget.platform.capabilities.is_cocoa", return_value=True),
+                patch("stockwidget.ui.floating.widget.is_cocoa", return_value=True),
+                patch("stockwidget.ui.floating.widget.apply_background_blur", return_value=False),
+            ):
+                dialog, window = self._make_dialog()
                 self.assertTrue(dialog.ui.cb_click_through.isEnabled())
                 self.assertTrue(dialog.ui.cb_hotkey_click_through.isEnabled())
                 dialog.ui.cb_click_through.click()
