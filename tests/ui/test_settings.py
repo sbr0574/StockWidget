@@ -1,5 +1,6 @@
 """设置加载、主题、重置和同步组框的编辑状态。"""
 
+from types import SimpleNamespace
 from unittest.mock import Mock, patch
 import os
 import tempfile
@@ -9,6 +10,7 @@ from PySide6.QtCore import QEvent, QPoint, QPointF, QSize, Qt
 from PySide6.QtGui import QColor, QFont, QIcon, QPalette, QPixmap, QTextDocument, QKeySequence, QWheelEvent
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QScrollArea, QGroupBox, QSlider, QWidget
+from shiboken6 import delete
 
 from stockwidget.core.view_options import APPEARANCE_OPTION_KEYS, CHART_SHORTCUT_DEFAULTS
 from stockwidget.platform.hotkeys import HotkeyResult
@@ -218,74 +220,78 @@ class SettingsDialogTests(SettingsTestCase):
         finally:
             self.qt_app.setPalette(original)
 
+    def _apply_desktop_font_to(self, *windows):
+        # 用父窗口限定测试样式的范围，避免重设 QApplication 的全局样式。
+        parent = QWidget()
+        self.addCleanup(delete, parent)
+        parent.setStyleSheet("QWidget { font-size: 20px; }")
+        for window in windows:
+            window.setParent(parent, window.windowFlags())
+
     def test_linux_fonts_override_desktop_styles_for_controls_and_rich_text(self):
-        original_stylesheet = self.qt_app.styleSheet()
-        # 模拟桌面主题对子控件指定大字号：仅在父窗口 setFont 不会覆盖它。
-        self.qt_app.setStyleSheet("QWidget { font-size: 20px; }")
-        try:
-            with patch("stockwidget.ui.settings.dialog.sys.platform", "linux"):
-                dialog, _ = self._make_dialog({"sh600519": {"checked": True}})
-                dialog.show()
+        with patch("stockwidget.ui.settings.dialog.sys", SimpleNamespace(platform="linux")):
+            dialog, _ = self._make_dialog({"sh600519": {"checked": True}})
+            self._apply_desktop_font_to(dialog)
+            dialog.show()
+            self.qt_app.processEvents()
+            editor = self._start_code_editor(dialog)
+            controls = (
+                dialog.ui.btn_add, dialog.ui.cb_auto_start, dialog.ui.sb_interval,
+                dialog.ui.cmb_font, dialog.ui.keyseq_hide,
+                dialog.ui.list_codes, dialog.ui.list_codes.horizontalHeader(),
+                dialog.metric_pool.displayed_pool, editor,
+                dialog.ui.cmb_name_length, dialog.ui.cb_code_visible,
+                dialog.watchlist_editor.add_code_panel.search_input,
+                dialog.watchlist_editor.add_code_panel.result_list,
+                dialog.watchlist_editor.add_code_panel.next_button,
+            )
+            for _ in range(2):
+                # 切换主题后，以及延迟创建的表格编辑器，也必须使用同一字号。
+                dialog._apply_theme_stylesheet()
                 self.qt_app.processEvents()
-                editor = self._start_code_editor(dialog)
-                controls = (
-                    dialog.ui.btn_add, dialog.ui.cb_auto_start, dialog.ui.sb_interval,
-                    dialog.ui.cmb_font, dialog.ui.keyseq_hide,
-                    dialog.ui.list_codes, dialog.ui.list_codes.horizontalHeader(),
-                    dialog.metric_pool.displayed_pool, editor,
-                    dialog.ui.cmb_name_length, dialog.ui.cb_code_visible,
-                    dialog.watchlist_editor.add_code_panel.search_input,
-                    dialog.watchlist_editor.add_code_panel.result_list,
-                    dialog.watchlist_editor.add_code_panel.next_button,
-                )
-                for _ in range(2):
-                    # 切换主题后，以及延迟创建的表格编辑器，也必须使用同一字号。
-                    dialog._apply_theme_stylesheet()
-                    self.qt_app.processEvents()
-                    for control in controls:
-                        with self.subTest(control=control.objectName() or type(control).__name__):
-                            self.assertEqual(control.font().pixelSize(), 12)
-                    for title in (dialog.ui.label_interval, dialog.ui.label_font, dialog.metric_pool.available_label):
-                        self.assertEqual(title.font().pixelSize(), 13)
-                        self.assertEqual(title.font().weight(), QFont.Weight.Normal)
-                    self.assertEqual(dialog.metric_pool.ui.available_description.font().pixelSize(), 12)
-                    for control in (dialog.ui.label_about_info, dialog.ui.label_version_state,
-                                    dialog.ui.label_data_state, dialog.ui.btn_open_cache_dir):
-                        with self.subTest(about_control=control.objectName()):
-                            self.assertEqual(control.font().pixelSize(), 12)
-                label = dialog.ui.label_about_info
-                dialog.ui.settings_pages.setCurrentWidget(dialog.ui.about)
-                self.qt_app.processEvents()
-                document = QTextDocument()
-                document.setDefaultFont(label.font())
-                document.setDocumentMargin(0)
-                document.setHtml(label.text())
-                document.setTextWidth(label.contentsRect().width())
-                self.assertLessEqual(document.size().height(), label.height())
-                self.assertTrue(dialog.ui.about.findChildren(QScrollArea))
-                # 具有独立设计字号的图形按钮、空列表提示仍保留原样。
-                self.assertEqual(dialog.ui.btn_icon_custom.font().pixelSize(), 22)
-                self.assertEqual(dialog.watchlist_editor.empty_watchlist_hint.font().pixelSize(), 18)
-        finally:
-            self.qt_app.setStyleSheet(original_stylesheet)
+                for control in controls:
+                    with self.subTest(control=control.objectName() or type(control).__name__):
+                        self.assertEqual(control.font().pixelSize(), 12)
+                for title in (dialog.ui.label_interval, dialog.ui.label_font, dialog.metric_pool.available_label):
+                    self.assertEqual(title.font().pixelSize(), 13)
+                    self.assertEqual(title.font().weight(), QFont.Weight.Normal)
+                self.assertEqual(dialog.metric_pool.ui.available_description.font().pixelSize(), 12)
+                for control in (dialog.ui.label_about_info, dialog.ui.label_version_state,
+                                dialog.ui.label_data_state, dialog.ui.btn_open_cache_dir):
+                    with self.subTest(about_control=control.objectName()):
+                        self.assertEqual(control.font().pixelSize(), 12)
+
+            # 先结束自选编辑，再切页，避免切页恰好触发临时行的提交和移除。
+            QTest.keyClick(editor, Qt.Key_Escape)
+            self.qt_app.processEvents()
+            self.assertEqual(dialog.ui.list_codes.rowCount(), 1)
+            label = dialog.ui.label_about_info
+            dialog.ui.settings_pages.setCurrentWidget(dialog.ui.about)
+            self.qt_app.processEvents()
+            document = QTextDocument()
+            document.setDefaultFont(label.font())
+            document.setDocumentMargin(0)
+            document.setHtml(label.text())
+            document.setTextWidth(label.contentsRect().width())
+            self.assertLessEqual(document.size().height(), label.height())
+            self.assertTrue(dialog.ui.about.findChildren(QScrollArea))
+            # 具有独立设计字号的图形按钮、空列表提示仍保留原样。
+            self.assertEqual(dialog.ui.btn_icon_custom.font().pixelSize(), 22)
+            self.assertEqual(dialog.watchlist_editor.empty_watchlist_hint.font().pixelSize(), 18)
 
     def test_linux_font_rules_do_not_override_other_platforms_or_float_window(self):
-        original_stylesheet = self.qt_app.styleSheet()
-        self.qt_app.setStyleSheet("QWidget { font-size: 20px; }")
-        try:
-            for system in ("win32", "darwin", "linux"):
-                with self.subTest(system=system), patch(
-                    "stockwidget.ui.settings.dialog.sys.platform", system
-                ):
-                    dialog, window = self._make_dialog()
-                    dialog.show()
-                    self.qt_app.processEvents()
-                    self.assertEqual(window.table.font().pixelSize(), 20)
-                    if system != "linux":
-                        self.assertEqual(dialog.ui.btn_add.font().pixelSize(), 20)
-                        self.assertEqual(dialog.ui.label_about_info.font().pixelSize(), 20)
-        finally:
-            self.qt_app.setStyleSheet(original_stylesheet)
+        for system in ("win32", "darwin", "linux"):
+            with self.subTest(system=system), patch(
+                "stockwidget.ui.settings.dialog.sys", SimpleNamespace(platform=system)
+            ):
+                dialog, window = self._make_dialog()
+                self._apply_desktop_font_to(dialog, window)
+                dialog.show()
+                self.qt_app.processEvents()
+                self.assertEqual(window.table.font().pixelSize(), 20)
+                if system != "linux":
+                    self.assertEqual(dialog.ui.btn_add.font().pixelSize(), 20)
+                    self.assertEqual(dialog.ui.label_about_info.font().pixelSize(), 20)
 
     def test_shortcut_defaults_round_trip_and_reset(self):
         self.enable_windows_taskbar()

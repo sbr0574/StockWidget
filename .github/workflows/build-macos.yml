@@ -59,7 +59,7 @@ jobs:
         if: github.event_name == 'pull_request'
         env:
           QT_QPA_PLATFORM: offscreen
-        run: python -m unittest discover -s tests -t .
+        run: python -X faulthandler -m unittest discover -s tests -t . -v
 
       - name: Ad-hoc codesign
         run: |
