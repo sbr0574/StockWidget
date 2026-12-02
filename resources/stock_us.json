@@ -1,5 +1,5 @@
 {
-  "last_update": "2026-12-01",
+  "last_update": "2026-12-02",
   "codes": {
     "usa": {
       "code": "a",
@@ -2608,6 +2608,15 @@
       "type": "美",
       "name": "First Trust Active Factor Large Cap ETF",
       "name_en": "First Trust Active Factor Large Cap ETF",
+      "py": "",
+      "abbr": ""
+    },
+    "usaflr": {
+      "code": "aflr",
+      "market": "us",
+      "type": "美",
+      "name": "Aligned Pathway Flourishing ETF",
+      "name_en": "Aligned Pathway Flourishing ETF",
       "py": "",
       "abbr": ""
     },
@@ -39506,8 +39515,8 @@
       "code": "flql",
       "market": "us",
       "type": "美",
-      "name": "Franklin U.S. Large Cap Multifactor Index ETF",
-      "name_en": "Franklin U.S. Large Cap Multifactor Index ETF",
+      "name": "Franklin Core U.S. Enhanced Equity ETF",
+      "name_en": "Franklin Core U.S. Enhanced Equity ETF",
       "py": "",
       "abbr": ""
     },
@@ -48835,15 +48844,6 @@
       "py": "",
       "abbr": ""
     },
-    "ushfsp": {
-      "code": "hfsp",
-      "market": "us",
-      "type": "美",
-      "name": "TradersAI Large Cap Equity & Cash ETF",
-      "name_en": "TradersAI Large Cap Equity & Cash ETF",
-      "py": "",
-      "abbr": ""
-    },
     "ushfwa": {
       "code": "hfwa",
       "market": "us",
@@ -51246,15 +51246,6 @@
       "name_en": "Bright Horizon Energy Corporation Common Stock",
       "py": "",
       "abbr": ""
-    },
-    "ushzo": {
-      "code": "hzo",
-      "market": "us",
-      "type": "美",
-      "name": "海上麦斯服务",
-      "name_en": "MarineMax, Inc.  (FL) Common Stock",
-      "py": "haishangmaisifuwu",
-      "abbr": "hsmsfw"
     },
     "usia": {
       "code": "ia",
@@ -77810,8 +77801,8 @@
       "code": "ophi",
       "market": "us",
       "type": "美",
-      "name": "CollPlant Biotechnologies Ltd. - Ordinary Shares",
-      "name_en": "CollPlant Biotechnologies Ltd. - Ordinary Shares",
+      "name": "OptiPhi Computing Ltd. - Ordinary Shares",
+      "name_en": "OptiPhi Computing Ltd. - Ordinary Shares",
       "py": "",
       "abbr": ""
     },
@@ -97903,15 +97894,6 @@
       "py": "",
       "abbr": ""
     },
-    "ussovf": {
-      "code": "sovf",
-      "market": "us",
-      "type": "美",
-      "name": "Aligned Pathway Flourishing ETF",
-      "name_en": "Aligned Pathway Flourishing ETF",
-      "py": "",
-      "abbr": ""
-    },
     "ussowg": {
       "code": "sowg",
       "market": "us",
@@ -109915,24 +109897,6 @@
       "type": "美",
       "name": "VegaShares US Equity Autocallable Income ETF",
       "name_en": "VegaShares US Equity Autocallable Income ETF",
-      "py": "",
-      "abbr": ""
-    },
-    "usval": {
-      "code": "val",
-      "market": "us",
-      "type": "美",
-      "name": "华仕伯",
-      "name_en": "Valaris Limited Common Shares",
-      "py": "huashibo",
-      "abbr": "hsb"
-    },
-    "usval_ws": {
-      "code": "val_ws",
-      "market": "us",
-      "type": "美",
-      "name": "Valaris Limited Warrants",
-      "name_en": "Valaris Limited Warrants",
       "py": "",
       "abbr": ""
     },

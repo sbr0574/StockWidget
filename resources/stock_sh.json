@@ -1,5 +1,5 @@
 {
-  "last_update": "2026-12-01",
+  "last_update": "2026-12-02",
   "codes": {
     "sh600000": {
       "code": "600000",
@@ -2561,10 +2561,10 @@
       "code": "600380",
       "market": "sh",
       "type": "沪",
-      "name": "XD健康元",
+      "name": "健康元",
       "name_en": "",
-      "py": "xdjiankangyuan",
-      "abbr": "xdjky"
+      "py": "jiankangyuan",
+      "abbr": "jky"
     },
     "sh600381": {
       "code": "600381",
@@ -2579,10 +2579,10 @@
       "code": "600382",
       "market": "sh",
       "type": "沪",
-      "name": "XD广东明",
+      "name": "广东明珠",
       "name_en": "",
-      "py": "xdguangdongming",
-      "abbr": "xdgdm"
+      "py": "guangdongmingzhu",
+      "abbr": "gdmz"
     },
     "sh600383": {
       "code": "600383",
@@ -7025,10 +7025,10 @@
       "code": "601091",
       "market": "sh",
       "type": "沪",
-      "name": "沈鼓集团",
+      "name": "XD沈鼓集",
       "name_en": "",
-      "py": "shengujituan",
-      "abbr": "sgjt"
+      "py": "xdshenguji",
+      "abbr": "xdsgj"
     },
     "sh601096": {
       "code": "601096",
@@ -12515,10 +12515,10 @@
       "code": "603638",
       "market": "sh",
       "type": "沪",
-      "name": "XD艾迪精",
+      "name": "艾迪精密",
       "name_en": "",
-      "py": "xdaidijing",
-      "abbr": "xdadj"
+      "py": "aidijingmi",
+      "abbr": "adjm"
     },
     "sh603639": {
       "code": "603639",
@@ -15899,10 +15899,10 @@
       "code": "688077",
       "market": "sh",
       "type": "科",
-      "name": "大地熊",
+      "name": "XD大地熊",
       "name_en": "",
-      "py": "dadixiong",
-      "abbr": "ddx"
+      "py": "xddadixiong",
+      "abbr": "xdddx"
     },
     "sh688078": {
       "code": "688078",
@@ -19760,10 +19760,10 @@
       "code": "688629",
       "market": "sh",
       "type": "科",
-      "name": "XD华丰科",
+      "name": "华丰科技",
       "name_en": "",
-      "py": "xdhuafengke",
-      "abbr": "xdhfk"
+      "py": "huafengkeji",
+      "abbr": "hfkj"
     },
     "sh688630": {
       "code": "688630",
@@ -20854,6 +20854,15 @@
       "py": "xinnuowei",
       "abbr": "xnw"
     },
+    "sh688845": {
+      "code": "688845",
+      "market": "sh",
+      "type": "科",
+      "name": "N傲拓",
+      "name_en": "",
+      "py": "naotuo",
+      "abbr": "nat"
+    },
     "sh688981": {
       "code": "688981",
       "market": "sh",
@@ -21236,10 +21245,10 @@
       "code": "900948",
       "market": "sh",
       "type": "沪",
-      "name": "XD伊泰B",
+      "name": "伊泰B股",
       "name_en": "",
-      "py": "xdyitaib",
-      "abbr": "xdytb"
+      "py": "yitaibgu",
+      "abbr": "ytbg"
     }
   }
 }

@@ -1,5 +1,5 @@
 {
-  "last_update": "2026-11-26",
+  "last_update": "2026-12-02",
   "codes": {
     "sz000001": {
       "code": "000001",
@@ -16763,10 +16763,10 @@
       "code": "300366",
       "market": "sz",
       "type": "创",
-      "name": "ST创意",
+      "name": "创意信息",
       "name_en": "",
-      "py": "stchuangyi",
-      "abbr": "stcy"
+      "py": "chuangyixinxi",
+      "abbr": "cyxx"
     },
     "sz300368": {
       "code": "300368",
@@ -19319,10 +19319,10 @@
       "code": "300663",
       "market": "sz",
       "type": "创",
-      "name": "科蓝软件",
+      "name": "ST科蓝",
       "name_en": "",
-      "py": "kelanruanjian",
-      "abbr": "klrj"
+      "py": "stkelan",
+      "abbr": "stkl"
     },
     "sz300664": {
       "code": "300664",

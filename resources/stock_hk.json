@@ -1,5 +1,5 @@
 {
-  "last_update": "2026-12-01",
+  "last_update": "2026-12-02",
   "codes": {
     "hk00001": {
       "code": "00001",
@@ -474,7 +474,7 @@
       "market": "hk",
       "type": "港",
       "name": "弘海高新资源",
-      "name_en": "GRAND OCEAN-5K",
+      "name_en": "GRAND OCEAN AR",
       "py": "honghaigaoxinziyuan",
       "abbr": "hhgxzy"
     },
@@ -12273,7 +12273,7 @@
       "market": "hk",
       "type": "港",
       "name": "植华集团",
-      "name_en": "GROWN UP GP-NEW",
+      "name_en": "GROWN UP GROUP",
       "py": "zhihuajituan",
       "abbr": "zhjt"
     },
@@ -18325,6 +18325,15 @@
       "py": "zijinkuangye",
       "abbr": "zjky"
     },
+    "hk02946": {
+      "code": "02946",
+      "market": "hk",
+      "type": "港",
+      "name": "恒月控股股权",
+      "name_en": "MOON INC RTS",
+      "py": "hengyuekongguguquan",
+      "abbr": "hykggq"
+    },
     "hk02951": {
       "code": "02951",
       "market": "hk",
@@ -18333,15 +18342,6 @@
       "name_en": "COOLPAD GP-4K",
       "py": "kupaijituan(siqian)",
       "abbr": "kpjt(sq)"
-    },
-    "hk02952": {
-      "code": "02952",
-      "market": "hk",
-      "type": "港",
-      "name": "植华集团",
-      "name_en": "GROWN UP GP-OLD",
-      "py": "zhihuajituan",
-      "abbr": "zhjt"
     },
     "hk02956": {
       "code": "02956",
@@ -18433,6 +18433,15 @@
       "py": "qiyunshanshipin-wubai",
       "abbr": "qyssp-wb"
     },
+    "hk02974": {
+      "code": "02974",
+      "market": "hk",
+      "type": "港",
+      "name": "泛远国际股权",
+      "name_en": "FAR INTL RTS",
+      "py": "fanyuanguojiguquan",
+      "abbr": "fygjgq"
+    },
     "hk02975": {
       "code": "02975",
       "market": "hk",
@@ -18442,23 +18451,14 @@
       "py": "dayangjituanguquan",
       "abbr": "dyjtgq"
     },
-    "hk02982": {
-      "code": "02982",
+    "hk02979": {
+      "code": "02979",
       "market": "hk",
       "type": "港",
-      "name": "弘海高新(四千)",
-      "name_en": "GRAND OCEAN-4K",
-      "py": "honghaigaoxin(siqian)",
-      "abbr": "hhgx(sq)"
-    },
-    "hk02984": {
-      "code": "02984",
-      "market": "hk",
-      "type": "港",
-      "name": "新锐医药(八千)",
-      "name_en": "NEW RAY MED-8K",
-      "py": "xinruiyiyao(baqian)",
-      "abbr": "xryy(bq)"
+      "name": "精优药业",
+      "name_en": "EXTRAWELL PHAR",
+      "py": "jingyouyaoye",
+      "abbr": "jyyy"
     },
     "hk03001": {
       "code": "03001",
@@ -20579,10 +20579,10 @@
       "code": "03489",
       "market": "hk",
       "type": "基",
-      "name": "易方达AI",
-      "name_en": "EFUND AI",
-      "py": "yifangdaai",
-      "abbr": "yfdai"
+      "name": "易方达港美AI",
+      "name_en": "EFUND HKUS AI",
+      "py": "yifangdagangmeiai",
+      "abbr": "yfdgmai"
     },
     "hk03499": {
       "code": "03499",
@@ -22137,7 +22137,7 @@
       "market": "hk",
       "type": "港",
       "name": "新锐医药",
-      "name_en": "NEW RAY MED-10K",
+      "name_en": "NEW RAY MEDIC",
       "py": "xinruiyiyao",
       "abbr": "xryy"
     },
