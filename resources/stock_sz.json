@@ -1,5 +1,5 @@
 {
-  "last_update": "2026-12-02",
+  "last_update": "2026-12-03",
   "codes": {
     "sz000001": {
       "code": "000001",
@@ -1949,10 +1949,10 @@
       "code": "000698",
       "market": "sz",
       "type": "深",
-      "name": "ST沈化",
+      "name": "沈阳化工",
       "name_en": "",
-      "py": "stshenhua",
-      "abbr": "stsh"
+      "py": "shenyanghuagong",
+      "abbr": "syhg"
     },
     "sz000700": {
       "code": "000700",

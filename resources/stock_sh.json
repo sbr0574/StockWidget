@@ -1,5 +1,5 @@
 {
-  "last_update": "2026-12-02",
+  "last_update": "2026-12-03",
   "codes": {
     "sh600000": {
       "code": "600000",
@@ -3119,10 +3119,10 @@
       "code": "600483",
       "market": "sh",
       "type": "沪",
-      "name": "福能股份",
+      "name": "XD福能股",
       "name_en": "",
-      "py": "funenggufen",
-      "abbr": "fngf"
+      "py": "xdfunenggu",
+      "abbr": "xdfng"
     },
     "sh600486": {
       "code": "600486",
@@ -5468,10 +5468,10 @@
       "code": "600801",
       "market": "sh",
       "type": "沪",
-      "name": "华新建材",
+      "name": "XD华新建",
       "name_en": "",
-      "py": "huaxinjiancai",
-      "abbr": "hxjc"
+      "py": "xdhuaxinjian",
+      "abbr": "xdhxj"
     },
     "sh600802": {
       "code": "600802",
@@ -5729,10 +5729,10 @@
       "code": "600838",
       "market": "sh",
       "type": "沪",
-      "name": "上海九百",
+      "name": "XD上海九",
       "name_en": "",
-      "py": "shanghaijiubai",
-      "abbr": "shjb"
+      "py": "xdshanghaijiu",
+      "abbr": "xdshj"
     },
     "sh600839": {
       "code": "600839",
@@ -7025,10 +7025,10 @@
       "code": "601091",
       "market": "sh",
       "type": "沪",
-      "name": "XD沈鼓集",
+      "name": "沈鼓集团",
       "name_en": "",
-      "py": "xdshenguji",
-      "abbr": "xdsgj"
+      "py": "shengujituan",
+      "abbr": "sgjt"
     },
     "sh601096": {
       "code": "601096",
@@ -8258,10 +8258,10 @@
       "code": "601816",
       "market": "sh",
       "type": "沪",
-      "name": "京沪高铁",
+      "name": "XD京沪高",
       "name_en": "",
-      "py": "jinghugaotie",
-      "abbr": "jhgt"
+      "py": "xdjinghugao",
+      "abbr": "xdjhg"
     },
     "sh601818": {
       "code": "601818",
@@ -15899,10 +15899,10 @@
       "code": "688077",
       "market": "sh",
       "type": "科",
-      "name": "XD大地熊",
+      "name": "大地熊",
       "name_en": "",
-      "py": "xddadixiong",
-      "abbr": "xdddx"
+      "py": "dadixiong",
+      "abbr": "ddx"
     },
     "sh688078": {
       "code": "688078",
@@ -20858,10 +20858,10 @@
       "code": "688845",
       "market": "sh",
       "type": "科",
-      "name": "N傲拓",
+      "name": "C傲拓",
       "name_en": "",
-      "py": "naotuo",
-      "abbr": "nat"
+      "py": "caotuo",
+      "abbr": "cat"
     },
     "sh688981": {
       "code": "688981",

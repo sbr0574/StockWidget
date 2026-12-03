@@ -1,5 +1,5 @@
 {
-  "last_update": "2026-12-02",
+  "last_update": "2026-12-03",
   "codes": {
     "bj920000": {
       "code": "920000",
@@ -1710,6 +1710,15 @@
       "name_en": "",
       "py": "julegufen",
       "abbr": "jlgf"
+    },
+    "bj920319": {
+      "code": "920319",
+      "market": "bj",
+      "type": "京",
+      "name": "N天广实",
+      "name_en": "",
+      "py": "ntianguangshi",
+      "abbr": "ntgs"
     },
     "bj920339": {
       "code": "920339",

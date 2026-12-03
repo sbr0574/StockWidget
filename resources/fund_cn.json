@@ -1,5 +1,5 @@
 {
-  "last_update": "2026-12-01",
+  "last_update": "2026-12-03",
   "codes": {
     "sh501001": {
       "code": "501001",
@@ -7776,6 +7776,15 @@
       "name_en": "",
       "py": "youseetfguotaihaitong",
       "abbr": "ysetfgtht"
+    },
+    "sh561860": {
+      "code": "561860",
+      "market": "sh",
+      "type": "基",
+      "name": "银行ETF大成",
+      "name_en": "",
+      "py": "yinhangetfdacheng",
+      "abbr": "yhetfdc"
     },
     "sh561870": {
       "code": "561870",

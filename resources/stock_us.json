@@ -1,5 +1,5 @@
 {
-  "last_update": "2026-12-02",
+  "last_update": "2026-12-03",
   "codes": {
     "usa": {
       "code": "a",
@@ -2323,15 +2323,6 @@
       "py": "",
       "abbr": ""
     },
-    "usaes": {
-      "code": "aes",
-      "market": "us",
-      "type": "美",
-      "name": "爱依斯",
-      "name_en": "The AES Corporation Common Stock",
-      "py": "aiyisi",
-      "abbr": "ays"
-    },
     "usaesb": {
       "code": "aesb",
       "market": "us",
@@ -2836,6 +2827,15 @@
       "py": "",
       "abbr": ""
     },
+    "usagii": {
+      "code": "agii",
+      "market": "us",
+      "type": "美",
+      "name": "REX AI Growth & Income ETF",
+      "name_en": "REX AI Growth & Income ETF",
+      "py": "",
+      "abbr": ""
+    },
     "usagio": {
       "code": "agio",
       "market": "us",
@@ -3150,6 +3150,15 @@
       "name_en": "Argan, Inc. Common Stock",
       "py": "jianguokonggugongsi",
       "abbr": "jgkggs"
+    },
+    "usagxi": {
+      "code": "agxi",
+      "market": "us",
+      "type": "美",
+      "name": "Ace Green Holdings, Inc. - Common stock",
+      "name_en": "Ace Green Holdings, Inc. - Common stock",
+      "py": "",
+      "abbr": ""
     },
     "usagys": {
       "code": "agys",
@@ -20224,6 +20233,15 @@
       "py": "",
       "abbr": ""
     },
+    "uscgii": {
+      "code": "cgii",
+      "market": "us",
+      "type": "美",
+      "name": "REX Crypto Growth & Income ETF",
+      "name_en": "REX Crypto Growth & Income ETF",
+      "py": "",
+      "abbr": ""
+    },
     "uscgmi": {
       "code": "cgmi",
       "market": "us",
@@ -23671,6 +23689,15 @@
       "py": "pupuwenhua",
       "abbr": "ppwh"
     },
+    "uscpql": {
+      "code": "cpql",
+      "market": "us",
+      "type": "美",
+      "name": "Counterpoint Quantitative Large Equity ETF",
+      "name_en": "Counterpoint Quantitative Large Equity ETF",
+      "py": "",
+      "abbr": ""
+    },
     "uscpra": {
       "code": "cpra",
       "market": "us",
@@ -24435,15 +24462,6 @@
       "name_en": "Skyline Builders Group Holding Limited - Class A Ordinary Shares",
       "py": "",
       "abbr": ""
-    },
-    "uscrmt": {
-      "code": "crmt",
-      "market": "us",
-      "type": "美",
-      "name": "美国汽车行",
-      "name_en": "America's Car-Mart, Inc. - Common Stock",
-      "py": "meiguoqichexing",
-      "abbr": "mgqcx"
     },
     "uscrmx": {
       "code": "crmx",
@@ -28522,6 +28540,15 @@
       "py": "",
       "abbr": ""
     },
+    "usdink": {
+      "code": "dink",
+      "market": "us",
+      "type": "美",
+      "name": "Roundhill S&P 500 Defensive Income ETF",
+      "name_en": "Roundhill S&P 500 Defensive Income ETF",
+      "py": "",
+      "abbr": ""
+    },
     "usdino": {
       "code": "dino",
       "market": "us",
@@ -29764,6 +29791,15 @@
       "py": "",
       "abbr": ""
     },
+    "usdrft": {
+      "code": "drft",
+      "market": "us",
+      "type": "美",
+      "name": "The Sector Rotation Long/Short ETF",
+      "name_en": "The Sector Rotation Long/Short ETF",
+      "py": "",
+      "abbr": ""
+    },
     "usdrgn": {
       "code": "drgn",
       "market": "us",
@@ -30031,15 +30067,6 @@
       "type": "美",
       "name": "Design Therapeutics, Inc. - Common Stock",
       "name_en": "Design Therapeutics, Inc. - Common Stock",
-      "py": "",
-      "abbr": ""
-    },
-    "usdsgr": {
-      "code": "dsgr",
-      "market": "us",
-      "type": "美",
-      "name": "Distribution Solutions Group, Inc. - Common Stock",
-      "name_en": "Distribution Solutions Group, Inc. - Common Stock",
       "py": "",
       "abbr": ""
     },
@@ -38620,6 +38647,15 @@
       "py": "",
       "abbr": ""
     },
+    "usfii": {
+      "code": "fii",
+      "market": "us",
+      "type": "美",
+      "name": "REX FANG & Innovation Growth & Income ETF",
+      "name_en": "REX FANG & Innovation Growth & Income ETF",
+      "py": "",
+      "abbr": ""
+    },
     "usfiig": {
       "code": "fiig",
       "market": "us",
@@ -46198,15 +46234,6 @@
       "py": "",
       "abbr": ""
     },
-    "usgrabw": {
-      "code": "grabw",
-      "market": "us",
-      "type": "美",
-      "name": "Grab Holdings Limited - Warrant",
-      "name_en": "Grab Holdings Limited - Warrant",
-      "py": "",
-      "abbr": ""
-    },
     "usgrag": {
       "code": "grag",
       "market": "us",
@@ -46675,6 +46702,15 @@
       "py": "",
       "abbr": ""
     },
+    "usgsef": {
+      "code": "gsef",
+      "market": "us",
+      "type": "美",
+      "name": "GuideStone Funds Equity Index ETF",
+      "name_en": "GuideStone Funds Equity Index ETF",
+      "py": "",
+      "abbr": ""
+    },
     "usgsep": {
       "code": "gsep",
       "market": "us",
@@ -46710,6 +46746,15 @@
       "name_en": "iShares GSCI Commodity-Indexed Trust Fund",
       "py": "dazongshangpinetf",
       "abbr": "dzspetf"
+    },
+    "usgsgf": {
+      "code": "gsgf",
+      "market": "us",
+      "type": "美",
+      "name": "GuideStone Funds Growth Equity Index ETF",
+      "name_en": "GuideStone Funds Growth Equity Index ETF",
+      "py": "",
+      "abbr": ""
     },
     "usgsgo": {
       "code": "gsgo",
@@ -46981,12 +47026,30 @@
       "py": "",
       "abbr": ""
     },
+    "usgsvf": {
+      "code": "gsvf",
+      "market": "us",
+      "type": "美",
+      "name": "GuideStone Funds Value Equity Index ETF",
+      "name_en": "GuideStone Funds Value Equity Index ETF",
+      "py": "",
+      "abbr": ""
+    },
     "usgswo": {
       "code": "gswo",
       "market": "us",
       "type": "美",
       "name": "Goldman Sachs ActiveBeta World Equity ETF",
       "name_en": "Goldman Sachs ActiveBeta World Equity ETF",
+      "py": "",
+      "abbr": ""
+    },
+    "usgsxf": {
+      "code": "gsxf",
+      "market": "us",
+      "type": "美",
+      "name": "GuideStone Funds International Equity Index ETF",
+      "name_en": "GuideStone Funds International Equity Index ETF",
       "py": "",
       "abbr": ""
     },
@@ -51919,15 +51982,6 @@
       "type": "美",
       "name": "International Business Machines Corporation Common Stock",
       "name_en": "International Business Machines Corporation Common Stock",
-      "py": "",
-      "abbr": ""
-    },
-    "usibmo": {
-      "code": "ibmo",
-      "market": "us",
-      "type": "美",
-      "name": "iShares iBonds Dec 2026 Term Muni Bond ETF",
-      "name_en": "iShares iBonds Dec 2026 Term Muni Bond ETF",
       "py": "",
       "abbr": ""
     },
@@ -58514,8 +58568,8 @@
       "code": "jpmb",
       "market": "us",
       "type": "美",
-      "name": "JPMorgan USD Emerging Markets Sovereign Bond ETF",
-      "name_en": "JPMorgan USD Emerging Markets Sovereign Bond ETF",
+      "name": "JPMorgan Active USD Emerging Markets Bond ETF",
+      "name_en": "JPMorgan Active USD Emerging Markets Bond ETF",
       "py": "",
       "abbr": ""
     },
@@ -72163,6 +72217,15 @@
       "py": "",
       "abbr": ""
     },
+    "usndii": {
+      "code": "ndii",
+      "market": "us",
+      "type": "美",
+      "name": "REX Nasdaq-100 Growth & Income ETF",
+      "name_en": "REX Nasdaq-100 Growth & Income ETF",
+      "py": "",
+      "abbr": ""
+    },
     "usndiv": {
       "code": "ndiv",
       "market": "us",
@@ -72820,15 +72883,6 @@
       "py": "",
       "abbr": ""
     },
-    "usng": {
-      "code": "ng",
-      "market": "us",
-      "type": "美",
-      "name": "诺华黄金",
-      "name_en": "Novagold Resources Inc.",
-      "py": "nuohuahuangjin",
-      "abbr": "nhhj"
-    },
     "usngen": {
       "code": "ngen",
       "market": "us",
@@ -73369,6 +73423,15 @@
       "py": "",
       "abbr": ""
     },
+    "usnlst": {
+      "code": "nlst",
+      "market": "us",
+      "type": "美",
+      "name": "Netlist, Inc. - Common Stock",
+      "name_en": "Netlist, Inc. - Common Stock",
+      "py": "",
+      "abbr": ""
+    },
     "usnly": {
       "code": "nly",
       "market": "us",
@@ -73627,15 +73690,6 @@
       "type": "美",
       "name": "Nuveen Municipal High Income Opportunity Fund Common Stock, $0.01 par value, per share",
       "name_en": "Nuveen Municipal High Income Opportunity Fund Common Stock, $0.01 par value, per share",
-      "py": "",
-      "abbr": ""
-    },
-    "usnmzr": {
-      "code": "nmzr",
-      "market": "us",
-      "type": "美",
-      "name": "Nuveen Municipal High Income Opportunity Fund Rights (expiring December 2, 2026) Rights",
-      "name_en": "Nuveen Municipal High Income Opportunity Fund Rights (expiring December 2, 2026) Rights",
       "py": "",
       "abbr": ""
     },
@@ -79975,15 +80029,6 @@
       "py": "",
       "abbr": ""
     },
-    "uspbt": {
-      "code": "pbt",
-      "market": "us",
-      "type": "美",
-      "name": "帕米亚盆地皇室信托",
-      "name_en": "Permian Basin Royalty Trust Common Stock",
-      "py": "pamiyapendihuangshixintuo",
-      "abbr": "pmypdhsxt"
-    },
     "uspbtp": {
       "code": "pbtp",
       "market": "us",
@@ -84700,15 +84745,6 @@
       "py": "",
       "abbr": ""
     },
-    "uspsnl": {
-      "code": "psnl",
-      "market": "us",
-      "type": "美",
-      "name": "Personalis, Inc. - Common Stock",
-      "name_en": "Personalis, Inc. - Common Stock",
-      "py": "",
-      "abbr": ""
-    },
     "uspsny": {
       "code": "psny",
       "market": "us",
@@ -87622,6 +87658,15 @@
       "type": "美",
       "name": "VanEck Data Center Supply Chain ETF",
       "name_en": "VanEck Data Center Supply Chain ETF",
+      "py": "",
+      "abbr": ""
+    },
+    "usracv": {
+      "code": "racv",
+      "market": "us",
+      "type": "美",
+      "name": "Research Alliance Corporation V - Ordinary Shares",
+      "name_en": "Research Alliance Corporation V - Ordinary Shares",
       "py": "",
       "abbr": ""
     },
@@ -99664,15 +99709,6 @@
       "type": "美",
       "name": "CYBER HORNET S&P 500 and Solana 75/25 Strategy ETF",
       "name_en": "CYBER HORNET S&P 500 and Solana 75/25 Strategy ETF",
-      "py": "",
-      "abbr": ""
-    },
-    "ussst": {
-      "code": "sst",
-      "market": "us",
-      "type": "美",
-      "name": "System1, Inc. Class A Common Stock",
-      "name_en": "System1, Inc. Class A Common Stock",
       "py": "",
       "abbr": ""
     },
