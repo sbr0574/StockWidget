@@ -1,5 +1,5 @@
 {
-  "last_update": "2026-12-02",
+  "last_update": "2026-12-04",
   "codes": {
     "hk00001": {
       "code": "00001",
@@ -11391,7 +11391,7 @@
       "market": "hk",
       "type": "港",
       "name": "中国通商集团",
-      "name_en": "CIL GROUP",
+      "name_en": "CIL GROUP-10K",
       "py": "zhongguotongshangjituan",
       "abbr": "zgtsjt"
     },
@@ -15522,7 +15522,7 @@
       "market": "hk",
       "type": "港",
       "name": "酷派集团",
-      "name_en": "COOLPAD GP-5K",
+      "name_en": "COOLPAD GROUP",
       "py": "kupaijituan",
       "abbr": "kpjt"
     },
@@ -18321,7 +18321,7 @@
       "market": "hk",
       "type": "港",
       "name": "紫金矿业",
-      "name_en": "ZIJIN MIN-500",
+      "name_en": "ZIJIN MINING",
       "py": "zijinkuangye",
       "abbr": "zjky"
     },
@@ -18334,15 +18334,6 @@
       "py": "hengyuekongguguquan",
       "abbr": "hykggq"
     },
-    "hk02951": {
-      "code": "02951",
-      "market": "hk",
-      "type": "港",
-      "name": "酷派集团(四千)",
-      "name_en": "COOLPAD GP-4K",
-      "py": "kupaijituan(siqian)",
-      "abbr": "kpjt(sq)"
-    },
     "hk02956": {
       "code": "02956",
       "market": "hk",
@@ -18351,24 +18342,6 @@
       "name_en": "BRIGHT FUT-OLD",
       "py": "huihuangmingtian",
       "abbr": "hhmt"
-    },
-    "hk02957": {
-      "code": "02957",
-      "market": "hk",
-      "type": "港",
-      "name": "洛阳钼业(三千)",
-      "name_en": "CMOC-3000",
-      "py": "luoyangmuye(sanqian)",
-      "abbr": "lymy(sq)"
-    },
-    "hk02958": {
-      "code": "02958",
-      "market": "hk",
-      "type": "港",
-      "name": "紫金矿业(二千)",
-      "name_en": "ZIJIN MIN-2K",
-      "py": "zijinkuangye(erqian)",
-      "abbr": "zjky(eq)"
     },
     "hk02959": {
       "code": "02959",
@@ -18450,6 +18423,15 @@
       "name_en": "TA YANG GP RTS",
       "py": "dayangjituanguquan",
       "abbr": "dyjtgq"
+    },
+    "hk02977": {
+      "code": "02977",
+      "market": "hk",
+      "type": "港",
+      "name": "中国通商(四千)",
+      "name_en": "CIL GROUP-4K",
+      "py": "zhongguotongshang(siqian)",
+      "abbr": "zgts(sq)"
     },
     "hk02979": {
       "code": "02979",
@@ -19557,6 +19539,15 @@
       "name_en": "MEIG",
       "py": "meigezhineng",
       "abbr": "mgzn"
+    },
+    "hk03275": {
+      "code": "03275",
+      "market": "hk",
+      "type": "港",
+      "name": "微亿智造",
+      "name_en": "MICROINTELLIGEN",
+      "py": "weiyizhizao",
+      "abbr": "wyzz"
     },
     "hk03277": {
       "code": "03277",
@@ -21795,7 +21786,7 @@
       "market": "hk",
       "type": "港",
       "name": "洛阳钼业",
-      "name_en": "CMOC-500",
+      "name_en": "CMOC",
       "py": "luoyangmuye",
       "abbr": "lymy"
     },

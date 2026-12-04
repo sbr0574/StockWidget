@@ -1,5 +1,5 @@
 {
-  "last_update": "2026-12-03",
+  "last_update": "2026-12-04",
   "codes": {
     "sz000001": {
       "code": "000001",
@@ -2921,10 +2921,10 @@
       "code": "000877",
       "market": "sz",
       "type": "深",
-      "name": "天山股份",
+      "name": "ST天山",
       "name_en": "",
-      "py": "tianshangufen",
-      "abbr": "tsgf"
+      "py": "sttianshan",
+      "abbr": "stts"
     },
     "sz000878": {
       "code": "000878",

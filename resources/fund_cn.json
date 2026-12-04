@@ -1,5 +1,5 @@
 {
-  "last_update": "2026-12-03",
+  "last_update": "2026-12-04",
   "codes": {
     "sh501001": {
       "code": "501001",
@@ -7380,6 +7380,15 @@
       "name_en": "",
       "py": "nengyuanetfgongyin",
       "abbr": "nyetfgy"
+    },
+    "sh561270": {
+      "code": "561270",
+      "market": "sh",
+      "type": "基",
+      "name": "家电龙头ETF鹏华",
+      "name_en": "",
+      "py": "jiadianlongtouetfpenghua",
+      "abbr": "jdltetfph"
     },
     "sh561280": {
       "code": "561280",
