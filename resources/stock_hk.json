@@ -1,5 +1,5 @@
 {
-  "last_update": "2026-12-04",
+  "last_update": "2026-12-07",
   "codes": {
     "hk00001": {
       "code": "00001",
@@ -393,7 +393,7 @@
       "market": "hk",
       "type": "港",
       "name": "国浩集团",
-      "name_en": "GUOCO GROUP",
+      "name_en": "GUOCO GP-100",
       "py": "guohaojituan",
       "abbr": "ghjt"
     },
@@ -9123,7 +9123,7 @@
       "market": "hk",
       "type": "港",
       "name": "辉煌明天",
-      "name_en": "BRIGHT FUT-NEW",
+      "name_en": "BRIGHT FUTURE",
       "py": "huihuangmingtian",
       "abbr": "hhmt"
     },
@@ -9636,7 +9636,7 @@
       "market": "hk",
       "type": "港",
       "name": "应星控股",
-      "name_en": "STAR SHINE HLDG",
+      "name_en": "STAR SHINE-NEW",
       "py": "yingxingkonggu",
       "abbr": "yxkg"
     },
@@ -18334,15 +18334,6 @@
       "py": "hengyuekongguguquan",
       "abbr": "hykggq"
     },
-    "hk02956": {
-      "code": "02956",
-      "market": "hk",
-      "type": "港",
-      "name": "辉煌明天",
-      "name_en": "BRIGHT FUT-OLD",
-      "py": "huihuangmingtian",
-      "abbr": "hhmt"
-    },
     "hk02959": {
       "code": "02959",
       "market": "hk",
@@ -18357,7 +18348,7 @@
       "market": "hk",
       "type": "港",
       "name": "应星控股",
-      "name_en": "STAR SHINE HLDG",
+      "name_en": "STAR SHINE-OLD",
       "py": "yingxingkonggu",
       "abbr": "yxkg"
     },
@@ -18423,6 +18414,15 @@
       "name_en": "TA YANG GP RTS",
       "py": "dayangjituanguquan",
       "abbr": "dyjtgq"
+    },
+    "hk02976": {
+      "code": "02976",
+      "market": "hk",
+      "type": "港",
+      "name": "国浩集团(一千)",
+      "name_en": "GUOCO GP-1000",
+      "py": "guohaojituan(yiqian)",
+      "abbr": "ghjt(yq)"
     },
     "hk02977": {
       "code": "02977",
@@ -19855,6 +19855,15 @@
       "py": "zhengyeguoji",
       "abbr": "zygj"
     },
+    "hk03364": {
+      "code": "03364",
+      "market": "hk",
+      "type": "港",
+      "name": "袁记食品",
+      "name_en": "YUEN KEE FOOD",
+      "py": "yuanjishipin",
+      "abbr": "yjsp"
+    },
     "hk03366": {
       "code": "03366",
       "market": "hk",
@@ -20165,10 +20174,10 @@
       "code": "03423",
       "market": "hk",
       "type": "基",
-      "name": "招商恒生科技",
-      "name_en": "CMS HS TECH",
-      "py": "zhaoshanghengshengkeji",
-      "abbr": "zshskj"
+      "name": "招商惠理恒科美半",
+      "name_en": "CMSVP HSTUSSN",
+      "py": "zhaoshanghuilihengkemeiban",
+      "abbr": "zshlhkmb"
     },
     "hk03425": {
       "code": "03425",
@@ -21132,6 +21141,15 @@
       "name_en": "INKEVERSE",
       "py": "yingyuzhou",
       "abbr": "yyz"
+    },
+    "hk03707": {
+      "code": "03707",
+      "market": "hk",
+      "type": "港",
+      "name": "贝斯特材",
+      "name_en": "SSI NEWMATERIAL",
+      "py": "beisitecai",
+      "abbr": "bstc"
     },
     "hk03708": {
       "code": "03708",

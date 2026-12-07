@@ -1,5 +1,5 @@
 {
-  "last_update": "2026-12-04",
+  "last_update": "2026-12-07",
   "codes": {
     "usa": {
       "code": "a",
@@ -3310,60 +3310,6 @@
       "type": "美",
       "name": "AH Realty Trust, Inc. 6.75% Series A Cumulative Redeemable Perpetual Preferred Stock",
       "name_en": "AH Realty Trust, Inc. 6.75% Series A Cumulative Redeemable Perpetual Preferred Stock",
-      "py": "",
-      "abbr": ""
-    },
-    "usaht": {
-      "code": "aht",
-      "market": "us",
-      "type": "美",
-      "name": "阿什福德酒店管理信托公司",
-      "name_en": "Ashford Hospitality Trust Inc Common Stock",
-      "py": "ashenfudejiudianguanlixintuogongsi",
-      "abbr": "asfdjdglxtgs"
-    },
-    "usaht_d": {
-      "code": "aht_d",
-      "market": "us",
-      "type": "美",
-      "name": "Ashford Hospitality Trust Inc 8.45% Series D Cumulative Preferred Stock",
-      "name_en": "Ashford Hospitality Trust Inc 8.45% Series D Cumulative Preferred Stock",
-      "py": "",
-      "abbr": ""
-    },
-    "usaht_f": {
-      "code": "aht_f",
-      "market": "us",
-      "type": "美",
-      "name": "Ashford Hospitality Trust Inc 7.375% Series F Cumulative Preferred Stock",
-      "name_en": "Ashford Hospitality Trust Inc 7.375% Series F Cumulative Preferred Stock",
-      "py": "",
-      "abbr": ""
-    },
-    "usaht_g": {
-      "code": "aht_g",
-      "market": "us",
-      "type": "美",
-      "name": "Ashford Hospitality Trust Inc 7.375% Series G Cumulative Preferred Stock",
-      "name_en": "Ashford Hospitality Trust Inc 7.375% Series G Cumulative Preferred Stock",
-      "py": "",
-      "abbr": ""
-    },
-    "usaht_h": {
-      "code": "aht_h",
-      "market": "us",
-      "type": "美",
-      "name": "Ashford Hospitality Trust Inc 7.50% Series H Cumulative Preferred Stock",
-      "name_en": "Ashford Hospitality Trust Inc 7.50% Series H Cumulative Preferred Stock",
-      "py": "",
-      "abbr": ""
-    },
-    "usaht_i": {
-      "code": "aht_i",
-      "market": "us",
-      "type": "美",
-      "name": "Ashford Hospitality Trust Inc 7.50% Series I Cumulative Preferred Stock",
-      "name_en": "Ashford Hospitality Trust Inc 7.50% Series I Cumulative Preferred Stock",
       "py": "",
       "abbr": ""
     },
@@ -10618,15 +10564,6 @@
       "type": "美",
       "name": "BigBear.ai, Inc. Common Stock",
       "name_en": "BigBear.ai, Inc. Common Stock",
-      "py": "",
-      "abbr": ""
-    },
-    "usbbai_ws": {
-      "code": "bbai_ws",
-      "market": "us",
-      "type": "美",
-      "name": "BigBear.ai, Inc. Redeemable Warrants, each exercisable for one share of Common Stock at an exercise price of $11.50 per share",
-      "name_en": "BigBear.ai, Inc. Redeemable Warrants, each exercisable for one share of Common Stock at an exercise price of $11.50 per share",
       "py": "",
       "abbr": ""
     },
@@ -19009,15 +18946,6 @@
       "py": "chechekeji(quanzheng)&#8203;",
       "abbr": "cckj(qz)&#8203;"
     },
-    "uscchh": {
-      "code": "cchh",
-      "market": "us",
-      "type": "美",
-      "name": "CCH Holdings Ltd - Class A Ordinary Shares",
-      "name_en": "CCH Holdings Ltd - Class A Ordinary Shares",
-      "py": "",
-      "abbr": ""
-    },
     "uscchp": {
       "code": "cchp",
       "market": "us",
@@ -23563,15 +23491,6 @@
       "py": "zhongguoyiyaokongguyouxiangongsi",
       "abbr": "zgyykgyxgs"
     },
-    "uscphy": {
-      "code": "cphy",
-      "market": "us",
-      "type": "美",
-      "name": "F/m Compoundr High Yield Bond ETF",
-      "name_en": "F/m Compoundr High Yield Bond ETF",
-      "py": "",
-      "abbr": ""
-    },
     "uscpii": {
       "code": "cpii",
       "market": "us",
@@ -23614,6 +23533,15 @@
       "type": "美",
       "name": "AB Core Plus Bond ETF",
       "name_en": "AB Core Plus Bond ETF",
+      "py": "",
+      "abbr": ""
+    },
+    "uscpmn": {
+      "code": "cpmn",
+      "market": "us",
+      "type": "美",
+      "name": "WisdomTree Efficient Copper Plus Copper Miners Fund",
+      "name_en": "WisdomTree Efficient Copper Plus Copper Miners Fund",
       "py": "",
       "abbr": ""
     },
@@ -32414,8 +32342,8 @@
       "code": "ehgo",
       "market": "us",
       "type": "美",
-      "name": "Eshallgo Inc. - Class A Ordinary Shares",
-      "name_en": "Eshallgo Inc. - Class A Ordinary Shares",
+      "name": "Eshallgo International Inc - Class A Ordinary Shares",
+      "name_en": "Eshallgo International Inc - Class A Ordinary Shares",
       "py": "",
       "abbr": ""
     },
@@ -36703,6 +36631,15 @@
       "py": "",
       "abbr": ""
     },
+    "usfbllu": {
+      "code": "fbllu",
+      "market": "us",
+      "type": "美",
+      "name": "Football Manager SPAC Inc. - Units",
+      "name_en": "Football Manager SPAC Inc. - Units",
+      "py": "",
+      "abbr": ""
+    },
     "usfbnc": {
       "code": "fbnc",
       "market": "us",
@@ -37528,6 +37465,15 @@
       "type": "美",
       "name": "Federated Hermes U.S. Strategic Dividend ETF",
       "name_en": "Federated Hermes U.S. Strategic Dividend ETF",
+      "py": "",
+      "abbr": ""
+    },
+    "usfdvs": {
+      "code": "fdvs",
+      "market": "us",
+      "type": "美",
+      "name": "Foodverse Holding Limited - Class A Ordinary Shares",
+      "name_en": "Foodverse Holding Limited - Class A Ordinary Shares",
       "py": "",
       "abbr": ""
     },
@@ -46090,24 +46036,6 @@
       "py": "",
       "abbr": ""
     },
-    "usgpmt": {
-      "code": "gpmt",
-      "market": "us",
-      "type": "美",
-      "name": "Granite Point Mortgage Trust Inc. Common Stock",
-      "name_en": "Granite Point Mortgage Trust Inc. Common Stock",
-      "py": "",
-      "abbr": ""
-    },
-    "usgpmt_a": {
-      "code": "gpmt_a",
-      "market": "us",
-      "type": "美",
-      "name": "Granite Point Mortgage Trust Inc. 7.00% Series A Fixed-to-Floating Rate Cumulative Redeemable Preferred Stock",
-      "name_en": "Granite Point Mortgage Trust Inc. 7.00% Series A Fixed-to-Floating Rate Cumulative Redeemable Preferred Stock",
-      "py": "",
-      "abbr": ""
-    },
     "usgpn": {
       "code": "gpn",
       "market": "us",
@@ -51298,6 +51226,15 @@
       "type": "美",
       "name": "Counterpoint High Yield Trend ETF",
       "name_en": "Counterpoint High Yield Trend ETF",
+      "py": "",
+      "abbr": ""
+    },
+    "ushyug": {
+      "code": "hyug",
+      "market": "us",
+      "type": "美",
+      "name": "Leverage Shares Hyundai Group ETF",
+      "name_en": "Leverage Shares Hyundai Group ETF",
       "py": "",
       "abbr": ""
     },
@@ -57740,8 +57677,8 @@
       "code": "jgh",
       "market": "us",
       "type": "美",
-      "name": "Nuveen Global High Income Fund Common Shares of Beneficial Interest",
-      "name_en": "Nuveen Global High Income Fund Common Shares of Beneficial Interest",
+      "name": "Nuveen Global Credit Income Fund Common Shares of Beneficial Interest",
+      "name_en": "Nuveen Global Credit Income Fund Common Shares of Beneficial Interest",
       "py": "",
       "abbr": ""
     },
@@ -59454,33 +59391,6 @@
       "name_en": "Kingsoft Cloud Holdings Limited - American Depositary Shares",
       "py": "jinshanyun",
       "abbr": "jsy"
-    },
-    "uskca_u": {
-      "code": "kca_u",
-      "market": "us",
-      "type": "美",
-      "name": "Kensington Capital Acquisition Corp. VI New Units, each consisting of one Class A Ordinary Share and three-quarters of one Class 2 Redeemable Warrant",
-      "name_en": "Kensington Capital Acquisition Corp. VI New Units, each consisting of one Class A Ordinary Share and three-quarters of one Class 2 Redeemable Warrant",
-      "py": "",
-      "abbr": ""
-    },
-    "uskcac_u": {
-      "code": "kcac_u",
-      "market": "us",
-      "type": "美",
-      "name": "Kensington Capital Acquisition Corp. VI Units, each consisting of one Class A ordinary share, one-quarter of one Class 1 redeemable warrant and three-quarters of one Class 2 redeemable warrant",
-      "name_en": "Kensington Capital Acquisition Corp. VI Units, each consisting of one Class A ordinary share, one-quarter of one Class 1 redeemable warrant and three-quarters of one Class 2 redeemable warrant",
-      "py": "",
-      "abbr": ""
-    },
-    "uskcac_ws": {
-      "code": "kcac_ws",
-      "market": "us",
-      "type": "美",
-      "name": "Kensington Capital Acquisition Corp. VI Class 1 redeemable warrants, each exercisable for one Class A ordinary share at an exercise price of $11.50",
-      "name_en": "Kensington Capital Acquisition Corp. VI Class 1 redeemable warrants, each exercisable for one Class A ordinary share at an exercise price of $11.50",
-      "py": "",
-      "abbr": ""
     },
     "uskcca": {
       "code": "kcca",
@@ -71227,15 +71137,6 @@
       "py": "heiyanniuyueshizhengshouyibaoxianjijin",
       "abbr": "hynyszsybxjj"
     },
-    "usmynd": {
-      "code": "mynd",
-      "market": "us",
-      "type": "美",
-      "name": "Mynd.ai, Inc. American Depositary Shares",
-      "name_en": "Mynd.ai, Inc. American Depositary Shares",
-      "py": "",
-      "abbr": ""
-    },
     "usmyo": {
       "code": "myo",
       "market": "us",
@@ -71421,7 +71322,7 @@
       "market": "us",
       "type": "美",
       "name": "NAD股息市政基金",
-      "name_en": "Nuveen Quality Municipal Income Fund Common Stock",
+      "name_en": "Nuveen Municipal Income Fund Shares of Beneficial Interest",
       "py": "nadguxishizhengjijin",
       "abbr": "nadgxszjj"
     },
@@ -72347,8 +72248,8 @@
       "code": "nea",
       "market": "us",
       "type": "美",
-      "name": "Nuveen AMT-Free Quality Municipal Income Fund Common Shares of Beneficial Interest Par Value $.01",
-      "name_en": "Nuveen AMT-Free Quality Municipal Income Fund Common Shares of Beneficial Interest Par Value $.01",
+      "name": "Nuveen AMT-Free Municipal Income Fund Common Shares of Beneficial Interest",
+      "name_en": "Nuveen AMT-Free Municipal Income Fund Common Shares of Beneficial Interest",
       "py": "",
       "abbr": ""
     },
@@ -73617,7 +73518,7 @@
       "market": "us",
       "type": "美",
       "name": "纽文市政收益基金",
-      "name_en": "Nuveen Municipal Income Fund, Inc. Common Stock",
+      "name_en": "Nuveen Municipal High Income Fund, Inc. Common Stock",
       "py": "niuwenshizhengshouyijijin",
       "abbr": "nwszsyjj"
     },
@@ -74138,8 +74039,8 @@
       "code": "npct",
       "market": "us",
       "type": "美",
-      "name": "Nuveen Core Plus Impact Fund Common Shares of Beneficial Interest",
-      "name_en": "Nuveen Core Plus Impact Fund Common Shares of Beneficial Interest",
+      "name": "Nuveen Credit and Impact Bond Fund Common Shares of Beneficial Interest",
+      "name_en": "Nuveen Credit and Impact Bond Fund Common Shares of Beneficial Interest",
       "py": "",
       "abbr": ""
     },
@@ -74707,6 +74608,24 @@
       "type": "美",
       "name": "NETGEAR, Inc. - Common Stock",
       "name_en": "NETGEAR, Inc. - Common Stock",
+      "py": "",
+      "abbr": ""
+    },
+    "usnth": {
+      "code": "nth",
+      "market": "us",
+      "type": "美",
+      "name": "Nth Cycle Holdings, Inc. Common Stock",
+      "name_en": "Nth Cycle Holdings, Inc. Common Stock",
+      "py": "",
+      "abbr": ""
+    },
+    "usnth_ws": {
+      "code": "nth_ws",
+      "market": "us",
+      "type": "美",
+      "name": "Nth Cycle Holdings, Inc. Class 1 redeemable warrants, each exercisable for one Class A ordinary share at an exercise price of $11.50",
+      "name_en": "Nth Cycle Holdings, Inc. Class 1 redeemable warrants, each exercisable for one Class A ordinary share at an exercise price of $11.50",
       "py": "",
       "abbr": ""
     },
@@ -78018,7 +77937,7 @@
       "market": "us",
       "type": "美",
       "name": "欧朋",
-      "name_en": "Opera Limited - American Depositary Shares",
+      "name_en": "Opera Limited - Ordinary Shares",
       "py": "oupeng",
       "abbr": "op"
     },
@@ -78957,15 +78876,6 @@
       "name_en": "Oxford Lane Capital Corp. - Preferred Stock Shares, 6.00% Series 2029",
       "py": "oxlcyouxiangu2023nianqi",
       "abbr": "oxlcyxg2023nq"
-    },
-    "usoxlcz": {
-      "code": "oxlcz",
-      "market": "us",
-      "type": "美",
-      "name": "Oxford Lane Capital Corp. - 5.00% Notes due 2027",
-      "name_en": "Oxford Lane Capital Corp. - 5.00% Notes due 2027",
-      "py": "",
-      "abbr": ""
     },
     "usoxm": {
       "code": "oxm",
@@ -92449,6 +92359,15 @@
       "py": "",
       "abbr": ""
     },
+    "ussamu": {
+      "code": "samu",
+      "market": "us",
+      "type": "美",
+      "name": "Leverage Shares Samsung Group ETF",
+      "name_en": "Leverage Shares Samsung Group ETF",
+      "py": "",
+      "abbr": ""
+    },
     "ussan": {
       "code": "san",
       "market": "us",
@@ -95635,15 +95554,6 @@
       "py": "tianlangxingxm",
       "abbr": "tlxxm"
     },
-    "ussitc": {
-      "code": "sitc",
-      "market": "us",
-      "type": "美",
-      "name": "SITE Centers Corp. Common Stock",
-      "name_en": "SITE Centers Corp. Common Stock",
-      "py": "",
-      "abbr": ""
-    },
     "ussite": {
       "code": "site",
       "market": "us",
@@ -95886,6 +95796,15 @@
       "name_en": "ProShares UltraShort Financials",
       "py": "jinrongguzhishuetf-prosharesliangbeizuokong",
       "abbr": "jrgzsetf-proshareslbzk"
+    },
+    "usskhh": {
+      "code": "skhh",
+      "market": "us",
+      "type": "美",
+      "name": "Leverage Shares SK Group ETF",
+      "name_en": "Leverage Shares SK Group ETF",
+      "py": "",
+      "abbr": ""
     },
     "usskhl": {
       "code": "skhl",
@@ -103474,15 +103393,6 @@
       "py": "",
       "abbr": ""
     },
-    "usthnr": {
-      "code": "thnr",
-      "market": "us",
-      "type": "美",
-      "name": "Amplify Weight Loss Drug & Treatment ETF",
-      "name_en": "Amplify Weight Loss Drug & Treatment ETF",
-      "py": "",
-      "abbr": ""
-    },
     "ustho": {
       "code": "tho",
       "market": "us",
@@ -107881,15 +107791,6 @@
       "type": "美",
       "name": "Innovator U.S. Equity Ultra Buffer ETF - December",
       "name_en": "Innovator U.S. Equity Ultra Buffer ETF - December",
-      "py": "",
-      "abbr": ""
-    },
-    "usudi": {
-      "code": "udi",
-      "market": "us",
-      "type": "美",
-      "name": "USCF Dividend Income Fund",
-      "name_en": "USCF Dividend Income Fund",
       "py": "",
       "abbr": ""
     },

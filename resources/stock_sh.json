@@ -1,5 +1,5 @@
 {
-  "last_update": "2026-12-04",
+  "last_update": "2026-12-07",
   "codes": {
     "sh600000": {
       "code": "600000",
@@ -2534,10 +2534,10 @@
       "code": "600377",
       "market": "sh",
       "type": "沪",
-      "name": "宁沪高速",
+      "name": "XD宁沪高",
       "name_en": "",
-      "py": "ninghugaosu",
-      "abbr": "nhgs"
+      "py": "xdninghugao",
+      "abbr": "xdnhg"
     },
     "sh600378": {
       "code": "600378",
@@ -4748,10 +4748,10 @@
       "code": "600710",
       "market": "sh",
       "type": "沪",
-      "name": "XD苏美达",
+      "name": "苏美达",
       "name_en": "",
-      "py": "xdsumeida",
-      "abbr": "xdsmd"
+      "py": "sumeida",
+      "abbr": "smd"
     },
     "sh600711": {
       "code": "600711",
@@ -5207,10 +5207,10 @@
       "code": "600765",
       "market": "sh",
       "type": "沪",
-      "name": "中航重机",
+      "name": "XD中航重",
       "name_en": "",
-      "py": "zhonghangzhongji",
-      "abbr": "zhzj"
+      "py": "xdzhonghangzhong",
+      "abbr": "xdzhz"
     },
     "sh600768": {
       "code": "600768",
@@ -7169,10 +7169,10 @@
       "code": "601123",
       "market": "sh",
       "type": "沪",
-      "name": "XD马矿股",
+      "name": "马矿股份",
       "name_en": "",
-      "py": "xdmakuanggu",
-      "abbr": "xdmkg"
+      "py": "makuanggufen",
+      "abbr": "mkgf"
     },
     "sh601126": {
       "code": "601126",
@@ -10715,10 +10715,10 @@
       "code": "603270",
       "market": "sh",
       "type": "沪",
-      "name": "XD金帝股",
+      "name": "金帝股份",
       "name_en": "",
-      "py": "xdjindigu",
-      "abbr": "xdjdg"
+      "py": "jindigufen",
+      "abbr": "jdgf"
     },
     "sh603271": {
       "code": "603271",
@@ -11309,10 +11309,10 @@
       "code": "603350",
       "market": "sh",
       "type": "沪",
-      "name": "安乃达",
+      "name": "XD安乃达",
       "name_en": "",
-      "py": "annaida",
-      "abbr": "and"
+      "py": "xdannaida",
+      "abbr": "xdand"
     },
     "sh603351": {
       "code": "603351",
@@ -13505,10 +13505,10 @@
       "code": "603856",
       "market": "sh",
       "type": "沪",
-      "name": "东宏股份",
+      "name": "XD东宏股",
       "name_en": "",
-      "py": "donghonggufen",
-      "abbr": "dhgf"
+      "py": "xddonghonggu",
+      "abbr": "xddhg"
     },
     "sh603858": {
       "code": "603858",
@@ -16979,10 +16979,10 @@
       "code": "688213",
       "market": "sh",
       "type": "科",
-      "name": "XD思特威",
+      "name": "思特威",
       "name_en": "",
-      "py": "xdsitewei",
-      "abbr": "xdstw"
+      "py": "sitewei",
+      "abbr": "stw"
     },
     "sh688215": {
       "code": "688215",
