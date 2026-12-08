@@ -1,5 +1,5 @@
 {
-  "last_update": "2026-12-07",
+  "last_update": "2026-12-08",
   "codes": {
     "hk00001": {
       "code": "00001",
@@ -6624,6 +6624,15 @@
       "name_en": "CHIHO ENV",
       "py": "qihehuanbao",
       "abbr": "qhhb"
+    },
+    "hk00977": {
+      "code": "00977",
+      "market": "hk",
+      "type": "港",
+      "name": "酷芯",
+      "name_en": "KUXIN",
+      "py": "kuxin",
+      "abbr": "kx"
     },
     "hk00978": {
       "code": "00978",
@@ -24656,10 +24665,10 @@
       "code": "08146",
       "market": "hk",
       "type": "港",
-      "name": "怡园酒业",
-      "name_en": "GRACEWINE",
-      "py": "yiyuanjiuye",
-      "abbr": "yyjy"
+      "name": "壹玖控股",
+      "name_en": "CBF HOLDINGS",
+      "py": "yijiukonggu",
+      "abbr": "yjkg"
     },
     "hk08147": {
       "code": "08147",

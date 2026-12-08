@@ -1,5 +1,5 @@
 {
-  "last_update": "2026-12-07",
+  "last_update": "2026-12-08",
   "codes": {
     "sh600000": {
       "code": "600000",
@@ -2534,10 +2534,10 @@
       "code": "600377",
       "market": "sh",
       "type": "沪",
-      "name": "XD宁沪高",
+      "name": "宁沪高速",
       "name_en": "",
-      "py": "xdninghugao",
-      "abbr": "xdnhg"
+      "py": "ninghugaosu",
+      "abbr": "nhgs"
     },
     "sh600378": {
       "code": "600378",
@@ -2606,10 +2606,10 @@
       "code": "600388",
       "market": "sh",
       "type": "沪",
-      "name": "紫金龙净",
+      "name": "XD紫金龙",
       "name_en": "",
-      "py": "zijinlongjing",
-      "abbr": "zjlj"
+      "py": "xdzijinlong",
+      "abbr": "xdzjl"
     },
     "sh600389": {
       "code": "600389",
@@ -3254,10 +3254,10 @@
       "code": "600502",
       "market": "sh",
       "type": "沪",
-      "name": "安徽建工",
+      "name": "XD安徽建",
       "name_en": "",
-      "py": "anhuijiangong",
-      "abbr": "ahjg"
+      "py": "xdanhuijian",
+      "abbr": "xdahj"
     },
     "sh600503": {
       "code": "600503",
@@ -5207,10 +5207,10 @@
       "code": "600765",
       "market": "sh",
       "type": "沪",
-      "name": "XD中航重",
+      "name": "中航重机",
       "name_en": "",
-      "py": "xdzhonghangzhong",
-      "abbr": "xdzhz"
+      "py": "zhonghangzhongji",
+      "abbr": "zhzj"
     },
     "sh600768": {
       "code": "600768",
@@ -11309,10 +11309,10 @@
       "code": "603350",
       "market": "sh",
       "type": "沪",
-      "name": "XD安乃达",
+      "name": "安乃达",
       "name_en": "",
-      "py": "xdannaida",
-      "abbr": "xdand"
+      "py": "annaida",
+      "abbr": "and"
     },
     "sh603351": {
       "code": "603351",
@@ -13505,10 +13505,10 @@
       "code": "603856",
       "market": "sh",
       "type": "沪",
-      "name": "XD东宏股",
+      "name": "东宏股份",
       "name_en": "",
-      "py": "xddonghonggu",
-      "abbr": "xddhg"
+      "py": "donghonggufen",
+      "abbr": "dhgf"
     },
     "sh603858": {
       "code": "603858",
@@ -15818,10 +15818,10 @@
       "code": "688067",
       "market": "sh",
       "type": "科",
-      "name": "爱威科技",
+      "name": "XD爱威科",
       "name_en": "",
-      "py": "aiweikeji",
-      "abbr": "awkj"
+      "py": "xdaiweike",
+      "abbr": "xdawk"
     },
     "sh688068": {
       "code": "688068",

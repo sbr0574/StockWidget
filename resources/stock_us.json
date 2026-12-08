@@ -1,5 +1,5 @@
 {
-  "last_update": "2026-12-07",
+  "last_update": "2026-12-08",
   "codes": {
     "usa": {
       "code": "a",
@@ -41605,15 +41605,6 @@
       "type": "美",
       "name": "First Trust BuyWrite Income ETF",
       "name_en": "First Trust BuyWrite Income ETF",
-      "py": "",
-      "abbr": ""
-    },
-    "usfthm": {
-      "code": "fthm",
-      "market": "us",
-      "type": "美",
-      "name": "Fathom Holdings Inc. - Common Stock",
-      "name_en": "Fathom Holdings Inc. - Common Stock",
       "py": "",
       "abbr": ""
     },
@@ -103141,15 +103132,6 @@
       "py": "",
       "abbr": ""
     },
-    "ustgl": {
-      "code": "tgl",
-      "market": "us",
-      "type": "美",
-      "name": "Treasure Global Inc. - Common Stock",
-      "name_en": "Treasure Global Inc. - Common Stock",
-      "py": "",
-      "abbr": ""
-    },
     "ustglb": {
       "code": "tglb",
       "market": "us",
@@ -106153,6 +106135,15 @@
       "type": "美",
       "name": "Truth Social American Energy Security ETF",
       "name_en": "Truth Social American Energy Security ETF",
+      "py": "",
+      "abbr": ""
+    },
+    "ustsgb": {
+      "code": "tsgb",
+      "market": "us",
+      "type": "美",
+      "name": "Treasure Global Inc. - Common Stock",
+      "name_en": "Treasure Global Inc. - Common Stock",
       "py": "",
       "abbr": ""
     },
