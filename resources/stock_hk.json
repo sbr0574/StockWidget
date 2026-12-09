@@ -1,5 +1,5 @@
 {
-  "last_update": "2026-12-08",
+  "last_update": "2026-12-09",
   "codes": {
     "hk00001": {
       "code": "00001",
@@ -1779,7 +1779,7 @@
       "market": "hk",
       "type": "港",
       "name": "阿里健康",
-      "name_en": "ALI HEALTH",
+      "name_en": "ALI HEALTH-500",
       "py": "alijiankang",
       "abbr": "aljk"
     },
@@ -3294,15 +3294,6 @@
       "name_en": "UNITEDENERGY GP",
       "py": "lianhenengyuanjituan",
       "abbr": "lhnyjt"
-    },
-    "hk00468": {
-      "code": "00468",
-      "market": "hk",
-      "type": "港",
-      "name": "纷美包装",
-      "name_en": "GAPACK",
-      "py": "fenmeibaozhuang",
-      "abbr": "fmbz"
     },
     "hk00470": {
       "code": "00470",
@@ -18451,6 +18442,15 @@
       "py": "jingyouyaoye",
       "abbr": "jyyy"
     },
+    "hk02985": {
+      "code": "02985",
+      "market": "hk",
+      "type": "港",
+      "name": "阿里健康(二千)",
+      "name_en": "ALI HEALTH-2000",
+      "py": "alijiankang(erqian)",
+      "abbr": "aljk(eq)"
+    },
     "hk03001": {
       "code": "03001",
       "market": "hk",
@@ -25818,7 +25818,7 @@
       "market": "hk",
       "type": "港",
       "name": "华夏水务集团",
-      "name_en": "HUA XIA WATER",
+      "name_en": "HUA XIA-NEW",
       "py": "huaxiashuiwujituan",
       "abbr": "hxswjt"
     },
@@ -26502,7 +26502,7 @@
       "market": "hk",
       "type": "港",
       "name": "华夏水务集团",
-      "name_en": "HUA XIA WATER",
+      "name_en": "HUA XIA-OLD",
       "py": "huaxiashuiwujituan",
       "abbr": "hxswjt"
     },
@@ -28040,10 +28040,10 @@
       "code": "09893",
       "market": "hk",
       "type": "港",
-      "name": "比优集团",
-      "name_en": "PIZU GROUP",
-      "py": "biyoujituan",
-      "abbr": "byjt"
+      "name": "比优控股",
+      "name_en": "PIZU HOLDINGS",
+      "py": "biyoukonggu",
+      "abbr": "bykg"
     },
     "hk09896": {
       "code": "09896",

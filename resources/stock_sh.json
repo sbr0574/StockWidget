@@ -1,5 +1,5 @@
 {
-  "last_update": "2026-12-08",
+  "last_update": "2026-12-09",
   "codes": {
     "sh600000": {
       "code": "600000",
@@ -2606,10 +2606,10 @@
       "code": "600388",
       "market": "sh",
       "type": "沪",
-      "name": "XD紫金龙",
+      "name": "紫金龙净",
       "name_en": "",
-      "py": "xdzijinlong",
-      "abbr": "xdzjl"
+      "py": "zijinlongjing",
+      "abbr": "zjlj"
     },
     "sh600389": {
       "code": "600389",
@@ -3254,10 +3254,10 @@
       "code": "600502",
       "market": "sh",
       "type": "沪",
-      "name": "XD安徽建",
+      "name": "安徽建工",
       "name_en": "",
-      "py": "xdanhuijian",
-      "abbr": "xdahj"
+      "py": "anhuijiangong",
+      "abbr": "ahjg"
     },
     "sh600503": {
       "code": "600503",
@@ -6611,10 +6611,10 @@
       "code": "600985",
       "market": "sh",
       "type": "沪",
-      "name": "淮北矿业",
+      "name": "XD淮北矿",
       "name_en": "",
-      "py": "huaibeikuangye",
-      "abbr": "hbky"
+      "py": "xdhuaibeikuang",
+      "abbr": "xdhbk"
     },
     "sh600986": {
       "code": "600986",
@@ -13172,10 +13172,10 @@
       "code": "603778",
       "market": "sh",
       "type": "沪",
-      "name": "国晟科技",
+      "name": "ST国晟",
       "name_en": "",
-      "py": "guochengkeji",
-      "abbr": "gckj"
+      "py": "stguocheng",
+      "abbr": "stgc"
     },
     "sh603779": {
       "code": "603779",
@@ -15818,10 +15818,10 @@
       "code": "688067",
       "market": "sh",
       "type": "科",
-      "name": "XD爱威科",
+      "name": "爱威科技",
       "name_en": "",
-      "py": "xdaiweike",
-      "abbr": "xdawk"
+      "py": "aiweikeji",
+      "abbr": "awkj"
     },
     "sh688068": {
       "code": "688068",
@@ -16034,10 +16034,10 @@
       "code": "688093",
       "market": "sh",
       "type": "科",
-      "name": "世华科技",
+      "name": "XD世华科",
       "name_en": "",
-      "py": "shihuakeji",
-      "abbr": "shkj"
+      "py": "xdshihuake",
+      "abbr": "xdshk"
     },
     "sh688095": {
       "code": "688095",
@@ -20849,10 +20849,10 @@
       "code": "688845",
       "market": "sh",
       "type": "科",
-      "name": "C傲拓",
+      "name": "傲拓科技",
       "name_en": "",
-      "py": "caotuo",
-      "abbr": "cat"
+      "py": "aotuokeji",
+      "abbr": "atkj"
     },
     "sh688981": {
       "code": "688981",

@@ -1,5 +1,5 @@
 {
-  "last_update": "2026-12-08",
+  "last_update": "2026-12-09",
   "codes": {
     "bj920000": {
       "code": "920000",
@@ -545,10 +545,10 @@
       "code": "920082",
       "market": "bj",
       "type": "京",
-      "name": "XD方正阀",
+      "name": "方正阀门",
       "name_en": "FZFM",
-      "py": "xdfangzhengfa",
-      "abbr": "xdfzf"
+      "py": "fangzhengfamen",
+      "abbr": "fzfm"
     },
     "bj920083": {
       "code": "920083",

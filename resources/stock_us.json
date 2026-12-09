@@ -1,5 +1,5 @@
 {
-  "last_update": "2026-12-08",
+  "last_update": "2026-12-09",
   "codes": {
     "usa": {
       "code": "a",
@@ -2554,33 +2554,6 @@
       "type": "美",
       "name": "Allspring Broad Market Core Bond ETF",
       "name_en": "Allspring Broad Market Core Bond ETF",
-      "py": "",
-      "abbr": ""
-    },
-    "usafjk": {
-      "code": "afjk",
-      "market": "us",
-      "type": "美",
-      "name": "Aimei Health Technology Co., Ltd - Ordinary Share",
-      "name_en": "Aimei Health Technology Co., Ltd - Ordinary Share",
-      "py": "",
-      "abbr": ""
-    },
-    "usafjkr": {
-      "code": "afjkr",
-      "market": "us",
-      "type": "美",
-      "name": "Aimei Health Technology Co., Ltd - Right",
-      "name_en": "Aimei Health Technology Co., Ltd - Right",
-      "py": "",
-      "abbr": ""
-    },
-    "usafjku": {
-      "code": "afjku",
-      "market": "us",
-      "type": "美",
-      "name": "Aimei Health Technology Co., Ltd - Unit",
-      "name_en": "Aimei Health Technology Co., Ltd - Unit",
       "py": "",
       "abbr": ""
     },
@@ -12247,15 +12220,6 @@
       "type": "美",
       "name": "BufferLABS US Equity Dynamic Buffer ETF",
       "name_en": "BufferLABS US Equity Dynamic Buffer ETF",
-      "py": "",
-      "abbr": ""
-    },
-    "usbflr": {
-      "code": "bflr",
-      "market": "us",
-      "type": "美",
-      "name": "BlueFlare, Inc. - Common Stock",
-      "name_en": "BlueFlare, Inc. - Common Stock",
       "py": "",
       "abbr": ""
     },
@@ -36136,6 +36100,15 @@
       "py": "nanfeigushietf",
       "abbr": "nfgsetf"
     },
+    "usezai": {
+      "code": "ezai",
+      "market": "us",
+      "type": "美",
+      "name": "AlphaDroid NextGen Defensive Momentum ETF",
+      "name_en": "AlphaDroid NextGen Defensive Momentum ETF",
+      "py": "",
+      "abbr": ""
+    },
     "usezbc": {
       "code": "ezbc",
       "market": "us",
@@ -36214,6 +36187,15 @@
       "type": "美",
       "name": "AlphaDroid Defensive Sector Rotation ETF",
       "name_en": "AlphaDroid Defensive Sector Rotation ETF",
+      "py": "",
+      "abbr": ""
+    },
+    "usezsx": {
+      "code": "ezsx",
+      "market": "us",
+      "type": "美",
+      "name": "AlphaDroid Sweet 16 Stocks & Defensive Asset Rotation ETF",
+      "name_en": "AlphaDroid Sweet 16 Stocks & Defensive Asset Rotation ETF",
       "py": "",
       "abbr": ""
     },
@@ -48745,6 +48727,15 @@
       "py": "hfdiya",
       "abbr": "hfdy"
     },
+    "ushfa": {
+      "code": "hfa",
+      "market": "us",
+      "type": "美",
+      "name": "NAA Allocation ETF",
+      "name_en": "NAA Allocation ETF",
+      "py": "",
+      "abbr": ""
+    },
     "ushfbl": {
       "code": "hfbl",
       "market": "us",
@@ -57196,15 +57187,6 @@
       "py": "",
       "abbr": ""
     },
-    "usjbdi": {
-      "code": "jbdi",
-      "market": "us",
-      "type": "美",
-      "name": "JBDI Holdings Limited - Class A Ordinary Shares",
-      "name_en": "JBDI Holdings Limited - Class A Ordinary Shares",
-      "py": "",
-      "abbr": ""
-    },
     "usjbgs": {
       "code": "jbgs",
       "market": "us",
@@ -60854,8 +60836,8 @@
       "code": "krsa",
       "market": "us",
       "type": "美",
-      "name": "Korsana Biosciences, Inc. - Common Stock",
-      "name_en": "Korsana Biosciences, Inc. - Common Stock",
+      "name": "Korsana Biosciences, Inc. - Ordinary Shares",
+      "name_en": "Korsana Biosciences, Inc. - Ordinary Shares",
       "py": "",
       "abbr": ""
     },
@@ -71128,6 +71110,15 @@
       "py": "heiyanniuyueshizhengshouyibaoxianjijin",
       "abbr": "hynyszsybxjj"
     },
+    "usmynd": {
+      "code": "mynd",
+      "market": "us",
+      "type": "美",
+      "name": "Mynd.ai, Inc. American Depositary Shares, each representing seventy-five (75) Class A Ordinary Shares",
+      "name_en": "Mynd.ai, Inc. American Depositary Shares, each representing seventy-five (75) Class A Ordinary Shares",
+      "py": "",
+      "abbr": ""
+    },
     "usmyo": {
       "code": "myo",
       "market": "us",
@@ -77356,21 +77347,21 @@
       "py": "",
       "abbr": ""
     },
-    "usomh": {
-      "code": "omh",
-      "market": "us",
-      "type": "美",
-      "name": "Ohmyhome Limited - Class A Ordinary Shares",
-      "name_en": "Ohmyhome Limited - Class A Ordinary Shares",
-      "py": "",
-      "abbr": ""
-    },
     "usomse": {
       "code": "omse",
       "market": "us",
       "type": "美",
       "name": "OMS Energy Technologies Inc. - Ordinary Shares",
       "name_en": "OMS Energy Technologies Inc. - Ordinary Shares",
+      "py": "",
+      "abbr": ""
+    },
+    "usomsw": {
+      "code": "omsw",
+      "market": "us",
+      "type": "美",
+      "name": "Ohmyswift Limited - Class A Ordinary Shares",
+      "name_en": "Ohmyswift Limited - Class A Ordinary Shares",
       "py": "",
       "abbr": ""
     },
@@ -89713,6 +89704,15 @@
       "py": "",
       "abbr": ""
     },
+    "usritr": {
+      "code": "ritr",
+      "market": "us",
+      "type": "美",
+      "name": "Reitar Logtech Holdings Limited - Class A Ordinary Shares",
+      "name_en": "Reitar Logtech Holdings Limited - Class A Ordinary Shares",
+      "py": "",
+      "abbr": ""
+    },
     "usriv": {
       "code": "riv",
       "market": "us",
@@ -93061,6 +93061,15 @@
       "py": "",
       "abbr": ""
     },
+    "usscfl": {
+      "code": "scfl",
+      "market": "us",
+      "type": "美",
+      "name": "Sterling Capital Large Cap Value Focused Factor ETF",
+      "name_en": "Sterling Capital Large Cap Value Focused Factor ETF",
+      "py": "",
+      "abbr": ""
+    },
     "usscha": {
       "code": "scha",
       "market": "us",
@@ -93430,6 +93439,15 @@
       "py": "",
       "abbr": ""
     },
+    "usscnc": {
+      "code": "scnc",
+      "market": "us",
+      "type": "美",
+      "name": "Sterling Capital North Carolina Intermediate Tax-Free ETF",
+      "name_en": "Sterling Capital North Carolina Intermediate Tax-Free ETF",
+      "py": "",
+      "abbr": ""
+    },
     "usscni": {
       "code": "scni",
       "market": "us",
@@ -93583,6 +93601,15 @@
       "py": "",
       "abbr": ""
     },
+    "usscsv": {
+      "code": "scsv",
+      "market": "us",
+      "type": "美",
+      "name": "Sterling Capital Small Cap Value ETF",
+      "name_en": "Sterling Capital Small Cap Value ETF",
+      "py": "",
+      "abbr": ""
+    },
     "ussctx": {
       "code": "sctx",
       "market": "us",
@@ -93607,6 +93634,15 @@
       "type": "美",
       "name": "Schwab Ultra-Short Income ETF",
       "name_en": "Schwab Ultra-Short Income ETF",
+      "py": "",
+      "abbr": ""
+    },
+    "usscva": {
+      "code": "scva",
+      "market": "us",
+      "type": "美",
+      "name": "Sterling Capital Virginia Intermediate Tax-Free ETF",
+      "name_en": "Sterling Capital Virginia Intermediate Tax-Free ETF",
       "py": "",
       "abbr": ""
     },
@@ -96094,15 +96130,6 @@
       "py": "",
       "abbr": ""
     },
-    "ussldpw": {
-      "code": "sldpw",
-      "market": "us",
-      "type": "美",
-      "name": "Solid Power, Inc. - Warrant",
-      "name_en": "Solid Power, Inc. - Warrant",
-      "py": "",
-      "abbr": ""
-    },
     "ussldr": {
       "code": "sldr",
       "market": "us",
@@ -96649,6 +96676,15 @@
       "type": "美",
       "name": "UltraPro Short MidCap400",
       "name_en": "UltraPro Short MidCap400",
+      "py": "",
+      "abbr": ""
+    },
+    "ussmds": {
+      "code": "smds",
+      "market": "us",
+      "type": "美",
+      "name": "DS Smith plc American Depositary Shares, each representing five (5) ordinary shares",
+      "name_en": "DS Smith plc American Depositary Shares, each representing five (5) ordinary shares",
       "py": "",
       "abbr": ""
     },
@@ -119410,6 +119446,15 @@
       "type": "美",
       "name": "Zymeworks Inc. - Common Stock",
       "name_en": "Zymeworks Inc. - Common Stock",
+      "py": "",
+      "abbr": ""
+    },
+    "uszymx": {
+      "code": "zymx",
+      "market": "us",
+      "type": "美",
+      "name": "JBDI Holdings Limited - Class A Ordinary Shares",
+      "name_en": "JBDI Holdings Limited - Class A Ordinary Shares",
       "py": "",
       "abbr": ""
     },
