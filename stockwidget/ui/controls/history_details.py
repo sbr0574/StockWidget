@@ -795,6 +795,7 @@ class MarketOverviewWidget(QWidget):
             for key, instrument in MARKET_OVERVIEW_INDICES
         )
         self.turnover_values = {"today": None, "yesterday": None, "delta": None, "date": None, "prev_date": None}
+        self._turnover_prev_cache = {}
         self.turnover_items = (
             ("今日实时", "—", ""),
             ("昨日总额", "—", ""),
@@ -839,7 +840,7 @@ class MarketOverviewWidget(QWidget):
             (key, format_overview_index(instrument, quotes.get(key)))
             for key, instrument in MARKET_OVERVIEW_INDICES
         )
-        turnover = compute_market_turnover(quotes, turnover_bars)
+        turnover = compute_market_turnover(quotes, turnover_bars, prev_cache=self._turnover_prev_cache)
         self.turnover_values = turnover
         unit_cn = not should_use_english_units(unit_mode, "sh")
         today_text = (format_value(turnover["today"], 1, unit_cn=unit_cn)

@@ -341,9 +341,37 @@ def _cumulative_amount_at_clock(day_bars: Sequence[tuple[int, float]], clock) ->
     return total
 
 
+def _extract_prev_day_turnover(bars, today_date: str):
+    grouped: dict[str, list[tuple[int, float]]] = {}
+    invalid_dates: set[str] = set()
+    for bar in bars:
+        stamp = str(getattr(bar, "time", "") or "")
+        if len(stamp) < 16:
+            continue
+        bar_date = stamp[:10]
+        if bar_date >= today_date:
+            continue
+        bar_min = _bar_minute(bar)
+        amt = getattr(bar, "amount", None)
+        if (bar_min is None or amt is None
+                or not isinstance(amt, (int, float))
+                or not math.isfinite(amt) or amt < 0):
+            invalid_dates.add(bar_date)
+            continue
+        grouped.setdefault(bar_date, []).append((bar_min, float(amt)))
+    valid_dates = [d for d in grouped if d not in invalid_dates and grouped[d]]
+    if not valid_dates:
+        return None
+    latest_prev = max(valid_dates)
+    day_bars = tuple(grouped[latest_prev])
+    return latest_prev, day_bars, sum(amount for _, amount in day_bars)
+
+
 def compute_market_turnover(
     overview_quotes: Mapping | None,
     turnover_bars: Mapping | None = None,
+    *,
+    prev_cache: dict | None = None,
 ) -> dict:
     """Compute full A-share (SH + SZ + BJ) live turnover, yesterday total, and same-time delta.
 
@@ -383,37 +411,22 @@ def compute_market_turnover(
         per_market_prev = {}
         for key in keys:
             bars = bars_map.get(key) or ()
-            grouped: dict[str, list[tuple[int, float]]] = {}
-            invalid_dates: set[str] = set()
-            for bar in bars:
-                stamp = str(getattr(bar, "time", "") or "")
-                if len(stamp) < 16:
-                    continue
-                bar_date = stamp[:10]
-                if bar_date >= today_date:
-                    continue
-                bar_min = _bar_minute(bar)
-                amt = getattr(bar, "amount", None)
-                if (bar_min is None or amt is None
-                        or not isinstance(amt, (int, float))
-                        or not math.isfinite(amt) or amt < 0):
-                    invalid_dates.add(bar_date)
-                    continue
-                grouped.setdefault(bar_date, []).append((bar_min, float(amt)))
-            valid_dates = [d for d in grouped if d not in invalid_dates and grouped[d]]
-            if not valid_dates:
+            cached = prev_cache.get(key) if prev_cache is not None else None
+            if cached is not None and cached[0] is bars and cached[1] == today_date:
+                extracted = cached[2]
+            else:
+                extracted = _extract_prev_day_turnover(bars, today_date)
+                if prev_cache is not None:
+                    prev_cache[key] = (bars, today_date, extracted)
+            if extracted is None:
                 break
-            latest_prev = max(valid_dates)
-            per_market_prev[key] = (latest_prev, grouped[latest_prev])
+            per_market_prev[key] = extracted
 
         if len(per_market_prev) == len(keys):
             prev_dates = {entry[0] for entry in per_market_prev.values()}
             if len(prev_dates) == 1:
                 prev_date = next(iter(prev_dates))
-                yesterday_amount = sum(
-                    sum(amount for _, amount in per_market_prev[key][1])
-                    for key in keys
-                )
+                yesterday_amount = sum(per_market_prev[key][2] for key in keys)
                 same_time_parts = []
                 for key in keys:
                     part = _cumulative_amount_at_clock(per_market_prev[key][1], parsed_live[key][1])

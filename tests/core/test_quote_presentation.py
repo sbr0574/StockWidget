@@ -408,3 +408,19 @@ class MarketOverviewPresentationTests(unittest.TestCase):
         self.assertAlmostEqual(broken["today"], 706e9)
         self.assertIsNone(broken["yesterday"])
         self.assertIsNone(broken["delta"])
+
+        # Reusing prev_cache with identical previous-day bar tuples gives identical results
+        # and refreshes when bars or today_date changes.
+        cache = {}
+        q1 = {
+            "sh000001": {"date": "2026-11-25", "time": "10:00:30", "deals_amt": 100e9},
+            "sz399106": {"date": "2026-11-25", "time": "10:00:30", "deals_amt": 130e9},
+            "bj899050": {"date": "2026-11-25", "time": "10:00:30", "deals_amt": 3.5e9},
+        }
+        first = compute_market_turnover(q1, bars, prev_cache=cache)
+        second = compute_market_turnover(q1, bars, prev_cache=cache)
+        self.assertEqual(first, second)
+        self.assertEqual(set(cache), {"sh000001", "sz399106", "bj899050"})
+        updated_bars = {**bars, "bj899050": (*bars["bj899050"][:-1], Bar("2026-11-24 15:00:00", 100, 100, 100, 100, 10, 0.0))}
+        third = compute_market_turnover(q1, updated_bars, prev_cache=cache)
+        self.assertNotEqual(third["yesterday"], first["yesterday"])

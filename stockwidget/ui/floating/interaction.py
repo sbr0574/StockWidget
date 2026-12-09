@@ -99,6 +99,8 @@ class DragBehaviorMixin:
             self.drag_finished.emit(accepted)
         if moves_float:
             self.position_controller.finish_drag(accepted)
+        if getattr(self, "_fit_deferred_during_drag", False):
+            self._fit_to_contents()
         if dragged:
             self._notify_change()
 
@@ -316,7 +318,8 @@ class PositionController(QObject):
     def _apply(self, rect):
         self._applying = True
         try:
-            self.source.setGeometry(rect)
+            if self.source.geometry() != rect:
+                self.source.setGeometry(rect)
             if QApplication.platformName() == "windows":
                 # Windows keeps physical screen origins under Qt scaling.
                 # A window crossing a logical screen edge can be attributed
@@ -336,7 +339,8 @@ class PositionController(QObject):
                     panel_pos.setX(panel_pos.x() + rect.width() - self._full.width())
                 elif self.edge == "top":
                     panel_pos.setY(panel_pos.y() + rect.height() - self._full.height())
-            self.source.panel.move(panel_pos)
+            if self.source.panel.pos() != panel_pos:
+                self.source.panel.move(panel_pos)
         finally:
             self._applying = False
 

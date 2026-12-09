@@ -62,6 +62,7 @@ class QuotePresenter(QObject):
         self._last_sort_values = []
         self._last_keys = []
         self._latest_quotes = {}
+        self._latest_quotes_by_id = {}
         self._ordered_keys = []
         self._quote_generation = 0
         self._refresh_thread = None
@@ -99,6 +100,7 @@ class QuotePresenter(QObject):
         """自选或配置更改后丢弃在途结果，停止旧行情倒计时。"""
         self._quote_generation += 1
         self._latest_quotes = {}
+        self._latest_quotes_by_id = {}
         self.clear_details()
         if reset_pages:
             self.float_page = self.taskbar_page = 0
@@ -163,10 +165,25 @@ class QuotePresenter(QObject):
         key = self._ordered_keys[offset] if offset < len(self._ordered_keys) else None
         return self.window.checked_codes.get(key)
 
+    def _rebuild_quote_index(self):
+        index = {}
+        for key, entry in self.window.watchlist.items():
+            if entry.get("checked") and key in self._latest_quotes:
+                ident = (entry.get("market"), entry.get("code"))
+                if ident not in index:
+                    index[ident] = self._latest_quotes[key]
+        self._latest_quotes_by_id = index
+
     def quote_for(self, instrument):
         """Return the latest accepted quote for this instrument."""
+        if not instrument or not self._latest_quotes:
+            return None
+        ident = (instrument.get("market"), instrument.get("code"))
+        cached = self._latest_quotes_by_id.get(ident)
+        if cached is not None:
+            return cached
         for key, entry in self.window.watchlist.items():
-            if entry.get("checked") and all(entry.get(field) == instrument.get(field) for field in ("market", "code")):
+            if entry.get("checked") and entry.get("market") == ident[0] and entry.get("code") == ident[1]:
                 return self._latest_quotes.get(key)
         return None
 
@@ -438,8 +455,8 @@ class QuotePresenter(QObject):
             else:
                 timer.stop()
 
-    def reproject(self):
-        if self._latest_quotes and self._last_keys:
+    def reproject(self, *, reformat: bool = True):
+        if reformat and self._latest_quotes and self._last_keys:
             self._format_rows({key: self._latest_quotes[key] for key in self._last_keys if key in self._latest_quotes})
         self.project_rows(
             self._last_full_rows,
@@ -544,19 +561,13 @@ class QuotePresenter(QObject):
             if old_time is not None and (new_time is None or new_time < old_time):
                 data[code] = old
 
-        self._format_rows(data)
         self._last_keys = list(data)
         # Retain the last accepted time through partial/empty responses, so a
         # later response cannot roll back an instrument that was briefly absent.
         self._latest_quotes = {code: dict(data.get(code, previous.get(code)))
                                for code in checked_codes if code in data or code in previous}
+        self._rebuild_quote_index()
 
-        if data:
-            self.window._clear_message()
-        else:
-            self.window._show_message("请在设置面板中添加自选股", is_error=True)
-        self.project_rows(self._last_full_rows, self._last_color_roles, self._last_sort_values)
-        self.window.hide_controller.quotes_refreshed(data)
         if not self._needs_market_breadth():
             self._market_breadth = None
         elif isinstance(raw_breadth, dict) and _is_newer_breadth(self._market_breadth, raw_breadth):
@@ -571,6 +582,17 @@ class QuotePresenter(QObject):
                 if old_time is not None and (new_time is None or new_time < old_time):
                     continue
                 self._overview_quotes[code] = dict(quote)
+
+        if hasattr(self.window, "history"):
+            self.window.history.sync_quotes()
+
+        self._format_rows(data)
+        if data:
+            self.window._clear_message()
+        else:
+            self.window._show_message("请在设置面板中添加自选股", is_error=True)
+        self.project_rows(self._last_full_rows, self._last_color_roles, self._last_sort_values)
+        self.window.hide_controller.quotes_refreshed(data)
         self.quotes_updated.emit()
         self._refresh_details()
 

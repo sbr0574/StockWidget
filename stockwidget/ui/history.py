@@ -94,6 +94,7 @@ class HistoryDialog(QDialog):
     options_changed = Signal(object)
     instrument_changed = Signal(int)
     overview_toggled = Signal(bool)
+    gesture_finished = Signal()
 
     def __init__(self, parent):
         flags = Qt.Tool | Qt.FramelessWindowHint | Qt.NoDropShadowWindowHint
@@ -119,6 +120,8 @@ class HistoryDialog(QDialog):
         self._bg_blur = False
         self._bg_dark = True
         self._theme_palette = None
+        self._limits_bounds = None
+        self._readout_layout_key = None
         self._shortcuts: dict[str, QShortcut] = {}
         self._shortcut_signature = None
         self.setMouseTracking(True)
@@ -479,6 +482,7 @@ class HistoryDialog(QDialog):
         self._sync_fixed_row_heights()
         screen = QApplication.screenAt(self.frameGeometry().center()) or QApplication.primaryScreen()
         bounds = bounds or screen.availableGeometry()
+        self._limits_bounds = QRect(bounds)
         screen_max = bounds.size()
         base_min = QSize(300, 210)
         minimum = base_min.expandedTo(QSize(460, base_min.height())) if self._book_enabled else QSize(base_min)
@@ -597,6 +601,7 @@ class HistoryDialog(QDialog):
             menu.close()
         self.set_extended_details_visible(False)
         self.save_position()
+        had_gesture = self._gesture is not None
         self._gesture = None
         self._drag_started = False
         self._pressed_on_quote_header = False
@@ -606,6 +611,8 @@ class HistoryDialog(QDialog):
         self.save_size()
         super().hideEvent(event)
         QToolTip.hideText()
+        if had_gesture:
+            self.gesture_finished.emit()
         self.dismissed.emit()
 
     def set_background_blur(self, enabled: bool, *, dark: bool = True):
@@ -674,12 +681,17 @@ class HistoryDialog(QDialog):
         if not hasattr(self, "chart") or not hasattr(self.ui, "chart_readout"):
             return
         label = self.ui.chart_readout
-        lines = self.chart.readout_size_sample().splitlines()
+        sample = self.chart.readout_size_sample()
         base_font = self.font()
+        available = label.contentsRect().width() - 2
+        layout_key = (sample, available, base_font.key())
+        if layout_key == self._readout_layout_key:
+            return
+        self._readout_layout_key = layout_key
+        lines = sample.splitlines()
         metrics = QFontMetrics(base_font)
         width = max(metrics.horizontalAdvance(line) for line in lines) + 2
         # Fit whole rows in compact panels without changing font on hover.
-        available = label.contentsRect().width() - 2
         scale = min(1, available / width) if available > 20 else 1
         font = QFont(base_font)
         if scale < 1:
@@ -735,9 +747,12 @@ class HistoryDialog(QDialog):
     def moveEvent(self, event):
         super().moveEvent(event)
         if self.isVisible() and not self._restoring:
-            self._restoring = True
-            self.update_size_limits()
-            self._restoring = False
+            screen = QApplication.screenAt(self.frameGeometry().center()) or QApplication.primaryScreen()
+            bounds = screen.availableGeometry() if screen is not None else None
+            if bounds is not None and bounds != self._limits_bounds:
+                self._restoring = True
+                self.update_size_limits(bounds)
+                self._restoring = False
 
     def _edges(self, position):
         if not self.rect().contains(position):
@@ -856,6 +871,7 @@ class HistoryDialog(QDialog):
             self.save_size()
             if moved or was_edge:
                 self.save_position()
+            self.gesture_finished.emit()
             event.accept()
         else:
             super().mouseReleaseEvent(event)
@@ -873,6 +889,7 @@ class HistoryDialog(QDialog):
             self.setGeometry(original)
             self._sync_cursor()
             self.save_size()
+            self.gesture_finished.emit()
         elif self.extended_details.isVisible():
             self.set_extended_details_visible(False)
         elif not self.pin_button.isChecked():
@@ -997,7 +1014,10 @@ class HistoryController(QObject):
         self._series = {}
         self._history_pending = {}
         self._history_scheduled = False
+        self._pending_reproject = False
+        self._pending_reproject_reformat = False
         self.result_ready.connect(self._accept)
+        self.window.drag_finished.connect(self._on_float_drag_finished)
         self.window.view_options_changed.connect(self._options_changed)
         self.window.configuration_changed.connect(self._apply_theme)
         QApplication.instance().paletteChanged.connect(self._apply_theme)
@@ -1045,6 +1065,8 @@ class HistoryController(QObject):
                 self._closed()
                 self._discard_before = self._generation
                 self._history_pending.clear()
+                self._pending_reproject = False
+                self._pending_reproject_reformat = False
                 if self.dialog:
                     self.dialog.close()
             finally:
@@ -1193,6 +1215,7 @@ class HistoryController(QObject):
         dialog.options_changed.connect(lambda changes: self.window.set_view_options(**changes))
         dialog.instrument_changed.connect(self._navigate)
         dialog.overview_toggled.connect(self._overview_toggled)
+        dialog.gesture_finished.connect(self._flush_deferred_reproject)
         return dialog
 
     def _navigate(self, direction):
@@ -1405,8 +1428,14 @@ class HistoryController(QObject):
                 market_breadth=breadth, force_breadth=True,
             )
             overview_quotes = self.window.quotes.market_overview_quotes()
+            today_dates = {
+                str(q.get("date") or "").strip().replace("/", "-")
+                for key, _ in MARKET_TURNOVER_INDICES
+                if isinstance((q := overview_quotes.get(key)), dict) and q.get("date")
+            }
+            today_date = next(iter(today_dates)) if len(today_dates) == 1 else None
             turnover_bars = {
-                key: self._series[series_key].result.bars
+                key: self._series[series_key].previous_bars_before(today_date)
                 for key, inst in MARKET_TURNOVER_INDICES
                 if (series_key := self._key(inst, "intraday")) in self._series
             }
@@ -1457,6 +1486,8 @@ class HistoryController(QObject):
         self._closed()
         self._discard_before = self._generation
         self._history_pending.clear()
+        self._pending_reproject = False
+        self._pending_reproject_reformat = False
         self._series.clear()
         self._displayed_key = None
         self._sync_navigation_buttons()
@@ -1504,13 +1535,17 @@ class HistoryController(QObject):
             series.update_quote(quote)
         return series
 
-    def _quotes_updated(self):
-        if self.needs_quote_details():
-            self.window.quotes.set_detail_instrument(self.instrument)
+    def sync_quotes(self):
+        """Ingest latest accepted quotes into tracked history series before table projection."""
         for series in self._series.values():
             quote = self.window.quotes.quote_for(series.instrument)
             if quote:
                 series.update_quote(quote)
+
+    def _quotes_updated(self):
+        if self.needs_quote_details():
+            self.window.quotes.set_detail_instrument(self.instrument)
+        self.sync_quotes()
         if self.chart_visible:
             self._update_details()
             if self.instrument and not self.dialog.overview_mode:
@@ -1520,7 +1555,6 @@ class HistoryController(QObject):
                 if not self._busy and series.needs_download(self.cache.clock()):
                     self.reload()
             self._start_next_background()
-        self.window.quotes.reproject()
         self.schedule_history_refresh()
 
     def quote_metrics(self, instrument, quote):
@@ -1534,13 +1568,16 @@ class HistoryController(QObject):
     def mini_chart_data(self, instrument):
         """Use the popup's minute series and live quote at the same cadence."""
         series = self._series_for(instrument, "intraday")
+        now = self.cache.clock()
+        if series.loaded_day is not None:
+            return series.mini_trend(now)
         bars = series.result.bars
         quote = self.window.quotes.quote_for(instrument)
         if quote:
             bars = merge_quote(bars, instrument, "five_day", quote)
         reference = series.reference_price_for(bars)
         bars = select_bars(bars, "intraday", instrument)
-        return mini_trend_points(bars, instrument, self.cache.clock()), reference
+        return mini_trend_points(bars, instrument, now), reference
 
     def schedule_history_refresh(self):
         if not self._history_scheduled:
@@ -1645,11 +1682,41 @@ class HistoryController(QObject):
         except RuntimeError:
             pass  # Parent was destroyed while the network request was running.
 
+    def _table_needs_history_view(self, view: str) -> bool:
+        options = self.window.view_options
+        surfaces = ("float", "taskbar") if options.taskbar_enabled else ("float",)
+        for surface in surfaces:
+            metrics = self.window.get_surface_metrics(surface)
+            if view == "daily":
+                if (options.average_period and "average" in metrics) or "volume_ratio" in metrics:
+                    return True
+            elif options.mini_chart_type == "trend" and "kline" in metrics:
+                return True
+        return False
+
+    def _is_any_dragging(self) -> bool:
+        return bool(getattr(self.window, "_dragging", False)
+                    or (self.dialog is not None and self.dialog._gesture is not None))
+
+    def _flush_deferred_reproject(self):
+        if not self._pending_reproject or self._is_any_dragging():
+            return
+        reformat = self._pending_reproject_reformat
+        self._pending_reproject = False
+        self._pending_reproject_reformat = False
+        self.window.quotes.reproject(reformat=reformat)
+
+    def _on_float_drag_finished(self, _accepted=True):
+        self._flush_deferred_reproject()
+
     def _accept(self, payload):
         self._busy = False
         generation, instrument, view, day, repair, result = payload
+        affects_table = False
+        had_bars = False
         if generation >= self._discard_before and (self.window.widget_visible or self.chart_visible):
             series = self._series_for(instrument, view)
+            had_bars = bool(series.result.bars)
             series.set_history(result, day, self.cache.clock())
             if self.dialog and self.dialog.isVisible():
                 self._update_details()
@@ -1657,7 +1724,11 @@ class HistoryController(QObject):
                     and not self.dialog.overview_mode
                     and self._key(instrument, view) == self._key(self.instrument, self.dialog.view)):
                 self._render(series, self.dialog.view)
-            self.window.quotes.reproject()
+            affects_table = self._table_needs_history_view(view)
+            if affects_table:
+                self._pending_reproject = True
+                if view == "daily":
+                    self._pending_reproject_reformat = True
         if self._pending is not None:
             pending, self._pending = self._pending, None
             if (pending[0] == self._generation and self.dialog
@@ -1666,11 +1737,15 @@ class HistoryController(QObject):
                 # while the user switched from intraday to five-day view.
                 self.reload()
         self._start_next_background()
+        if self._pending_reproject and not self._is_any_dragging():
+            # Coalesce consecutive background refreshes while preserving progressive first-load display.
+            if not self._busy or not had_bars:
+                self._flush_deferred_reproject()
 
     def _render(self, series, view):
         result = series.result
         instrument = series.instrument
-        bars = select_bars(result.bars, view, instrument)
+        bars = series.bars_for_view(view)
         quote = self.window.quotes.quote_for(instrument) or {}
         limits = ((quote.get("low_price"), quote.get("high_price"))
                   if bars and quote.get("date") == trading_date(bars[-1], instrument) else ())

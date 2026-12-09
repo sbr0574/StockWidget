@@ -1,14 +1,19 @@
 """History plotting with QtGui only; no extra charting/runtime dependency."""
 
+from dataclasses import replace
 import math
-from datetime import datetime
+from datetime import datetime, timezone
 
 from PySide6.QtCore import QPointF, QRectF, Qt, Signal
 from PySide6.QtGui import QColor, QFont, QFontInfo, QFontMetrics, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import QWidget
 
 from stockwidget.core.quote_presentation import format_value, price_precision, should_use_english_units, volume_lot_size
-from stockwidget.data.bars import MA_PERIODS, five_minute_bars, five_minute_time, intraday_average, intraday_timeline, market_now, moving_average, trading_date, volume_directions
+from stockwidget.data.bars import (
+    Bar, MA_PERIODS, _five_minute_time_fast, _is_futures, _minute_key_str, _minute_sessions,
+    _number, _stamp_trading_date, five_minute_bars, history_day, intraday_average,
+    intraday_timeline, market_now, moving_average, trading_date, volume_directions,
+)
 
 
 MA_COLORS = ("#e3ac28", "#ba6ee0", "#2a9fd6", "#d97839", "#6fa84c")
@@ -54,6 +59,176 @@ class HistoryChart(QWidget):
         self._indices = {}
         self._day_ranges = ()
         self._daily_centers = ()
+        self._source_minutes = ()
+        self._source_day = None
+        self._timeline_day = None
+        self._timeline_slots = {}
+        self._avg_prefix_state = (None, 0, 0, 0, 0)
+        self._opening_starts = frozenset()
+        self._last_5m_start = 0
+        self._last_5m_key = None
+        self._last_readout_dims = None
+
+    @staticmethod
+    def _step_intraday_average(state, bar, bar_day, *, index: bool, futures: bool):
+        day, volume, weighted, prices, count = state
+        if bar_day != day:
+            day, volume, weighted, prices, count = bar_day, 0, 0, 0, 0
+        prices += bar.close
+        count += 1
+        quantity = max(0, bar.volume)
+        amount = _number(bar.amount)
+        volume += quantity
+        weighted += (amount if not futures and amount is not None and amount > 0 and quantity > 0
+                     else bar.close * quantity)
+        supplied = _number(bar.average)
+        if index:
+            value = prices / count
+        elif supplied is not None and supplied > 0:
+            value = supplied
+        else:
+            value = weighted / volume if volume else prices / count
+        return (day, volume, weighted, prices, count), value
+
+    def _bar_readout_dims(self, bar):
+        price_len = len(self._price(bar.high))
+        vol_len = len(self._volume(bar.volume))
+        change_len = (len(f"{(bar.close / self.reference_price - 1) * 100:+.2f}%")
+                      if self.reference_price else 1)
+        return price_len, vol_len, change_len
+
+    def _compute_readout_dims(self):
+        if not self.bars:
+            return (0, 0, 0, self.view, self.reference_price is not None)
+        price_len = len(self._price(max(bar.high for bar in self.bars)))
+        vol_len = max(len(self._volume(bar.volume)) for bar in self.bars)
+        change_len = (max(len(f"{(bar.close / self.reference_price - 1) * 100:+.2f}%") for bar in self.bars)
+                      if self.reference_price else 1)
+        return (price_len, vol_len, change_len, self.view, self.reference_price is not None)
+
+    def _try_incremental_update(self, minutes, view, instrument, reference, session_range, now):
+        if (view == "daily" or self.view != view or not self.bars or len(minutes) < 2
+                or any(self.instrument.get(key) != instrument.get(key) for key in ("market", "code", "type"))):
+            return False
+        prev = self._source_minutes
+        same_len = len(minutes) == len(prev) and minutes[:-1] == prev[:-1]
+        append_one = len(minutes) == len(prev) + 1 and minutes[:-1] == prev
+        if not (same_len or append_one):
+            return False
+        futures = _is_futures(instrument)
+        last_bar = minutes[-1]
+        last_day = _stamp_trading_date(last_bar.time, futures)
+        if last_day != self._source_day or _stamp_trading_date(minutes[-2].time, futures) != last_day:
+            return False
+        if view == "intraday":
+            clock_day = history_day(instrument, now or datetime.now(timezone.utc))
+            if clock_day != self._timeline_day:
+                return False
+            slot_key = _minute_key_str(last_bar.time)
+            if self._timeline_slots and slot_key not in self._timeline_slots:
+                return False
+            # Also handle the case where a previously empty timeline could now match (rare).
+            if not self._timeline_slots and last_day == clock_day:
+                return False
+        else:
+            stamp5 = _five_minute_time_fast(last_bar.time, self._opening_starts)
+            slot_key = _minute_key_str(stamp5)
+            if self._timeline_slots and slot_key not in self._timeline_slots:
+                return False
+
+        is_index = instrument.get("type") == "指"
+        prefix_state = self._avg_prefix_state
+        if append_one:
+            prefix_state, _ = self._step_intraday_average(
+                prefix_state, prev[-1], last_day, index=is_index, futures=futures,
+            )
+            self._avg_prefix_state = prefix_state
+        _after_state, avg = self._step_intraday_average(
+            prefix_state, last_bar, last_day, index=is_index, futures=futures,
+        )
+
+        if view == "intraday":
+            prev_close = minutes[-2].close
+            prev_dir = self.volume_directions[-2] if same_len else self.volume_directions[-1]
+            direction = 1 if last_bar.close > prev_close else -1 if last_bar.close < prev_close else prev_dir
+            self.bars = minutes
+            if same_len:
+                self.minute_averages[-1] = avg
+                self.volume_directions[-1] = direction
+                if not self._timeline_slots:
+                    self._time_axis = (*self._time_axis[:-1], last_bar.time)
+            else:
+                self.minute_averages.append(avg)
+                self.volume_directions.append(direction)
+                if self._timeline_slots:
+                    slot = self._timeline_slots[slot_key]
+                    self._positions = (*self._positions, slot)
+                    self._indices[slot] = len(self.bars) - 1
+                else:
+                    self._time_axis = (*self._time_axis, last_bar.time)
+                    slot = len(self.bars) - 1
+                    self._positions = (*self._positions, slot)
+                    self._indices[slot] = slot
+        else:
+            key5 = (last_day, stamp5)
+            if key5 == self._last_5m_key:
+                bucket = minutes[self._last_5m_start:]
+                b0 = bucket[0]
+                high = max(b.high for b in bucket)
+                low = min(b.low for b in bucket)
+                vol = sum(b.volume for b in bucket)
+                amt = sum(b.amount for b in bucket) if all(b.amount is not None for b in bucket) else None
+                agg = Bar(stamp5, b0.open, high, low, last_bar.close, vol, amt, avg)
+                if len(self.bars) >= 2 and _stamp_trading_date(self.bars[-2].time, futures) == last_day:
+                    prev_close = self.bars[-2].close
+                    prev_dir = self.volume_directions[-2]
+                else:
+                    prev_close = agg.open
+                    prev_dir = 0
+                direction = 1 if agg.close > prev_close else -1 if agg.close < prev_close else prev_dir
+                self.bars = (*self.bars[:-1], agg)
+                self.minute_averages[-1] = avg
+                self.volume_directions[-1] = direction
+            else:
+                agg = replace(last_bar, time=stamp5, average=avg)
+                prev_close = self.bars[-1].close
+                prev_dir = self.volume_directions[-1]
+                direction = 1 if agg.close > prev_close else -1 if agg.close < prev_close else prev_dir
+                self.bars = (*self.bars, agg)
+                self.minute_averages.append(avg)
+                self.volume_directions.append(direction)
+                self._last_5m_start = len(minutes) - 1
+                self._last_5m_key = key5
+                if self._timeline_slots:
+                    slot = self._timeline_slots[slot_key]
+                    self._positions = (*self._positions, slot)
+                    self._indices[slot] = len(self.bars) - 1
+                else:
+                    self._time_axis = (*self._time_axis, agg.time)
+                    slot = len(self.bars) - 1
+                    self._positions = (*self._positions, slot)
+                    self._indices[slot] = slot
+
+        self.instrument = instrument
+        self.reference_price = reference
+        self.session_range = session_range
+        self._source_minutes = minutes
+        self._locate_cursor()
+        self._emit_readout()
+        p_len, v_len, c_len = self._bar_readout_dims(self.bars[-1])
+        prev_dims = self._last_readout_dims
+        if (prev_dims is None or prev_dims[3] != view or prev_dims[4] != (reference is not None)
+                or p_len > prev_dims[0] or v_len > prev_dims[1] or c_len > prev_dims[2]):
+            self._last_readout_dims = (
+                max(p_len, prev_dims[0] if prev_dims else 0),
+                max(v_len, prev_dims[1] if prev_dims else 0),
+                max(c_len, prev_dims[2] if prev_dims else 0),
+                view,
+                reference is not None,
+            )
+            self.readout_layout_changed.emit()
+        self.update()
+        return True
 
     def set_loading(self, loading: bool):
         loading = bool(loading)
@@ -63,10 +238,16 @@ class HistoryChart(QWidget):
 
     def set_data(self, bars, view, instrument, *, reference_price=None, session_range=(), now=None):
         self._loading = False
+        minutes = tuple(bars)
+        reference = reference_price if reference_price and math.isfinite(reference_price) and reference_price > 0 else None
+        cleaned_range = tuple(price for price in session_range if price and math.isfinite(price) and price > 0)
+        if self._try_incremental_update(minutes, view, instrument, reference, cleaned_range, now):
+            return
         if self.view != view or any(self.instrument.get(key) != instrument.get(key) for key in ("market", "code", "type")):
             self._cursor_pos = None
         self.view, self.instrument = view, instrument
-        minutes = tuple(bars)
+        futures = _is_futures(instrument)
+        self._opening_starts = frozenset(start for start, _ in _minute_sessions(instrument) if start != 0)
         self.bars = (five_minute_bars(minutes, instrument) if view == "five_day" else
                      tuple(bars[-30:] if view == "daily" else bars))
         self.averages = {period: moving_average(bars, period)[-30:] for period in MA_PERIODS} if view == "daily" else {}
@@ -76,36 +257,72 @@ class HistoryChart(QWidget):
         if view != "daily":
             first_minutes = {}
             for bar in minutes:
-                first_minutes.setdefault(trading_date(bar, instrument), bar)
+                first_minutes.setdefault(_stamp_trading_date(bar.time, futures), bar)
+            prev_bar_day = None
             for i, item in enumerate(self.bars):
-                first = not i or trading_date(item, instrument) != trading_date(self.bars[i - 1], instrument)
-                bar = first_minutes[trading_date(item, instrument)]
+                item_day = _stamp_trading_date(item.time, futures)
+                first = not i or item_day != prev_bar_day
+                prev_bar_day = item_day
+                bar = first_minutes[item_day]
                 if first and bar.time[11:16] in {"09:30", "09:31", "09:00", "09:01", "21:00", "21:01"}:
                     self.opening_prices[i] = bar.open
         self.volume_directions = volume_directions(self.bars, view, instrument)
-        self.reference_price = reference_price if reference_price and math.isfinite(reference_price) and reference_price > 0 else None
-        self.session_range = tuple(price for price in session_range if price and math.isfinite(price) and price > 0)
+        self.reference_price = reference
+        self.session_range = cleaned_range
         timeline = intraday_timeline(self.bars, instrument, now) if view == "intraday" else ()
         self._day_ranges = []
         if view == "five_day":
+            by_day: dict[str, list] = {}
+            for bar in minutes:
+                by_day.setdefault(_stamp_trading_date(bar.time, futures), []).append(bar)
             times = []
-            for day in dict.fromkeys(trading_date(bar, instrument) for bar in self.bars):
-                group = tuple(bar for bar in minutes if trading_date(bar, instrument) == day)
-                local = market_now(instrument, now)
+            local = market_now(instrument, now)
+            for day in dict.fromkeys(_stamp_trading_date(bar.time, futures) for bar in self.bars):
+                group = tuple(by_day.get(day, ()))
                 clock = datetime.fromisoformat(day).replace(hour=12, tzinfo=local.tzinfo)
                 slots = intraday_timeline(group, instrument, clock) or tuple(bar.time for bar in group)
-                slots = tuple(dict.fromkeys(five_minute_time(stamp, instrument) for stamp in slots))
+                slots = tuple(dict.fromkeys(_five_minute_time_fast(stamp, self._opening_starts) for stamp in slots))
                 self._day_ranges.append((len(times), len(times) + len(slots), day))
                 times.extend(slots)
             timeline = tuple(times)
         self._time_axis = timeline or tuple(bar.time for bar in self.bars)
-        slots = {datetime.fromisoformat(stamp).strftime("%Y-%m-%d %H:%M:00"): i for i, stamp in enumerate(timeline)}
-        self._positions = tuple(slots[datetime.fromisoformat(bar.time).strftime("%Y-%m-%d %H:%M:00")]
+        slots = {_minute_key_str(stamp): i for i, stamp in enumerate(timeline)}
+        self._timeline_slots = slots
+        self._positions = tuple(slots[_minute_key_str(bar.time)]
                                 for bar in self.bars) if timeline else tuple(range(len(self.bars)))
         self._indices = {slot: i for i, slot in enumerate(self._positions)}
         self._daily_centers = ()
+
+        # Record incremental state for subsequent live ticks of the same instrument/view.
+        self._source_minutes = minutes if view != "daily" else ()
+        self._source_day = _stamp_trading_date(minutes[-1].time, futures) if (view != "daily" and minutes) else None
+        self._timeline_day = (history_day(instrument, now or datetime.now(timezone.utc))
+                              if view == "intraday" else None)
+        self._avg_prefix_state = (None, 0, 0, 0, 0)
+        self._last_5m_start = 0
+        self._last_5m_key = None
+        if view != "daily" and minutes:
+            last_day = self._source_day
+            is_index = instrument.get("type") == "指"
+            start = len(minutes) - 1
+            while start > 0 and _stamp_trading_date(minutes[start - 1].time, futures) == last_day:
+                start -= 1
+            state = (None, 0, 0, 0, 0)
+            for bar in minutes[start:-1]:
+                state, _ = self._step_intraday_average(state, bar, last_day, index=is_index, futures=futures)
+            self._avg_prefix_state = state
+            if view == "five_day":
+                last_stamp5 = _five_minute_time_fast(minutes[-1].time, self._opening_starts)
+                self._last_5m_key = (last_day, last_stamp5)
+                idx = len(minutes) - 1
+                while (idx > start
+                       and _five_minute_time_fast(minutes[idx - 1].time, self._opening_starts) == last_stamp5):
+                    idx -= 1
+                self._last_5m_start = idx
+
         self._locate_cursor()
         self._emit_readout()
+        self._last_readout_dims = self._compute_readout_dims()
         self.readout_layout_changed.emit()
         self.update()
 

@@ -215,6 +215,31 @@ class ColorSystemTests(QtTestCase):
         ]
         self.assertEqual(unified, [colors[0].name()] * 4)
 
+    def test_table_model_updates_in_place_and_skips_unchanged_colors(self):
+        from PySide6.QtTest import QSignalSpy
+        model = SimpleTableModel()
+        resets = QSignalSpy(model.modelReset)
+        changes = QSignalSpy(model.dataChanged)
+        header_changes = QSignalSpy(model.headerDataChanged)
+        model.set_rows_headers([["A", "10.00"]], ["名称", "现价"], [[COLOR_ROLE_TEXT, COLOR_ROLE_UP]])
+        self.assertEqual(resets.count(), 1)
+        # Same row count and headers update in place via dataChanged without modelReset.
+        model.set_rows_headers([["A", "10.50"]], ["名称", "现价"], [[COLOR_ROLE_TEXT, COLOR_ROLE_DOWN]])
+        self.assertEqual(resets.count(), 1)
+        self.assertEqual(changes.count(), 1)
+        self.assertEqual(model.index(0, 1).data(), "10.50")
+        # Changing row count resets the model.
+        model.set_rows_headers([["A", "10.50"], ["B", "20.00"]], ["名称", "现价"],
+                               [[COLOR_ROLE_TEXT, COLOR_ROLE_DOWN], [COLOR_ROLE_TEXT, COLOR_ROLE_UP]])
+        self.assertEqual(resets.count(), 2)
+        # Repeating identical colors emits neither dataChanged nor headerDataChanged.
+        colors = (QColor("#ffffff"), QColor("#dd2100"), QColor("#019933"), QColor("#494949"))
+        model.set_colors(False, *colors)
+        before_data, before_header = changes.count(), header_changes.count()
+        model.set_colors(False, *colors)
+        self.assertEqual(changes.count(), before_data)
+        self.assertEqual(header_changes.count(), before_header)
+
     def test_kline_uses_direction_colors_and_unifies_when_enabled(self):
         delegate = KLineDelegate()
         colors = (

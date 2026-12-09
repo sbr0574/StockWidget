@@ -231,6 +231,25 @@ class WidgetPositionTests(unittest.TestCase):
                 self.assertTrue(any(screen.contains(window.geometry()) for screen in screens))
                 self.assertEqual(window.current_config()["pos"], {"x": window.x(), "y": window.y()})
 
+    def test_drag_defers_fit_until_release_and_applies_new_size_after_drop(self):
+        window = self.window(visible_metrics=["name", "price"], name_visible=True)
+        window.watchlist = {"test": {"checked": True}}
+        with patch("stockwidget.ui.floating.presenter.format_quote", return_value=({"名称": "A", "现价": "1.23"}, {}, {})):
+            window.quotes.accept_result((True, {"test": {}}, None))
+        compact = window.size()
+        start = window.pos() + QPoint(10, 10)
+        window.begin_drag(start)
+        window.move_drag(start + QPoint(40, 20))
+        self.assertTrue(window._dragging)
+        with patch("stockwidget.ui.floating.presenter.format_quote",
+                   return_value=({"名称": "A much wider stock name", "现价": "123456.78"}, {}, {})):
+            window.quotes.accept_result((True, {"test": {}}, None))
+        # Geometry stays stable while dragging; model text still updates.
+        self.assertEqual(window.size(), compact)
+        self.assertEqual(window.model.index(0, 0).data(), "A much wider stock name")
+        window.finish_drag()
+        self.assertGreater(window.width(), compact.width())
+
     def test_four_edges_shrink_pause_hover_restore_and_save_full_position(self):
         for edge in ("left", "top", "right", "bottom"):
             with self.subTest(edge=edge):

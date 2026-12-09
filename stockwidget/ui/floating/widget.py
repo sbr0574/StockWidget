@@ -105,6 +105,10 @@ class FloatLabel(DragBehaviorMixin, QWidget):
         self.has_update = False
         self.taskbar_preview_active = False
         self._updating_topmost = False
+        self._applied_float_colors = None
+        self._fit_deferred_during_drag = False
+        self._last_fit_signature = None
+        self._table_resize_mode = {}
         self.quotes = QuotePresenter(self)
 
         self.setWindowFlags(Qt.FramelessWindowHint | Qt.Tool)
@@ -158,7 +162,7 @@ class FloatLabel(DragBehaviorMixin, QWidget):
             header = table.horizontalHeader()
             header.setVisible(self.header_visible)
             header.setStretchLastSection(False)
-            header.setSectionResizeMode(QHeaderView.ResizeToContents)
+            header.setSectionResizeMode(QHeaderView.Fixed)
             header.setStyle(SortIndicatorStyle(header))
             header.setSectionsClickable(True)
             header.setSortIndicatorShown(False)
@@ -424,9 +428,18 @@ class FloatLabel(DragBehaviorMixin, QWidget):
         self.taskbar_k_delegate.set_colors(*taskbar_colors)
         if hasattr(self, "pager"):
             self.pager.set_page(self.quotes.get_page("float"), self.fg, self.font)
-        for table in self.float_tables:
-            table.viewport().update()
-            table.horizontalHeader().viewport().update()
+        signature = (
+            self.unicolor,
+            self.fg.rgba(),
+            self.up_color.rgba(),
+            self.down_color.rgba(),
+            self.neutral_color.rgba(),
+        )
+        if signature != self._applied_float_colors:
+            self._applied_float_colors = signature
+            for table in self.float_tables:
+                table.viewport().update()
+                table.horizontalHeader().viewport().update()
 
     def apply_style(self):
         # 先更新字体，再让样式表解析表头字重，避免尺寸计算与绘制使用不同字号。
@@ -471,36 +484,70 @@ class FloatLabel(DragBehaviorMixin, QWidget):
                 color: {line_col};
             }}
         """)
+        self._last_fit_signature = None
         self._sync_background_blur()
         self._defer_fit()
 
-    def _apply_row_heights(self):
+    def _apply_row_heights(self, tables=None):
         fm = self.table.fontMetrics()
         h = fm.height() + max(0, self.line_extra_px)
-        for table in self.float_tables:
-            table.verticalHeader().setDefaultSectionSize(h)
+        for table in (self.float_tables if tables is None else tables):
+            vheader = table.verticalHeader()
+            if vheader.defaultSectionSize() != h:
+                vheader.setDefaultSectionSize(h)
             for r in range(table.model().rowCount()):
-                table.setRowHeight(r, h)
+                if table.rowHeight(r) != h:
+                    table.setRowHeight(r, h)
 
     def _fit_to_contents(self):
+        if getattr(self, "_dragging", False):
+            self._fit_deferred_during_drag = True
+            return
+        self._fit_deferred_during_drag = False
         self.pager.set_page(self.quotes.get_page("float"), self.fg, self.font)
         split, _separator = self.view_options.split_settings("float")
-        for table in self.float_tables:
-            table.horizontalHeader().setStretchLastSection(False)
-            table.horizontalHeader().setSectionResizeMode(QHeaderView.Fixed if split else QHeaderView.ResizeToContents)
+        active_tables = self.float_tables if split else (self.table,)
+        for table in active_tables:
+            header = table.horizontalHeader()
+            if header.stretchLastSection():
+                header.setStretchLastSection(False)
+            if self._table_resize_mode.get(table) != QHeaderView.Fixed:
+                header.setSectionResizeMode(QHeaderView.Fixed)
+                self._table_resize_mode[table] = QHeaderView.Fixed
             table.resizeColumnsToContents()
-        self._apply_row_heights()
-        widths = [max(table.columnWidth(c) for table in (self.float_tables if split else (self.table,)))
+        self._apply_row_heights(active_tables)
+        widths = [max(table.columnWidth(c) for table in active_tables)
                   for c in range(self.model.columnCount())]
-        for table in self.float_tables:
-            table.verticalHeader().setFixedWidth(0)
+        for table in active_tables:
+            vheader = table.verticalHeader()
+            if vheader.width() != 0 or vheader.minimumWidth() != 0 or vheader.maximumWidth() != 0:
+                vheader.setFixedWidth(0)
             for c, width in enumerate(widths):
-                table.setColumnWidth(c, width)
+                if table.columnWidth(c) != width:
+                    table.setColumnWidth(c, width)
             hh = table.horizontalHeader().sizeHint().height() if self.header_visible else 0
             rows = (self.view_options.float_max_rows if self.view_options.float_paging_enabled
                     else self.model.rowCount())
-            total_h = hh + 2 * table.frameWidth() + rows * table.verticalHeader().defaultSectionSize()
-            table.setFixedSize(max(1, sum(widths) + 2 * table.frameWidth()), max(1, total_h))
+            total_w = max(1, sum(widths) + 2 * table.frameWidth())
+            total_h = max(1, hh + 2 * table.frameWidth() + rows * table.verticalHeader().defaultSectionSize())
+            if (table.minimumWidth() != total_w or table.maximumWidth() != total_w
+                    or table.minimumHeight() != total_h or table.maximumHeight() != total_h):
+                table.setFixedSize(total_w, total_h)
+        signature = (
+            self.message_label.isHidden(),
+            self.message_label.text(),
+            self.hide_notice.isHidden(),
+            self.hide_notice.text(),
+            self.pager.isHidden(),
+            self.pager.minimumSize(),
+            split,
+            self.split_separator.isHidden(),
+            tuple((table.isHidden(), table.minimumSize()) for table in self.float_tables),
+        )
+        if (signature == self._last_fit_signature
+                and self.panel.size() == self.position_controller.full_geometry().size()):
+            return
+        self._last_fit_signature = signature
         # 固定表格尺寸后，嵌套布局的 sizeHint 仍可能缓存上一轮数据。
         # 同步重算布局再调整外框，避免浮窗大小慢一轮刷新。
         self.data_layout.invalidate()
@@ -526,6 +573,8 @@ class FloatLabel(DragBehaviorMixin, QWidget):
 
     def _clear_message(self):
         """清除顶部提示"""
+        if self.message_label.isHidden() and not self.message_label.text() and self._message_kind is None:
+            return
         self.message_label.setVisible(False)
         self.message_label.setText("")
         self._message_kind = None

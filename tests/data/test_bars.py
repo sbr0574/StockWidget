@@ -755,3 +755,40 @@ class LiveMinuteVolumeTests(unittest.TestCase):
         series.update_quote({**self.quote, "time": "09:33:20"})
         self.assertFalse(series.needs_download(now + timedelta(minutes=4)))
         self.assertTrue(series.needs_download(now + timedelta(minutes=5)))
+
+    def test_incremental_series_matches_full_merge_and_mini_trend_across_buckets_and_weekends(self):
+        now = datetime(2026, 9, 30, 1, 36, tzinfo=timezone.utc)
+        prev_day = (Bar("2026-09-29 14:59:00", 9.8, 9.9, 9.7, 9.85, 50, 492.5),
+                    Bar("2026-09-29 15:00:00", 9.85, 10.0, 9.8, 10.0, 60, 600.0))
+        today_init = (Bar("2026-09-30 09:30:00", 10.0, 10.0, 10.0, 10.0, 0, 0),
+                      Bar("2026-09-30 09:31:00", 10.0, 10.2, 9.9, 10.1, 100, 1010.0),
+                      Bar("2026-09-30 09:32:00", 10.1, 10.3, 10.0, 10.2, 80, 816.0))
+        initial = prev_day + today_init
+        series = HistorySeries(A_SHARE, "intraday")
+        series.set_history(BarResult(initial, "sina"), "2026-09-30", now)
+        ref_bars = initial
+        prev_quote = None
+        ticks = (
+            ("09:32:10", 10.25, 210, 2150.0),
+            ("09:32:45", 10.35, 240, 2460.0),
+            ("09:33:15", 10.40, 260, 2670.0),
+            ("09:34:20", 10.30, 290, 2980.0),
+            ("09:35:05", 10.50, 320, 3300.0),
+            ("09:35:50", 10.55, 350, 3620.0),
+        )
+        for clock_str, price, vol, amt in ticks:
+            quote = {"date": "2026-09-30", "time": clock_str, "opening_price": 10.0,
+                     "prev_close": 10.0, "current_price": price, "deals_vol": vol, "deals_amt": amt}
+            series.update_quote(quote)
+            ref_bars = merge_quote(ref_bars, A_SHARE, "five_day", quote, prev_quote)
+            prev_quote = quote
+            self.assertEqual(series.result.bars, ref_bars)
+            self.assertEqual(series.intraday_bars(), select_bars(ref_bars, "intraday", A_SHARE))
+            self.assertEqual(series.previous_bars_before("2026-09-30"), prev_day)
+            points, ref_price = series.mini_trend(now)
+            self.assertEqual(ref_price, 10.0)
+            self.assertEqual(points, mini_trend_points(select_bars(ref_bars, "intraday", A_SHARE), A_SHARE, now))
+        # On a weekend, intraday_timeline is empty and mini_trend must not reuse the weekday timeline.
+        weekend = datetime(2026, 10, 3, 2, 0, tzinfo=timezone.utc)
+        weekend_points, _ = series.mini_trend(weekend)
+        self.assertEqual(weekend_points, mini_trend_points(select_bars(ref_bars, "intraday", A_SHARE), A_SHARE, weekend))

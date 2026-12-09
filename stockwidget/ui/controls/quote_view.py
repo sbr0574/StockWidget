@@ -50,6 +50,11 @@ DEFAULT_DOWN_COLOR = QColor("#019933")
 DEFAULT_NEUTRAL_COLOR = QColor("#494949")
 
 
+_ALIGN_LEFT = Qt.AlignLeft | Qt.AlignVCenter
+_ALIGN_RIGHT = Qt.AlignRight | Qt.AlignVCenter
+_HANDLED_ROLES = frozenset((Qt.DisplayRole, Qt.UserRole, Qt.TextAlignmentRole, Qt.ForegroundRole))
+
+
 class SimpleTableModel(QAbstractTableModel):
     """
     主浮窗表格数据与格式
@@ -74,7 +79,14 @@ class SimpleTableModel(QAbstractTableModel):
         down_color: QColor,
         neutral_color: QColor,
     ):
-        self.unicolor = bool(unicolor)
+        unicolor = bool(unicolor)
+        if (self.unicolor == unicolor
+                and self.text_color == text_color
+                and self.up_color == up_color
+                and self.down_color == down_color
+                and self.neutral_color == neutral_color):
+            return
+        self.unicolor = unicolor
         self.text_color = QColor(text_color)
         self.up_color = QColor(up_color)
         self.down_color = QColor(down_color)
@@ -97,10 +109,13 @@ class SimpleTableModel(QAbstractTableModel):
         return len(self._headers)
 
     def data(self, index, role=Qt.DisplayRole):
-        if not index.isValid():
+        if role not in _HANDLED_ROLES or not index.isValid():
             return None
         r, c = index.row(), index.column()
         cell = self._rows[r][c]
+
+        if role == Qt.DisplayRole:
+            return "" if isinstance(cell, (dict, MiniChartCell)) else str(cell)
 
         if role == Qt.UserRole:
             if isinstance(cell, (BidAskCell, MiniChartCell)):
@@ -109,20 +124,14 @@ class SimpleTableModel(QAbstractTableModel):
                 return cell["k"]
             return None
 
-        if role == Qt.DisplayRole:
-            return "" if isinstance(cell, (dict, MiniChartCell)) else str(cell)
-
-        if role == Qt.TextAlignmentRole:
-            if isinstance(cell, BidAskCell):
-                return Qt.AlignCenter
-            return (Qt.AlignRight | Qt.AlignVCenter) if c in self._align_right else (Qt.AlignLeft | Qt.AlignVCenter)
-
         if role == Qt.ForegroundRole:
             if r >= len(self._color_roles) or c >= len(self._color_roles[r]):
                 return self.text_color
             return self.color_for_role(self._color_roles[r][c])
 
-        return None
+        if isinstance(cell, BidAskCell):
+            return Qt.AlignCenter
+        return _ALIGN_RIGHT if c in self._align_right else _ALIGN_LEFT
 
     def headerData(self, section, orientation, role=Qt.DisplayRole):
         if orientation == Qt.Horizontal and 0 <= section < len(self._headers):
@@ -133,6 +142,21 @@ class SimpleTableModel(QAbstractTableModel):
         return None
 
     def set_rows_headers(self, rows, headers, color_roles):
+        if len(rows) == len(self._rows) and headers == self._headers:
+            self._rows = rows
+            self._color_roles = color_roles
+            if self._rows and self._headers:
+                self.dataChanged.emit(
+                    self.index(0, 0),
+                    self.index(len(self._rows) - 1, len(self._headers) - 1),
+                    [
+                        Qt.ItemDataRole.DisplayRole,
+                        Qt.ItemDataRole.ForegroundRole,
+                        Qt.ItemDataRole.UserRole,
+                        Qt.ItemDataRole.TextAlignmentRole,
+                    ],
+                )
+            return
         self.beginResetModel()
         self._rows = rows
         self._headers = headers
@@ -576,10 +600,14 @@ class PagerWidget(QWidget):
         return pager_size(self.page, self.font())
 
     def set_page(self, page, color, font):
+        visible = bool(page.controls) if page is not None else False
+        if (self.page == page and self.color == color and self.font() == font
+                and (not self.isHidden()) == visible):
+            return
         self.page, self.color = page, QColor(color)
         self.setFont(font)
         self.setFixedSize(self.sizeHint())
-        self.setVisible(page.controls)
+        self.setVisible(visible)
         self.update()
 
     def paintEvent(self, event):

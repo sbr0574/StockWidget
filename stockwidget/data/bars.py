@@ -6,6 +6,7 @@ Missing prices are rejected rather than turned into zero-price candles.
 
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta, timezone
+from functools import lru_cache
 import json
 import math
 import re
@@ -43,6 +44,63 @@ class BarResult:
     stale: bool = False
 
 
+@lru_cache(maxsize=16)
+def _zone_info(zone: str) -> ZoneInfo:
+    return ZoneInfo(zone)
+
+
+def _is_futures(instrument) -> bool:
+    return instrument.get("type") == "期" or not instrument.get("market")
+
+
+def _format_date(dt: datetime) -> str:
+    return f"{dt.year:04d}-{dt.month:02d}-{dt.day:02d}"
+
+
+def _format_timestamp(dt: datetime) -> str:
+    return f"{dt.year:04d}-{dt.month:02d}-{dt.day:02d} {dt.hour:02d}:{dt.minute:02d}:{dt.second:02d}"
+
+
+def _format_minute_key(dt: datetime) -> str:
+    return f"{dt.year:04d}-{dt.month:02d}-{dt.day:02d} {dt.hour:02d}:{dt.minute:02d}:00"
+
+
+@lru_cache(maxsize=256)
+def _futures_trading_date(date_part: str, night: bool) -> str:
+    date = datetime.fromisoformat(date_part)
+    if night:
+        date += timedelta(days=1)
+    while date.weekday() >= 5:
+        date += timedelta(days=1)
+    return _format_date(date)
+
+
+def _stamp_trading_date(stamp: str, futures: bool) -> str:
+    if len(stamp) >= 10 and stamp[4] == "-" and stamp[7] == "-":
+        date_part = stamp[:10]
+        if not futures:
+            return date_part
+        if len(stamp) == 10:
+            return _futures_trading_date(date_part, False)
+        if len(stamp) >= 13 and stamp[10] in (" ", "T") and stamp[11:13].isdigit():
+            return _futures_trading_date(date_part, int(stamp[11:13]) >= 20)
+    date = datetime.fromisoformat(stamp)
+    if futures:
+        if date.hour >= 20:
+            date += timedelta(days=1)
+        while date.weekday() >= 5:
+            date += timedelta(days=1)
+    return _format_date(date)
+
+
+def _minute_key_str(stamp: str) -> str:
+    if len(stamp) == 19 and stamp[10] == " " and stamp[13] == ":" and stamp[16] == ":":
+        return stamp if stamp[17:19] == "00" else stamp[:16] + ":00"
+    if len(stamp) >= 16 and stamp[4] == "-" and stamp[7] == "-" and stamp[10] in (" ", "T") and stamp[13] == ":":
+        return f"{stamp[:10]} {stamp[11:16]}:00"
+    return _format_minute_key(datetime.fromisoformat(stamp))
+
+
 def market_now(instrument, now=None):
     now = now or datetime.now(timezone.utc)
     if now.tzinfo is None:
@@ -51,14 +109,14 @@ def market_now(instrument, now=None):
     zone = ("America/New_York" if market == "us" else
             instrument.get("timezone", "Asia/Shanghai")
             if market == "gb" else "Asia/Shanghai")
-    return now.astimezone(ZoneInfo(zone))
+    return now.astimezone(_zone_info(zone))
 
 
 def history_day(instrument, now):
     """One bootstrap per exchange day, including the next futures night day."""
     local = market_now(instrument, now)
-    if instrument.get("type") == "期" or not instrument.get("market"):
-        return trading_date(Bar(local.isoformat(), 0, 0, 0, 0), instrument)
+    if _is_futures(instrument):
+        return _futures_trading_date(_format_date(local), local.hour >= 20)
     day = local.date()
     while day.weekday() >= 5:
         day -= timedelta(days=1)
@@ -141,9 +199,10 @@ def minute_gaps(bars, instrument, current):
     Providers may omit the opening 09:30/21:00 point. Accept their first full
     minute, and never infer previous night availability for a futures product.
     """
-    day = trading_date(Bar(current.isoformat(), 0, 0, 0, 0), instrument)
+    futures = _is_futures(instrument)
+    day = _futures_trading_date(_format_date(current), current.hour >= 20) if futures else _format_date(current)
     observed = {datetime.fromisoformat(bar.time).replace(second=0, microsecond=0)
-                for bar in bars if len(bar.time) > 10 and trading_date(bar, instrument) == day}
+                for bar in bars if len(bar.time) > 10 and _stamp_trading_date(bar.time, futures) == day}
     if observed:
         last = max(observed)
         if last.date() < current.date() and last.hour >= 21 and current.hour < 3:
@@ -153,9 +212,12 @@ def minute_gaps(bars, instrument, current):
                     return True
                 candidate += timedelta(minutes=1)
     dates = {current.date(), *(stamp.date() for stamp in observed)}
+    sessions = _minute_sessions(instrument)
+    is_global = instrument.get("market") == "gb"
     for date in dates:
         midnight = datetime.combine(date, datetime.min.time())
-        for start, end in _minute_sessions(instrument):
+        date_str = date.isoformat()
+        for start, end in sessions:
             # Night end times vary: inspect the current night segment rather
             # than assuming every product traded until 02:30 the night before.
             segment = midnight + timedelta(minutes=start)
@@ -165,11 +227,14 @@ def minute_gaps(bars, instrument, current):
                     continue
                 if stop > current:
                     continue
-            if instrument.get("market") == "gb":
+            if is_global:
                 segment = min(observed, default=current) - timedelta(minutes=1)
             candidate = segment + timedelta(minutes=1)
-            while candidate < min(current, stop):
-                if trading_date(Bar(candidate.isoformat(), 0, 0, 0, 0), instrument) == day and candidate not in observed:
+            limit = min(current, stop)
+            while candidate < limit:
+                cand_day = (_futures_trading_date(_format_date(candidate), candidate.hour >= 20)
+                            if futures else date_str)
+                if cand_day == day and candidate not in observed:
                     return True
                 candidate += timedelta(minutes=1)
     return False
@@ -187,9 +252,10 @@ def merge_quote(bars, instrument, view, quote, previous=None, *, gaps=False):
     if current is None or not price or not opening:
         return tuple(bars)
     daily = view == "daily"
+    futures = _is_futures(instrument)
     minute_clock = current.replace(second=0, microsecond=0) if daily else _quote_minute(current, instrument)
-    stamp = minute_clock.strftime("%Y-%m-%d %H:%M:%S")
-    day = trading_date(Bar(stamp, 0, 0, 0, 0), instrument)
+    stamp = _format_timestamp(minute_clock)
+    day = _stamp_trading_date(stamp, futures)
     key = day if daily else stamp
     if bars and key < bars[-1].time:
         return tuple(bars)  # Stale/out-of-order quotes cannot roll back history.
@@ -209,7 +275,6 @@ def merge_quote(bars, instrument, view, quote, previous=None, *, gaps=False):
         bar = Bar(key, opening, high, low, price, volume, amount)
     else:
         minute = current.hour * 60 + current.minute
-        futures = instrument.get("type") == "期" or not instrument.get("market")
         if current.weekday() >= 5 and not (futures and current.weekday() == 5 and minute <= 150):
             return tuple(bars)
         if not any(start <= minute <= end for start, end in _minute_sessions(instrument)):
@@ -217,8 +282,7 @@ def merge_quote(bars, instrument, view, quote, previous=None, *, gaps=False):
         # Minute endpoints commonly begin at 09:31. The accepted quote still
         # supplies the actual 09:30 opening price, even before that first bar
         # arrives. Keep it without inventing a minute's volume or extrema.
-        opening_stamp = (current.replace(hour=9, minute=30, second=0, microsecond=0)
-                         .strftime("%Y-%m-%d %H:%M:%S")
+        opening_stamp = (f"{_format_date(current)} 09:30:00"
                          if not futures and instrument.get("market") in {"sh", "sz", "bj", "hk", "us"}
                          else None)
         if opening_stamp and key >= opening_stamp:
@@ -231,11 +295,11 @@ def merge_quote(bars, instrument, view, quote, previous=None, *, gaps=False):
             elif key > opening_stamp:
                 bars = tuple(sorted((*bars, Bar(opening_stamp, opening, opening, opening, opening, 0, 0)),
                                     key=lambda bar: bar.time))
-        prefix = [bar for bar in bars if bar.time < key and trading_date(bar, instrument) == day]
+        prefix = [bar for bar in bars if bar.time < key and _stamp_trading_date(bar.time, futures) == day]
         old_volume, old_amount = (old.volume, old.amount or 0) if old else (0, 0)
         previous_clock = quote_clock(previous, instrument) if previous else None
         same_minute = previous_clock and _quote_minute(previous_clock, instrument) == _quote_minute(current, instrument)
-        first_stamp = (_quote_minute(datetime.fromisoformat(opening_stamp), instrument).strftime("%Y-%m-%d %H:%M:%S")
+        first_stamp = (_format_timestamp(_quote_minute(datetime.fromisoformat(opening_stamp), instrument))
                        if opening_stamp else None)
         first_minute = key == first_stamp
         volume = (max(old_volume, total_volume - sum(bar.volume for bar in prefix)) if not gaps or first_minute
@@ -268,43 +332,169 @@ class HistorySeries:
         self.repair_needed = False
         self.retry_after = 0
         self._quote = None
+        self._quote_clock = None
         self._history_quote_clock = None
         self.refresh_seconds = 60 if self.view != "daily" else 300 if instrument.get("type") == "指" else 0
+        self._futures = _is_futures(self.instrument)
+        self._sessions = _minute_sessions(self.instrument)
+        self._indexed_bars = None
+        self._session_day = None
+        self._day_start = 0
+        self._prev_bars = ()
+        self._prefix_vol = 0.0
+        self._prefix_amt = None
+        self._prev_day_close = None
+        self._opening_stamp = None
+        self._first_stamp = None
+        self._opening_price_synced = None
+        self._checked_gap_minute = None
+        self._mini_cache = None
+        self.version = 0
 
-    @property
-    def reference_price(self):
-        """Latest plotted session's previous close, never a guessed opening."""
-        return self.reference_price_for(self.result.bars)
+    def _rebuild_session_index(self):
+        bars = self.result.bars
+        self._indexed_bars = bars
+        self._mini_cache = None
+        self._checked_gap_minute = None
+        self._opening_price_synced = None
+        self._opening_stamp = None
+        self._first_stamp = None
+        if not bars or self.view == "daily":
+            self._session_day = _stamp_trading_date(bars[-1].time, self._futures) if bars else None
+            self._day_start = 0
+            self._prev_bars = ()
+            self._prefix_vol = 0.0
+            self._prefix_amt = None
+            self._prev_day_close = self._compute_prev_day_close(bars, self._session_day)
+            return
+        day = _stamp_trading_date(bars[-1].time, self._futures)
+        self._session_day = day
+        start = len(bars) - 1
+        while start > 0 and _stamp_trading_date(bars[start - 1].time, self._futures) == day:
+            start -= 1
+        self._day_start = start
+        self._prev_bars = bars[:start]
+        prefix = bars[start:-1]
+        self._prefix_vol = sum(bar.volume for bar in prefix)
+        self._prefix_amt = (sum(bar.amount for bar in prefix)
+                            if all(bar.amount is not None for bar in prefix) else None)
+        self._prev_day_close = self._compute_prev_day_close(bars, day)
+        market = self.instrument.get("market")
+        if not self._futures and market in {"sh", "sz", "bj", "hk", "us"}:
+            opening_stamp = f"{day} 09:30:00"
+            self._opening_stamp = opening_stamp
+            self._first_stamp = _format_timestamp(_quote_minute(datetime.fromisoformat(opening_stamp), self.instrument))
+            for bar in bars[start:]:
+                if bar.time == opening_stamp:
+                    self._opening_price_synced = bar.open
+                    break
+                if bar.time > opening_stamp:
+                    break
 
-    def reference_price_for(self, bars):
-        """Resolve the same session baseline for cached or live bootstrap bars."""
-        if not bars:
+    def _compute_prev_day_close(self, bars, day):
+        if not bars or not day:
             return None
-        day = trading_date(bars[-1], self.instrument)
-        clock = quote_clock(self._quote, self.instrument) if self._quote else None
-        if clock and trading_date(Bar(clock.isoformat(), 0, 0, 0, 0), self.instrument) == day:
-            previous = _number(self._quote.get("prev_close"), 0)
-            if previous > 0:
-                return previous
         previous = next((bar for bar in reversed(bars)
-                         if trading_date(bar, self.instrument) < day), None)
+                         if _stamp_trading_date(bar.time, self._futures) < day), None)
         if previous and previous.close > 0:
             if len(previous.time) == 10:
                 return previous.close
             market = self.instrument.get("market")
             closing = 960 if market in {"us", "hk"} else 900 if market in {"sh", "sz", "bj"} else None
-            stamp = datetime.fromisoformat(previous.time)
-            if (self.instrument.get("type") != "期" and closing
-                    and stamp.hour * 60 + stamp.minute in {closing - 1, closing}):
-                return previous.close
+            if not self._futures and closing and len(previous.time) >= 16:
+                hm = int(previous.time[11:13]) * 60 + int(previous.time[14:16])
+                if hm in {closing - 1, closing}:
+                    return previous.close
         return None
+
+    def _ensure_index(self):
+        if self._indexed_bars is not self.result.bars:
+            self._rebuild_session_index()
+
+    def intraday_bars(self):
+        """Current trading day's bars in O(1) once indexed."""
+        bars = self.result.bars
+        if not bars:
+            return ()
+        if self.view == "daily":
+            return bars[-1:]
+        self._ensure_index()
+        return bars[self._day_start:]
+
+    def previous_bars_before(self, today_date: str | None):
+        """Return bars preceding today_date with stable tuple identity during live trading."""
+        bars = self.result.bars
+        if not bars or self.view == "daily":
+            return bars
+        self._ensure_index()
+        if today_date and self._session_day == today_date:
+            return self._prev_bars
+        return bars
+
+    def bars_for_view(self, view):
+        if view == "intraday":
+            return self.intraday_bars()
+        if view == "five_day" and self.view != "daily":
+            return self.result.bars
+        return select_bars(self.result.bars, view, self.instrument)
+
+    def mini_trend(self, now):
+        """Cached (points, reference) for the current trading day; updates in O(1) on live ticks."""
+        bars = self.result.bars
+        if not bars:
+            return (), None
+        self._ensure_index()
+        ref = self.reference_price
+        local = market_now(self.instrument, now)
+        day_key = (history_day(self.instrument, now), _format_date(local), local.weekday() >= 5)
+        cached = self._mini_cache
+        if cached is not None and cached[0] is bars and cached[1] == day_key:
+            return cached[2], ref
+        day_bars = bars[self._day_start:] if self.view != "daily" else select_bars(bars, "intraday", self.instrument)
+        timeline, slots = _intraday_timeline_with_slots(day_bars, self.instrument, now)
+        points = _mini_trend_points_from_slots(day_bars, self.instrument, timeline, slots)
+        self._mini_cache = (bars, day_key, points, len(timeline), slots)
+        return points, ref
+
+    @property
+    def reference_price(self):
+        """Latest plotted session's previous close, never a guessed opening."""
+        bars = self.result.bars
+        if not bars:
+            return None
+        self._ensure_index()
+        day = self._session_day
+        clock = self._quote_clock
+        if clock is not None:
+            clock_day = _futures_trading_date(_format_date(clock), clock.hour >= 20) if self._futures else _format_date(clock)
+            if clock_day == day:
+                previous = _number(self._quote.get("prev_close"), 0)
+                if previous > 0:
+                    return previous
+        return self._prev_day_close
+
+    def reference_price_for(self, bars):
+        """Resolve the same session baseline for cached or live bootstrap bars."""
+        if not bars:
+            return None
+        if bars is self.result.bars:
+            return self.reference_price
+        day = _stamp_trading_date(bars[-1].time, self._futures)
+        clock = self._quote_clock
+        if clock is not None:
+            clock_day = _futures_trading_date(_format_date(clock), clock.hour >= 20) if self._futures else _format_date(clock)
+            if clock_day == day:
+                previous = _number(self._quote.get("prev_close"), 0)
+                if previous > 0:
+                    return previous
+        return self._compute_prev_day_close(bars, day)
 
     def needs_download(self, now):
         if self.loaded_day is not None and self.loaded_day != history_day(self.instrument, now):
             return True
         if now.timestamp() < self.retry_after:
             return False
-        current = quote_clock(self._quote, self.instrument) if self._quote else None
+        current = self._quote_clock
         return (self.loaded_day != history_day(self.instrument, now)
                 or not self.result.bars or self.repair_needed
                 or (self.refresh_seconds > 0 and current is not None and current != self._history_quote_clock))
@@ -317,9 +507,9 @@ class HistorySeries:
             # delayed/offline. Fresh downloaded candles correct sampled OHLC.
             first, second = ((result.bars, self.result.bars) if result.stale else (self.result.bars, result.bars))
             merged = {bar.time: bar for bar in (*first, *second)}
-            clock = quote_clock(self._quote, self.instrument) if self._quote else None
+            clock = self._quote_clock
             if self.view != "daily" and clock:
-                stamp = _quote_minute(clock, self.instrument).strftime("%Y-%m-%d %H:%M:%S")
+                stamp = _format_timestamp(_quote_minute(clock, self.instrument))
                 live = next((bar for bar in reversed(self.result.bars) if bar.time == stamp), None)
                 if live and stamp in merged:
                     bar = merged[stamp]
@@ -328,27 +518,146 @@ class HistorySeries:
                                                      self.view, self.instrument))
         self.result, self.loaded_day = result, day
         self.repair_needed = result.stale or not result.bars
-        latest, self._quote = self._quote, None
+        self._rebuild_session_index()
+        self.version += 1
+        latest, self._quote, self._quote_clock = self._quote, None, None
         self._history_quote_clock = quote_clock(latest, self.instrument) if latest else None
         if latest:
             self.update_quote(latest)
         # Empty/short/delayed responses cannot trigger a request on every tick.
         self.retry_after = now.timestamp() + (300 if self.repair_needed else self.refresh_seconds)
 
+    def _try_fast_minute_merge(self, quote, current, minute_clock, price, opening):
+        bars = self.result.bars
+        if not bars or self._indexed_bars is not bars:
+            return None
+        stamp = _format_timestamp(minute_clock)
+        if stamp < bars[-1].time:
+            return bars  # Stale/out-of-order minute; bars unchanged.
+        day = _stamp_trading_date(stamp, self._futures)
+        if day != self._session_day:
+            return None
+        minute = current.hour * 60 + current.minute
+        if current.weekday() >= 5 and not (self._futures and current.weekday() == 5 and minute <= 150):
+            return bars
+        if not any(start <= minute <= end for start, end in self._sessions):
+            return bars
+        opening_stamp = self._opening_stamp
+        if opening_stamp is not None:
+            if stamp <= opening_stamp or self._opening_price_synced != opening:
+                return None
+        same_bar = bars[-1].time == stamp
+        if same_bar:
+            old = bars[-1]
+            prefix_vol = self._prefix_vol
+            prefix_amt = self._prefix_amt
+        else:
+            old = None
+            prev_last = bars[-1]
+            prefix_vol = self._prefix_vol + prev_last.volume
+            prefix_amt = (self._prefix_amt + prev_last.amount
+                          if self._prefix_amt is not None and prev_last.amount is not None else None)
+        total_volume = max(0, _number(quote.get("deals_vol"), 0))
+        total_amount = max(0, _number(quote.get("deals_amt"), 0))
+        old_volume, old_amount = (old.volume, old.amount or 0) if old else (0, 0)
+        same_minute = (self._quote_clock is not None
+                       and _quote_minute(self._quote_clock, self.instrument) == minute_clock)
+        first_minute = stamp == self._first_stamp
+        volume = (max(old_volume, total_volume - prefix_vol) if not self.repair_needed or first_minute
+                  else old_volume + (max(0, total_volume - _number(self._quote.get("deals_vol"), 0)) if same_minute else 0))
+        amount = None
+        if total_amount:
+            if (not self.repair_needed or first_minute) and prefix_amt is not None:
+                amount = max(old_amount, total_amount - prefix_amt)
+            elif same_minute:
+                amount = old_amount + max(0, total_amount - _number(self._quote.get("deals_amt"), 0))
+        index = self.instrument.get("type") == "指"
+        if index:
+            volume, amount = old_volume, old.amount if old else None
+        average = (total_amount / total_volume
+                   if total_volume and total_amount and self.instrument.get("type") not in {"期", "指"} else None)
+        bar_open = opening if first_minute else old.open if old else price
+        bar = Bar(stamp, bar_open, max(old.high if old else bar_open, price),
+                  min(old.low if old else bar_open, price), price, volume, amount,
+                  None if index else average or (old.average if old else None))
+        if same_bar and bar == old:
+            return bars
+        merged = (*bars[:-1], bar) if same_bar else (*bars, bar)
+        self._indexed_bars = merged
+        self._prefix_vol = prefix_vol
+        self._prefix_amt = prefix_amt
+        # Incrementally update cached mini_trend if present for the same day/timeline.
+        if self._mini_cache is not None:
+            cached_bars, cached_day_key, cached_points, timeline_len, slots = self._mini_cache
+            if (cached_bars is bars and cached_day_key[0] == self._session_day
+                    and cached_points and timeline_len > 0 and slots):
+                slot = slots.get(bar.time)
+                if slot is not None:
+                    x = (slot + .5) / timeline_len
+                    prev_bar = bars[-1]
+                    same_bucket = (prev_bar.time[:14] == bar.time[:14]
+                                   and int(prev_bar.time[14:16]) // 5 == int(bar.time[14:16]) // 5)
+                    if same_bucket:
+                        updated_points = (*cached_points[:-1], (x, bar.close))
+                    else:
+                        updated_points = (*cached_points, (x, bar.close))
+                    self._mini_cache = (merged, cached_day_key, updated_points, timeline_len, slots)
+                else:
+                    self._mini_cache = None
+            else:
+                self._mini_cache = None
+        return merged
+
     def update_quote(self, quote):
         if self._quote == quote:
             return
         current = quote_clock(quote, self.instrument)
-        previous_clock = quote_clock(self._quote, self.instrument) if self._quote else None
-        if (current is None or not _number(quote.get("current_price"), 0)
-                or not _number(quote.get("opening_price"), 0) or (previous_clock and current < previous_clock)):
+        previous_clock = self._quote_clock
+        price = _number(quote.get("current_price"), 0)
+        opening = _number(quote.get("opening_price"), 0)
+        if (current is None or not price or not opening or (previous_clock and current < previous_clock)):
             return
-        if self.view != "daily" and self.loaded_day is not None and not self.repair_needed:
-            self.repair_needed |= minute_gaps(self.result.bars, self.instrument, _quote_minute(current, self.instrument))
         if self.loaded_day is not None:
-            self.result = replace(self.result, bars=merge_quote(self.result.bars, self.instrument, self.view,
-                                                              quote, self._quote, gaps=self.repair_needed))
+            self._ensure_index()
+            if self.view != "daily":
+                minute_clock = _quote_minute(current, self.instrument)
+                if not self.repair_needed:
+                    checked = self._checked_gap_minute
+                    if checked is None:
+                        self.repair_needed |= minute_gaps(self.result.bars, self.instrument, minute_clock)
+                        if not self.repair_needed:
+                            self._checked_gap_minute = minute_clock
+                    elif minute_clock > checked:
+                        # Contiguous 1-minute advance with an existing previous bar cannot introduce a gap.
+                        contiguous = (
+                            minute_clock - checked == timedelta(minutes=1)
+                            and bool(self.result.bars)
+                            and self.result.bars[-1].time == _format_timestamp(checked)
+                        )
+                        if not contiguous:
+                            self.repair_needed |= minute_gaps(self.result.bars, self.instrument, minute_clock)
+                        if not self.repair_needed:
+                            self._checked_gap_minute = minute_clock
+                merged = self._try_fast_minute_merge(quote, current, minute_clock, price, opening)
+                if merged is None:
+                    merged = merge_quote(self.result.bars, self.instrument, self.view,
+                                         quote, self._quote, gaps=self.repair_needed)
+                    if merged is not self.result.bars:
+                        self.result = replace(self.result, bars=merged)
+                        self._rebuild_session_index()
+                        self.version += 1
+                elif merged is not self.result.bars:
+                    self.result = replace(self.result, bars=merged)
+                    self.version += 1
+            else:
+                merged = merge_quote(self.result.bars, self.instrument, self.view,
+                                     quote, self._quote, gaps=self.repair_needed)
+                if merged != self.result.bars:
+                    self.result = replace(self.result, bars=merged)
+                    self._rebuild_session_index()
+                    self.version += 1
         self._quote = dict(quote)
+        self._quote_clock = current
 
 
 def _number(value, default=None):
@@ -360,8 +669,9 @@ def _number(value, default=None):
 
 
 def make_bar(time, opening, high, low, close, volume=0, amount=None, average=None):
-    parsed = datetime.fromisoformat(str(time).replace("/", "-"))
-    stamp = parsed.strftime("%Y-%m-%d %H:%M:%S") if " " in str(time) or "T" in str(time) else parsed.strftime("%Y-%m-%d")
+    raw = str(time).replace("/", "-")
+    parsed = datetime.fromisoformat(raw)
+    stamp = _format_timestamp(parsed) if " " in raw or "T" in raw else _format_date(parsed)
     prices = [_number(value) for value in (opening, high, low, close)]
     if any(value is None for value in prices):
         raise ValueError("Missing OHLC")
@@ -409,21 +719,92 @@ def parse_sina(text, *, daily=False):
 
 
 def trading_date(bar, instrument):
-    date = datetime.fromisoformat(bar.time)
-    if instrument.get("type") == "期" or not instrument.get("market"):
-        if date.hour >= 20:
-            date += timedelta(days=1)
-        while date.weekday() >= 5:
-            date += timedelta(days=1)
-    return date.strftime("%Y-%m-%d")
+    return _stamp_trading_date(bar.time, _is_futures(instrument))
 
 
 def select_bars(bars, view, instrument):
     if view == "daily":
         return tuple(bars[-DAILY_HISTORY:])
-    dates = sorted({trading_date(bar, instrument) for bar in bars})
+    if not bars:
+        return ()
+    futures = _is_futures(instrument)
+    tagged = [(bar, _stamp_trading_date(bar.time, futures)) for bar in bars]
+    dates = sorted({day for _, day in tagged})
     selected = set(dates[-(1 if view == "intraday" else 5):])
-    return tuple(bar for bar in bars if trading_date(bar, instrument) in selected)
+    return tuple(bar for bar, day in tagged if day in selected)
+
+
+@lru_cache(maxsize=64)
+def _build_session_timeline(day_str: str, ranges: tuple, night_start: str | None = None, night_duration: int = 0):
+    day = datetime.fromisoformat(day_str)
+    sessions = []
+    if night_start is not None and night_duration > 0:
+        night = datetime.fromisoformat(night_start)
+        sessions.append((night, night + timedelta(minutes=night_duration)))
+    sessions += [(day + timedelta(minutes=start), day + timedelta(minutes=end)) for start, end in ranges]
+    times = tuple(_format_timestamp(start + timedelta(minutes=i))
+                  for start, end in sessions for i in range(int((end - start).total_seconds() / 60) + 1))
+    slots = {stamp: index for index, stamp in enumerate(times)}
+    return times, slots
+
+
+def _intraday_timeline_with_slots(bars, instrument, now=None, *, prechecked_day: str | None = None):
+    if not bars:
+        return (), {}
+    futures = _is_futures(instrument)
+    day_str = _stamp_trading_date(bars[-1].time, futures)
+    if prechecked_day is not None:
+        if day_str != prechecked_day:
+            return (), {}
+    else:
+        now = now or datetime.now(timezone.utc)
+        if day_str != history_day(instrument, now):
+            return (), {}
+    market = instrument.get("market")
+    night_start = None
+    night_duration = 0
+    if futures:
+        night_bar = None
+        for bar in bars:
+            t = bar.time
+            if len(t) >= 13 and t[10] in (" ", "T") and t[11:13].isdigit():
+                hr = int(t[11:13])
+                if hr >= 20 or hr < 3:
+                    night_bar = t
+                    break
+            else:
+                stamp = datetime.fromisoformat(t)
+                if stamp.hour >= 20 or stamp.hour < 3:
+                    night_bar = t
+                    break
+        if night_bar is not None:
+            product = re.match(r"[a-z]+", str(instrument.get("code", "")).lower())
+            product = product[0] if product else ""
+            # Regular hours: shfe.com.cn/services/calenderandholidays/tradinghours/
+            if product in {"au", "ag", "sc"}:
+                night_duration = 330
+            elif product in {"cu", "bc", "al", "ao", "zn", "pb", "ni", "sn", "ss", "ad"}:
+                night_duration = 240
+            elif product in {"rb", "hc", "fu", "bu", "ru", "br", "sp", "op", "nr", "lu"}:
+                night_duration = 120
+            else:
+                return (), {}
+            night_dt = datetime.fromisoformat(night_bar)
+            night_dt = night_dt.replace(hour=21, minute=0, second=0, microsecond=0) - timedelta(days=night_dt.hour < 3)
+            night_start = _format_timestamp(night_dt)
+        ranges = ((540, 615), (630, 690), (810, 900))
+    elif market in {"sh", "sz", "bj", "hk", "us"}:
+        if prechecked_day is None:
+            local = market_now(instrument, now)
+            if day_str != _format_date(local) or local.weekday() >= 5:
+                return (), {}
+        ranges = _minute_sessions(instrument)
+    else:
+        return (), {}
+    times, slots = _build_session_timeline(day_str, ranges, night_start, night_duration)
+    if any(_minute_key_str(bar.time) not in slots for bar in bars):
+        return (), {}
+    return times, slots
 
 
 def intraday_timeline(bars, instrument, now=None):
@@ -432,45 +813,25 @@ def intraday_timeline(bars, instrument, now=None):
     Breaks consume no chart width. Past days/unknown exchanges keep observed
     timestamps; futures include a night session only when it was observed.
     """
-    now = now or datetime.now(timezone.utc)
-    if not bars or trading_date(bars[-1], instrument) != history_day(instrument, now):
-        return ()
-    market = instrument.get("market")
-    futures = instrument.get("type") == "期" or not market
-    day = datetime.fromisoformat(trading_date(bars[-1], instrument))
-    clocks = tuple(datetime.fromisoformat(bar.time) for bar in bars)
-    sessions = []
-    if futures:
-        night = next((stamp for stamp in clocks if stamp.hour >= 20 or stamp.hour < 3), None)
-        if night:
-            product = re.match(r"[a-z]+", str(instrument.get("code", "")).lower())
-            product = product[0] if product else ""
-            # Regular hours: shfe.com.cn/services/calenderandholidays/tradinghours/
-            if product in {"au", "ag", "sc"}:
-                duration = 330
-            elif product in {"cu", "bc", "al", "ao", "zn", "pb", "ni", "sn", "ss", "ad"}:
-                duration = 240
-            elif product in {"rb", "hc", "fu", "bu", "ru", "br", "sp", "op", "nr", "lu"}:
-                duration = 120
-            else:
-                return ()
-            night = night.replace(hour=21, minute=0, second=0, microsecond=0) - timedelta(days=night.hour < 3)
-            sessions.append((night, night + timedelta(minutes=duration)))
-        ranges = ((540, 615), (630, 690), (810, 900))
-    elif market in {"sh", "sz", "bj", "hk", "us"}:
-        local = market_now(instrument, now)
-        if day.date() != local.date() or local.weekday() >= 5:
-            return ()
-        ranges = _minute_sessions(instrument)
-    else:
-        return ()
-    sessions += [(day + timedelta(minutes=start), day + timedelta(minutes=end)) for start, end in ranges]
-    times = tuple((start + timedelta(minutes=i)).strftime("%Y-%m-%d %H:%M:%S")
-                  for start, end in sessions for i in range(int((end - start).total_seconds() / 60) + 1))
-    available = set(times)
-    if any(stamp.strftime("%Y-%m-%d %H:%M:00") not in available for stamp in clocks):
-        return ()
+    times, _slots = _intraday_timeline_with_slots(bars, instrument, now)
     return times
+
+
+def _mini_trend_points_from_slots(bars, instrument, timeline, slots):
+    count = max(1, len(timeline or bars))
+    samples = {}
+    for index, bar in enumerate(bars):
+        t = bar.time
+        if len(t) >= 16 and t[10] in (" ", "T") and t[13] == ":":
+            bucket = (t[:14], int(t[14:16]) // 5)
+        else:
+            stamp = datetime.fromisoformat(t)
+            bucket = stamp.replace(minute=stamp.minute // 5 * 5, second=0, microsecond=0)
+        samples[bucket] = ((slots.get(t, index) + .5) / count, bar.close)
+    points = tuple(samples.values())
+    if bars and bars[0].time[11:16] == "09:30" and instrument.get("market") in {"sh", "sz", "bj", "hk", "us"}:
+        points = ((0.0, bars[0].open), *points)
+    return points
 
 
 def mini_trend_points(bars, instrument, now=None):
@@ -479,27 +840,33 @@ def mini_trend_points(bars, instrument, now=None):
     Minute histories remain intact for detailed charts and the shared cache.
     The unfinished bucket follows the latest quote, including across breaks.
     """
-    timeline = intraday_timeline(bars, instrument, now)
-    slots = {time: index for index, time in enumerate(timeline)}
-    count = max(1, len(timeline or bars))
-    samples = {}
-    for index, bar in enumerate(bars):
-        stamp = datetime.fromisoformat(bar.time)
-        bucket = stamp.replace(minute=stamp.minute // 5 * 5, second=0, microsecond=0)
-        samples[bucket] = ((slots.get(bar.time, index) + .5) / count, bar.close)
-    points = tuple(samples.values())
-    if bars and bars[0].time[11:16] == "09:30" and instrument.get("market") in {"sh", "sz", "bj", "hk", "us"}:
-        points = ((0.0, bars[0].open), *points)
-    return points
+    timeline, slots = _intraday_timeline_with_slots(bars, instrument, now)
+    return _mini_trend_points_from_slots(bars, instrument, timeline, slots)
+
+
+def _five_minute_time_fast(stamp: str, opening_starts: frozenset[int]) -> str:
+    if len(stamp) >= 16 and stamp[4] == "-" and stamp[7] == "-" and stamp[10] == " " and stamp[13] == ":":
+        hour = int(stamp[11:13])
+        minute_in_hour = int(stamp[14:16])
+        minute = hour * 60 + minute_in_hour
+        rem = minute % 5
+        extra = 5 - rem if rem or (minute != 0 and minute in opening_starts) else 0
+        total_min = minute_in_hour + extra
+        if total_min < 60:
+            return f"{stamp[:14]}{total_min:02d}:00"
+        if hour < 23:
+            return f"{stamp[:11]}{hour + 1:02d}:{total_min - 60:02d}:00"
+    clock = datetime.fromisoformat(stamp)
+    minute = clock.hour * 60 + clock.minute
+    opening = minute != 0 and minute in opening_starts
+    extra = 5 - minute % 5 if minute % 5 or opening else 0
+    return _format_timestamp(clock.replace(second=0, microsecond=0) + timedelta(minutes=extra))
 
 
 def five_minute_time(stamp, instrument):
     """Right edge of a five-minute interval; breaks never share a bucket."""
-    clock = datetime.fromisoformat(stamp)
-    minute = clock.hour * 60 + clock.minute
-    opening = minute != 0 and any(minute == start for start, _ in _minute_sessions(instrument))
-    extra = 5 - minute % 5 if minute % 5 or opening else 0
-    return (clock.replace(second=0, microsecond=0) + timedelta(minutes=extra)).isoformat(" ")
+    opening_starts = frozenset(start for start, _ in _minute_sessions(instrument) if start != 0)
+    return _five_minute_time_fast(stamp, opening_starts)
 
 
 def five_minute_bars(bars, instrument):
@@ -510,9 +877,11 @@ def five_minute_bars(bars, instrument):
     """
     groups = {}
     averages = intraday_average(bars, instrument)
+    futures = _is_futures(instrument)
+    opening_starts = frozenset(start for start, _ in _minute_sessions(instrument) if start != 0)
     for bar, average in zip(bars, averages):
-        stamp = five_minute_time(bar.time, instrument)
-        key = trading_date(bar, instrument), stamp
+        stamp = _five_minute_time_fast(bar.time, opening_starts)
+        key = _stamp_trading_date(bar.time, futures), stamp
         previous = groups.get(key)
         groups[key] = (Bar(stamp, previous.open, max(previous.high, bar.high),
                            min(previous.low, bar.low), bar.close, previous.volume + bar.volume,
@@ -543,10 +912,10 @@ def intraday_average(bars, instrument):
     result = []
     day = None
     index = instrument.get("type") == "指"
-    futures = instrument.get("type") == "期" or not instrument.get("market")
+    futures = _is_futures(instrument)
     volume = weighted = prices = count = 0
     for bar in bars:
-        current_day = trading_date(bar, instrument)
+        current_day = _stamp_trading_date(bar.time, futures)
         if current_day != day:
             day = current_day
             volume = weighted = prices = count = 0
@@ -579,8 +948,9 @@ def volume_directions(bars, view, instrument):
     result = []
     day = previous = None
     direction = 0
+    futures = _is_futures(instrument)
     for bar in bars:
-        current_day = trading_date(bar, instrument)
+        current_day = _stamp_trading_date(bar.time, futures)
         if current_day != day:
             day, previous, direction = current_day, bar.open, 0
         if bar.close != previous:
@@ -720,7 +1090,7 @@ def decode_sina_daily(text):
             state["d"] += 1
             while not state["wd"] & (1 << ((state["d"] % 7 + 10) % 7)):
                 state["d"] += 1
-        day = (datetime(1970, 1, 1) + timedelta(days=7657 + state["d"])).strftime("%Y-%m-%d")
+        day = _format_date(datetime(1970, 1, 1) + timedelta(days=7657 + state["d"]))
         if state["b_sep"]:
             prices = []
             for field in "ohlc":

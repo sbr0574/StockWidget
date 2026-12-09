@@ -201,3 +201,84 @@ class MiniChartTests(SettingsTestCase):
             image = render_taskbar(window, height, dpi=dpi, max_width=80)
             expected = QFontMetrics(font).horizontalAdvance("0" * 10) * 2 + round(9 * dpi / 96)
             self.assertEqual(image.width(), expected)
+
+    def test_accept_result_projects_once_and_coalesces_drag_deferred_history_reproject(self):
+        from unittest.mock import patch
+        _, window = self.make_window(chart_enabled=True, float_paging_enabled=True, float_max_rows=2)
+        window.set_view_options(mini_chart_type="trend")
+        self.ready(window.history, 2)
+        data = dict(window.quotes._latest_quotes)
+        key = next(iter(data))
+        data[key] = {**data[key], "current_price": 104.5, "high_price": 105, "time": "09:32:30"}
+        original_project = window.quotes.project_rows
+        calls = []
+
+        def counted(*args, **kwargs):
+            calls.append(1)
+            return original_project(*args, **kwargs)
+
+        with patch.object(window.quotes, "project_rows", side_effect=counted):
+            window.quotes.accept_result((True, data, None))
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(self.charts(window.model)[0].points[-1][1], 104.5)
+
+        # While dragging the main window, background history completion defers reproject until release.
+        window.begin_drag(window.pos())
+        window.move_drag(window.pos() + window.rect().center())
+        self.assertTrue(window._dragging)
+        calls.clear()
+        with patch.object(window.quotes, "project_rows", side_effect=counted):
+            updated = (Bar("2026-09-30 09:31:00", 100, 102, 98, 100, 1),
+                       Bar("2026-09-30 09:32:00", 100, 106, 98, 105.5, 1))
+            window.history._accept((window.history._generation, window.checked_codes[key], "intraday",
+                                    "2026-09-30", False, BarResult(updated, "sina")))
+            self.assertEqual(len(calls), 0)
+            window.finish_drag()
+            self.assertEqual(len(calls), 1)
+
+    def test_history_chart_incremental_updates_match_full_set_data_and_move_skips_same_screen_limits(self):
+        from unittest.mock import patch
+        from stockwidget.ui.controls.history_chart import HistoryChart
+        _, window = self.make_window(chart_enabled=True, float_paging_enabled=True, float_max_rows=1)
+        inst = window.checked_codes["sh600000"]
+        now = datetime(2026, 9, 30, 1, 40, tzinfo=timezone.utc)
+        base = [
+            Bar("2026-09-29 14:59:00", 99, 100, 98, 99.5, 50, 4975),
+            Bar("2026-09-29 15:00:00", 99.5, 100, 99, 100, 60, 6000),
+            Bar("2026-09-30 09:30:00", 100, 100, 100, 100, 0, 0),
+            Bar("2026-09-30 09:31:00", 100, 101, 99.5, 100.5, 100, 10050),
+            Bar("2026-09-30 09:32:00", 100.5, 101.5, 100, 101, 80, 8080),
+        ]
+        for view in ("intraday", "five_day"):
+            inc = HistoryChart()
+            init_bars = tuple(base[2:] if view == "intraday" else base)
+            inc.set_data(init_bars, view, inst, reference_price=100.0, now=now)
+            steps = (
+                (*init_bars[:-1], Bar("2026-09-30 09:32:00", 100.5, 102, 100, 101.8, 120, 12180)),
+                (*init_bars[:-1], Bar("2026-09-30 09:32:00", 100.5, 102, 100, 101.8, 120, 12180),
+                 Bar("2026-09-30 09:33:00", 101.8, 102.5, 101.5, 102.2, 90, 9198)),
+                (*init_bars[:-1], Bar("2026-09-30 09:32:00", 100.5, 102, 100, 101.8, 120, 12180),
+                 Bar("2026-09-30 09:33:00", 101.8, 102.5, 101.5, 102.2, 90, 9198),
+                 Bar("2026-09-30 09:36:00", 102.2, 103, 102, 102.8, 70, 7196)),
+            )
+            for bars in steps:
+                inc.set_data(bars, view, inst, reference_price=100.0, now=now)
+                ref = HistoryChart()
+                ref.set_data(bars, view, inst, reference_price=100.0, now=now)
+                self.assertEqual(inc.bars, ref.bars)
+                self.assertEqual(inc.minute_averages, ref.minute_averages)
+                self.assertEqual(inc.volume_directions, ref.volume_directions)
+                self.assertEqual(inc._time_axis, ref._time_axis)
+                self.assertEqual(inc._positions, ref._positions)
+                self.assertEqual(inc._indices, ref._indices)
+                self.assertEqual(inc.readout_text(), ref.readout_text())
+
+        # Same-screen move of HistoryDialog must not re-run update_size_limits on every pixel.
+        window.history.open_row("float", 0)
+        self.ready(window.history, 1)
+        popup = window.history.dialog
+        with patch.object(popup, "update_size_limits", wraps=popup.update_size_limits) as limits:
+            popup.move(popup.x() + 10, popup.y() + 10)
+            popup.move(popup.x() + 10, popup.y() + 10)
+            self.app.processEvents()
+            self.assertEqual(limits.call_count, 0)
