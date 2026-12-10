@@ -1,5 +1,5 @@
 {
-  "last_update": "2026-12-09",
+  "last_update": "2026-12-10",
   "codes": {
     "usa": {
       "code": "a",
@@ -7903,33 +7903,6 @@
       "py": "",
       "abbr": ""
     },
-    "usaspc": {
-      "code": "aspc",
-      "market": "us",
-      "type": "美",
-      "name": "A SPAC III Acquisition Corp. - Class A Ordinary Shares",
-      "name_en": "A SPAC III Acquisition Corp. - Class A Ordinary Shares",
-      "py": "",
-      "abbr": ""
-    },
-    "usaspcr": {
-      "code": "aspcr",
-      "market": "us",
-      "type": "美",
-      "name": "A SPAC III Acquisition Corp. - Right",
-      "name_en": "A SPAC III Acquisition Corp. - Right",
-      "py": "",
-      "abbr": ""
-    },
-    "usaspcu": {
-      "code": "aspcu",
-      "market": "us",
-      "type": "美",
-      "name": "A SPAC III Acquisition Corp. - Unit",
-      "name_en": "A SPAC III Acquisition Corp. - Unit",
-      "py": "",
-      "abbr": ""
-    },
     "usaspe": {
       "code": "aspe",
       "market": "us",
@@ -12628,6 +12601,24 @@
       "py": "",
       "abbr": ""
     },
+    "usbhai": {
+      "code": "bhai",
+      "market": "us",
+      "type": "美",
+      "name": "BHAV Acquisition Corp II - Class A Ordinary Shares",
+      "name_en": "BHAV Acquisition Corp II - Class A Ordinary Shares",
+      "py": "",
+      "abbr": ""
+    },
+    "usbhair": {
+      "code": "bhair",
+      "market": "us",
+      "type": "美",
+      "name": "BHAV Acquisition Corp II - Rights",
+      "name_en": "BHAV Acquisition Corp II - Rights",
+      "py": "",
+      "abbr": ""
+    },
     "usbhaiu": {
       "code": "bhaiu",
       "market": "us",
@@ -13919,8 +13910,8 @@
       "code": "blnk",
       "market": "us",
       "type": "美",
-      "name": "Blink Charging Co. - Common Stock",
-      "name_en": "Blink Charging Co. - Common Stock",
+      "name": "Blink Energy Co. - Common Stock",
+      "name_en": "Blink Energy Co. - Common Stock",
       "py": "",
       "abbr": ""
     },
@@ -17704,6 +17695,15 @@
       "py": "",
       "abbr": ""
     },
+    "uscagq": {
+      "code": "cagq",
+      "market": "us",
+      "type": "美",
+      "name": "Calamos Nasdaq Autocallable Growth ETF",
+      "name_en": "Calamos Nasdaq Autocallable Growth ETF",
+      "py": "",
+      "abbr": ""
+    },
     "uscah": {
       "code": "cah",
       "market": "us",
@@ -19006,6 +19006,15 @@
       "type": "美",
       "name": "CareCloud, Inc. - Common Stock",
       "name_en": "CareCloud, Inc. - Common Stock",
+      "py": "",
+      "abbr": ""
+    },
+    "uscclo": {
+      "code": "cclo",
+      "market": "us",
+      "type": "美",
+      "name": "Carbon Collective Long Horizon Core Equity ETF",
+      "name_en": "Carbon Collective Long Horizon Core Equity ETF",
       "py": "",
       "abbr": ""
     },
@@ -44263,6 +44272,15 @@
       "py": "",
       "abbr": ""
     },
+    "usgicp": {
+      "code": "gicp",
+      "market": "us",
+      "type": "美",
+      "name": "Guggenheim Core Plus Bond ETF",
+      "name_en": "Guggenheim Core Plus Bond ETF",
+      "py": "",
+      "abbr": ""
+    },
     "usgieq": {
       "code": "gieq",
       "market": "us",
@@ -57151,15 +57169,6 @@
       "py": "",
       "abbr": ""
     },
-    "usjatt": {
-      "code": "jatt",
-      "market": "us",
-      "type": "美",
-      "name": "JATT II Acquisition Corp - Ordinary Shares",
-      "name_en": "JATT II Acquisition Corp - Ordinary Shares",
-      "py": "",
-      "abbr": ""
-    },
     "usjava": {
       "code": "java",
       "market": "us",
@@ -61326,15 +61335,6 @@
       "name_en": "Loews Corporation Common Stock",
       "py": "luosigongsi",
       "abbr": "lsgs"
-    },
-    "uslab": {
-      "code": "lab",
-      "market": "us",
-      "type": "美",
-      "name": "Standard BioTools Inc. - Common Stock",
-      "name_en": "Standard BioTools Inc. - Common Stock",
-      "py": "",
-      "abbr": ""
     },
     "uslabd": {
       "code": "labd",
@@ -104212,6 +104212,15 @@
       "py": "",
       "abbr": ""
     },
+    "ustlwr": {
+      "code": "tlwr",
+      "market": "us",
+      "type": "美",
+      "name": "Talawar Tx Inc. - Common stock",
+      "name_en": "Talawar Tx Inc. - Common stock",
+      "py": "",
+      "abbr": ""
+    },
     "ustlx": {
       "code": "tlx",
       "market": "us",
@@ -105559,6 +105568,15 @@
       "type": "美",
       "name": "Direxion Trillions ETF",
       "name_en": "Direxion Trillions ETF",
+      "py": "",
+      "abbr": ""
+    },
+    "ustrln": {
+      "code": "trln",
+      "market": "us",
+      "type": "美",
+      "name": "Treeline Biosciences, Inc.  - Common Stock",
+      "name_en": "Treeline Biosciences, Inc.  - Common Stock",
       "py": "",
       "abbr": ""
     },

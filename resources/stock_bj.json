@@ -1,5 +1,5 @@
 {
-  "last_update": "2026-12-09",
+  "last_update": "2026-12-10",
   "codes": {
     "bj920000": {
       "code": "920000",
@@ -869,10 +869,10 @@
       "code": "920138",
       "market": "bj",
       "type": "京",
-      "name": "杰理科技",
+      "name": "XD杰理科",
       "name_en": "JIELI TECHNOLOGY",
-      "py": "jielikeji",
-      "abbr": "jlkj"
+      "py": "xdjielike",
+      "abbr": "xdjlk"
     },
     "bj920139": {
       "code": "920139",

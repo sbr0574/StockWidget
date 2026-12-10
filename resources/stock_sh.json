@@ -1,5 +1,5 @@
 {
-  "last_update": "2026-12-09",
+  "last_update": "2026-12-10",
   "codes": {
     "sh600000": {
       "code": "600000",
@@ -6611,10 +6611,10 @@
       "code": "600985",
       "market": "sh",
       "type": "沪",
-      "name": "XD淮北矿",
+      "name": "淮北矿业",
       "name_en": "",
-      "py": "xdhuaibeikuang",
-      "abbr": "xdhbk"
+      "py": "huaibeikuangye",
+      "abbr": "hbky"
     },
     "sh600986": {
       "code": "600986",
@@ -7601,10 +7601,10 @@
       "code": "601336",
       "market": "sh",
       "type": "沪",
-      "name": "新华保险",
+      "name": "XD新华保",
       "name_en": "",
-      "py": "xinhuabaoxian",
-      "abbr": "xhbx"
+      "py": "xdxinhuabao",
+      "abbr": "xdxhb"
     },
     "sh601339": {
       "code": "601339",
@@ -8330,10 +8330,10 @@
       "code": "601860",
       "market": "sh",
       "type": "沪",
-      "name": "紫金银行",
+      "name": "XD紫金银",
       "name_en": "",
-      "py": "zijinyinhang",
-      "abbr": "zjyh"
+      "py": "xdzijinyin",
+      "abbr": "xdzjy"
     },
     "sh601865": {
       "code": "601865",
@@ -9554,10 +9554,10 @@
       "code": "603101",
       "market": "sh",
       "type": "沪",
-      "name": "汇嘉时代",
+      "name": "XD汇嘉时",
       "name_en": "",
-      "py": "huijiashidai",
-      "abbr": "hjsd"
+      "py": "xdhuijiashi",
+      "abbr": "xdhjs"
     },
     "sh603102": {
       "code": "603102",
@@ -16034,10 +16034,10 @@
       "code": "688093",
       "market": "sh",
       "type": "科",
-      "name": "XD世华科",
+      "name": "世华科技",
       "name_en": "",
-      "py": "xdshihuake",
-      "abbr": "xdshk"
+      "py": "shihuakeji",
+      "abbr": "shkj"
     },
     "sh688095": {
       "code": "688095",
