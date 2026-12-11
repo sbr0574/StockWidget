@@ -1,5 +1,5 @@
 {
-  "last_update": "2026-12-10",
+  "last_update": "2026-12-11",
   "codes": {
     "usa": {
       "code": "a",
@@ -1348,6 +1348,15 @@
       "type": "美",
       "name": "Aclarion, Inc. - Warrant",
       "name_en": "Aclarion, Inc. - Warrant",
+      "py": "",
+      "abbr": ""
+    },
+    "usacor": {
+      "code": "acor",
+      "market": "us",
+      "type": "美",
+      "name": "Allspring Large Cap Core Fund",
+      "name_en": "Allspring Large Cap Core Fund",
       "py": "",
       "abbr": ""
     },
@@ -6049,6 +6058,15 @@
       "py": "anshuohexinshidupeizhietfjijin",
       "abbr": "ashxsdpzetfjj"
     },
+    "usaomc": {
+      "code": "aomc",
+      "market": "us",
+      "type": "美",
+      "name": "American Ocean Minerals Corporation - Common Stock",
+      "name_en": "American Ocean Minerals Corporation - Common Stock",
+      "py": "",
+      "abbr": ""
+    },
     "usaomd": {
       "code": "aomd",
       "market": "us",
@@ -6316,6 +6334,15 @@
       "type": "美",
       "name": "Apple Hospitality REIT, Inc. Common Shares",
       "name_en": "Apple Hospitality REIT, Inc. Common Shares",
+      "py": "",
+      "abbr": ""
+    },
+    "usaplg": {
+      "code": "aplg",
+      "market": "us",
+      "type": "美",
+      "name": "Allspring Premier Large Company Growth Fund",
+      "name_en": "Allspring Premier Large Company Growth Fund",
       "py": "",
       "abbr": ""
     },
@@ -17152,6 +17179,15 @@
       "type": "美",
       "name": "Bridgewater Bancshares, Inc. - Depositary Shares, Each Representing a 1/100th Interest in a Share of 5.875% Non-Cumulative Perpetual Preferred Stock, Series A",
       "name_en": "Bridgewater Bancshares, Inc. - Depositary Shares, Each Representing a 1/100th Interest in a Share of 5.875% Non-Cumulative Perpetual Preferred Stock, Series A",
+      "py": "",
+      "abbr": ""
+    },
+    "usbwem": {
+      "code": "bwem",
+      "market": "us",
+      "type": "美",
+      "name": "Brickworks Extended Market ETF",
+      "name_en": "Brickworks Extended Market ETF",
       "py": "",
       "abbr": ""
     },
@@ -29845,6 +29881,15 @@
       "py": "",
       "abbr": ""
     },
+    "usdrtg": {
+      "code": "drtg",
+      "market": "us",
+      "type": "美",
+      "name": "WisdomTree Structured Gold Fund",
+      "name_en": "WisdomTree Structured Gold Fund",
+      "py": "",
+      "abbr": ""
+    },
     "usdrts": {
       "code": "drts",
       "market": "us",
@@ -29860,6 +29905,24 @@
       "type": "美",
       "name": "Alpha Tau Medical Ltd. - Warrant",
       "name_en": "Alpha Tau Medical Ltd. - Warrant",
+      "py": "",
+      "abbr": ""
+    },
+    "usdrtu": {
+      "code": "drtu",
+      "market": "us",
+      "type": "美",
+      "name": "WisdomTree Unconstrained Defined Outcome Fund",
+      "name_en": "WisdomTree Unconstrained Defined Outcome Fund",
+      "py": "",
+      "abbr": ""
+    },
+    "usdrtw": {
+      "code": "drtw",
+      "market": "us",
+      "type": "美",
+      "name": "WisdomTree U.S. Core Defined Outcome Fund",
+      "name_en": "WisdomTree U.S. Core Defined Outcome Fund",
       "py": "",
       "abbr": ""
     },
@@ -50716,6 +50779,15 @@
       "py": "",
       "abbr": ""
     },
+    "ushwhy": {
+      "code": "hwhy",
+      "market": "us",
+      "type": "美",
+      "name": "Hotchkis & Wiley High Yield Fund",
+      "name_en": "Hotchkis & Wiley High Yield Fund",
+      "py": "",
+      "abbr": ""
+    },
     "ushwiv": {
       "code": "hwiv",
       "market": "us",
@@ -57805,6 +57877,15 @@
       "type": "美",
       "name": "John Hancock Mortgage-Backed Securities ETF",
       "name_en": "John Hancock Mortgage-Backed Securities ETF",
+      "py": "",
+      "abbr": ""
+    },
+    "usjhmc": {
+      "code": "jhmc",
+      "market": "us",
+      "type": "美",
+      "name": "John Hancock Multi Asset Credit ETF",
+      "name_en": "John Hancock Multi Asset Credit ETF",
       "py": "",
       "abbr": ""
     },
@@ -70840,15 +70921,6 @@
       "py": "",
       "abbr": ""
     },
-    "usmycf": {
-      "code": "mycf",
-      "market": "us",
-      "type": "美",
-      "name": "State Street My2026 Corporate Bond ETF",
-      "name_en": "State Street My2026 Corporate Bond ETF",
-      "py": "",
-      "abbr": ""
-    },
     "usmycg": {
       "code": "mycg",
       "market": "us",
@@ -71035,15 +71107,6 @@
       "type": "美",
       "name": "Cambria Micro and SmallCap Shareholder Yield ETF",
       "name_en": "Cambria Micro and SmallCap Shareholder Yield ETF",
-      "py": "",
-      "abbr": ""
-    },
-    "usmymf": {
-      "code": "mymf",
-      "market": "us",
-      "type": "美",
-      "name": "State Street My2026 Municipal Bond ETF",
-      "name_en": "State Street My2026 Municipal Bond ETF",
       "py": "",
       "abbr": ""
     },
@@ -71289,6 +71352,15 @@
       "name_en": "Nuveen California Quality Municipal Income Fund",
       "py": "nacguxijijin",
       "abbr": "nacgxjj"
+    },
+    "usnacb": {
+      "code": "nacb",
+      "market": "us",
+      "type": "美",
+      "name": "National Capital Bancorp, Inc. - Common Stock",
+      "name_en": "National Capital Bancorp, Inc. - Common Stock",
+      "py": "",
+      "abbr": ""
     },
     "usnacp": {
       "code": "nacp",
@@ -77310,15 +77382,6 @@
       "name_en": "Omeros Corporation - Common Stock",
       "py": "aomailuozhiyao",
       "abbr": "amlzy"
-    },
-    "usomex": {
-      "code": "omex",
-      "market": "us",
-      "type": "美",
-      "name": "奥德赛海洋探索",
-      "name_en": "Odyssey Marine Exploration, Inc. - Common Stock",
-      "py": "aodesaihaiyangtansuo",
-      "abbr": "adshyts"
     },
     "usomf": {
       "code": "omf",
@@ -85888,6 +85951,15 @@
       "py": "",
       "abbr": ""
     },
+    "usqc": {
+      "code": "qc",
+      "market": "us",
+      "type": "美",
+      "name": "Roundhill Quantum Computing ETF",
+      "name_en": "Roundhill Quantum Computing ETF",
+      "py": "",
+      "abbr": ""
+    },
     "usqcap": {
       "code": "qcap",
       "market": "us",
@@ -90745,15 +90817,6 @@
       "type": "美",
       "name": "Republic Power Group Limited - Class A Ordinary Shares",
       "name_en": "Republic Power Group Limited - Class A Ordinary Shares",
-      "py": "",
-      "abbr": ""
-    },
-    "usrpid": {
-      "code": "rpid",
-      "market": "us",
-      "type": "美",
-      "name": "Rapid Micro Biosystems, Inc. - Class A Common Stock",
-      "name_en": "Rapid Micro Biosystems, Inc. - Class A Common Stock",
       "py": "",
       "abbr": ""
     },
@@ -100297,6 +100360,15 @@
       "py": "",
       "abbr": ""
     },
+    "usstsy": {
+      "code": "stsy",
+      "market": "us",
+      "type": "美",
+      "name": "iShares Systematic Treasury Active ETF",
+      "name_en": "iShares Systematic Treasury Active ETF",
+      "py": "",
+      "abbr": ""
+    },
     "usstt": {
       "code": "stt",
       "market": "us",
@@ -103156,15 +103228,6 @@
       "type": "美",
       "name": "Tecogen Inc. Common Stock",
       "name_en": "Tecogen Inc. Common Stock",
-      "py": "",
-      "abbr": ""
-    },
-    "ustghl": {
-      "code": "tghl",
-      "market": "us",
-      "type": "美",
-      "name": "The GrowHub Limited - Class A Ordinary Shares",
-      "name_en": "The GrowHub Limited - Class A Ordinary Shares",
       "py": "",
       "abbr": ""
     },
@@ -114631,6 +114694,15 @@
       "type": "美",
       "name": "WISeQey Corp - Ordinary Shares",
       "name_en": "WISeQey Corp - Ordinary Shares",
+      "py": "",
+      "abbr": ""
+    },
+    "uswqlc": {
+      "code": "wqlc",
+      "market": "us",
+      "type": "美",
+      "name": "Wermers Quantitative U.S. Large Cap ETF",
+      "name_en": "Wermers Quantitative U.S. Large Cap ETF",
       "py": "",
       "abbr": ""
     },

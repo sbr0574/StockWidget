@@ -1,5 +1,5 @@
 {
-  "last_update": "2026-12-10",
+  "last_update": "2026-12-11",
   "codes": {
     "hk00001": {
       "code": "00001",
@@ -2004,7 +2004,7 @@
       "market": "hk",
       "type": "港",
       "name": "亚证地产",
-      "name_en": "ASIASEC PPT",
+      "name_en": "ASIASEC PPT-NEW",
       "py": "yazhengdichan",
       "abbr": "yzdc"
     },
@@ -5514,7 +5514,7 @@
       "market": "hk",
       "type": "港",
       "name": "中国铸晨81",
-      "name_en": "CH CASTSON 81",
+      "name_en": "CH CASTSON-NEW",
       "py": "zhongguozhuchen81",
       "abbr": "zgzc81"
     },
@@ -10986,7 +10986,7 @@
       "market": "hk",
       "type": "港",
       "name": "中国前沿科技集团",
-      "name_en": "CH FRONTIER TEC",
+      "name_en": "CH FRONTIER-2K",
       "py": "zhongguoqianyankejijituan",
       "abbr": "zgqykjjt"
     },
@@ -15900,7 +15900,7 @@
       "market": "hk",
       "type": "港",
       "name": "越疆",
-      "name_en": "DOBOT",
+      "name_en": "DOBOT-100",
       "py": "yuejiang",
       "abbr": "yj"
     },
@@ -18357,7 +18357,7 @@
       "market": "hk",
       "type": "港",
       "name": "亚证地产",
-      "name_en": "ASIASEC PPT",
+      "name_en": "ASIASEC PPT-OLD",
       "py": "yazhengdichan",
       "abbr": "yzdc"
     },
@@ -18366,7 +18366,7 @@
       "market": "hk",
       "type": "港",
       "name": "中国铸晨81",
-      "name_en": "CH CASTSON 81",
+      "name_en": "CH CASTSON-OLD",
       "py": "zhongguozhuchen81",
       "abbr": "zgzc81"
     },
@@ -18415,6 +18415,24 @@
       "py": "jingyouyaoye",
       "abbr": "jyyy"
     },
+    "hk02980": {
+      "code": "02980",
+      "market": "hk",
+      "type": "港",
+      "name": "亚证地产股权",
+      "name_en": "ASIASEC PPT RTS",
+      "py": "yazhengdichanguquan",
+      "abbr": "yzdcgq"
+    },
+    "hk02983": {
+      "code": "02983",
+      "market": "hk",
+      "type": "港",
+      "name": "中国前沿(六千)",
+      "name_en": "CH FRONTIER-6K",
+      "py": "zhongguoqianyan(liuqian)",
+      "abbr": "zgqy(lq)"
+    },
     "hk02985": {
       "code": "02985",
       "market": "hk",
@@ -18423,6 +18441,15 @@
       "name_en": "ALI HEALTH-2000",
       "py": "alijiankang(erqian)",
       "abbr": "aljk(eq)"
+    },
+    "hk02987": {
+      "code": "02987",
+      "market": "hk",
+      "type": "港",
+      "name": "越疆(二百)",
+      "name_en": "DOBOT-200",
+      "py": "yuejiang(erbai)",
+      "abbr": "yj(eb)"
     },
     "hk03001": {
       "code": "03001",
@@ -21974,10 +22001,10 @@
       "code": "06063",
       "market": "hk",
       "type": "港",
-      "name": "智中国际",
-      "name_en": "LOTUS HORIZON",
-      "py": "zhizhongguoji",
-      "abbr": "zzgj"
+      "name": "中国乳业",
+      "name_en": "CHINA DAIRY",
+      "py": "zhongguoruye",
+      "abbr": "zgry"
     },
     "hk06066": {
       "code": "06066",
@@ -23617,6 +23644,15 @@
       "py": "xlerboshizhongchuangye",
       "abbr": "xlebszcy"
     },
+    "hk07248": {
+      "code": "07248",
+      "market": "hk",
+      "type": "基",
+      "name": "FL二GX韩国",
+      "name_en": "FL2GXKOSPI200",
+      "py": "flergxhanguo",
+      "abbr": "flegxhg"
+    },
     "hk07261": {
       "code": "07261",
       "market": "hk",
@@ -23760,6 +23796,15 @@
       "name_en": "FI2CAMNDQ100",
       "py": "fierhuaxianayibai",
       "abbr": "fiehxnyb"
+    },
+    "hk07548": {
+      "code": "07548",
+      "market": "hk",
+      "type": "基",
+      "name": "FI二GX韩",
+      "name_en": "FI2GXKOSPI200",
+      "py": "fiergxhan",
+      "abbr": "fiegxh"
     },
     "hk07552": {
       "code": "07552",
@@ -24552,15 +24597,6 @@
       "name_en": "SINO ENGY CONS",
       "py": "zhonghuajieneng",
       "abbr": "zhjn"
-    },
-    "hk08130": {
-      "code": "08130",
-      "market": "hk",
-      "type": "港",
-      "name": "大地国际集团",
-      "name_en": "DADI INTL GROUP",
-      "py": "dadiguojijituan",
-      "abbr": "ddgjjt"
     },
     "hk08131": {
       "code": "08131",
@@ -25656,7 +25692,7 @@
       "market": "hk",
       "type": "港",
       "name": "浙江联合投资",
-      "name_en": "ZJ UNITED I-NEW",
+      "name_en": "ZJ UNITED INV",
       "py": "zhejianglianhetouzi",
       "abbr": "zjlhtz"
     },
@@ -26452,15 +26488,6 @@
       "py": "jinyeguojijituan",
       "abbr": "jygjjt"
     },
-    "hk08557": {
-      "code": "08557",
-      "market": "hk",
-      "type": "港",
-      "name": "浙江联合投资",
-      "name_en": "ZJ UNITED I-OLD",
-      "py": "zhejianglianhetouzi",
-      "abbr": "zjlhtz"
-    },
     "hk08561": {
       "code": "08561",
       "market": "hk",
@@ -26478,6 +26505,15 @@
       "name_en": "HUA XIA-OLD",
       "py": "huaxiashuiwujituan",
       "abbr": "hxswjt"
+    },
+    "hk08588": {
+      "code": "08588",
+      "market": "hk",
+      "type": "港",
+      "name": "新达控股股权",
+      "name_en": "REACH NEW H RTS",
+      "py": "xindakongguguquan",
+      "abbr": "xdkggq"
     },
     "hk08601": {
       "code": "08601",
@@ -27100,6 +27136,15 @@
       "py": "guotaihaitongziyuan-u",
       "abbr": "gthtzy-u"
     },
+    "hk09248": {
+      "code": "09248",
+      "market": "hk",
+      "type": "基",
+      "name": "FL二GX韩国U",
+      "name_en": "FL2GXKOSPI200-U",
+      "py": "flergxhanguou",
+      "abbr": "flegxhgu"
+    },
     "hk09403": {
       "code": "09403",
       "market": "hk",
@@ -27333,6 +27378,15 @@
       "name_en": "A VP USD MM-U",
       "py": "ahuilimeiyuan-u",
       "abbr": "ahlmy-u"
+    },
+    "hk09548": {
+      "code": "09548",
+      "market": "hk",
+      "type": "基",
+      "name": "FI二GX韩-U",
+      "name_en": "FI2GXKOSPI200-U",
+      "py": "fiergxhan-u",
+      "abbr": "fiegxh-u"
     },
     "hk09600": {
       "code": "09600",
@@ -29502,6 +29556,24 @@
       "name_en": "HUI XIAN REIT",
       "py": "huixianchanyexintuo",
       "abbr": "hxcyxt"
+    },
+    "hk87248": {
+      "code": "87248",
+      "market": "hk",
+      "type": "基",
+      "name": "FL二GX韩国R",
+      "name_en": "FL2GXKOSPI200-R",
+      "py": "flergxhanguor",
+      "abbr": "flegxhgr"
+    },
+    "hk87548": {
+      "code": "87548",
+      "market": "hk",
+      "type": "基",
+      "name": "FI二GX韩-R",
+      "name_en": "FI2GXKOSPI200-R",
+      "py": "fiergxhan-r",
+      "abbr": "fiegxh-r"
     },
     "hk89618": {
       "code": "89618",

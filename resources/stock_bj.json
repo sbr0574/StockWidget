@@ -1,5 +1,5 @@
 {
-  "last_update": "2026-12-10",
+  "last_update": "2026-12-11",
   "codes": {
     "bj920000": {
       "code": "920000",
@@ -212,10 +212,10 @@
       "code": "920026",
       "market": "bj",
       "type": "京",
-      "name": "卓兆点胶",
+      "name": "XD卓兆点",
       "name_en": "ZZT",
-      "py": "zhuozhaodianjiao",
-      "abbr": "zzdj"
+      "py": "xdzhuozhaodian",
+      "abbr": "xdzzd"
     },
     "bj920027": {
       "code": "920027",
@@ -739,6 +739,15 @@
       "py": "balanshi",
       "abbr": "bls"
     },
+    "bj920113": {
+      "code": "920113",
+      "market": "bj",
+      "type": "京",
+      "name": "N邦泽",
+      "name_en": "",
+      "py": "nbangze",
+      "abbr": "nbz"
+    },
     "bj920116": {
       "code": "920116",
       "market": "bj",
@@ -869,10 +878,10 @@
       "code": "920138",
       "market": "bj",
       "type": "京",
-      "name": "XD杰理科",
+      "name": "杰理科技",
       "name_en": "JIELI TECHNOLOGY",
-      "py": "xdjielike",
-      "abbr": "xdjlk"
+      "py": "jielikeji",
+      "abbr": "jlkj"
     },
     "bj920139": {
       "code": "920139",

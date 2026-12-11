@@ -1,5 +1,5 @@
 {
-  "last_update": "2026-12-04",
+  "last_update": "2026-12-11",
   "codes": {
     "sh501001": {
       "code": "501001",
@@ -2390,10 +2390,10 @@
       "code": "511580",
       "market": "sh",
       "type": "基",
-      "name": "国债政金债ETF招商",
+      "name": "国债ETF招商",
       "name_en": "",
-      "py": "guozhaizhengjinzhaietfzhaoshang",
-      "abbr": "gzzjzetfzs"
+      "py": "guozhaietfzhaoshang",
+      "abbr": "gzetfzs"
     },
     "sh511600": {
       "code": "511600",
