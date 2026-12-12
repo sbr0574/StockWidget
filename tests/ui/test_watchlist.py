@@ -734,3 +734,56 @@ class WatchlistDialogTests(SettingsTestCase):
         else:
             self.assertEqual(popup.width(), available_width)
         self.assertLessEqual(popup.width(), available_width)
+
+    def test_multiple_watchlist_rows_render_centered_checked_indicators(self):
+        from PySide6.QtWidgets import QStyleOptionViewItem
+
+        dialog, _window = self._make_dialog()
+        dialog.show()
+        self.qt_app.processEvents()
+        for key, code, market, kind, name in (
+            ("sh600519", "600519", "sh", "沪", "贵州茅台"),
+            ("sz000001", "000001", "sz", "深", "平安银行"),
+            ("hk00700", "00700", "hk", "港", "腾讯控股"),
+        ):
+            dialog.watchlist_editor._add_entry_from_panel(
+                {"key": key, "code": code, "market": market, "type": kind, "name": name}
+            )
+        self.qt_app.processEvents()
+
+        table = dialog.watchlist_editor.list_codes
+        delegate = table.itemDelegateForColumn(0)
+        pixmap = table.viewport().grab()
+        image = pixmap.toImage()
+        dpr = pixmap.devicePixelRatio()
+
+        for row in range(3):
+            index = table.model().index(row, 0)
+            cell = table.visualRect(index)
+            option = QStyleOptionViewItem()
+            option.initFrom(table)
+            option.rect = cell
+            _opt, check_rect, _style, _widget = delegate._centered_check_rect(option, index)
+            self.assertEqual(check_rect.center(), cell.center())
+
+            bg = image.pixelColor(round((cell.left() + 2) * dpr), round((cell.top() + 2) * dpr))
+            non_bg_pixels = 0
+            for dx in range(-4, 5):
+                for dy in range(-4, 5):
+                    px = round((check_rect.center().x() + dx) * dpr)
+                    py = round((check_rect.center().y() + dy) * dpr)
+                    if image.pixelColor(px, py) != bg:
+                        non_bg_pixels += 1
+            self.assertGreater(non_bg_pixels, 15, f"Row {row} checkbox indicator was not rendered at center")
+
+        row1_cell = table.visualRect(table.model().index(1, 0))
+        row2_cell = table.visualRect(table.model().index(2, 0))
+        QTest.mouseClick(table.viewport(), Qt.MouseButton.LeftButton, pos=row1_cell.center())
+        self.qt_app.processEvents()
+        self.assertEqual(table.item(1, 0).checkState(), Qt.CheckState.Unchecked)
+        QTest.mouseClick(table.viewport(), Qt.MouseButton.LeftButton, pos=row2_cell.center())
+        self.qt_app.processEvents()
+        self.assertEqual(table.item(2, 0).checkState(), Qt.CheckState.Unchecked)
+        QTest.mouseClick(table.viewport(), Qt.MouseButton.LeftButton, pos=row1_cell.center())
+        self.qt_app.processEvents()
+        self.assertEqual(table.item(1, 0).checkState(), Qt.CheckState.Checked)

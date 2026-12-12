@@ -36,6 +36,12 @@ from PySide6.QtWidgets import (
 )
 
 from stockwidget.core.watchlist import query_search_index
+from stockwidget.platform.capabilities import (
+    background_blur_supported,
+    effective_blur_bg_alpha,
+    is_cocoa,
+)
+from stockwidget.platform.window import apply_background_blur
 from stockwidget.ui.controls.settings_widgets import FilledCheckBox
 from stockwidget.ui.controls.style import accent_rgba, theme_palette
 
@@ -212,14 +218,16 @@ class SearchResultDelegate(QStyledItemDelegate):
             return
 
         label = opt.text
-        opt.text = ""
         widget = opt.widget
         style = widget.style() if widget is not None else QApplication.style()
+        text_area = style.subElementRect(QStyle.SubElement.SE_ItemViewItemText, opt, widget)
+        opt.text = ""
         style.drawControl(QStyle.ControlElement.CE_ItemViewItem, opt, painter, widget)
 
         content_rect = opt.rect.adjusted(
             self._CONTENT_MARGIN, 0, -self._CONTENT_MARGIN, 0
         )
+        left_x = text_area.left() if text_area.isValid() else content_rect.left()
         font_metrics = opt.fontMetrics
         badge_width = (
             font_metrics.horizontalAdvance(ADDED_BADGE_TEXT)
@@ -233,9 +241,9 @@ class SearchResultDelegate(QStyledItemDelegate):
             badge_height,
         )
         text_rect = QRect(
-            content_rect.left(),
+            left_x,
             content_rect.top(),
-            max(0, badge_rect.left() - self._BADGE_GAP - content_rect.left()),
+            max(0, badge_rect.left() - self._BADGE_GAP - left_x),
             content_rect.height(),
         )
 
@@ -280,6 +288,8 @@ class AddCodePanel(QFrame):
         self._existing_keys = set()
         self._page = 1
         self.current_result = None
+        self._dark = False
+        self._panel_tint = (250, 250, 250, 220)
 
         from stockwidget.ui.generated.ui_add_code_panel import Ui_AddCodePanel
         self.ui = Ui_AddCodePanel()
@@ -319,20 +329,28 @@ class AddCodePanel(QFrame):
         self.refresh_results()
 
     def set_theme(self, dark: bool):
+        self._dark = bool(dark)
+        blur_ok = background_blur_supported() and is_cocoa()
         if dark:
-            background = "rgb(44, 44, 46)"
+            base_rgb = (44, 44, 46)
             foreground = "rgb(242, 242, 247)"
             border = "rgb(103, 103, 104)"
             field = "rgb(58, 58, 60)"
             selected = accent_rgba(0.22)
             hovered = accent_rgba(0.12)
         else:
-            background = "rgb(250, 250, 250)"
+            base_rgb = (250, 250, 250)
             foreground = "rgb(28, 28, 30)"
             border = "rgb(180, 180, 180)"
             field = "rgb(255, 255, 255)"
             selected = accent_rgba(0.16)
             hovered = accent_rgba(0.08)
+        self._panel_tint = (*base_rgb, 220)
+        if blur_ok:
+            paint_a = effective_blur_bg_alpha(220, True)
+            background = f"rgba({base_rgb[0]}, {base_rgb[1]}, {base_rgb[2]}, {paint_a})"
+        else:
+            background = f"rgb({base_rgb[0]}, {base_rgb[1]}, {base_rgb[2]})"
         self.result_delegate.set_theme(dark)
         for checkbox in self.findChildren(FilledCheckBox):
             checkbox.set_theme(dark)
@@ -374,6 +392,8 @@ class AddCodePanel(QFrame):
         """)
         # 样式刷新后同步原生搜索框，避免 Tool 窗口沿用系统的另一种颜色模式。
         self.search_input.setPalette(theme_palette(dark, QApplication.palette()))
+        if self.isVisible() and blur_ok:
+            apply_background_blur(self, True, corner_radius=8, dark=self._dark, tint=self._panel_tint)
 
     def paintEvent(self, event):
         # 透明工具窗口不自动填充矩形底色，只绘制一次带圆角的面板表面。
@@ -452,7 +472,14 @@ class AddCodePanel(QFrame):
 
     def showEvent(self, event):
         super().showEvent(event)
+        if background_blur_supported() and is_cocoa():
+            apply_background_blur(self, True, corner_radius=8, dark=self._dark, tint=self._panel_tint)
         QApplication.instance().installEventFilter(self)
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        if self.isVisible() and background_blur_supported() and is_cocoa():
+            apply_background_blur(self, True, corner_radius=8, dark=self._dark, tint=self._panel_tint)
 
     def hideEvent(self, event):
         QApplication.instance().removeEventFilter(self)

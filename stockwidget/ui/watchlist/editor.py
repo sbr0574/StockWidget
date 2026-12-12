@@ -3,6 +3,7 @@
 from PySide6.QtCore import (
     Qt,
     QPoint,
+    QRect,
     QEvent,
     QItemSelectionModel,
     QModelIndex,
@@ -10,7 +11,7 @@ from PySide6.QtCore import (
     QSignalBlocker,
     Signal,
 )
-from PySide6.QtGui import QCursor, QDrag, QGuiApplication, QStandardItem, QStandardItemModel
+from PySide6.QtGui import QCursor, QDrag, QGuiApplication, QPalette, QStandardItem, QStandardItemModel
 from PySide6.QtWidgets import (
     QTableWidget,
     QApplication,
@@ -28,6 +29,7 @@ from PySide6.QtWidgets import (
 from shiboken6 import isValid
 
 from stockwidget.core.watchlist import build_search_index, search_suggestions, parse_positive_cost
+from stockwidget.ui.controls.style import draw_checkbox_indicator
 from stockwidget.ui.watchlist.add_panel import (
     ADDED_ROLE,
     ENTRY_ROLE,
@@ -131,30 +133,35 @@ class CodeCompleterDelegate(QStyledItemDelegate):
 class CenteredCheckBoxDelegate(QStyledItemDelegate):
     """同步居中绘制与点击区域，避免勾选框显示位置和命中位置不一致。"""
 
+    _INDICATOR_SIZE = 15
+
     def _centered_check_rect(self, option, index):
         opt = QStyleOptionViewItem(option)
         self.initStyleOption(opt, index)
         widget = opt.widget
         style = widget.style() if widget is not None else QApplication.style()
-        rect = style.subElementRect(QStyle.SE_ItemViewItemCheckIndicator, opt, widget)
-        rect.moveCenter(QPoint(opt.rect.center().x(), rect.center().y()))
+        rect = QRect(0, 0, self._INDICATOR_SIZE, self._INDICATOR_SIZE)
+        rect.moveCenter(opt.rect.center())
         return opt, rect, style, widget
 
     def paint(self, painter, option, index):
         opt, check_rect, style, widget = self._centered_check_rect(option, index)
-        style.drawPrimitive(QStyle.PE_PanelItemViewItem, opt, painter, widget)
-        # 勾选框绘制：与 Qt 原生 CE_ItemViewItem 一致，需根据 checkState 手动设置
-        # State_On / State_Off / State_NoChange，PE_IndicatorItemViewItemCheck 才会
-        # 画出勾选/未勾选状态（否则永远显示为未勾选）。
-        opt.rect = check_rect
-        opt.state = opt.state & ~QStyle.State_HasFocus
-        if opt.checkState == Qt.CheckState.Checked:
-            opt.state |= QStyle.State_On
-        elif opt.checkState == Qt.CheckState.PartiallyChecked:
-            opt.state |= QStyle.State_NoChange
-        else:
-            opt.state |= QStyle.State_Off
-        style.drawPrimitive(QStyle.PE_IndicatorItemViewItemCheck, opt, painter, widget)
+        panel_opt = QStyleOptionViewItem(opt)
+        panel_opt.text = ""
+        panel_opt.features &= ~QStyleOptionViewItem.ViewItemFeature.HasCheckIndicator
+        style.drawPrimitive(QStyle.PrimitiveElement.PE_PanelItemViewItem, panel_opt, painter, widget)
+        dark = opt.palette.color(QPalette.ColorRole.Base).lightness() < 128
+        enabled = bool(opt.state & QStyle.StateFlag.State_Enabled)
+        hovered = bool(opt.state & QStyle.StateFlag.State_MouseOver)
+        draw_checkbox_indicator(
+            painter,
+            check_rect,
+            opt.checkState,
+            enabled=enabled,
+            hovered=hovered,
+            dark=dark,
+            palette=opt.palette,
+        )
 
     def editorEvent(self, event, model, option, index):
         if (event.type() == QEvent.MouseButtonRelease
@@ -167,7 +174,7 @@ class CenteredCheckBoxDelegate(QStyledItemDelegate):
                 state = index.data(Qt.CheckStateRole)
                 checked = getattr(state, "value", state) == 2
                 new_state = Qt.CheckState.Unchecked if checked else Qt.CheckState.Checked
-                return model.setData(index, new_state, Qt.ItemDataRole.CheckStateRole)
+                return model.setData(index, new_state.value, Qt.ItemDataRole.CheckStateRole)
         return super().editorEvent(event, model, option, index)
 
 

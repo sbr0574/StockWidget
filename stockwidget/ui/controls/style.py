@@ -1,7 +1,10 @@
 """系统调色板、设置页样式与颜色预览图标，供自绘控件共用。"""
 
-from PySide6.QtCore import QByteArray, QObject, QRectF, Qt
-from PySide6.QtGui import QColor, QFont, QFontInfo, QFontMetrics, QGuiApplication, QPalette, QPen, QIcon, QPainter, QPixmap
+from PySide6.QtCore import QByteArray, QObject, QPointF, QRect, QRectF, Qt
+from PySide6.QtGui import (
+    QColor, QFont, QFontInfo, QFontMetrics, QGuiApplication, QIcon,
+    QPainter, QPainterPath, QPalette, QPen, QPixmap,
+)
 from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import QApplication, QCheckBox, QGroupBox, QProxyStyle, QRadioButton, QStyle, QWidget
 
@@ -428,49 +431,125 @@ QLabel#empty_watchlist_hint {{
 """
 
 
+def draw_checkbox_indicator(
+    painter: QPainter,
+    rect: QRect | QRectF,
+    state: Qt.CheckState,
+    *,
+    enabled: bool = True,
+    hovered: bool = False,
+    dark: bool = False,
+    palette: QPalette | None = None,
+) -> None:
+    """绘制高 DPI 抗锯齿矢量勾选框，避免跨平台原生样式在单元格或新系统下错位。"""
+    accent = accent_color()
+    if state == Qt.CheckState.Checked:
+        fill = QColor(accent)
+        border = QColor(accent)
+    elif state == Qt.CheckState.PartiallyChecked:
+        fill = QColor(accent)
+        fill.setAlpha(148)
+        border = QColor(accent)
+    else:
+        fill = QColor(255, 255, 255, 34 if hovered else 22) if dark else QColor(0, 0, 0, 22 if hovered else 12)
+        border = QColor(255, 255, 255, 155 if hovered else 118) if dark else QColor(0, 0, 0, 140 if hovered else 102)
+    if not enabled:
+        fill.setAlpha(round(fill.alpha() * 0.45))
+        border.setAlpha(round(border.alpha() * 0.45))
+
+    indicator_rect = QRectF(rect).adjusted(0.5, 0.5, -0.5, -0.5)
+    painter.save()
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+    painter.setPen(QPen(border, 1.0))
+    painter.setBrush(fill)
+    painter.drawRoundedRect(indicator_rect, 3.5, 3.5)
+
+    if state != Qt.CheckState.Unchecked:
+        mark_palette = palette or QApplication.palette()
+        mark_color = QColor(mark_palette.color(QPalette.ColorGroup.Active, QPalette.ColorRole.HighlightedText))
+        if not enabled:
+            mark_color.setAlpha(130)
+        mark_pen = QPen(mark_color, max(1.6, indicator_rect.height() * 0.13))
+        mark_pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+        mark_pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+        painter.setPen(mark_pen)
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        left, top = indicator_rect.left(), indicator_rect.top()
+        width, height = indicator_rect.width(), indicator_rect.height()
+        if state == Qt.CheckState.Checked:
+            path = QPainterPath(QPointF(left + width * 0.22, top + height * 0.52))
+            path.lineTo(left + width * 0.43, top + height * 0.72)
+            path.lineTo(left + width * 0.80, top + height * 0.30)
+            painter.drawPath(path)
+        else:
+            painter.drawLine(
+                QPointF(left + width * 0.25, top + height * 0.50),
+                QPointF(left + width * 0.75, top + height * 0.50),
+            )
+    painter.restore()
+
+
+def draw_radio_indicator(
+    painter: QPainter,
+    rect: QRect | QRectF,
+    checked: bool,
+    *,
+    enabled: bool = True,
+    hovered: bool = False,
+    dark: bool = False,
+    palette: QPalette | None = None,
+) -> None:
+    """绘制高 DPI 抗锯齿矢量单选圆点，统一 Windows 11 与 macOS 视觉与居中精度。"""
+    bounds = QRectF(rect)
+    diameter = min(bounds.width(), bounds.height(), 18.0)
+    circle = QRectF(
+        bounds.center().x() - diameter / 2,
+        bounds.center().y() - diameter / 2,
+        diameter,
+        diameter,
+    )
+    painter.save()
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+    if not enabled:
+        painter.setOpacity(0.45)
+    if checked:
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(accent_color())
+        painter.drawEllipse(circle)
+        dot_d = diameter * (0.50 if hovered else 0.44)
+        dot = QRectF(
+            circle.center().x() - dot_d / 2,
+            circle.center().y() - dot_d / 2,
+            dot_d,
+            dot_d,
+        )
+        dot_palette = palette or QApplication.palette()
+        painter.setBrush(dot_palette.color(QPalette.ColorGroup.Active, QPalette.ColorRole.HighlightedText))
+        painter.drawEllipse(dot)
+    else:
+        fill = QColor(255, 255, 255, 22 if hovered else 12) if dark else QColor(0, 0, 0, 14 if hovered else 6)
+        border = QColor(255, 255, 255, 165 if hovered else 125) if dark else QColor(0, 0, 0, 150 if hovered else 110)
+        painter.setBrush(fill)
+        painter.setPen(QPen(border, 1.0))
+        painter.drawEllipse(circle.adjusted(0.5, 0.5, -0.5, -0.5))
+    painter.restore()
+
+
 class _Windows11RadioStyle(QProxyStyle):
     """Fix Qt 6.11 windows11 QStyle missing inner dot on native QRadioButton."""
 
     def drawPrimitive(self, element, option, painter, widget=None):
         if element != QStyle.PrimitiveElement.PE_IndicatorRadioButton:
             return super().drawPrimitive(element, option, painter, widget)
-        rect = QRectF(option.rect)
-        diameter = min(rect.width(), rect.height(), 18.0)
-        circle = QRectF(
-            rect.center().x() - diameter / 2,
-            rect.center().y() - diameter / 2,
-            diameter,
-            diameter,
+        draw_radio_indicator(
+            painter,
+            option.rect,
+            bool(option.state & QStyle.StateFlag.State_On),
+            enabled=bool(option.state & QStyle.StateFlag.State_Enabled),
+            hovered=bool(option.state & QStyle.StateFlag.State_MouseOver),
+            dark=option.palette.color(QPalette.ColorRole.Window).lightness() < 128,
+            palette=option.palette,
         )
-        enabled = bool(option.state & QStyle.StateFlag.State_Enabled)
-        checked = bool(option.state & QStyle.StateFlag.State_On)
-        hovered = bool(option.state & QStyle.StateFlag.State_MouseOver)
-        dark = option.palette.color(QPalette.ColorRole.Window).lightness() < 128
-
-        painter.save()
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-        if not enabled:
-            painter.setOpacity(0.45)
-        if checked:
-            painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(accent_color())
-            painter.drawEllipse(circle)
-            dot_d = diameter * (0.50 if hovered else 0.44)
-            dot = QRectF(
-                circle.center().x() - dot_d / 2,
-                circle.center().y() - dot_d / 2,
-                dot_d,
-                dot_d,
-            )
-            painter.setBrush(option.palette.color(QPalette.ColorRole.HighlightedText))
-            painter.drawEllipse(dot)
-        else:
-            fill = QColor(255, 255, 255, 22 if hovered else 12) if dark else QColor(0, 0, 0, 14 if hovered else 6)
-            border = QColor(255, 255, 255, 165 if hovered else 125) if dark else QColor(0, 0, 0, 150 if hovered else 110)
-            painter.setBrush(fill)
-            painter.setPen(QPen(border, 1.0))
-            painter.drawEllipse(circle.adjusted(0.5, 0.5, -0.5, -0.5))
-        painter.restore()
 
 
 def apply_settings_theme(widget: QWidget, dark: bool, palette: QPalette, *,
