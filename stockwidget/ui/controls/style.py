@@ -444,7 +444,6 @@ QListWidget#list_hide_times {{
     background-color: {list_bg};
     border: 1px solid {surface_border};
     border-radius: 7px;
-    padding: 2px;
     outline: none;
 }}
 QDialog#SettingDialog QLineEdit {{
