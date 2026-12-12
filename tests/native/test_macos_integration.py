@@ -228,3 +228,54 @@ class CocoaBackgroundBlurTests(QtTestCase):
             finally:
                 delete(window)
                 self.app.processEvents()
+
+    def test_first_open_chart_blur_matches_superview_bounds_for_smaller_and_larger_saved_sizes(self):
+        import ctypes
+        import tempfile
+
+        from stockwidget.platform.window import _MACOS_BLUR_VIEWS, _NSRect, _macos_blur_bridge
+        from tests.support import CODES
+
+        bridge = _macos_blur_bridge()
+        self.assertIsNotNone(bridge)
+        sel = bridge["sel"]
+        get_rect = ctypes.CFUNCTYPE(_NSRect, ctypes.c_void_p, ctypes.c_void_p)(("objc_msgSend", bridge["objc"]))
+
+        for saved_size in ([320, 230], [620, 430]):
+            with self.subTest(saved_size=saved_size), tempfile.TemporaryDirectory() as tmp:
+                cfg_dir = os.path.join(tmp, "StockWidget")
+                with (
+                    patch("stockwidget.core.config_store.config_paths", return_value=cfg_dir),
+                    patch.object(QuotePresenter, "refresh"),
+                    patch("stockwidget.ui.floating.widget.GlobalHotkeyManager", return_value=Mock()),
+                ):
+                    cfg = {
+                        "watchlist": {"sh600519": {"checked": True}},
+                        "chart_bg_blur": True,
+                        "chart_popup_size": list(saved_size),
+                    }
+                    window = FloatLabel(cfg, dict(CODES))
+                    try:
+                        window.show()
+                        self.app.processEvents()
+                        window.history._open(CODES["sh600519"])
+                        for _ in range(4):
+                            self.app.processEvents()
+                        dialog = window.history.dialog
+                        self.assertIsNotNone(dialog)
+                        self.assertIn(dialog, _MACOS_BLUR_VIEWS)
+                        effect_ptr = _MACOS_BLUR_VIEWS[dialog][0]
+                        ns_view = ctypes.c_void_p(int(dialog.winId()))
+                        superview = bridge["ptr"](ns_view, sel(b"superview"))
+                        eff_frame = get_rect(effect_ptr, sel(b"frame"))
+                        sv_bounds = get_rect(superview, sel(b"bounds"))
+                        self.assertAlmostEqual(eff_frame.origin.x, 0.0, places=1)
+                        self.assertAlmostEqual(eff_frame.origin.y, 0.0, places=1)
+                        self.assertAlmostEqual(eff_frame.size.width, sv_bounds.size.width, places=1)
+                        self.assertAlmostEqual(eff_frame.size.height, sv_bounds.size.height, places=1)
+                        self.assertAlmostEqual(eff_frame.size.width, float(dialog.width()), places=1)
+                        self.assertAlmostEqual(eff_frame.size.height, float(dialog.height()), places=1)
+                        dialog.close()
+                    finally:
+                        delete(window)
+                        self.app.processEvents()

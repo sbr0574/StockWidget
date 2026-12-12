@@ -1078,6 +1078,8 @@ class FloatLabel(DragBehaviorMixin, QWidget):
             self._keep_top_timer.start()
         apply_click_through(self, self._float_click_through())
         self._sync_background_blur()
+        if is_cocoa() and self.float_blur_active:
+            QTimer.singleShot(0, self, lambda: self._sync_background_blur() if self.isVisible() else None)
         if (is_x11() or is_cocoa()) and self._float_click_through():
             # showEvent 先于原生映射 / 重建，呼出时在映射完成后恢复输入区域。
             QTimer.singleShot(0, self, lambda: apply_click_through(self, self._float_click_through()))

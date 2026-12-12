@@ -322,6 +322,7 @@ def _macos_blur_bridge():
             "void_double": ctypes.CFUNCTYPE(None, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_double)(("objc_msgSend", objc)),
             "void_ptr": ctypes.CFUNCTYPE(None, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p)(("objc_msgSend", objc)),
             "init_rect": ctypes.CFUNCTYPE(ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, _NSRect)(("objc_msgSend", objc)),
+            "rect": ctypes.CFUNCTYPE(_NSRect, ctypes.c_void_p, ctypes.c_void_p)(("objc_msgSend", objc)),
             "void_rect": ctypes.CFUNCTYPE(None, ctypes.c_void_p, ctypes.c_void_p, _NSRect)(("objc_msgSend", objc)),
             "add_subview": ctypes.CFUNCTYPE(
                 None, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_long, ctypes.c_void_p,
@@ -393,7 +394,11 @@ def _apply_blur_macos(
         ):
             _release_macos_blur_view(bridge, widget)
             existing = None
-        rect = _NSRect(_NSPoint(0.0, 0.0), _NSSize(float(max(1, widget.width())), float(max(1, widget.height()))))
+        rect = bridge["rect"](superview, sel(b"bounds"))
+        if rect.size.width <= 0.0 or rect.size.height <= 0.0:
+            rect = _NSRect(_NSPoint(0.0, 0.0), _NSSize(float(max(1, widget.width())), float(max(1, widget.height()))))
+        else:
+            rect.origin = _NSPoint(0.0, 0.0)
         if not existing:
             effect_cls = bridge["cls"](b"NSGlassEffectView" if want_glass else b"NSVisualEffectView")
             if not effect_cls:
@@ -413,6 +418,8 @@ def _apply_blur_macos(
             existing = effect
         else:
             bridge["void_rect"](existing, sel(b"setFrame:"), rect)
+        if bridge["bool_sel"](existing, sel(b"respondsToSelector:"), sel(b"layoutSubtreeIfNeeded")):
+            bridge["void"](existing, sel(b"layoutSubtreeIfNeeded"))
 
         appearance = _macos_appearance(bridge, dark)
         if appearance:

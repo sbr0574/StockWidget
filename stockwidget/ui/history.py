@@ -617,13 +617,16 @@ class HistoryDialog(QDialog):
     def _corner_radius(self) -> int:
         return 12 if (macos_liquid_glass_supported() and self._bg_blur) else 10
 
+    def _sync_native_blur(self):
+        apply_background_blur(
+            self, self._bg_blur, corner_radius=self._corner_radius(), dark=self._bg_dark, tint=self._bg_tint
+        )
+
     def set_background_blur(self, enabled: bool, *, dark: bool = True, tint=None):
         self._bg_blur = bool(enabled)
         self._bg_dark = bool(dark)
         self._bg_tint = tint
-        apply_background_blur(
-            self, self._bg_blur, corner_radius=self._corner_radius(), dark=self._bg_dark, tint=self._bg_tint
-        )
+        self._sync_native_blur()
         self.update()
 
     def showEvent(self, event):
@@ -631,9 +634,9 @@ class HistoryDialog(QDialog):
         self._has_shown = True
         self.layout().activate()
         self._elide_labels()
-        apply_background_blur(
-            self, self._bg_blur, corner_radius=self._corner_radius(), dark=self._bg_dark, tint=self._bg_tint
-        )
+        self._sync_native_blur()
+        if self._bg_blur and is_cocoa():
+            QTimer.singleShot(0, self, lambda: self._sync_native_blur() if self.isVisible() else None)
         QApplication.instance().installEventFilter(self)
         # Wait until the platform window is visible before grabbing the mouse.
         QTimer.singleShot(0, self, self._sync_outside_grab)
@@ -675,9 +678,7 @@ class HistoryDialog(QDialog):
         if self.extended_details.isVisible():
             self._position_extended_details()
         if self._bg_blur and is_cocoa():
-            apply_background_blur(
-                self, True, corner_radius=self._corner_radius(), dark=self._bg_dark, tint=self._bg_tint
-            )
+            self._sync_native_blur()
         if self.isVisible() and not self.isMaximized() and not self.isMinimized():
             if not self._restoring:
                 self._keep_within_screen()
