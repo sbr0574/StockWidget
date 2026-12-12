@@ -174,19 +174,19 @@ Windows 需先开启“保持在屏幕内”。Linux - Wayland 下无法可靠�
 
 前往 [Releases 下载](https://github.com/sbr0574/StockWidget/releases)，选择适合系统的发布包。请使用官方仓库发布的文件。
 
-| 平台与处理器 | 系统版本要求 | ZIP 发布包 |
+| 平台与处理器 | 系统版本要求 | 发布包 |
 | --- | --- | --- |
 | Windows，Intel / AMD 64位 | Windows 10 1809及以上，或 Windows 11 | `StockWidget-Windows-x64.zip` |
 | Windows，ARM64 | Windows 11 ARM64 | `StockWidget-Windows-arm64.zip` |
-| macOS，Intel | macOS 13 Ventura及以上 | `StockWidget-macOS-x64.zip` |
-| macOS，Apple Silicon（M系列） | macOS 13 Ventura及以上 | `StockWidget-macOS-arm64.zip` |
+| macOS，Intel | macOS 13 Ventura及以上 | `StockWidget-macOS-x64.dmg` |
+| macOS，Apple Silicon（M系列） | macOS 13 Ventura及以上 | `StockWidget-macOS-arm64.dmg` |
 | Linux，Intel / AMD 64位 | Ubuntu 22.04及以上，或提供 glibc 2.35及以上的同类发行版 | `StockWidget-Linux-x64.zip` |
 | Linux，ARM64 | Ubuntu 24.04及以上，或提供 glibc 2.39及以上的同类发行版 | `StockWidget-Linux-arm64.zip` |
 
 `x64`（也写作 `x86_64`、`amd64`）与 `arm64`（也写作 `aarch64`）是两种不同的 64 位处理器架构，请同时匹配操作系统和处理器类型。
 
 - Windows：解压后运行 `StockWidget.exe`，或在桌面和开始菜单创建快捷链接启动。
-- macOS：解压后将 `StockWidget.app` 拷贝到“应用程序”并运行。
+- macOS：双击挂载 `.dmg` 镜像，在弹出窗口中将 `StockWidget.app` 拖入 `Applications`（应用程序）文件夹完成安装，随后从“应用程序”或启动台运行。
 - Linux：解压后在该文件夹的终端运行 `./StockWidget`；两种架构同时提供同名的 `.deb`、`.rpm` 安装包，例如 `StockWidget-Linux-x64.deb`、`StockWidget-Linux-arm64.deb`。安装包会检查对应的 glibc 最低版本。
 
 **若设备未在上表中支持，可尝试下载源码使用**，需要 python 3.12 以上版本：
@@ -195,7 +195,7 @@ Windows 需先开启“保持在屏幕内”。Linux - Wayland 下无法可靠�
 
 然后编译资源文件：`pyside6-rcc resources/resources.qrc -o resources/resources_rc.py`
 
-最后直接运行 `python main.py` 或打包使用 `python package.py`
+最后直接运行 `python main.py` 或打包使用 `python package.py`（macOS 下同时在 `dist/` 生成 `StockWidget.app` 与 `StockWidget.dmg`）
 
 ### 第一次打开的安全提示
 

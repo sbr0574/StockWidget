@@ -42,7 +42,7 @@ jobs:
         run: pyside6-rcc resources/resources.qrc -o resources/resources_rc.py
 
       - name: Build with Nuitka
-        run: python package.py
+        run: python package.py --no-dmg
 
       - name: Verify native build and deployment target
         run: python .github/scripts/verify-build.py --arch ${{ matrix.arch }} --macos-minimum "$MACOSX_DEPLOYMENT_TARGET"
@@ -51,23 +51,22 @@ jobs:
         run: |
           codesign --force --deep -s - dist/StockWidget.app
 
-      - name: Create release zip
+      - name: Create release DMG
         env:
           PACKAGE_ARCH: ${{ matrix.arch }}
         run: |
-          staging="$RUNNER_TEMP/StockWidget-macOS-$PACKAGE_ARCH"
-          mkdir "$staging"
-
-          cp README.md LICENSE NOTICE "$staging/"
-          ditto dist/StockWidget.app "$staging/StockWidget.app"
-
-          archive="$GITHUB_WORKSPACE/StockWidget-macOS-$PACKAGE_ARCH.zip"
-          ditto -c -k --norsrc "$staging" "$archive"
+          dmg="$GITHUB_WORKSPACE/StockWidget-macOS-$PACKAGE_ARCH.dmg"
+          python .github/scripts/package-dmg.py \
+            --app dist/StockWidget.app \
+            --output "$dmg" \
+            --volname "StockWidget" \
+            --icon resources/icons/StockWidget.icns
+          hdiutil verify "$dmg"
 
       - name: Upload artifact
         uses: actions/upload-artifact@v7
         with:
-          name: StockWidget-macOS-${{ matrix.arch }}.zip
-          path: StockWidget-macOS-${{ matrix.arch }}.zip
+          name: StockWidget-macOS-${{ matrix.arch }}.dmg
+          path: StockWidget-macOS-${{ matrix.arch }}.dmg
           if-no-files-found: error
           archive: false
