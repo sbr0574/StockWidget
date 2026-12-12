@@ -316,6 +316,7 @@ class PositionController(QObject):
     def _apply(self, rect):
         self._applying = True
         try:
+            self.source.setFixedSize(rect.size())
             self.source.setGeometry(rect)
             if QApplication.platformName() == "windows":
                 # Windows keeps physical screen origins under Qt scaling.

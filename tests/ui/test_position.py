@@ -95,6 +95,23 @@ class WidgetPositionTests(unittest.TestCase):
         self.assertTrue(controller.collapsed)
         self.assertEqual(controller.full_geometry(), before)
 
+    def test_floating_window_locks_fixed_size_to_content_and_strip_states(self):
+        window = self.window(boundary_check_enabled=True, edge_hide_enabled=True)
+        self.assertEqual(window.minimumSize(), window.size())
+        self.assertEqual(window.maximumSize(), window.size())
+        window.set_header_visible(True)
+        self.app.processEvents()
+        self.assertEqual(window.minimumSize(), window.size())
+        self.assertEqual(window.maximumSize(), window.size())
+        window.move(self.edge_position(window, "left"))
+        window.position_controller.recheck()
+        self.assertTrue(window.position_controller.collapsed)
+        self.assertEqual(window.minimumSize(), window.size())
+        self.assertEqual(window.maximumSize(), window.size())
+        window.position_controller.expand()
+        self.assertEqual(window.minimumSize(), window.size())
+        self.assertEqual(window.maximumSize(), window.size())
+
     def test_boundary_on_clamps_startup_and_contents_growth(self):
         window = self.window(boundary_check_enabled=True,
                              pos={"x": self.screen.right() - 10, "y": self.screen.bottom() - 10})

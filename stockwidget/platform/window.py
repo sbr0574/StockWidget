@@ -315,7 +315,9 @@ def _macos_blur_bridge():
                 ctypes.c_double, ctypes.c_double, ctypes.c_double, ctypes.c_double,
             )(("objc_msgSend", objc)),
             "void": ctypes.CFUNCTYPE(None, ctypes.c_void_p, ctypes.c_void_p)(("objc_msgSend", objc)),
+            "ulong": ctypes.CFUNCTYPE(ctypes.c_ulong, ctypes.c_void_p, ctypes.c_void_p)(("objc_msgSend", objc)),
             "void_long": ctypes.CFUNCTYPE(None, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_long)(("objc_msgSend", objc)),
+            "void_ulong": ctypes.CFUNCTYPE(None, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_ulong)(("objc_msgSend", objc)),
             "void_bool": ctypes.CFUNCTYPE(None, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_bool)(("objc_msgSend", objc)),
             "void_double": ctypes.CFUNCTYPE(None, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_double)(("objc_msgSend", objc)),
             "void_ptr": ctypes.CFUNCTYPE(None, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p)(("objc_msgSend", objc)),
@@ -498,6 +500,32 @@ def _apply_blur_kde_x11(widget, enable: bool) -> bool:
             x11.XCloseDisplay(dpy)
     except Exception:
         logging.getLogger(__name__).debug("Linux KDE X11 背景模糊设置失败", exc_info=True)
+        return False
+
+
+def set_macos_window_resizable(widget, resizable: bool) -> bool:
+    """开启或清除 macOS 原生窗口的 NSWindowStyleMaskResizable，禁止用户拖拽边缘缩放内容驱动的主浮窗。"""
+    if not is_cocoa():
+        return False
+    bridge = _macos_blur_bridge()
+    if bridge is None:
+        return False
+    NSWindowStyleMaskResizable = 1 << 3
+    try:
+        ns_view = ctypes.c_void_p(int(widget.winId()))
+        if not ns_view.value:
+            return False
+        sel = bridge["sel"]
+        ns_window = bridge["ptr"](ns_view, sel(b"window"))
+        if not ns_window:
+            return False
+        mask = bridge["ulong"](ns_window, sel(b"styleMask"))
+        new_mask = (mask | NSWindowStyleMaskResizable) if resizable else (mask & ~NSWindowStyleMaskResizable)
+        if new_mask != mask:
+            bridge["void_ulong"](ns_window, sel(b"setStyleMask:"), new_mask)
+        return True
+    except Exception:
+        logging.getLogger(__name__).debug("macOS 窗口可缩放标志更新失败", exc_info=True)
         return False
 
 

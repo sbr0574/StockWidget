@@ -62,6 +62,38 @@ class CocoaClickThroughTests(QtTestCase):
                 delete(window)
                 self.app.processEvents()
 
+    def test_floating_widget_clears_native_resizable_style_mask(self):
+        import ctypes
+        import ctypes.util
+
+        objc = ctypes.CDLL(ctypes.util.find_library("objc"))
+        objc.sel_registerName.argtypes = [ctypes.c_char_p]
+        objc.sel_registerName.restype = ctypes.c_void_p
+        send_ptr = ctypes.CFUNCTYPE(ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p)(("objc_msgSend", objc))
+        send_ulong = ctypes.CFUNCTYPE(ctypes.c_ulong, ctypes.c_void_p, ctypes.c_void_p)(("objc_msgSend", objc))
+        NSWindowStyleMaskResizable = 1 << 3
+
+        def style_mask(widget):
+            ns_win = send_ptr(int(widget.winId()), objc.sel_registerName(b"window"))
+            self.assertTrue(ns_win)
+            return send_ulong(ns_win, objc.sel_registerName(b"styleMask"))
+
+        with patch.object(QuotePresenter, "refresh"), \
+                patch("stockwidget.ui.floating.widget.GlobalHotkeyManager", return_value=Mock()):
+            window = FloatLabel({"float_bg_blur": True}, {})
+            try:
+                window.show()
+                self.app.processEvents()
+                self.assertEqual(style_mask(window) & NSWindowStyleMaskResizable, 0)
+                self.assertEqual(window.minimumSize(), window.maximumSize())
+                window.set_header_visible(True)
+                self.app.processEvents()
+                self.assertEqual(style_mask(window) & NSWindowStyleMaskResizable, 0)
+                self.assertEqual(window.minimumSize(), window.size())
+            finally:
+                delete(window)
+                self.app.processEvents()
+
 
 @unittest.skipUnless(sys.platform == "darwin" and os.environ.get("STOCKWIDGET_TEST_MACOS") == "1",
                      "Requires opt-in macOS Cocoa desktop session")

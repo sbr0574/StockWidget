@@ -34,7 +34,12 @@ from stockwidget.platform.capabilities import (
     edge_hide_supported,
 )
 from stockwidget.platform.hotkeys import GlobalHotkeyManager, HotkeyResult
-from stockwidget.platform.window import apply_background_blur, apply_click_through, ensure_topmost
+from stockwidget.platform.window import (
+    apply_background_blur,
+    apply_click_through,
+    ensure_topmost,
+    set_macos_window_resizable,
+)
 from stockwidget.ui.controls.quote_view import (
     DEFAULT_DOWN_COLOR,
     DEFAULT_NEUTRAL_COLOR,
@@ -936,6 +941,7 @@ class FloatLabel(DragBehaviorMixin, QWidget):
             if visible:
                 self.setAttribute(Qt.WA_ShowWithoutActivating, True)
                 self.show()
+                set_macos_window_resizable(self, False)
                 if (is_x11() or is_cocoa()) and through:
                     apply_click_through(self, True)
                 self._sync_background_blur()
@@ -1061,6 +1067,7 @@ class FloatLabel(DragBehaviorMixin, QWidget):
 
     def showEvent(self, event):
         super().showEvent(event)
+        set_macos_window_resizable(self, False)
         if not self._updating_topmost and self.display_mode != "taskbar" and not self.widget_visible:
             self.widget_visible = True
             self.widget_visibility_changed.emit()
