@@ -64,7 +64,7 @@ git diff --check
 ## 验证与报告
 
 - 优先覆盖行为与错误恢复，复用 [tests/support.py](tests/support.py) 的夹具。存储改动检查[迁移、回滚及重启](tests/core/test_storage_migration.py)。窗口改动检查[拖动、取消及双开](tests/ui/test_position.py)，设置页检查[布局与控件可达性](tests/ui/test_settings_layout.py)。绘制改动检查实际输出、可读性及缩放效果。
-- 离屏测试验证 Qt 行为。改动原生操作时，在对应平台另跑下表用例。Linux 系统依赖与 Xvfb 步骤见 [test.yml](.github/workflows/test.yml)。打包改动按平台工作流检查产物架构，macOS 还要核验包内原生库的最低系统版本。
+- 离屏测试验证 Qt 行为。一轮开发结束后，在本地 Windows 与 macOS 实机分别运行单元测试及下表原生桌面用例；GitHub Actions 的 [test.yml](.github/workflows/test.yml) 专注负责 Linux 离屏与 Xvfb X11 回归验证。打包改动按平台工作流检查产物架构，macOS 还要核验包内原生库的最低系统版本。
 - 报告实际运行的范围、失败和跳过项。疑似既有失败用同环境的基线提交复核。分别说明离屏、原生桌面、高 DPI 与真实网络的验证范围。
 
 | 平台 | 原生验证示例（已激活虚拟环境） |
