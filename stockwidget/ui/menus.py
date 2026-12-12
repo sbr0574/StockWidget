@@ -8,6 +8,7 @@
 
 from functools import partial
 import sys
+import time
 
 from PySide6.QtCore import QPoint, QPointF, QRect, QRectF, QSize, Qt, QSignalBlocker, QUrl
 from PySide6.QtGui import QAction, QActionGroup, QColor, QCursor, QDesktopServices, QPainter, QPainterPath, QPalette, QPen
@@ -229,7 +230,18 @@ class _QuoteMenu(QMenu):
         tint = (32, 34, 40, 215) if dark else (248, 249, 251, 215)
         apply_background_blur(self, True, corner_radius=self._corner_radius(), dark=dark, tint=tint)
 
+    def _sync_popup_size(self) -> None:
+        self.ensurePolished()
+        hint = self.sizeHint()
+        if hint.isValid() and self.size() != hint:
+            self.resize(hint)
+
+    def popup(self, pos, at=None):
+        self._sync_popup_size()
+        super().popup(pos, at)
+
     def showEvent(self, event):
+        self._sync_popup_size()
         super().showEvent(event)
         self._sync_surface_blur()
 
@@ -302,6 +314,10 @@ class TrayIcon(QSystemTrayIcon):
         menu.addSeparator()
         menu.add_quit_action(on_quit)
         menu.aboutToShow.connect(self.sync_settings)
+        menu.aboutToHide.connect(self._on_menu_about_to_hide)
+        self._suppress_reopen_until = 0.0
+        self._closing_from_tray = False
+        self._tray_click_rect = QRect()
         # AppKit's tray NSMenu renders its own colors. Use the same Qt menu
         # on activation so its quit action can keep the application palette.
         self._cocoa_menu = is_cocoa()
@@ -325,13 +341,43 @@ class TrayIcon(QSystemTrayIcon):
             self._locate_action.setEnabled(location.locatable_surface is not None)
         _sync_toggles(self._toggles)
 
+    def _on_menu_about_to_hide(self):
+        if self._closing_from_tray or not self._cocoa_menu:
+            self._suppress_reopen_until = 0.0
+            return
+        cursor = QCursor.pos()
+        icon = self.geometry()
+        hit_icon = (
+            (icon.isValid() and icon.adjusted(-4, -4, 4, 4).contains(cursor))
+            or (self._tray_click_rect.isValid() and self._tray_click_rect.contains(cursor))
+        )
+        self._suppress_reopen_until = time.monotonic() + 0.35 if hit_icon else 0.0
+
     def _on_activated(self, reason):
-        # Windows 左键切换；macOS/Linux 单击即弹菜单，无切换逻辑
+        # Windows 左键切换；macOS/Linux 单击即弹菜单，再次点击状态栏图标收起菜单
         if tray_click_toggles() and reason in (QSystemTrayIcon.Trigger, QSystemTrayIcon.DoubleClick):
             self._on_toggle()
         elif self._cocoa_menu and reason in (QSystemTrayIcon.Trigger, QSystemTrayIcon.Context):
+            if self._menu.isVisible():
+                self._closing_from_tray = True
+                try:
+                    self._menu.close()
+                finally:
+                    self._closing_from_tray = False
+                self._suppress_reopen_until = 0.0
+                return
+            if time.monotonic() < self._suppress_reopen_until:
+                self._suppress_reopen_until = 0.0
+                return
+            self.sync_settings()
             icon = self.geometry()
-            self._menu.popup(icon.bottomLeft() + QPoint(0, 1) if icon.isValid() else QCursor.pos())
+            cursor = QCursor.pos()
+            self._tray_click_rect = (
+                icon.adjusted(-4, -4, 4, 4)
+                if icon.isValid()
+                else QRect(cursor.x() - 22, cursor.y() - 16, 44, 32)
+            )
+            self._menu.popup(icon.bottomLeft() + QPoint(0, 1) if icon.isValid() else cursor)
 
 
 def build_quote_menu(source, surface="float"):

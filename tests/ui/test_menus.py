@@ -2,8 +2,8 @@
 
 from unittest.mock import Mock, patch
 
-from PySide6.QtCore import QPoint, Qt
-from PySide6.QtGui import QColor, QIcon, QImage, QPalette
+from PySide6.QtCore import QPoint, QRect, Qt
+from PySide6.QtGui import QColor, QCursor, QIcon, QImage, QPalette
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QStyleOptionMenuItem
 from shiboken6 import delete
@@ -190,6 +190,37 @@ class MenuBehaviorTests(PagingTestCase):
             finally:
                 delete(tray._menu)
                 delete(tray)
+
+    def test_cocoa_tray_first_popup_matches_size_hint_and_second_click_closes_menu(self):
+        with patch("stockwidget.ui.menus.is_cocoa", return_value=True), \
+                patch("stockwidget.ui.menus.tray_click_toggles", return_value=False):
+            tray = TrayIcon(QIcon(), "Test", on_toggle=self.win.toggle_win,
+                            on_open_settings=Mock(), on_quit=Mock(), source=self.win)
+            try:
+                with patch.object(tray, "geometry", return_value=QRect(100, 0, 24, 24)), \
+                        patch.object(QCursor, "pos", return_value=QPoint(110, 10)):
+                    tray.activated.emit(TrayIcon.Trigger)
+                    self.assertTrue(tray._menu.isVisible())
+                    self.assertEqual(tray._menu.size(), tray._menu.sizeHint())
+                    self.assertLess(tray._menu.width(), 260)
+
+                    tray.activated.emit(TrayIcon.Trigger)
+                    self.assertFalse(tray._menu.isVisible())
+
+                    # Simulate Qt Popup dismissing on status icon press immediately before activated fires.
+                    tray.activated.emit(TrayIcon.Trigger)
+                    self.assertTrue(tray._menu.isVisible())
+                    tray._menu.close()
+                    self.assertFalse(tray._menu.isVisible())
+                    tray.activated.emit(TrayIcon.Trigger)
+                    self.assertFalse(tray._menu.isVisible())
+                    tray.activated.emit(TrayIcon.Trigger)
+                    self.assertTrue(tray._menu.isVisible())
+            finally:
+                tray._menu.close()
+                delete(tray._menu)
+                delete(tray)
+                self.app.processEvents()
 
     def test_tray_location_stops_on_pointer_press_and_keeps_the_same_drag(self):
         self.win.show()
