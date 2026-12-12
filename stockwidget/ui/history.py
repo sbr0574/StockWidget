@@ -124,6 +124,7 @@ class HistoryDialog(QDialog):
         self._bg_blur = False
         self._bg_dark = True
         self._bg_tint = None
+        self._blur_mode = "glass"
         self._theme_palette = None
         self._shortcuts: dict[str, QShortcut] = {}
         self._shortcut_signature = None
@@ -615,17 +616,23 @@ class HistoryDialog(QDialog):
         self.dismissed.emit()
 
     def _corner_radius(self) -> int:
-        return 12 if (macos_liquid_glass_supported() and self._bg_blur) else 10
+        return 12 if (macos_liquid_glass_supported() and self._bg_blur and self._blur_mode == "glass") else 10
 
     def _sync_native_blur(self):
         apply_background_blur(
-            self, self._bg_blur, corner_radius=self._corner_radius(), dark=self._bg_dark, tint=self._bg_tint
+            self,
+            self._bg_blur,
+            corner_radius=self._corner_radius(),
+            dark=self._bg_dark,
+            tint=self._bg_tint,
+            material=self._blur_mode,
         )
 
-    def set_background_blur(self, enabled: bool, *, dark: bool = True, tint=None):
+    def set_background_blur(self, enabled: bool, *, dark: bool = True, tint=None, material: str = "glass"):
         self._bg_blur = bool(enabled)
         self._bg_dark = bool(dark)
         self._bg_tint = tint
+        self._blur_mode = material if material in ("glass", "blur") else "glass"
         self._sync_native_blur()
         self.update()
 
@@ -1353,12 +1360,13 @@ class HistoryController(QObject):
         palette = theme_palette(dark, QApplication.palette())
         colors = (QColor(self.window.fg), QColor(self.window.bg))
         blur = self.window.chart_blur_active
+        blur_mode = options.chart_blur_mode
         raw_alpha = round(options.chart_bg_alpha_pct * 2.55)
         tint = (colors[1].red(), colors[1].green(), colors[1].blue(), raw_alpha)
-        colors[1].setAlpha(effective_blur_bg_alpha(raw_alpha, blur))
+        colors[1].setAlpha(effective_blur_bg_alpha(raw_alpha, blur, blur_mode))
         opacity = 1. if blur else options.chart_opacity_pct / 100
         theme = (palette, *colors, QColor(self.window.up_color), QColor(self.window.down_color),
-                 QColor(self.window.neutral_color), opacity, blur, tint)
+                 QColor(self.window.neutral_color), opacity, blur, blur_mode, tint)
         if self.dialog._theme_palette == theme:
             return
         if self.dialog._theme_palette is None or self.dialog._theme_palette[:3] != theme[:3]:
@@ -1367,7 +1375,7 @@ class HistoryController(QObject):
         self.dialog._theme_palette = theme
         if not is_wayland():
             self.dialog.setWindowOpacity(opacity)
-        self.dialog.set_background_blur(blur, dark=colors[1].lightness() < 128, tint=tint)
+        self.dialog.set_background_blur(blur, dark=colors[1].lightness() < 128, tint=tint, material=blur_mode)
         self.dialog.chart.up_color = self.window.up_color
         self.dialog.chart.down_color = self.window.down_color
         self.dialog.chart.neutral_color = self.window.neutral_color

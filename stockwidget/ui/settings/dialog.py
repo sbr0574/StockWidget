@@ -6,7 +6,7 @@ from html import escape
 import sys
 import threading
 
-from PySide6.QtCore import Qt, QEvent, QSignalBlocker, Signal
+from PySide6.QtCore import Qt, QEvent, QSignalBlocker, QSize, Signal
 from PySide6.QtGui import QColor, QGuiApplication, QIcon, QKeySequence, QWheelEvent
 from PySide6.QtWidgets import (
     QApplication,
@@ -16,14 +16,17 @@ from PySide6.QtWidgets import (
     QColorDialog,
     QButtonGroup,
     QFileDialog,
+    QGridLayout,
+    QLabel,
     QMessageBox,
     QScrollBar,
     QScrollArea,
+    QSizePolicy,
     QSlider,
 )
 
 from stockwidget.constants import APP_VERSION
-from stockwidget.core.view_options import CHART_SHORTCUT_DEFAULTS
+from stockwidget.core.view_options import BLUR_MODES, CHART_SHORTCUT_DEFAULTS
 from stockwidget.core.window_rules import MAX_HIDE_TIMES
 from stockwidget.data.update_check import get_update_info, github_available, project_links
 from stockwidget.platform.capabilities import (
@@ -31,6 +34,7 @@ from stockwidget.platform.capabilities import (
     click_through_supported,
     background_blur_supported,
     background_blur_unsupported_tooltip,
+    macos_liquid_glass_supported,
     opacity_supported,
     force_top_supported,
     boundary_check_supported,
@@ -102,6 +106,7 @@ class SettingsDialog(QDialog):
         self.ui = Ui_SettingDialog()
         self.ui.setupUi(self)
         self._align_settings_controls()
+        self._init_blur_mode_controls()
         self._designer_stylesheet = self.styleSheet()
         self._init_view_settings()
         if sys.platform == "linux":
@@ -142,6 +147,45 @@ class SettingsDialog(QDialog):
             self.ui.label_chart_all_alpha,
         ):
             label.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+
+    def _init_blur_mode_controls(self):
+        """在 macOS 26+ 液态玻璃可用时提供主浮窗与图表浮窗的材质选择行（其余平台隐藏）。"""
+        def make_row(row_name: str, title_name: str, combo_name: str, title_text: str):
+            row = QWidget(self.ui.gb_background)
+            row.setObjectName(row_name)
+            row.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed)
+            layout = QGridLayout(row)
+            layout.setSpacing(5)
+            layout.setHorizontalSpacing(12)
+            layout.setContentsMargins(0, 0, 0, 0)
+            title = QLabel(title_text, row)
+            title.setObjectName(title_name)
+            title.setMinimumSize(QSize(0, 28))
+            title.setMaximumSize(QSize(16777215, 28))
+            title.setProperty("settingTitle", True)
+            layout.addWidget(title, 0, 0, 1, 1)
+            combo = QComboBox(row)
+            combo.setObjectName(combo_name)
+            combo.setMinimumSize(QSize(110, 28))
+            for mode, label in BLUR_MODES:
+                combo.addItem(label, mode)
+            layout.addWidget(combo, 0, 1, 1, 1, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+            return row, combo
+
+        self.ui.float_blur_mode_row, self.ui.cmb_float_blur_mode = make_row(
+            "float_blur_mode_row", "float_blur_mode_title", "cmb_float_blur_mode", "主浮窗背景材质"
+        )
+        self.ui.gb_backgroundLayout.insertWidget(
+            self.ui.gb_backgroundLayout.indexOf(self.ui.cb_float_blur_row) + 1,
+            self.ui.float_blur_mode_row,
+        )
+        self.ui.chart_blur_mode_row, self.ui.cmb_chart_blur_mode = make_row(
+            "chart_blur_mode_row", "chart_blur_mode_title", "cmb_chart_blur_mode", "图表浮窗背景材质"
+        )
+        self.ui.gb_backgroundLayout.insertWidget(
+            self.ui.gb_backgroundLayout.indexOf(self.ui.cb_chart_blur_row) + 1,
+            self.ui.chart_blur_mode_row,
+        )
 
     def _init_hotkey_status(self):
         self._hotkey_rows = []
@@ -335,12 +379,16 @@ class SettingsDialog(QDialog):
             button.clicked.connect(partial(self._pick_surface_color, attr, title, color_setters[attr]))
         self.ui.cb_float_blur.toggled.connect(
             lambda enabled: self.win.set_view_options(float_bg_blur=enabled))
+        self.ui.cmb_float_blur_mode.currentIndexChanged.connect(
+            lambda _: self.win.set_view_options(float_blur_mode=self.ui.cmb_float_blur_mode.currentData()))
         self.ui.slider_bg_alpha.valueChanged.connect(self.apply_bg_alpha)
         self.ui.slider_all_alpha.valueChanged.connect(self.apply_win_opacity)
         self.ui.cb_chart_sync_opacity.toggled.connect(
             lambda enabled: self.win.set_view_options(chart_sync_opacity=enabled))
         self.ui.cb_chart_blur.toggled.connect(
             lambda enabled: self.win.set_view_options(chart_bg_blur=enabled))
+        self.ui.cmb_chart_blur_mode.currentIndexChanged.connect(
+            lambda _: self.win.set_view_options(chart_blur_mode=self.ui.cmb_chart_blur_mode.currentData()))
         self.ui.slider_chart_bg_alpha.valueChanged.connect(
             lambda value: self.win.set_view_options(chart_bg_alpha_pct=value))
         self.ui.slider_chart_all_alpha.valueChanged.connect(
@@ -840,6 +888,7 @@ class SettingsDialog(QDialog):
         options = self.win.view_options
         sync = options.chart_sync_opacity
         blur_ok = background_blur_supported()
+        glass_ok = macos_liquid_glass_supported()
         opacity_ok = opacity_supported()
         float_blur = self.win.float_blur_active
         chart_blur = self.win.chart_blur_active
@@ -848,11 +897,23 @@ class SettingsDialog(QDialog):
         self._set_checked_blocked(self.ui.cb_float_blur, float_blur)
         self.ui.cb_float_blur.setEnabled(blur_ok)
         self.ui.cb_float_blur.setToolTip(blur_tip)
+        self.ui.float_blur_mode_row.setVisible(glass_ok)
+        self.ui.cmb_float_blur_mode.setEnabled(glass_ok and float_blur)
+        with QSignalBlocker(self.ui.cmb_float_blur_mode):
+            self.ui.cmb_float_blur_mode.setCurrentIndex(
+                max(0, self.ui.cmb_float_blur_mode.findData(options.float_blur_mode))
+            )
 
         self._set_checked_blocked(self.ui.cb_chart_sync_opacity, sync)
         self._set_checked_blocked(self.ui.cb_chart_blur, chart_blur)
         self.ui.cb_chart_blur.setEnabled(blur_ok and not sync)
         self.ui.cb_chart_blur.setToolTip(blur_tip)
+        self.ui.chart_blur_mode_row.setVisible(glass_ok)
+        self.ui.cmb_chart_blur_mode.setEnabled(glass_ok and chart_blur and not sync)
+        with QSignalBlocker(self.ui.cmb_chart_blur_mode):
+            self.ui.cmb_chart_blur_mode.setCurrentIndex(
+                max(0, self.ui.cmb_chart_blur_mode.findData(options.chart_blur_mode))
+            )
 
         float_all_enabled = opacity_ok and not float_blur
         for control in (self.ui.slider_all_alpha, self.ui.label_all, self.ui.label_all_alpha):

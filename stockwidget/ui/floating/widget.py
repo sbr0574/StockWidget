@@ -445,7 +445,7 @@ class FloatLabel(DragBehaviorMixin, QWidget):
         self.hide_notice.setFont(self.font)
         self.hide_notice.setStyleSheet(f"color: {self.fg.name(QColor.HexRgb)}; padding: 2px 4px;")
         r, g, b, a = self.bg.red(), self.bg.green(), self.bg.blue(), self.bg.alpha()
-        paint_a = effective_blur_bg_alpha(a, self.float_blur_active)
+        paint_a = effective_blur_bg_alpha(a, self.float_blur_active, self.view_options.float_blur_mode)
         fg_r, fg_g, fg_b = self.fg.red(), self.fg.green(), self.fg.blue()
         line_col = f"rgba({fg_r},{fg_g},{fg_b},80)"
         grid_color = QColor(self.fg)
@@ -580,7 +580,8 @@ class FloatLabel(DragBehaviorMixin, QWidget):
             self.click_through = False
             self._sync_click_through()
             self.click_through_changed.emit(False)
-        if old["float_bg_blur"] != options.float_bg_blur:
+        if (old["float_bg_blur"], old["float_blur_mode"]) != (
+                options.float_bg_blur, options.float_blur_mode):
             self._apply_window_opacity()
             self.apply_style()
         if not old["taskbar_enabled"] and options.taskbar_enabled:
@@ -736,7 +737,7 @@ class FloatLabel(DragBehaviorMixin, QWidget):
     def _float_corner_radius(self) -> int:
         if sys.platform == "win32" and self.float_blur_active:
             return 0
-        if macos_liquid_glass_supported() and self.float_blur_active:
+        if macos_liquid_glass_supported() and self.float_blur_active and self.view_options.float_blur_mode == "glass":
             return 8
         return 5
 
@@ -750,11 +751,13 @@ class FloatLabel(DragBehaviorMixin, QWidget):
             corner_radius=self._float_corner_radius(),
             dark=self.bg.lightness() < 128,
             tint=tint,
+            material=self.view_options.float_blur_mode,
         )
 
     def _sync_chart_opacity(self, options):
         if options.chart_sync_opacity:
             options.chart_bg_blur = options.float_bg_blur
+            options.chart_blur_mode = options.float_blur_mode
             options.chart_bg_alpha_pct = self.bg_alpha_pct
             options.chart_opacity_pct = self.opacity_pct
 

@@ -106,12 +106,12 @@ def macos_liquid_glass_supported() -> bool:
     return is_cocoa() and macos_major_version() >= 26 and _has_ns_glass_effect_view()
 
 
-def effective_blur_bg_alpha(alpha: int, blur_active: bool) -> int:
+def effective_blur_bg_alpha(alpha: int, blur_active: bool, material: str = "glass") -> int:
     """校准模糊开启时 Qt 顶层背景遮罩的 alpha，避免压死 macOS 原生玻璃/毛玻璃材质。"""
     alpha = max(0, min(255, int(alpha)))
     if not blur_active or not is_cocoa():
         return alpha
-    if macos_liquid_glass_supported():
+    if material == "glass" and macos_liquid_glass_supported():
         return max(4, round(alpha * 0.26))
     return max(8, round(alpha * 0.42))
 

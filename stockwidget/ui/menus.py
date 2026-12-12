@@ -15,6 +15,7 @@ from PySide6.QtGui import QAction, QActionGroup, QColor, QCursor, QDesktopServic
 from PySide6.QtWidgets import QApplication, QMenu, QProxyStyle, QStyle, QStyleOptionMenuItem, QSystemTrayIcon
 
 from stockwidget.core.quote_presentation import METRIC_SPECS, SORTABLE_HEADERS, metric_headers
+from stockwidget.core.view_options import BLUR_MODES
 from stockwidget.data.update_check import project_links
 from stockwidget.platform.capabilities import (
     background_blur_supported,
@@ -220,15 +221,32 @@ class _QuoteMenu(QMenu):
             return False
         return is_dark_theme()
 
+    def _blur_material(self) -> str:
+        widget = self.parentWidget()
+        while widget is not None:
+            options = getattr(widget, "view_options", None)
+            if options is not None:
+                mode = getattr(options, "float_blur_mode", "glass")
+                return mode if mode in ("glass", "blur") else "glass"
+            widget = widget.parentWidget()
+        return "glass"
+
     def _corner_radius(self) -> int:
-        return 12 if macos_liquid_glass_supported() else 9
+        return 12 if (macos_liquid_glass_supported() and self._blur_material() == "glass") else 9
 
     def _sync_surface_blur(self) -> None:
         if not (background_blur_supported() and is_cocoa()):
             return
         dark = self._is_dark()
         tint = (32, 34, 40, 215) if dark else (248, 249, 251, 215)
-        apply_background_blur(self, True, corner_radius=self._corner_radius(), dark=dark, tint=tint)
+        apply_background_blur(
+            self,
+            True,
+            corner_radius=self._corner_radius(),
+            dark=dark,
+            tint=tint,
+            material=self._blur_material(),
+        )
 
     def _sync_popup_size(self) -> None:
         self.ensurePolished()
@@ -254,7 +272,7 @@ class _QuoteMenu(QMenu):
         dark = self._is_dark()
         blur_ok = background_blur_supported() and is_cocoa()
         base_rgb = (32, 34, 40) if dark else (248, 249, 251)
-        alpha = effective_blur_bg_alpha(215, True) if blur_ok else 248
+        alpha = effective_blur_bg_alpha(215, True, self._blur_material()) if blur_ok else 248
         fill = QColor(*base_rgb, alpha)
         border = QColor(255, 255, 255, 42) if dark else QColor(0, 0, 0, 26)
         radius = float(self._corner_radius())
@@ -459,6 +477,13 @@ def build_quote_menu(source, surface="float"):
 
         current = "blur" if getattr(source, "float_blur_active", False) else source.opacity_pct
         _add_opacity_menu(menu, current, set_float_opacity, include_blur=True)
+        if macos_liquid_glass_supported():
+            _add_blur_mode_menu(
+                menu,
+                source.view_options.float_blur_mode,
+                getattr(source, "float_blur_active", False),
+                lambda mode: source.set_view_options(float_bg_blur=True, float_blur_mode=mode),
+            )
     elif surface == "taskbar":
         _add_opacity_menu(menu, source.view_options.taskbar_opacity_pct,
                           lambda percent: source.set_view_options(taskbar_opacity_pct=percent))
@@ -517,6 +542,17 @@ def build_history_menu(dialog):
                    "blur" if getattr(source, "chart_blur_active", False) else
                    options.chart_opacity_pct)
         _add_opacity_menu(menu, current, set_opacity, can_sync=True, include_blur=True)
+        if macos_liquid_glass_supported():
+            _add_blur_mode_menu(
+                menu,
+                options.chart_blur_mode,
+                getattr(source, "chart_blur_active", False),
+                lambda mode: dialog.options_changed.emit({
+                    "chart_sync_opacity": False,
+                    "chart_bg_blur": True,
+                    "chart_blur_mode": mode,
+                }),
+            )
     _add_settings_action(menu, source, "设置")
     menu.addAction("隐藏所有浮窗").triggered.connect(dialog.hide_quotes_requested)
     return menu
@@ -547,6 +583,17 @@ def _add_opacity_menu(menu, current, setter, *, can_sync=False, include_blur=Fal
         blur_action.setEnabled(blur_ok)
         blur_action.triggered.connect(lambda checked=False: setter("blur"))
     submenu.menuAction().setEnabled(opacity_ok or blur_ok)
+
+
+def _add_blur_mode_menu(menu, current_mode: str, blur_active: bool, setter):
+    submenu = menu.add_submenu("背景材质") if isinstance(menu, _QuoteMenu) else menu.addMenu("背景材质")
+    group = QActionGroup(submenu)
+    for mode, label in BLUR_MODES:
+        action = submenu.addAction(label)
+        action.setCheckable(True)
+        group.addAction(action)
+        action.setChecked(bool(blur_active) and current_mode == mode)
+        action.triggered.connect(lambda checked=False, mode=mode: setter(mode))
 
 
 def _add_settings_action(menu, source, text="设置…"):

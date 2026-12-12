@@ -8,6 +8,7 @@ from stockwidget.core.quote_presentation import DEFAULT_VISIBLE_METRICS, normali
 
 
 PAGE_MODES = (("first", "只显示前 N 行"), ("manual", "手动翻页"), ("auto", "自动翻页"))
+BLUR_MODES = (("glass", "液态玻璃"), ("blur", "普通模糊"))
 MIN_BG_ALPHA_PCT = 1
 MIN_OPACITY_PCT = 10
 MIN_FONT_PT = 5
@@ -15,7 +16,8 @@ MAX_FONT_PT = 15
 TASKBAR_STYLE_KEYS = ("taskbar_color", "taskbar_auto_color", "taskbar_opacity_pct", "taskbar_font_size")
 APPEARANCE_OPTION_KEYS = (
     "color_mode", "accent_follow_system", "accent_color",
-    "float_bg_blur", "chart_sync_opacity", "chart_bg_blur", "chart_bg_alpha_pct", "chart_opacity_pct",
+    "float_bg_blur", "float_blur_mode", "chart_sync_opacity", "chart_bg_blur", "chart_blur_mode",
+    "chart_bg_alpha_pct", "chart_opacity_pct",
     *TASKBAR_STYLE_KEYS,
 )
 CHART_SHORTCUT_DEFAULTS = {
@@ -60,8 +62,10 @@ class ViewOptions:
     mini_chart_type: str = "kline"
     chart_enabled: bool = True
     float_bg_blur: bool = False
+    float_blur_mode: str = "glass"
     chart_sync_opacity: bool = False
     chart_bg_blur: bool = True
+    chart_blur_mode: str = "glass"
     chart_bg_alpha_pct: int = 75
     chart_opacity_pct: int = 90
     chart_popup_pinned: bool = False
@@ -118,6 +122,9 @@ class ViewOptions:
             setattr(result, key, bounded_int(getattr(result, key), getattr(defaults, key), low, high))
         for key in ("float_page_mode", "taskbar_page_mode"):
             if getattr(result, key) not in ("first", "manual", "auto"):
+                setattr(result, key, getattr(defaults, key))
+        for key in ("float_blur_mode", "chart_blur_mode"):
+            if getattr(result, key) not in ("glass", "blur"):
                 setattr(result, key, getattr(defaults, key))
         if result.color_mode not in ("system", "light", "dark"):
             result.color_mode = "system"

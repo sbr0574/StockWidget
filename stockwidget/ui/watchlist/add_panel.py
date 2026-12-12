@@ -328,9 +328,17 @@ class AddCodePanel(QFrame):
         self.set_theme(False)
         self.refresh_results()
 
+    def _blur_material(self) -> str:
+        parent = self.parentWidget()
+        win = getattr(parent, "win", None) if parent is not None else None
+        options = getattr(win, "view_options", None)
+        mode = getattr(options, "float_blur_mode", "glass")
+        return mode if mode in ("glass", "blur") else "glass"
+
     def set_theme(self, dark: bool):
         self._dark = bool(dark)
         blur_ok = background_blur_supported() and is_cocoa()
+        material = self._blur_material()
         if dark:
             base_rgb = (44, 44, 46)
             foreground = "rgb(242, 242, 247)"
@@ -347,7 +355,7 @@ class AddCodePanel(QFrame):
             hovered = accent_rgba(0.08)
         self._panel_tint = (*base_rgb, 220)
         if blur_ok:
-            paint_a = effective_blur_bg_alpha(220, True)
+            paint_a = effective_blur_bg_alpha(220, True, material)
             background = f"rgba({base_rgb[0]}, {base_rgb[1]}, {base_rgb[2]}, {paint_a})"
         else:
             background = f"rgb({base_rgb[0]}, {base_rgb[1]}, {base_rgb[2]})"
@@ -393,7 +401,9 @@ class AddCodePanel(QFrame):
         # 样式刷新后同步原生搜索框，避免 Tool 窗口沿用系统的另一种颜色模式。
         self.search_input.setPalette(theme_palette(dark, QApplication.palette()))
         if self.isVisible() and blur_ok:
-            apply_background_blur(self, True, corner_radius=8, dark=self._dark, tint=self._panel_tint)
+            apply_background_blur(
+                self, True, corner_radius=8, dark=self._dark, tint=self._panel_tint, material=material
+            )
 
     def paintEvent(self, event):
         # 透明工具窗口不自动填充矩形底色，只绘制一次带圆角的面板表面。
@@ -473,13 +483,17 @@ class AddCodePanel(QFrame):
     def showEvent(self, event):
         super().showEvent(event)
         if background_blur_supported() and is_cocoa():
-            apply_background_blur(self, True, corner_radius=8, dark=self._dark, tint=self._panel_tint)
+            apply_background_blur(
+                self, True, corner_radius=8, dark=self._dark, tint=self._panel_tint, material=self._blur_material()
+            )
         QApplication.instance().installEventFilter(self)
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
         if self.isVisible() and background_blur_supported() and is_cocoa():
-            apply_background_blur(self, True, corner_radius=8, dark=self._dark, tint=self._panel_tint)
+            apply_background_blur(
+                self, True, corner_radius=8, dark=self._dark, tint=self._panel_tint, material=self._blur_material()
+            )
 
     def hideEvent(self, event):
         QApplication.instance().removeEventFilter(self)

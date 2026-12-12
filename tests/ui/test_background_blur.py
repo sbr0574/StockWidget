@@ -309,3 +309,107 @@ class BackgroundBlurTests(SettingsTestCase):
             self.assertEqual(popup.palette().window().color().alpha(), expected_alpha)
             self.assertEqual(chart_blur_call.call_args.kwargs["corner_radius"], 12)
             self.assertEqual(chart_blur_call.call_args.kwargs["tint"], (0, 0, 0, 191))
+            self.assertEqual(chart_blur_call.call_args.kwargs["material"], "glass")
+
+    def test_macos_blur_material_selector_syncs_settings_menus_and_alpha(self):
+        defaults = ViewOptions.from_config({})
+        self.assertEqual(defaults.float_blur_mode, "glass")
+        self.assertEqual(defaults.chart_blur_mode, "glass")
+        invalid = ViewOptions.from_config({"float_blur_mode": "unknown", "chart_blur_mode": 123})
+        self.assertEqual(invalid.float_blur_mode, "glass")
+        self.assertEqual(invalid.chart_blur_mode, "glass")
+        valid = ViewOptions.from_config({"float_blur_mode": "blur", "chart_blur_mode": "blur"})
+        self.assertEqual(valid.float_blur_mode, "blur")
+        self.assertEqual(valid.chart_blur_mode, "blur")
+
+        watchlist = {
+            "sh600000": {"code": "600000", "market": "sh", "type": "沪", "name": "浦发银行", "checked": True},
+        }
+        quote = {
+            "sh600000": _new_entry("浦发银行", 10.0, 9.9, 10.2, 10.3, 9.8,
+                                   100000, 1000000, [1000] * 5, [10.1] * 5, [1000] * 5, [10.2] * 5,
+                                   "2026-11-23", "14:45:04"),
+        }
+        # Hidden on platforms without macOS 26+ Liquid Glass.
+        with patch("stockwidget.ui.settings.dialog.macos_liquid_glass_supported", return_value=False), \
+                patch("stockwidget.ui.menus.macos_liquid_glass_supported", return_value=False):
+            dialog_hidden, window_hidden = self._make_dialog()
+            self.assertTrue(dialog_hidden.ui.float_blur_mode_row.isHidden())
+            self.assertTrue(dialog_hidden.ui.chart_blur_mode_row.isHidden())
+            menu_hidden = window_hidden.build_context_menu("float")
+            try:
+                self.assertNotIn("背景材质", _menu_actions(menu_hidden))
+            finally:
+                delete(menu_hidden)
+
+        with patch("stockwidget.platform.capabilities.is_cocoa", return_value=True), \
+                patch("stockwidget.platform.capabilities.macos_major_version", return_value=27), \
+                patch("stockwidget.platform.capabilities._has_ns_glass_effect_view", return_value=True), \
+                patch("stockwidget.ui.floating.widget.background_blur_supported", return_value=True), \
+                patch("stockwidget.ui.floating.widget.macos_liquid_glass_supported", return_value=True), \
+                patch("stockwidget.ui.history.macos_liquid_glass_supported", return_value=True), \
+                patch("stockwidget.ui.settings.dialog.background_blur_supported", return_value=True), \
+                patch("stockwidget.ui.settings.dialog.macos_liquid_glass_supported", return_value=True), \
+                patch("stockwidget.ui.menus.background_blur_supported", return_value=True), \
+                patch("stockwidget.ui.menus.macos_liquid_glass_supported", return_value=True), \
+                patch("stockwidget.ui.floating.widget.apply_background_blur") as float_blur_call, \
+                patch("stockwidget.ui.history.apply_background_blur") as chart_blur_call:
+            dialog, window = self._make_dialog(
+                watchlist=watchlist,
+                float_bg_blur=True,
+                chart_sync_opacity=True,
+                chart_enabled=True,
+            )
+            window.history.cache.get = Mock(return_value=BarResult(sample_bars(), "sina"))
+            window.quotes.accept_result((True, quote, None))
+            window.show()
+            window.history.open_row("float", 0)
+            while window.history._busy:
+                self.qt_app.processEvents()
+            self.qt_app.processEvents()
+            popup = window.history.dialog
+
+            self.assertFalse(dialog.ui.float_blur_mode_row.isHidden())
+            self.assertFalse(dialog.ui.chart_blur_mode_row.isHidden())
+            self.assertTrue(dialog.ui.cmb_float_blur_mode.isEnabled())
+            self.assertFalse(dialog.ui.cmb_chart_blur_mode.isEnabled())
+
+            # Switching main float material to "blur" syncs chart when synced and adjusts alpha/radius.
+            dialog.ui.cmb_float_blur_mode.setCurrentIndex(dialog.ui.cmb_float_blur_mode.findData("blur"))
+            self.qt_app.processEvents()
+            self.assertEqual(window.view_options.float_blur_mode, "blur")
+            self.assertEqual(window.view_options.chart_blur_mode, "blur")
+            self.assertEqual(dialog.ui.cmb_chart_blur_mode.currentData(), "blur")
+            expected_blur_alpha = round(191 * 0.42)
+            self.assertIn(f"background: rgba(0,0,0,{expected_blur_alpha});", window.panel.styleSheet())
+            self.assertIn("border-radius: 5px;", window.panel.styleSheet())
+            self.assertEqual(float_blur_call.call_args.kwargs["material"], "blur")
+            self.assertEqual(float_blur_call.call_args.kwargs["corner_radius"], 5)
+            self.assertEqual(popup.palette().window().color().alpha(), expected_blur_alpha)
+            self.assertEqual(chart_blur_call.call_args.kwargs["material"], "blur")
+            self.assertEqual(chart_blur_call.call_args.kwargs["corner_radius"], 10)
+
+            # Context menus expose "背景材质" and switching chart material unsyncs and switches back to "glass".
+            float_menu = window.build_context_menu("float")
+            chart_menu = build_history_menu(popup)
+            try:
+                float_mat = _menu_actions(_menu_actions(float_menu)["背景材质"].menu())
+                self.assertEqual(list(float_mat), ["液态玻璃", "普通模糊"])
+                self.assertTrue(float_mat["普通模糊"].isChecked())
+                float_mat["液态玻璃"].trigger()
+                chart_mat = _menu_actions(_menu_actions(chart_menu)["背景材质"].menu())
+                chart_mat["普通模糊"].trigger()
+            finally:
+                delete(float_menu)
+                delete(chart_menu)
+            self.qt_app.processEvents()
+            self.assertEqual(window.view_options.float_blur_mode, "glass")
+            self.assertFalse(window.view_options.chart_sync_opacity)
+            self.assertEqual(window.view_options.chart_blur_mode, "blur")
+            self.assertTrue(dialog.ui.cmb_chart_blur_mode.isEnabled())
+
+            # Reset appearance restores both blur modes to "glass".
+            dialog.ui.btn_reset_appearance.click()
+            self.qt_app.processEvents()
+            self.assertEqual(window.view_options.float_blur_mode, "glass")
+            self.assertEqual(window.view_options.chart_blur_mode, "glass")

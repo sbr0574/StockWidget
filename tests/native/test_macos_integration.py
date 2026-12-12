@@ -204,27 +204,103 @@ class CocoaBackgroundBlurTests(QtTestCase):
                 window.show()
                 self.app.processEvents()
                 self.assertIn(window, _MACOS_BLUR_VIEWS)
-                effect_ptr, kind = _MACOS_BLUR_VIEWS[window]
+                effect_ptr, kind = _MACOS_BLUR_VIEWS[window][:2]
                 if macos_major_version() >= 26:
                     self.assertEqual(kind, "glass")
                     self.assertIn("NSGlassEffectView", objc.object_getClassName(effect_ptr).decode())
                 self.assertEqual(appearance_name(effect_ptr), "NSAppearanceNameDarkAqua")
 
                 apply_background_blur(window, True, corner_radius=8, dark=False, tint=(240, 240, 240, 180))
-                effect_ptr, _kind = _MACOS_BLUR_VIEWS[window]
+                effect_ptr, _kind = _MACOS_BLUR_VIEWS[window][:2]
                 self.assertEqual(appearance_name(effect_ptr), "NSAppearanceNameAqua")
 
                 with patch("stockwidget.platform.window.macos_liquid_glass_supported", return_value=False):
                     self.assertTrue(
                         apply_background_blur(window, True, corner_radius=5, dark=True, tint=(0, 0, 0, 191))
                     )
-                    fallback_ptr, fallback_kind = _MACOS_BLUR_VIEWS[window]
+                    fallback_ptr, fallback_kind = _MACOS_BLUR_VIEWS[window][:2]
                     self.assertEqual(fallback_kind, "vibrancy")
                     self.assertIn("NSVisualEffectView", objc.object_getClassName(fallback_ptr).decode())
                     self.assertEqual(appearance_name(fallback_ptr), "NSAppearanceNameDarkAqua")
 
                 self.assertTrue(apply_background_blur(window, False))
                 self.assertNotIn(window, _MACOS_BLUR_VIEWS)
+            finally:
+                delete(window)
+                self.app.processEvents()
+
+    def test_unfocused_liquid_glass_stays_active_and_material_switches_to_vibrancy(self):
+        import ctypes
+        from PySide6.QtCore import QEventLoop, QTimer
+        from stockwidget.platform.capabilities import macos_liquid_glass_supported
+        from stockwidget.platform.window import _MACOS_BLUR_VIEWS, _macos_blur_bridge
+
+        if not macos_liquid_glass_supported():
+            self.skipTest("Requires macOS 26+ NSGlassEffectView")
+
+        bridge = _macos_blur_bridge()
+        self.assertIsNotNone(bridge)
+        objc = bridge["objc"]
+        sel = bridge["sel"]
+        get_bool = ctypes.CFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p)(("objc_msgSend", objc))
+        get_long = ctypes.CFUNCTYPE(ctypes.c_long, ctypes.c_void_p, ctypes.c_void_p)(("objc_msgSend", objc))
+        utf8 = ctypes.CFUNCTYPE(ctypes.c_char_p, ctypes.c_void_p, ctypes.c_void_p)(("objc_msgSend", objc))
+        idx_fn = ctypes.CFUNCTYPE(ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_ulong)(
+            ("objc_msgSend", objc)
+        )
+        objc.object_getClassName.argtypes = [ctypes.c_void_p]
+        objc.object_getClassName.restype = ctypes.c_char_p
+
+        def wait_ms(ms):
+            loop = QEventLoop()
+            QTimer.singleShot(ms, loop.quit)
+            loop.exec()
+
+        def glass_blur_radius(layer):
+            if not layer:
+                return None
+            flts = bridge["ptr"](layer, sel(b"filters"))
+            count = get_long(flts, sel(b"count")) if flts else 0
+            for i in range(count):
+                flt = idx_fn(flts, sel(b"objectAtIndex:"), i)
+                name = bridge["ptr"](flt, sel(b"name"))
+                if name and utf8(name, sel(b"UTF8String")).decode() == "glassBackground":
+                    key = bridge["ptr_str"](bridge["cls"](b"NSString"), sel(b"stringWithUTF8String:"), b"inputBlurRadius")
+                    val = bridge["ptr_ptr"](flt, sel(b"valueForKey:"), key)
+                    if val:
+                        return utf8(bridge["ptr"](val, sel(b"description")), sel(b"UTF8String")).decode()
+            subs = bridge["ptr"](layer, sel(b"sublayers"))
+            if subs:
+                for i in range(get_long(subs, sel(b"count"))):
+                    res = glass_blur_radius(idx_fn(subs, sel(b"objectAtIndex:"), i))
+                    if res is not None:
+                        return res
+            return None
+
+        with patch.object(QuotePresenter, "refresh"), \
+                patch("stockwidget.ui.floating.widget.GlobalHotkeyManager", return_value=Mock()):
+            window = FloatLabel({"float_bg_blur": True, "float_blur_mode": "glass"}, {})
+            try:
+                window.show()
+                wait_ms(80)
+                ns_view = ctypes.c_void_p(int(window.winId()))
+                ns_window = bridge["ptr"](ns_view, sel(b"window"))
+                effect_ptr, kind = _MACOS_BLUR_VIEWS[window][:2]
+                self.assertEqual(kind, "glass")
+
+                bridge["void"](ns_window, sel(b"resignKeyWindow"))
+                wait_ms(120)
+                self.assertFalse(get_bool(ns_window, sel(b"isKeyWindow")))
+                self.assertTrue(get_bool(ns_window, sel(b"_hasActiveAppearance")))
+                self.assertEqual(glass_blur_radius(bridge["ptr"](effect_ptr, sel(b"layer"))), "0")
+
+                # Switching material to "blur" mounts NSVisualEffectView and restores default non-key appearance.
+                window.set_view_options(float_blur_mode="blur")
+                wait_ms(60)
+                blur_ptr, blur_kind = _MACOS_BLUR_VIEWS[window][:2]
+                self.assertEqual(blur_kind, "vibrancy")
+                self.assertIn("NSVisualEffectView", objc.object_getClassName(blur_ptr).decode())
+                self.assertFalse(get_bool(ns_window, sel(b"_hasActiveAppearance")))
             finally:
                 delete(window)
                 self.app.processEvents()
