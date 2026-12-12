@@ -101,6 +101,7 @@ class SettingsDialog(QDialog):
         self._use_gitee_links = False
         self.ui = Ui_SettingDialog()
         self.ui.setupUi(self)
+        self._align_settings_controls()
         self._designer_stylesheet = self.styleSheet()
         self._init_view_settings()
         if sys.platform == "linux":
@@ -127,6 +128,20 @@ class SettingsDialog(QDialog):
         self._start_github_check()
         # 全局监听鼠标按下：点击设置页空白/其他区域时清除自选列表与指标池的选中
         QApplication.instance().installEventFilter(self)
+
+    def _align_settings_controls(self):
+        """统一设置页控件边距、滑块数值右对齐与字体下拉形态，避免跨平台错位。"""
+        self.ui.cb_auto_start_row_layout.setContentsMargins(10, 0, 10, 0)
+        self.ui.cmb_font.setEditable(False)
+        for label in (
+            self.ui.label_current_font_size,
+            self.ui.label_current_line_interval,
+            self.ui.label_bg_alpha,
+            self.ui.label_all_alpha,
+            self.ui.label_chart_bg_alpha,
+            self.ui.label_chart_all_alpha,
+        ):
+            label.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
 
     def _init_hotkey_status(self):
         self._hotkey_rows = []

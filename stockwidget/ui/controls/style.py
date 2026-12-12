@@ -6,9 +6,12 @@ from PySide6.QtGui import (
     QPainter, QPainterPath, QPalette, QPen, QPixmap,
 )
 from PySide6.QtSvg import QSvgRenderer
-from PySide6.QtWidgets import QApplication, QCheckBox, QGroupBox, QProxyStyle, QRadioButton, QStyle, QWidget
+from PySide6.QtWidgets import (
+    QApplication, QCheckBox, QComboBox, QGroupBox, QKeySequenceEdit, QLineEdit,
+    QProxyStyle, QPushButton, QRadioButton, QSlider, QSpinBox, QStyle, QTimeEdit, QWidget,
+)
 
-from stockwidget.ui.controls.settings_widgets import FilledCheckBox
+from stockwidget.ui.controls.settings_widgets import FilledCheckBox, ToggleSwitch
 
 
 def accent_color() -> QColor:
@@ -225,6 +228,13 @@ QGroupBox::title {{
     left: 10px;
     top: 2px;
 }}
+QGroupBox::indicator {{
+    width: 15px;
+    height: 15px;
+}}
+QCheckBox, QRadioButton {{
+    spacing: 7px;
+}}
 """
     foreground = (palette or QApplication.palette()).color(QPalette.WindowText).name()
     sidebar_bg = "rgba(255, 255, 255, 0.04)" if dark else "rgba(0, 0, 0, 0.03)"
@@ -234,6 +244,11 @@ QGroupBox::title {{
     description = "rgba(255, 255, 255, 0.55)" if dark else "rgba(0, 0, 0, 0.52)"
     slider_track = "rgba(255, 255, 255, 0.20)" if dark else "rgba(0, 0, 0, 0.18)"
     slider_disabled = "rgba(255, 255, 255, 0.28)" if dark else "rgba(0, 0, 0, 0.24)"
+    field_bg = "rgba(255, 255, 255, 0.07)" if dark else "rgba(255, 255, 255, 0.92)"
+    field_border = "rgba(255, 255, 255, 0.16)" if dark else "rgba(0, 0, 0, 0.16)"
+    field_focus = accent_color().name()
+    surface_border = "rgba(255, 255, 255, 0.12)" if dark else "rgba(0, 0, 0, 0.12)"
+    list_bg = "rgba(255, 255, 255, 0.05)" if dark else "rgba(255, 255, 255, 0.88)"
     if dark:
         header_bg, header_line = "rgba(255, 255, 255, 0.10)", "rgba(255, 255, 255, 0.30)"
         empty_hint = "rgba(255, 255, 255, 0.28)"
@@ -413,12 +428,41 @@ QScrollArea QScrollBar::add-line:vertical, QScrollArea QScrollBar::sub-line:vert
 QScrollArea QScrollBar::add-page:vertical, QScrollArea QScrollBar::sub-page:vertical {{
     background: transparent;
 }}
+QTableWidget#list_codes {{
+    background-color: {list_bg};
+    border: 1px solid {surface_border};
+    border-radius: 8px;
+}}
 QTableWidget#list_codes QHeaderView::section {{
     background-color: {header_bg};
     border: none;
     border-bottom: 1px solid {header_line};
     padding: 4px 8px;
     font-weight: 600;
+}}
+QListWidget#list_hide_times {{
+    background-color: {list_bg};
+    border: 1px solid {surface_border};
+    border-radius: 7px;
+    padding: 2px;
+    outline: none;
+}}
+QDialog#SettingDialog QLineEdit {{
+    background-color: {field_bg};
+    border: 1px solid {field_border};
+    border-radius: 6px;
+    padding: 2px 8px;
+    min-height: 22px;
+}}
+QDialog#SettingDialog QLineEdit:focus {{
+    border: 1px solid {field_focus};
+}}
+QDialog#SettingDialog QSpinBox QLineEdit,
+QDialog#SettingDialog QTimeEdit QLineEdit {{
+    background: transparent;
+    border: none;
+    padding: 0px 4px;
+    min-height: 0px;
 }}
 QLabel#empty_watchlist_hint {{
     color: {empty_hint};
@@ -552,6 +596,62 @@ class _Windows11RadioStyle(QProxyStyle):
         )
 
 
+class _MacOSControlStyle(QProxyStyle):
+    """修复 macOS 26/27 下 QMacStyle 复选/单选指示器上移及失色问题，统一矢量垂直居中。"""
+
+    _INDICATOR_SIZE = 15
+    _GAP = 7
+
+    def pixelMetric(self, metric, option=None, widget=None):
+        if metric in (
+            QStyle.PixelMetric.PM_CheckBoxLabelSpacing,
+            QStyle.PixelMetric.PM_RadioButtonLabelSpacing,
+        ):
+            return self._GAP
+        return super().pixelMetric(metric, option, widget)
+
+    def subElementRect(self, element, option, widget=None):
+        if element in (QStyle.SubElement.SE_CheckBoxIndicator, QStyle.SubElement.SE_RadioButtonIndicator):
+            y = option.rect.top() + (option.rect.height() - self._INDICATOR_SIZE) // 2
+            return QRect(option.rect.left() + 1, y, self._INDICATOR_SIZE, self._INDICATOR_SIZE)
+        if element in (QStyle.SubElement.SE_CheckBoxContents, QStyle.SubElement.SE_RadioButtonContents):
+            ind = self.subElementRect(QStyle.SubElement.SE_CheckBoxIndicator, option, widget)
+            left = ind.right() + 1 + self._GAP
+            return QRect(left, option.rect.top(), max(0, option.rect.right() - left + 1), option.rect.height())
+        return super().subElementRect(element, option, widget)
+
+    def drawPrimitive(self, element, option, painter, widget=None):
+        if element == QStyle.PrimitiveElement.PE_IndicatorCheckBox:
+            if option.state & QStyle.StateFlag.State_NoChange:
+                state = Qt.CheckState.PartiallyChecked
+            elif option.state & QStyle.StateFlag.State_On:
+                state = Qt.CheckState.Checked
+            else:
+                state = Qt.CheckState.Unchecked
+            draw_checkbox_indicator(
+                painter,
+                option.rect,
+                state,
+                enabled=bool(option.state & QStyle.StateFlag.State_Enabled),
+                hovered=bool(option.state & QStyle.StateFlag.State_MouseOver),
+                dark=option.palette.color(QPalette.ColorRole.Window).lightness() < 128,
+                palette=option.palette,
+            )
+            return
+        if element == QStyle.PrimitiveElement.PE_IndicatorRadioButton:
+            draw_radio_indicator(
+                painter,
+                option.rect,
+                bool(option.state & QStyle.StateFlag.State_On),
+                enabled=bool(option.state & QStyle.StateFlag.State_Enabled),
+                hovered=bool(option.state & QStyle.StateFlag.State_MouseOver),
+                dark=option.palette.color(QPalette.ColorRole.Window).lightness() < 128,
+                palette=option.palette,
+            )
+            return
+        super().drawPrimitive(element, option, painter, widget)
+
+
 def apply_settings_theme(widget: QWidget, dark: bool, palette: QPalette, *,
                          linux_fonts: bool = False, macos_groups: bool = False,
                          extra_stylesheet: str = "") -> None:
@@ -564,23 +664,42 @@ def apply_settings_theme(widget: QWidget, dark: bool, palette: QPalette, *,
     button_override = QPalette()
     button_override.setColor(QPalette.Button, palette.color(QPalette.Button))
     choice_palette.setResolveMask(palette.resolveMask() & ~button_override.resolveMask())
+    app_style = QApplication.style()
+    style_name = app_style.objectName().lower() if app_style is not None else ""
+    macos_control_style = None
+    if style_name == "macos":
+        macos_control_style = getattr(widget, "_macos_control_style", None)
+        if macos_control_style is None:
+            macos_control_style = _MacOSControlStyle()
+            macos_control_style.setParent(widget)
+            widget._macos_control_style = macos_control_style
     # CSS palette references need the selected palette before polish. Native
     # controls can be reset by polish, so restore their palettes afterwards.
     for control in widgets:
         control.setPalette(choice_palette if isinstance(control, (QRadioButton, QCheckBox)) else palette)
         if isinstance(control, FilledCheckBox):
             control.set_theme(dark)
+        if (
+            macos_control_style is not None
+            and isinstance(control, (QRadioButton, QCheckBox, QGroupBox))
+            and not isinstance(control, (ToggleSwitch, FilledCheckBox))
+            and control.style() is not macos_control_style
+        ):
+            control.setStyle(macos_control_style)
     if macos_groups:
-        for group in widget.findChildren(QGroupBox):
-            # Cocoa's default layout item trims the native title margin, which
-            # would crowd adjacent groups after increasing the title font.
-            group.setAttribute(Qt.WidgetAttribute.WA_LayoutUsesWidgetRect)
+        macos_layout_types = (
+            QGroupBox, QComboBox, QSpinBox, QTimeEdit, QLineEdit,
+            QKeySequenceEdit, QPushButton, QCheckBox, QRadioButton, QSlider,
+        )
+        for control in widget.findChildren(QWidget):
+            if isinstance(control, macos_layout_types):
+                # 消除 Cocoa 焦点环外扩造成的布局对齐偏移，保持控件几何与基准线一致。
+                control.setAttribute(Qt.WidgetAttribute.WA_LayoutUsesWidgetRect)
     widget.setStyleSheet(build_settings_stylesheet(dark, linux_fonts=linux_fonts, palette=palette,
                                                    macos_group_font=widget.font() if macos_groups else None)
                         + "\n" + extra_stylesheet)
-    app_style = QApplication.style()
     win11_radio = None
-    if app_style is not None and app_style.objectName().lower() == "windows11":
+    if style_name == "windows11":
         win11_radio = getattr(widget, "_win11_radio_style", None)
         if win11_radio is None:
             win11_radio = _Windows11RadioStyle()

@@ -9,19 +9,23 @@
 from functools import partial
 import sys
 
-from PySide6.QtCore import QPoint, Qt, QSignalBlocker, QUrl
-from PySide6.QtGui import QAction, QActionGroup, QColor, QCursor, QDesktopServices, QPalette
-from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon
+from PySide6.QtCore import QPoint, QPointF, QRect, QRectF, QSize, Qt, QSignalBlocker, QUrl
+from PySide6.QtGui import QAction, QActionGroup, QColor, QCursor, QDesktopServices, QPainter, QPainterPath, QPalette, QPen
+from PySide6.QtWidgets import QApplication, QMenu, QProxyStyle, QStyle, QStyleOptionMenuItem, QSystemTrayIcon
 
 from stockwidget.core.quote_presentation import METRIC_SPECS, SORTABLE_HEADERS, metric_headers
 from stockwidget.data.update_check import project_links
 from stockwidget.platform.capabilities import (
     background_blur_supported,
     click_through_supported,
+    effective_blur_bg_alpha,
     is_cocoa,
+    macos_liquid_glass_supported,
     opacity_supported,
     tray_click_toggles,
 )
+from stockwidget.platform.window import apply_background_blur
+from stockwidget.ui.controls.style import accent_color, is_dark_theme
 
 
 def _sync_toggles(toggles):
@@ -58,7 +62,198 @@ def _view_toggles(menu, source, surface="float", *, include_taskbar=False):
     return toggles
 
 
+class _QuoteMenuStyle(QProxyStyle):
+    """现代圆角菜单绘制：胶囊高亮、矢量勾号与纤细子菜单箭头，配合底层液态玻璃/毛玻璃背板。"""
+
+    _LEFT_GUTTER = 26
+    _RIGHT_GUTTER = 24
+
+    def pixelMetric(self, metric, option=None, widget=None):
+        if metric == QStyle.PixelMetric.PM_MenuPanelWidth:
+            return 5
+        if metric == QStyle.PixelMetric.PM_MenuHMargin:
+            return 4
+        if metric == QStyle.PixelMetric.PM_MenuVMargin:
+            return 5
+        if metric == QStyle.PixelMetric.PM_MenuDesktopFrameWidth:
+            return 0
+        if metric == QStyle.PixelMetric.PM_SubMenuOverlap:
+            return -4
+        return super().pixelMetric(metric, option, widget)
+
+    def sizeFromContents(self, contents_type, option, size, widget=None):
+        if contents_type == QStyle.ContentsType.CT_MenuItem and isinstance(option, QStyleOptionMenuItem):
+            if option.menuItemType == QStyleOptionMenuItem.MenuItemType.Separator:
+                return QSize(max(80, size.width()), 9)
+            text = option.text.replace("&", "")
+            text_width = option.fontMetrics.horizontalAdvance(text)
+            width = max(136, self._LEFT_GUTTER + text_width + self._RIGHT_GUTTER + 8)
+            height = max(26, option.fontMetrics.height() + 9)
+            return QSize(width, height)
+        return super().sizeFromContents(contents_type, option, size, widget)
+
+    def drawPrimitive(self, element, option, painter, widget=None):
+        if element in (QStyle.PrimitiveElement.PE_PanelMenu, QStyle.PrimitiveElement.PE_FrameMenu):
+            return
+        super().drawPrimitive(element, option, painter, widget)
+
+    def drawControl(self, element, option, painter, widget=None):
+        if element == QStyle.ControlElement.CE_MenuEmptyArea:
+            return
+        if element != QStyle.ControlElement.CE_MenuItem or not isinstance(option, QStyleOptionMenuItem):
+            return super().drawControl(element, option, painter, widget)
+
+        dark = (
+            widget._is_dark()
+            if hasattr(widget, "_is_dark")
+            else option.palette.color(QPalette.ColorRole.Window).lightness() < 128
+        )
+        painter.save()
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+
+        if option.menuItemType == QStyleOptionMenuItem.MenuItemType.Separator:
+            line_color = QColor(255, 255, 255, 36) if dark else QColor(0, 0, 0, 24)
+            y = option.rect.center().y() + 0.5
+            painter.setPen(QPen(line_color, 1.0))
+            painter.drawLine(QPointF(option.rect.left() + 10, y), QPointF(option.rect.right() - 10, y))
+            painter.restore()
+            return
+
+        enabled = bool(option.state & QStyle.StateFlag.State_Enabled)
+        selected = enabled and bool(option.state & QStyle.StateFlag.State_Selected)
+        opt_text_color = option.palette.color(QPalette.ColorRole.Text)
+        destructive = opt_text_color.red() > opt_text_color.green() + 50
+
+        if selected:
+            pill = QRectF(option.rect).adjusted(4.0, 1.0, -4.0, -1.0)
+            pill_bg = QColor("#e5484d") if destructive else accent_color()
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(pill_bg)
+            painter.drawRoundedRect(pill, 6.0, 6.0)
+            rgb = (v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4 for v in pill_bg.getRgbF()[:3])
+            luminance = sum(v * weight for v, weight in zip(rgb, (0.2126, 0.7152, 0.0722)))
+            fg = QColor(Qt.GlobalColor.black if luminance > 0.179 else Qt.GlobalColor.white)
+        elif destructive:
+            fg = QColor("#ff7676" if dark else "#c5221f")
+        else:
+            fg = QColor("#f2f2f7" if dark else "#1c1c1e")
+        if not enabled:
+            fg.setAlpha(round(fg.alpha() * 0.38))
+
+        if option.checked:
+            check_pen = QPen(fg, 1.7, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin)
+            painter.setPen(check_pen)
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            cx = option.rect.left() + 15.0
+            cy = option.rect.center().y() + 0.5
+            path = QPainterPath(QPointF(cx - 4.2, cy + 0.2))
+            path.lineTo(QPointF(cx - 1.2, cy + 3.2))
+            path.lineTo(QPointF(cx + 4.3, cy - 3.3))
+            painter.drawPath(path)
+
+        text_rect = QRect(
+            option.rect.left() + self._LEFT_GUTTER,
+            option.rect.top(),
+            max(0, option.rect.width() - self._LEFT_GUTTER - self._RIGHT_GUTTER),
+            option.rect.height(),
+        )
+        painter.setFont(option.font)
+        painter.setPen(fg)
+        painter.drawText(
+            text_rect,
+            Qt.AlignmentFlag.AlignLeft
+            | Qt.AlignmentFlag.AlignVCenter
+            | Qt.TextFlag.TextSingleLine
+            | Qt.TextFlag.TextHideMnemonic,
+            option.text,
+        )
+
+        if option.menuItemType == QStyleOptionMenuItem.MenuItemType.SubMenu:
+            chevron_color = QColor(fg)
+            if not selected:
+                chevron_color.setAlpha(round(chevron_color.alpha() * 0.68))
+            chevron_pen = QPen(
+                chevron_color, 1.5, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin
+            )
+            painter.setPen(chevron_pen)
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            ax = option.rect.right() - 14.0
+            ay = option.rect.center().y() + 0.5
+            chevron = QPainterPath(QPointF(ax - 2.0, ay - 3.6))
+            chevron.lineTo(QPointF(ax + 2.0, ay))
+            chevron.lineTo(QPointF(ax - 2.0, ay + 3.6))
+            painter.drawPath(chevron)
+
+        painter.restore()
+
+
 class _QuoteMenu(QMenu):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
+        flags = self.windowFlags() | Qt.WindowType.FramelessWindowHint
+        if not is_cocoa():
+            flags |= Qt.WindowType.NoDropShadowWindowHint
+        self.setWindowFlags(flags)
+        self._menu_style = _QuoteMenuStyle()
+        self._menu_style.setParent(self)
+        self.setStyle(self._menu_style)
+
+    def add_submenu(self, title: str) -> "_QuoteMenu":
+        submenu = _QuoteMenu(title, self)
+        self.addMenu(submenu)
+        return submenu
+
+    def _is_dark(self) -> bool:
+        app = QApplication.instance()
+        theme = getattr(app, "theme", None)
+        mode = getattr(theme, "mode", "system")
+        if mode == "system":
+            parent = self.parentWidget()
+            view_options = getattr(parent, "view_options", None)
+            if view_options is not None:
+                mode = getattr(view_options, "color_mode", "system")
+        if mode == "dark":
+            return True
+        if mode == "light":
+            return False
+        return is_dark_theme()
+
+    def _corner_radius(self) -> int:
+        return 12 if macos_liquid_glass_supported() else 9
+
+    def _sync_surface_blur(self) -> None:
+        if not (background_blur_supported() and is_cocoa()):
+            return
+        dark = self._is_dark()
+        tint = (32, 34, 40, 215) if dark else (248, 249, 251, 215)
+        apply_background_blur(self, True, corner_radius=self._corner_radius(), dark=dark, tint=tint)
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        self._sync_surface_blur()
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        if self.isVisible():
+            self._sync_surface_blur()
+
+    def paintEvent(self, event):
+        dark = self._is_dark()
+        blur_ok = background_blur_supported() and is_cocoa()
+        base_rgb = (32, 34, 40) if dark else (248, 249, 251)
+        alpha = effective_blur_bg_alpha(215, True) if blur_ok else 248
+        fill = QColor(*base_rgb, alpha)
+        border = QColor(255, 255, 255, 42) if dark else QColor(0, 0, 0, 26)
+        radius = float(self._corner_radius())
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        painter.setPen(QPen(border, 1.0))
+        painter.setBrush(fill)
+        painter.drawRoundedRect(QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5), radius, radius)
+        painter.end()
+        super().paintEvent(event)
+
     def add_quit_action(self, callback):
         action = self.addAction("退出", callback)
         action.setProperty("destructive", True)
@@ -141,16 +336,15 @@ class TrayIcon(QSystemTrayIcon):
 
 def build_quote_menu(source, surface="float"):
     menu = _QuoteMenu(source)
-    sub_cols = QMenu("显示指标", menu)
+    sub_cols = menu.add_submenu("显示指标")
     metrics = source.get_surface_metrics(surface)
     for spec in METRIC_SPECS:
         action = QAction(spec.label, sub_cols, checkable=True)
         action.setChecked(spec.metric_id in metrics)
         action.toggled.connect(partial(source.set_surface_metric_visible, surface, spec.metric_id))
         sub_cols.addAction(action)
-    menu.addMenu(sub_cols)
 
-    sort_menu = QMenu("排序", menu)
+    sort_menu = menu.add_submenu("排序")
     visible_headers = metric_headers(metrics)
     sort_headers = [header for header in visible_headers if header in SORTABLE_HEADERS]
     current_sort = source.quotes.sort_header
@@ -158,7 +352,7 @@ def build_quote_menu(source, surface="float"):
         sort_headers.append(current_sort)
     for header_name in sort_headers:
         title = header_name if header_name in visible_headers else f"{header_name}（当前排序，未显示）"
-        metric_menu = QMenu(title, sort_menu)
+        metric_menu = sort_menu.add_submenu(title)
         asc = QAction("升序", metric_menu, checkable=True)
         desc = QAction("降序", metric_menu, checkable=True)
         asc.setChecked(
@@ -177,7 +371,6 @@ def build_quote_menu(source, surface="float"):
         )
         metric_menu.addAction(asc)
         metric_menu.addAction(desc)
-        sort_menu.addMenu(metric_menu)
     if sort_headers:
         sort_menu.addSeparator()
     clear_action = QAction("恢复自选顺序", sort_menu)
@@ -186,7 +379,6 @@ def build_quote_menu(source, surface="float"):
     sort_menu.addAction(clear_action)
     if not sort_headers:
         sort_menu.setEnabled(False)
-    menu.addMenu(sort_menu)
     menu.addSeparator()
 
     if surface == "float":
@@ -238,7 +430,7 @@ def build_quote_menu(source, surface="float"):
 
 
 def build_history_menu(dialog):
-    menu = QMenu(dialog)
+    menu = _QuoteMenu(dialog)
     menu.setToolTipsVisible(False)
     menu.addAction("关闭图表窗口", dialog.close)
     for label, control in (
@@ -285,7 +477,7 @@ def build_history_menu(dialog):
 
 
 def _add_opacity_menu(menu, current, setter, *, can_sync=False, include_blur=False):
-    submenu = menu.addMenu("不透明度")
+    submenu = menu.add_submenu("不透明度") if isinstance(menu, _QuoteMenu) else menu.addMenu("不透明度")
     group = QActionGroup(submenu)
     opacity_ok = opacity_supported()
     blur_ok = include_blur and background_blur_supported()
