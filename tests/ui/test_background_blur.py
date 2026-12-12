@@ -247,3 +247,65 @@ class BackgroundBlurTests(SettingsTestCase):
             self.assertIn("border-radius: 0px;", window.panel.styleSheet())
             window.set_view_options(float_bg_blur=False)
             self.assertIn("border-radius: 5px;", window.panel.styleSheet())
+
+    def test_macos_liquid_glass_capability_and_alpha_calibration(self):
+        with patch("sys.platform", "win32"):
+            self.assertEqual(capabilities.macos_major_version(), 0)
+        with patch("sys.platform", "darwin"), patch("platform.mac_ver", return_value=("27.2.1", ("", "", ""), "arm64")):
+            self.assertEqual(capabilities.macos_major_version(), 27)
+        with patch("sys.platform", "darwin"), patch("platform.mac_ver", return_value=("15.4", ("", "", ""), "arm64")):
+            self.assertEqual(capabilities.macos_major_version(), 15)
+        with patch("stockwidget.platform.capabilities.is_cocoa", return_value=True), \
+                patch("stockwidget.platform.capabilities.macos_major_version", return_value=26), \
+                patch("stockwidget.platform.capabilities._has_ns_glass_effect_view", return_value=True):
+            self.assertTrue(capabilities.macos_liquid_glass_supported())
+            self.assertEqual(capabilities.effective_blur_bg_alpha(191, False), 191)
+            self.assertEqual(capabilities.effective_blur_bg_alpha(191, True), round(191 * 0.26))
+        with patch("stockwidget.platform.capabilities.is_cocoa", return_value=True), \
+                patch("stockwidget.platform.capabilities.macos_major_version", return_value=15), \
+                patch("stockwidget.platform.capabilities._has_ns_glass_effect_view", return_value=False):
+            self.assertFalse(capabilities.macos_liquid_glass_supported())
+            self.assertEqual(capabilities.effective_blur_bg_alpha(191, True), round(191 * 0.42))
+        with patch("stockwidget.platform.capabilities.is_cocoa", return_value=False):
+            self.assertEqual(capabilities.effective_blur_bg_alpha(191, True), 191)
+
+    def test_macos_cocoa_blur_calibrates_painted_alpha_without_changing_saved_config(self):
+        watchlist = {
+            "sh600000": {"code": "600000", "market": "sh", "type": "沪", "name": "浦发银行", "checked": True},
+        }
+        quote = {
+            "sh600000": _new_entry("浦发银行", 10.0, 9.9, 10.2, 10.3, 9.8,
+                                   100000, 1000000, [1000] * 5, [10.1] * 5, [1000] * 5, [10.2] * 5,
+                                   "2026-11-23", "14:45:04"),
+        }
+        with patch("stockwidget.platform.capabilities.is_cocoa", return_value=True), \
+                patch("stockwidget.platform.capabilities.macos_major_version", return_value=27), \
+                patch("stockwidget.platform.capabilities._has_ns_glass_effect_view", return_value=True), \
+                patch("stockwidget.ui.floating.widget.background_blur_supported", return_value=True), \
+                patch("stockwidget.ui.floating.widget.macos_liquid_glass_supported", return_value=True), \
+                patch("stockwidget.ui.history.macos_liquid_glass_supported", return_value=True), \
+                patch("stockwidget.ui.floating.widget.apply_background_blur") as float_blur_call, \
+                patch("stockwidget.ui.history.apply_background_blur") as chart_blur_call:
+            _dialog, window = self._make_dialog(
+                watchlist=watchlist, float_bg_blur=True, chart_bg_blur=True, chart_enabled=True,
+            )
+            window.history.cache.get = Mock(return_value=BarResult(sample_bars(), "sina"))
+            window.quotes.accept_result((True, quote, None))
+            window.show()
+            window.history.open_row("float", 0)
+            while window.history._busy:
+                self.qt_app.processEvents()
+            self.qt_app.processEvents()
+
+            self.assertEqual(window.bg.alpha(), 191)
+            self.assertEqual(window.bg_alpha_pct, 75)
+            expected_alpha = round(191 * 0.26)
+            self.assertIn(f"background: rgba(0,0,0,{expected_alpha});", window.panel.styleSheet())
+            self.assertIn("border-radius: 8px;", window.panel.styleSheet())
+            self.assertEqual(float_blur_call.call_args.kwargs["corner_radius"], 8)
+            self.assertEqual(float_blur_call.call_args.kwargs["tint"], (0, 0, 0, 191))
+
+            popup = window.history.dialog
+            self.assertEqual(popup.palette().window().color().alpha(), expected_alpha)
+            self.assertEqual(chart_blur_call.call_args.kwargs["corner_radius"], 12)
+            self.assertEqual(chart_blur_call.call_args.kwargs["tint"], (0, 0, 0, 191))

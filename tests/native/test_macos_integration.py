@@ -100,7 +100,7 @@ class CocoaPopupCursorTests(QtTestCase):
         ns_cursor = objc.objc_getClass(b"NSCursor")
 
         def current_hotspot():
-            cursor = send_pointer(ns_cursor, objc.sel_registerName(b"currentSystemCursor"))
+            cursor = send_pointer(ns_cursor, objc.sel_registerName(b"currentCursor"))
             point = send_point(cursor, objc.sel_registerName(b"hotSpot"))
             return point.x, point.y
 
@@ -108,7 +108,7 @@ class CocoaPopupCursorTests(QtTestCase):
             point = send_point(cursor, objc.sel_registerName(b"hotSpot"))
             return point.x, point.y
 
-        dialog = HistoryDialog(None, "popup")
+        dialog = HistoryDialog(None)
         dialog.resize(400, 300)
         try:
             dialog.show()
@@ -138,3 +138,61 @@ class CocoaPopupCursorTests(QtTestCase):
             dialog.close()
             delete(dialog)
             self.app.processEvents()
+
+
+@unittest.skipUnless(sys.platform == "darwin" and os.environ.get("STOCKWIDGET_TEST_MACOS") == "1",
+                     "Requires opt-in macOS Cocoa desktop session")
+class CocoaBackgroundBlurTests(QtTestCase):
+    def test_native_blur_uses_liquid_glass_on_macos_26_and_syncs_appearance_on_fallback(self):
+        import ctypes
+        import ctypes.util
+
+        from stockwidget.platform.capabilities import macos_major_version
+        from stockwidget.platform.window import _MACOS_BLUR_VIEWS, apply_background_blur
+
+        self.assertEqual(self.app.platformName(), "cocoa")
+        objc = ctypes.CDLL(ctypes.util.find_library("objc"))
+        objc.sel_registerName.argtypes = [ctypes.c_char_p]
+        objc.sel_registerName.restype = ctypes.c_void_p
+        objc.object_getClassName.argtypes = [ctypes.c_void_p]
+        objc.object_getClassName.restype = ctypes.c_char_p
+        send_ptr = ctypes.CFUNCTYPE(ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p)(("objc_msgSend", objc))
+        send_utf8 = ctypes.CFUNCTYPE(ctypes.c_char_p, ctypes.c_void_p, ctypes.c_void_p)(("objc_msgSend", objc))
+
+        def appearance_name(view_ptr):
+            appearance = send_ptr(view_ptr, objc.sel_registerName(b"appearance"))
+            self.assertTrue(appearance)
+            ns_name = send_ptr(appearance, objc.sel_registerName(b"name"))
+            return send_utf8(ns_name, objc.sel_registerName(b"UTF8String")).decode()
+
+        with patch.object(QuotePresenter, "refresh"), \
+                patch("stockwidget.ui.floating.widget.GlobalHotkeyManager", return_value=Mock()):
+            window = FloatLabel({"float_bg_blur": True}, {})
+            try:
+                window.show()
+                self.app.processEvents()
+                self.assertIn(window, _MACOS_BLUR_VIEWS)
+                effect_ptr, kind = _MACOS_BLUR_VIEWS[window]
+                if macos_major_version() >= 26:
+                    self.assertEqual(kind, "glass")
+                    self.assertIn("NSGlassEffectView", objc.object_getClassName(effect_ptr).decode())
+                self.assertEqual(appearance_name(effect_ptr), "NSAppearanceNameDarkAqua")
+
+                apply_background_blur(window, True, corner_radius=8, dark=False, tint=(240, 240, 240, 180))
+                effect_ptr, _kind = _MACOS_BLUR_VIEWS[window]
+                self.assertEqual(appearance_name(effect_ptr), "NSAppearanceNameAqua")
+
+                with patch("stockwidget.platform.window.macos_liquid_glass_supported", return_value=False):
+                    self.assertTrue(
+                        apply_background_blur(window, True, corner_radius=5, dark=True, tint=(0, 0, 0, 191))
+                    )
+                    fallback_ptr, fallback_kind = _MACOS_BLUR_VIEWS[window]
+                    self.assertEqual(fallback_kind, "vibrancy")
+                    self.assertIn("NSVisualEffectView", objc.object_getClassName(fallback_ptr).decode())
+                    self.assertEqual(appearance_name(fallback_ptr), "NSAppearanceNameDarkAqua")
+
+                self.assertTrue(apply_background_blur(window, False))
+                self.assertNotIn(window, _MACOS_BLUR_VIEWS)
+            finally:
+                delete(window)
+                self.app.processEvents()

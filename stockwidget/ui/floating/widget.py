@@ -25,6 +25,8 @@ from stockwidget.platform.capabilities import (
     hotkeys_supported,
     click_through_supported,
     background_blur_supported,
+    effective_blur_bg_alpha,
+    macos_liquid_glass_supported,
     opacity_supported,
     force_top_supported,
     default_font_family,
@@ -437,17 +439,18 @@ class FloatLabel(DragBehaviorMixin, QWidget):
             delegate.set_point_size(self.font.pointSize())
         self.hide_notice.setFont(self.font)
         self.hide_notice.setStyleSheet(f"color: {self.fg.name(QColor.HexRgb)}; padding: 2px 4px;")
-        r,g,b,a = self.bg.red(), self.bg.green(), self.bg.blue(), self.bg.alpha()
+        r, g, b, a = self.bg.red(), self.bg.green(), self.bg.blue(), self.bg.alpha()
+        paint_a = effective_blur_bg_alpha(a, self.float_blur_active)
         fg_r, fg_g, fg_b = self.fg.red(), self.fg.green(), self.fg.blue()
         line_col = f"rgba({fg_r},{fg_g},{fg_b},80)"
         grid_color = QColor(self.fg)
         grid_color.setAlpha(80)
         for table in self.float_tables:
             table.set_grid_appearance(self.grid_visible, grid_color)
-        radius = 0 if (sys.platform == "win32" and self.float_blur_active) else 5
+        radius = self._float_corner_radius()
         self.panel.setStyleSheet(f"""
             QWidget#panel {{
-                background: rgba({r},{g},{b},{a});
+                background: rgba({r},{g},{b},{paint_a});
                 border-radius: {radius}px;
             }}
             QTableView {{
@@ -725,10 +728,24 @@ class FloatLabel(DragBehaviorMixin, QWidget):
     def chart_blur_active(self) -> bool:
         return bool(self.view_options.chart_bg_blur and background_blur_supported())
 
+    def _float_corner_radius(self) -> int:
+        if sys.platform == "win32" and self.float_blur_active:
+            return 0
+        if macos_liquid_glass_supported() and self.float_blur_active:
+            return 8
+        return 5
+
     def _sync_background_blur(self):
         collapsed = hasattr(self, "position_controller") and self.position_controller.collapsed
         active = self.float_blur_active and not collapsed
-        apply_background_blur(self, active, corner_radius=5, dark=self.bg.lightness() < 128)
+        tint = (self.bg.red(), self.bg.green(), self.bg.blue(), self.bg.alpha())
+        apply_background_blur(
+            self,
+            active,
+            corner_radius=self._float_corner_radius(),
+            dark=self.bg.lightness() < 128,
+            tint=tint,
+        )
 
     def _sync_chart_opacity(self, options):
         if options.chart_sync_opacity:

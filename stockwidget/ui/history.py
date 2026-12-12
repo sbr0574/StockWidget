@@ -20,7 +20,12 @@ from stockwidget.core.window_rules import adjacent_popup_position, best_screen
 from stockwidget.core.config_store import history_cache_dir
 from stockwidget.data.bar_cache import BarCache
 from stockwidget.data.bars import MA_PERIODS, BarResult, HistorySeries, history_day, merge_quote, mini_trend_points, quote_moving_average, quote_volume_ratio, select_bars, trading_date
-from stockwidget.platform.capabilities import is_cocoa, is_wayland
+from stockwidget.platform.capabilities import (
+    effective_blur_bg_alpha,
+    is_cocoa,
+    is_wayland,
+    macos_liquid_glass_supported,
+)
 from stockwidget.platform.hotkeys import HotkeyResult
 from stockwidget.platform.window import apply_background_blur, set_macos_cursor, set_windows_arrow_cursor
 from stockwidget.ui.controls.history_chart import MA_COLORS
@@ -118,6 +123,7 @@ class HistoryDialog(QDialog):
         self._average_enabled = True
         self._bg_blur = False
         self._bg_dark = True
+        self._bg_tint = None
         self._theme_palette = None
         self._shortcuts: dict[str, QShortcut] = {}
         self._shortcut_signature = None
@@ -608,10 +614,16 @@ class HistoryDialog(QDialog):
         QToolTip.hideText()
         self.dismissed.emit()
 
-    def set_background_blur(self, enabled: bool, *, dark: bool = True):
+    def _corner_radius(self) -> int:
+        return 12 if (macos_liquid_glass_supported() and self._bg_blur) else 10
+
+    def set_background_blur(self, enabled: bool, *, dark: bool = True, tint=None):
         self._bg_blur = bool(enabled)
         self._bg_dark = bool(dark)
-        apply_background_blur(self, self._bg_blur, corner_radius=10, dark=self._bg_dark)
+        self._bg_tint = tint
+        apply_background_blur(
+            self, self._bg_blur, corner_radius=self._corner_radius(), dark=self._bg_dark, tint=self._bg_tint
+        )
         self.update()
 
     def showEvent(self, event):
@@ -619,7 +631,9 @@ class HistoryDialog(QDialog):
         self._has_shown = True
         self.layout().activate()
         self._elide_labels()
-        apply_background_blur(self, self._bg_blur, corner_radius=10, dark=self._bg_dark)
+        apply_background_blur(
+            self, self._bg_blur, corner_radius=self._corner_radius(), dark=self._bg_dark, tint=self._bg_tint
+        )
         QApplication.instance().installEventFilter(self)
         # Wait until the platform window is visible before grabbing the mouse.
         QTimer.singleShot(0, self, self._sync_outside_grab)
@@ -661,7 +675,9 @@ class HistoryDialog(QDialog):
         if self.extended_details.isVisible():
             self._position_extended_details()
         if self._bg_blur and is_cocoa():
-            apply_background_blur(self, True, corner_radius=10, dark=self._bg_dark)
+            apply_background_blur(
+                self, True, corner_radius=self._corner_radius(), dark=self._bg_dark, tint=self._bg_tint
+            )
         if self.isVisible() and not self.isMaximized() and not self.isMinimized():
             if not self._restoring:
                 self._keep_within_screen()
@@ -709,7 +725,8 @@ class HistoryDialog(QDialog):
         if sys.platform == "win32" and self._bg_blur:
             painter.fillRect(self.rect(), self.palette().window())
         else:
-            painter.drawRoundedRect(self.rect(), 10, 10)
+            radius = self._corner_radius()
+            painter.drawRoundedRect(self.rect(), radius, radius)
 
     def _set_navigation_icons(self):
         ratio, palette = self.devicePixelRatioF(), self.palette()
@@ -1335,10 +1352,12 @@ class HistoryController(QObject):
         palette = theme_palette(dark, QApplication.palette())
         colors = (QColor(self.window.fg), QColor(self.window.bg))
         blur = self.window.chart_blur_active
-        colors[1].setAlpha(round(options.chart_bg_alpha_pct * 2.55))
+        raw_alpha = round(options.chart_bg_alpha_pct * 2.55)
+        tint = (colors[1].red(), colors[1].green(), colors[1].blue(), raw_alpha)
+        colors[1].setAlpha(effective_blur_bg_alpha(raw_alpha, blur))
         opacity = 1. if blur else options.chart_opacity_pct / 100
         theme = (palette, *colors, QColor(self.window.up_color), QColor(self.window.down_color),
-                 QColor(self.window.neutral_color), opacity, blur)
+                 QColor(self.window.neutral_color), opacity, blur, tint)
         if self.dialog._theme_palette == theme:
             return
         if self.dialog._theme_palette is None or self.dialog._theme_palette[:3] != theme[:3]:
@@ -1347,7 +1366,7 @@ class HistoryController(QObject):
         self.dialog._theme_palette = theme
         if not is_wayland():
             self.dialog.setWindowOpacity(opacity)
-        self.dialog.set_background_blur(blur, dark=colors[1].lightness() < 128)
+        self.dialog.set_background_blur(blur, dark=colors[1].lightness() < 128, tint=tint)
         self.dialog.chart.up_color = self.window.up_color
         self.dialog.chart.down_color = self.window.down_color
         self.dialog.chart.neutral_color = self.window.neutral_color

@@ -10,7 +10,13 @@ import weakref
 
 from PySide6.QtCore import Qt
 
-from stockwidget.platform.capabilities import is_cocoa, is_kde_x11, is_windows_11, is_x11
+from stockwidget.platform.capabilities import (
+    is_cocoa,
+    is_kde_x11,
+    is_windows_11,
+    is_x11,
+    macos_liquid_glass_supported,
+)
 
 
 def sync_macos_dock_icon():
@@ -298,6 +304,16 @@ def _macos_blur_bridge():
             "cls": objc.objc_getClass,
             "sel": objc.sel_registerName,
             "ptr": ctypes.CFUNCTYPE(ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p)(("objc_msgSend", objc)),
+            "ptr_str": ctypes.CFUNCTYPE(ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_char_p)(
+                ("objc_msgSend", objc)),
+            "ptr_ptr": ctypes.CFUNCTYPE(ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p)(
+                ("objc_msgSend", objc)),
+            "bool_sel": ctypes.CFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p)(
+                ("objc_msgSend", objc)),
+            "color_rgba": ctypes.CFUNCTYPE(
+                ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+                ctypes.c_double, ctypes.c_double, ctypes.c_double, ctypes.c_double,
+            )(("objc_msgSend", objc)),
             "void": ctypes.CFUNCTYPE(None, ctypes.c_void_p, ctypes.c_void_p)(("objc_msgSend", objc)),
             "void_long": ctypes.CFUNCTYPE(None, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_long)(("objc_msgSend", objc)),
             "void_bool": ctypes.CFUNCTYPE(None, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_bool)(("objc_msgSend", objc)),
@@ -314,7 +330,34 @@ def _macos_blur_bridge():
         return None
 
 
-def _apply_blur_macos(widget, enable: bool, corner_radius: int, dark: bool) -> bool:
+def _macos_appearance(bridge, dark: bool):
+    """获取与当前深浅主题匹配的 NSAppearance 实例，避免模糊层沿用错误系统外观。"""
+    sel = bridge["sel"]
+    name = b"NSAppearanceNameDarkAqua" if dark else b"NSAppearanceNameAqua"
+    ns_string = bridge["ptr_str"](bridge["cls"](b"NSString"), sel(b"stringWithUTF8String:"), name)
+    if not ns_string:
+        return None
+    return bridge["ptr_ptr"](bridge["cls"](b"NSAppearance"), sel(b"appearanceNamed:"), ns_string)
+
+
+def _release_macos_blur_view(bridge, widget) -> None:
+    entry = _MACOS_BLUR_VIEWS.pop(widget, None)
+    if not entry:
+        return
+    effect = entry[0] if isinstance(entry, tuple) else entry
+    if effect:
+        sel = bridge["sel"]
+        bridge["void"](effect, sel(b"removeFromSuperview"))
+        bridge["void"](effect, sel(b"release"))
+
+
+def _apply_blur_macos(
+    widget,
+    enable: bool,
+    corner_radius: int,
+    dark: bool,
+    tint: tuple[int, int, int, int] | None = None,
+) -> bool:
     bridge = _macos_blur_bridge()
     if bridge is None:
         return False
@@ -322,6 +365,7 @@ def _apply_blur_macos(widget, enable: bool, corner_radius: int, dark: bool) -> b
     NSVisualEffectStateActive = 1
     NSVisualEffectMaterialPopover = 6
     NSVisualEffectMaterialHUDWindow = 13
+    NSGlassEffectViewStyleClear = 1
     NSViewWidthAndHeightSizable = 18
     NSWindowBelow = -1
     try:
@@ -331,46 +375,79 @@ def _apply_blur_macos(widget, enable: bool, corner_radius: int, dark: bool) -> b
         sel = bridge["sel"]
         ns_window = bridge["ptr"](ns_view, sel(b"window"))
         superview = bridge["ptr"](ns_view, sel(b"superview"))
-        existing = _MACOS_BLUR_VIEWS.get(widget)
         if not enable:
-            if existing:
-                bridge["void"](existing, sel(b"removeFromSuperview"))
-                bridge["void"](existing, sel(b"release"))
-                _MACOS_BLUR_VIEWS.pop(widget, None)
+            _release_macos_blur_view(bridge, widget)
             if ns_window:
                 bridge["void"](ns_window, sel(b"invalidateShadow"))
             return True
         if not ns_window or not superview:
             return False
-        if existing and bridge["ptr"](existing, sel(b"superview")) != superview:
-            bridge["void"](existing, sel(b"removeFromSuperview"))
-            bridge["void"](existing, sel(b"release"))
-            _MACOS_BLUR_VIEWS.pop(widget, None)
+        want_glass = macos_liquid_glass_supported() and bool(bridge["cls"](b"NSGlassEffectView"))
+        want_kind = "glass" if want_glass else "vibrancy"
+        entry = _MACOS_BLUR_VIEWS.get(widget)
+        existing, existing_kind = (entry if isinstance(entry, tuple) else (entry, "vibrancy")) if entry else (None, None)
+        if existing and (
+            existing_kind != want_kind or bridge["ptr"](existing, sel(b"superview")) != superview
+        ):
+            _release_macos_blur_view(bridge, widget)
             existing = None
         rect = _NSRect(_NSPoint(0.0, 0.0), _NSSize(float(max(1, widget.width())), float(max(1, widget.height()))))
         if not existing:
-            effect_cls = bridge["cls"](b"NSVisualEffectView")
+            effect_cls = bridge["cls"](b"NSGlassEffectView" if want_glass else b"NSVisualEffectView")
             if not effect_cls:
                 return False
             effect = bridge["ptr"](effect_cls, sel(b"alloc"))
             effect = bridge["init_rect"](effect, sel(b"initWithFrame:"), rect)
             if not effect:
                 return False
-            bridge["void_long"](effect, sel(b"setBlendingMode:"), NSVisualEffectBlendingModeBehindWindow)
-            bridge["void_long"](effect, sel(b"setState:"), NSVisualEffectStateActive)
             bridge["void_long"](effect, sel(b"setAutoresizingMask:"), NSViewWidthAndHeightSizable)
-            bridge["void_bool"](effect, sel(b"setWantsLayer:"), True)
+            if not want_glass:
+                bridge["void_long"](effect, sel(b"setBlendingMode:"), NSVisualEffectBlendingModeBehindWindow)
+                bridge["void_long"](effect, sel(b"setState:"), NSVisualEffectStateActive)
+                bridge["void_bool"](effect, sel(b"setWantsLayer:"), True)
+            # 置于 superview 的 QNSView 下方，既能触发硬件玻璃/模糊管线，也不拦截 Qt 拖动与缩放事件。
             bridge["add_subview"](superview, sel(b"addSubview:positioned:relativeTo:"), effect, NSWindowBelow, ns_view)
-            _MACOS_BLUR_VIEWS[widget] = effect
+            _MACOS_BLUR_VIEWS[widget] = (effect, want_kind)
             existing = effect
         else:
             bridge["void_rect"](existing, sel(b"setFrame:"), rect)
-        material = NSVisualEffectMaterialHUDWindow if dark else NSVisualEffectMaterialPopover
-        bridge["void_long"](existing, sel(b"setMaterial:"), material)
-        layer = bridge["ptr"](existing, sel(b"layer"))
-        if layer:
-            bridge["void_double"](layer, sel(b"setCornerRadius:"), float(max(0, corner_radius)))
-            bridge["void_bool"](layer, sel(b"setMasksToBounds:"), True)
+
+        appearance = _macos_appearance(bridge, dark)
+        if appearance:
+            bridge["void_ptr"](existing, sel(b"setAppearance:"), appearance)
+
+        if want_glass:
+            responds = sel(b"respondsToSelector:")
+            set_style = sel(b"setStyle:")
+            if bridge["bool_sel"](existing, responds, set_style):
+                bridge["void_long"](existing, set_style, NSGlassEffectViewStyleClear)
+            set_radius = sel(b"setCornerRadius:")
+            if bridge["bool_sel"](existing, responds, set_radius):
+                bridge["void_double"](existing, set_radius, float(max(0, corner_radius)))
+            set_tint = sel(b"setTintColor:")
+            if bridge["bool_sel"](existing, responds, set_tint):
+                if tint is not None:
+                    r, g, b, a = tint
+                    tint_alpha = min(0.68, max(0.0, (a / 255.0) * 0.45))
+                    color = bridge["color_rgba"](
+                        bridge["cls"](b"NSColor"),
+                        sel(b"colorWithSRGBRed:green:blue:alpha:"),
+                        max(0.0, min(1.0, r / 255.0)),
+                        max(0.0, min(1.0, g / 255.0)),
+                        max(0.0, min(1.0, b / 255.0)),
+                        tint_alpha,
+                    )
+                    bridge["void_ptr"](existing, set_tint, color)
+                else:
+                    bridge["void_ptr"](existing, set_tint, None)
+        else:
+            material = NSVisualEffectMaterialHUDWindow if dark else NSVisualEffectMaterialPopover
+            bridge["void_long"](existing, sel(b"setMaterial:"), material)
+            layer = bridge["ptr"](existing, sel(b"layer"))
+            if layer:
+                bridge["void_double"](layer, sel(b"setCornerRadius:"), float(max(0, corner_radius)))
+                bridge["void_bool"](layer, sel(b"setMasksToBounds:"), True)
+
         bridge["void_bool"](ns_window, sel(b"setOpaque:"), False)
         clear = bridge["ptr"](bridge["cls"](b"NSColor"), sel(b"clearColor"))
         if clear:
@@ -424,13 +501,20 @@ def _apply_blur_kde_x11(widget, enable: bool) -> bool:
         return False
 
 
-def apply_background_blur(widget, enable: bool, *, corner_radius: int = 8, dark: bool = True) -> bool:
-    """为无边框浮窗应用或关闭系统原生背景模糊。"""
+def apply_background_blur(
+    widget,
+    enable: bool,
+    *,
+    corner_radius: int = 8,
+    dark: bool = True,
+    tint: tuple[int, int, int, int] | None = None,
+) -> bool:
+    """为无边框浮窗应用或关闭系统原生背景模糊（macOS 26+ 优先启用液态玻璃）。"""
     enable = bool(enable)
     if sys.platform == "win32":
         return _apply_blur_windows(widget, enable, corner_radius)
     if is_cocoa():
-        return _apply_blur_macos(widget, enable, corner_radius, dark)
+        return _apply_blur_macos(widget, enable, corner_radius, dark, tint)
     if sys.platform == "linux" and is_kde_x11():
         return _apply_blur_kde_x11(widget, enable)
     return False
