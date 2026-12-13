@@ -290,6 +290,7 @@ class _NSRect(ctypes.Structure):
     _fields_ = [("origin", _NSPoint), ("size", _NSSize)]
 
 
+# 只保存自己持有的效果视图。Qt 重建弹出窗口后，原 NSWindow 地址可能已被复用。
 _MACOS_BLUR_VIEWS: weakref.WeakKeyDictionary = weakref.WeakKeyDictionary()
 _ACTIVE_GLASS_ASSOC_KEY = ctypes.create_string_buffer(1)
 _INSTALLED_ACTIVE_GLASS_HOOKS: dict = {}
@@ -430,9 +431,8 @@ def _release_macos_blur_view(bridge, widget) -> None:
     entry = _MACOS_BLUR_VIEWS.pop(widget, None)
     if not entry:
         return
-    effect, kind, _ = entry
+    effect, kind = entry
     sel = bridge["sel"]
-    # Qt 可能已重建原生窗口，此时缓存的 NSWindow 地址不再有效。
     if kind == "glass":
         _set_macos_active_glass_window(bridge, bridge["ptr"](effect, sel(b"window")), False)
     QObject.disconnect(widget._blur_release)
@@ -482,7 +482,7 @@ def _apply_blur_macos(
             and bool(bridge["cls"](b"NSGlassEffectView"))
         )
         want_kind = ("glass_menu" if is_menu else "glass") if want_glass else ("vibrancy_menu" if is_menu else "vibrancy")
-        existing, existing_kind, _ = _MACOS_BLUR_VIEWS.get(widget, (None, None, None))
+        existing, existing_kind = _MACOS_BLUR_VIEWS.get(widget, (None, None))
         if existing and (
             existing_kind != want_kind or bridge["ptr"](existing, sel(b"superview")) != superview
         ):
@@ -512,9 +512,9 @@ def _apply_blur_macos(
             # alloc 持有的引用还需在直接销毁窗口（尤其是临时菜单）时释放。
             widget._blur_release = widget.destroyed.connect(lambda: bridge["void"](effect, sel(b"release")))
             existing = effect
+            _MACOS_BLUR_VIEWS[widget] = (effect, want_kind)
         else:
             bridge["void_rect"](existing, sel(b"setFrame:"), rect)
-        _MACOS_BLUR_VIEWS[widget] = (existing, want_kind, ns_window)
         if want_glass and not is_menu:
             _set_macos_active_glass_window(bridge, ns_window, True)
         if bridge["bool_sel"](existing, sel(b"respondsToSelector:"), sel(b"layoutSubtreeIfNeeded")):

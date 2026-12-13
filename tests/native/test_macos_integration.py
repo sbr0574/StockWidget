@@ -259,21 +259,21 @@ class CocoaBackgroundBlurTests(QtTestCase):
                 window.show()
                 self.app.processEvents()
                 self.assertIn(window, _MACOS_BLUR_VIEWS)
-                effect_ptr, kind = _MACOS_BLUR_VIEWS[window][:2]
+                effect_ptr, kind = _MACOS_BLUR_VIEWS[window]
                 if macos_major_version() >= 26:
                     self.assertEqual(kind, "glass")
                     self.assertIn("NSGlassEffectView", objc.object_getClassName(effect_ptr).decode())
                 self.assertEqual(appearance_name(effect_ptr), "NSAppearanceNameDarkAqua")
 
                 apply_background_blur(window, True, corner_radius=8, dark=False, tint=(240, 240, 240, 180))
-                effect_ptr, _kind = _MACOS_BLUR_VIEWS[window][:2]
+                effect_ptr, _kind = _MACOS_BLUR_VIEWS[window]
                 self.assertEqual(appearance_name(effect_ptr), "NSAppearanceNameAqua")
 
                 with patch("stockwidget.platform.window.macos_liquid_glass_supported", return_value=False):
                     self.assertTrue(
                         apply_background_blur(window, True, corner_radius=5, dark=True, tint=(0, 0, 0, 191))
                     )
-                    fallback_ptr, fallback_kind = _MACOS_BLUR_VIEWS[window][:2]
+                    fallback_ptr, fallback_kind = _MACOS_BLUR_VIEWS[window]
                     self.assertEqual(fallback_kind, "vibrancy")
                     self.assertIn("NSVisualEffectView", objc.object_getClassName(fallback_ptr).decode())
                     self.assertEqual(appearance_name(fallback_ptr), "NSAppearanceNameDarkAqua")
@@ -314,7 +314,7 @@ class CocoaBackgroundBlurTests(QtTestCase):
                 wait_ms(80)
                 ns_view = ctypes.c_void_p(int(window.winId()))
                 ns_window = bridge["ptr"](ns_view, sel(b"window"))
-                effect_ptr, kind = _MACOS_BLUR_VIEWS[window][:2]
+                effect_ptr, kind = _MACOS_BLUR_VIEWS[window]
                 self.assertEqual(kind, "glass")
 
                 bridge["void"](ns_window, sel(b"resignKeyWindow"))
@@ -326,7 +326,7 @@ class CocoaBackgroundBlurTests(QtTestCase):
                 # Switching material to "blur" mounts NSVisualEffectView and restores default non-key appearance.
                 window.set_view_options(float_blur_mode="blur")
                 wait_ms(60)
-                blur_ptr, blur_kind = _MACOS_BLUR_VIEWS[window][:2]
+                blur_ptr, blur_kind = _MACOS_BLUR_VIEWS[window]
                 self.assertEqual(blur_kind, "vibrancy")
                 self.assertIn("NSVisualEffectView", objc.object_getClassName(blur_ptr).decode())
                 self.assertFalse(get_bool(ns_window, sel(b"_hasActiveAppearance")))
@@ -413,7 +413,8 @@ class CocoaBackgroundBlurTests(QtTestCase):
                         combo.showPopup()
                         popup = combo.view().window()
                     self.app.processEvents()
-                    effect, kind, native = _MACOS_BLUR_VIEWS[popup]
+                    effect, kind = _MACOS_BLUR_VIEWS[popup]
+                    native = bridge["ptr"](int(popup.winId()), sel(b"window"))
                     self.assertEqual(kind, expected)
                     self.assertFalse(bridge["bool"](native, sel(b"hasShadow")))
                     layer = bridge["ptr"](effect, sel(b"layer"))
@@ -425,6 +426,38 @@ class CocoaBackgroundBlurTests(QtTestCase):
                         popup.hide()
                     else:
                         combo.hidePopup()
+
+    def test_tray_reopens_after_native_menu_window_is_destroyed(self):
+        from PySide6.QtGui import QIcon
+        from stockwidget.platform.window import _MACOS_BLUR_VIEWS, _macos_blur_bridge
+        from stockwidget.ui.menus import TrayIcon
+
+        bridge = _macos_blur_bridge()
+        window_selector = bridge["sel"](b"window")
+        with patch.object(QuotePresenter, "refresh"), patch("stockwidget.ui.floating.widget.GlobalHotkeyManager"):
+            window = FloatLabel({}, {})
+            self.addCleanup(delete, window)
+            tray = TrayIcon(QIcon(), "Test", on_toggle=window.toggle_win,
+                            on_open_settings=Mock(), on_quit=Mock(), source=window)
+            self.addCleanup(delete, tray)
+            menu = tray._menu
+            self.addCleanup(delete, menu)
+            with patch("stockwidget.platform.window._set_macos_active_glass_window") as appearance:
+                for reason in (TrayIcon.Trigger, TrayIcon.Context) * 3:
+                    tray.activated.emit(reason)
+                    self.app.processEvents()
+                    self.assertTrue(menu.isVisible())
+                    effect, kind = _MACOS_BLUR_VIEWS[menu]
+                    self.assertIn(kind, ("glass_menu", "vibrancy_menu"))
+                    native = bridge["ptr"](int(menu.winId()), window_selector)
+                    self.assertTrue(native)
+                    self.assertEqual(bridge["ptr"](effect, window_selector), native)
+                    tray.activated.emit(reason)
+                    self.assertFalse(menu.isVisible())
+                    # 保留同一个 QMenu，强制 Qt 在下次激活托盘时重建原生窗口。
+                    menu.destroy()
+                    self.app.processEvents()
+                appearance.assert_not_called()
 
     def test_quote_menu_mounts_native_regular_glass_without_tint_on_macos_26(self):
         import ctypes
@@ -451,7 +484,8 @@ class CocoaBackgroundBlurTests(QtTestCase):
                 menu.popup(QPoint(180, 180))
                 self.app.processEvents()
                 self.assertIn(menu, _MACOS_BLUR_VIEWS)
-                effect_ptr, kind, ns_window = _MACOS_BLUR_VIEWS[menu]
+                effect_ptr, kind = _MACOS_BLUR_VIEWS[menu]
+                ns_window = bridge["ptr"](int(menu.winId()), sel(b"window"))
                 bridge["void"](effect_ptr, sel(b"layoutSubtreeIfNeeded"))
                 if ns_window:
                     bridge["void"](ns_window, sel(b"displayIfNeeded"))
@@ -521,7 +555,8 @@ class CocoaBackgroundBlurTests(QtTestCase):
                     dialog = window.history.dialog
                     self.assertIsNotNone(dialog)
                     self.assertIn(dialog, _MACOS_BLUR_VIEWS)
-                    effect_ptr, kind, ns_window = _MACOS_BLUR_VIEWS[dialog]
+                    effect_ptr, kind = _MACOS_BLUR_VIEWS[dialog]
+                    ns_window = bridge["ptr"](int(dialog.winId()), sel(b"window"))
                     self.assertEqual(kind, "glass")
                     self.assertTrue(get_bool(ns_window, sel(b"hasShadow")))
 
