@@ -140,8 +140,9 @@ class MenuBehaviorTests(PagingTestCase):
         self.assertFalse(self.win.get_taskbar_appearance()[3])
 
     def test_quote_menus_apply_and_check_opacity_for_their_own_surfaces(self):
+        self.enterContext(patch("stockwidget.ui.menus.macos_liquid_glass_supported", return_value=True))
         menu = actions(self.menu())["不透明度"].menu()
-        self.assertEqual(list(actions(menu)), ["20%", "40%", "60%", "80%", "100%", "背景模糊"])
+        self.assertEqual(list(actions(menu)), ["20%", "40%", "60%", "80%", "100%", "液态玻璃", "背景模糊"])
         self.assertFalse(any(action.isChecked() for action in menu.actions()))
         actions(menu)["40%"].trigger()
         self.assertEqual(self.win.current_config()["opacity_pct"], 40)

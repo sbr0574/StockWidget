@@ -15,7 +15,6 @@ from PySide6.QtGui import QAction, QActionGroup, QColor, QCursor, QDesktopServic
 from PySide6.QtWidgets import QApplication, QMenu, QProxyStyle, QStyle, QStyleOptionMenuItem, QSystemTrayIcon
 
 from stockwidget.core.quote_presentation import METRIC_SPECS, SORTABLE_HEADERS, metric_headers
-from stockwidget.core.view_options import BLUR_MODES
 from stockwidget.data.update_check import project_links
 from stockwidget.platform.capabilities import (
     background_blur_supported,
@@ -423,22 +422,15 @@ def build_quote_menu(source, surface="float"):
 
     if surface == "float":
         def set_float_opacity(value):
-            if value == "blur":
-                source.set_view_options(float_bg_blur=True)
+            if value in ("glass", "blur"):
+                source.set_view_options(float_bg_blur=True, float_blur_mode=value)
             else:
                 if source.view_options.float_bg_blur:
                     source.set_view_options(float_bg_blur=False)
                 source.set_window_opacity_percent(value)
 
-        current = "blur" if getattr(source, "float_blur_active", False) else source.opacity_pct
-        _add_opacity_menu(menu, current, set_float_opacity, include_blur=True)
-        if macos_liquid_glass_supported():
-            _add_blur_mode_menu(
-                menu,
-                source.view_options.float_blur_mode,
-                getattr(source, "float_blur_active", False),
-                lambda mode: source.set_view_options(float_bg_blur=True, float_blur_mode=mode),
-            )
+        _add_opacity_menu(menu, source.opacity_pct, set_float_opacity,
+                          blur_mode=source.view_options.float_blur_mode, blur_active=source.float_blur_active)
     elif surface == "taskbar":
         _add_opacity_menu(menu, source.view_options.taskbar_opacity_pct,
                           lambda percent: source.set_view_options(taskbar_opacity_pct=percent))
@@ -484,8 +476,12 @@ def build_history_menu(dialog):
         def set_opacity(value):
             if value is None:
                 dialog.options_changed.emit({"chart_sync_opacity": True})
-            elif value == "blur":
-                dialog.options_changed.emit({"chart_sync_opacity": False, "chart_bg_blur": True})
+            elif value in ("glass", "blur"):
+                dialog.options_changed.emit({
+                    "chart_sync_opacity": False,
+                    "chart_bg_blur": True,
+                    "chart_blur_mode": value,
+                })
             else:
                 dialog.options_changed.emit({
                     "chart_sync_opacity": False,
@@ -493,62 +489,44 @@ def build_history_menu(dialog):
                     "chart_opacity_pct": value,
                 })
 
-        current = (None if options.chart_sync_opacity else
-                   "blur" if getattr(source, "chart_blur_active", False) else
-                   options.chart_opacity_pct)
-        _add_opacity_menu(menu, current, set_opacity, can_sync=True, include_blur=True)
-        if macos_liquid_glass_supported():
-            _add_blur_mode_menu(
-                menu,
-                options.chart_blur_mode,
-                getattr(source, "chart_blur_active", False),
-                lambda mode: dialog.options_changed.emit({
-                    "chart_sync_opacity": False,
-                    "chart_bg_blur": True,
-                    "chart_blur_mode": mode,
-                }),
-            )
+        _add_opacity_menu(menu, options.chart_opacity_pct, set_opacity, sync=options.chart_sync_opacity,
+                          blur_mode=options.chart_blur_mode, blur_active=source.chart_blur_active)
     _add_settings_action(menu, source, "设置")
     menu.addAction("隐藏所有浮窗").triggered.connect(dialog.hide_quotes_requested)
     return menu
 
 
-def _add_opacity_menu(menu, current, setter, *, can_sync=False, include_blur=False):
-    submenu = menu.add_submenu("不透明度") if isinstance(menu, _QuoteMenu) else menu.addMenu("不透明度")
+def _add_opacity_menu(menu, percent, setter, *, sync=None, blur_mode=None, blur_active=False):
+    """同步、固定不透明度和背景材质互斥。只有图表可同步，任务栏仅提供百分比。"""
+    submenu = menu.add_submenu("不透明度")
     group = QActionGroup(submenu)
+    group.triggered.connect(lambda action: setter(action.data()))
+    current = None if sync else (blur_mode if blur_active else percent)
     opacity_ok = opacity_supported()
-    blur_ok = include_blur and background_blur_supported()
-    presets = [(f"{percent}%", percent) for percent in (20, 40, 60, 80, 100)]
-    if can_sync:
-        presets.insert(0, ("同步主浮窗", None))
-    for label, value in presets:
+    blur_ok = blur_mode is not None and background_blur_supported()
+
+    def add(label, value, enabled):
         action = submenu.addAction(label)
+        action.setData(value)
         action.setCheckable(True)
         group.addAction(action)
         action.setChecked(current == value)
-        if value is not None:
-            action.setEnabled(opacity_ok)
-        action.triggered.connect(lambda checked=False, value=value: setter(value))
-    if include_blur:
+        action.setEnabled(enabled)
+
+    if sync is not None:
+        add("同步主浮窗", None, True)
         submenu.addSeparator()
-        blur_action = submenu.addAction("背景模糊")
-        blur_action.setCheckable(True)
-        group.addAction(blur_action)
-        blur_action.setChecked(current == "blur")
-        blur_action.setEnabled(blur_ok)
-        blur_action.triggered.connect(lambda checked=False: setter("blur"))
+    for preset in (20, 40, 60, 80, 100):
+        add(f"{preset}%", preset, opacity_ok)
+    if blur_mode is not None:
+        submenu.addSeparator()
+        if macos_liquid_glass_supported():
+            add("液态玻璃", "glass", blur_ok)
+            add("背景模糊", "blur", blur_ok)
+        else:
+            # 其他平台只有一种效果，打开模糊时保留已保存的 macOS 材质偏好。
+            add("背景模糊", blur_mode, blur_ok)
     submenu.menuAction().setEnabled(opacity_ok or blur_ok)
-
-
-def _add_blur_mode_menu(menu, current_mode: str, blur_active: bool, setter):
-    submenu = menu.add_submenu("背景材质") if isinstance(menu, _QuoteMenu) else menu.addMenu("背景材质")
-    group = QActionGroup(submenu)
-    for mode, label in BLUR_MODES:
-        action = submenu.addAction(label)
-        action.setCheckable(True)
-        group.addAction(action)
-        action.setChecked(bool(blur_active) and current_mode == mode)
-        action.triggered.connect(lambda checked=False, mode=mode: setter(mode))
 
 
 def _add_settings_action(menu, source, text="设置…"):

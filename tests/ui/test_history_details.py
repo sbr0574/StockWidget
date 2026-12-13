@@ -13,6 +13,7 @@ from stockwidget.core.quote_presentation import COLOR_ROLE_DOWN, COLOR_ROLE_NEUT
 from stockwidget.data.bars import Bar, BarResult
 from stockwidget.data.bar_cache import BarCache
 from stockwidget.data.bars import quote_moving_average, quote_volume_ratio
+from stockwidget.platform.capabilities import macos_liquid_glass_supported
 from stockwidget.ui.controls.history_chart import HistoryChart, MA_COLORS
 from stockwidget.ui.controls.history_details import (
     BASIC_EXTRA_COLUMN, BASIC_LEFT_COLUMN, BASIC_QUOTE_METRICS, BASIC_RIGHT_COLUMN,
@@ -375,8 +376,9 @@ class HistoryDetailsTests(HistoryTestCase):
             return action.menu()
 
         submenu = open_opacity_menu()
+        effects = ["液态玻璃", "背景模糊"] if macos_liquid_glass_supported() else ["背景模糊"]
         self.assertEqual([action.text() for action in submenu.actions() if not action.isSeparator()],
-                         ["同步主浮窗", "20%", "40%", "60%", "80%", "100%", "背景模糊"])
+                         ["同步主浮窗", "20%", "40%", "60%", "80%", "100%", *effects])
         self.assertTrue(submenu.actions()[0].isChecked())
         self._choose_chart_menu_action(submenu, "20%")
         self.assertTrue(popup.isVisible())

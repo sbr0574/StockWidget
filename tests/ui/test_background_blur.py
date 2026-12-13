@@ -31,6 +31,7 @@ class BackgroundBlurTests(SettingsTestCase):
         with patch("stockwidget.ui.floating.widget.background_blur_supported", return_value=True), \
                 patch("stockwidget.ui.settings.dialog.background_blur_supported", return_value=True), \
                 patch("stockwidget.ui.menus.background_blur_supported", return_value=True), \
+                patch("stockwidget.ui.menus.macos_liquid_glass_supported", return_value=False), \
                 patch("stockwidget.ui.floating.widget.apply_background_blur") as float_blur_call, \
                 patch("stockwidget.ui.history.apply_background_blur") as chart_blur_call:
             dialog, window = self._make_dialog(watchlist=watchlist, opacity_pct=70, chart_sync_opacity=True, chart_enabled=True)
@@ -139,6 +140,8 @@ class BackgroundBlurTests(SettingsTestCase):
             self.qt_app.processEvents()
             self.assertTrue(window.view_options.float_bg_blur)
             self.assertTrue(window.view_options.chart_bg_blur)
+            self.assertEqual(window.view_options.float_blur_mode, "glass")
+            self.assertEqual(window.view_options.chart_blur_mode, "glass")
             self.assertEqual(window.windowOpacity(), 1.0)
             self.assertEqual(popup.windowOpacity(), 1.0)
 
@@ -339,6 +342,7 @@ class BackgroundBlurTests(SettingsTestCase):
             menu_hidden = window_hidden.build_context_menu("float")
             try:
                 self.assertNotIn("背景材质", _menu_actions(menu_hidden))
+                self.assertNotIn("液态玻璃", _menu_actions(_menu_actions(menu_hidden)["不透明度"].menu()))
             finally:
                 delete(menu_hidden)
 
@@ -389,16 +393,23 @@ class BackgroundBlurTests(SettingsTestCase):
             self.assertEqual(chart_blur_call.call_args.kwargs["material"], "blur")
             self.assertEqual(chart_blur_call.call_args.kwargs["corner_radius"], 10)
 
-            # Context menus expose "背景材质" and switching chart material unsyncs and switches back to "glass".
+            # 同一组中仅勾选当前生效的选项，图表同步时不重复勾选主浮窗的材质。
             float_menu = window.build_context_menu("float")
             chart_menu = build_history_menu(popup)
             try:
-                float_mat = _menu_actions(_menu_actions(float_menu)["背景材质"].menu())
-                self.assertEqual(list(float_mat), ["液态玻璃", "普通模糊"])
-                self.assertTrue(float_mat["普通模糊"].isChecked())
+                self.assertNotIn("背景材质", _menu_actions(float_menu))
+                self.assertNotIn("背景材质", _menu_actions(chart_menu))
+                float_mat = _menu_actions(_menu_actions(float_menu)["不透明度"].menu())
+                chart_mat = _menu_actions(_menu_actions(chart_menu)["不透明度"].menu())
+                presets = ["20%", "40%", "60%", "80%", "100%", "液态玻璃", "背景模糊"]
+                self.assertEqual(list(float_mat), presets)
+                self.assertEqual(list(chart_mat), ["同步主浮窗", *presets])
+                self.assertEqual([k for k, v in float_mat.items() if v.isChecked()], ["背景模糊"])
+                self.assertEqual([k for k, v in chart_mat.items() if v.isChecked()], ["同步主浮窗"])
                 float_mat["液态玻璃"].trigger()
-                chart_mat = _menu_actions(_menu_actions(chart_menu)["背景材质"].menu())
-                chart_mat["普通模糊"].trigger()
+                self.assertEqual(window.view_options.chart_blur_mode, "glass")
+                chart_mat["背景模糊"].trigger()
+                self.assertEqual([k for k, v in chart_mat.items() if v.isChecked()], ["背景模糊"])
             finally:
                 delete(float_menu)
                 delete(chart_menu)
@@ -407,6 +418,33 @@ class BackgroundBlurTests(SettingsTestCase):
             self.assertFalse(window.view_options.chart_sync_opacity)
             self.assertEqual(window.view_options.chart_blur_mode, "blur")
             self.assertTrue(dialog.ui.cmb_chart_blur_mode.isEnabled())
+
+            chart_menu = build_history_menu(popup)
+            try:
+                items = _menu_actions(_menu_actions(chart_menu)["不透明度"].menu())
+                self.assertTrue(items["背景模糊"].isChecked())
+                items["60%"].trigger()
+                self.assertFalse(window.view_options.chart_bg_blur)
+                self.assertEqual(window.view_options.chart_opacity_pct, 60)
+                items["液态玻璃"].trigger()
+                self.assertTrue(window.view_options.chart_bg_blur)
+                self.assertEqual(window.view_options.chart_blur_mode, "glass")
+                self.assertFalse(window.view_options.chart_sync_opacity)
+                items["同步主浮窗"].trigger()
+                self.assertTrue(window.view_options.chart_sync_opacity)
+                self.assertEqual([k for k, v in items.items() if v.isChecked()], ["同步主浮窗"])
+            finally:
+                delete(chart_menu)
+
+            float_menu = window.build_context_menu("float")
+            try:
+                items = _menu_actions(_menu_actions(float_menu)["不透明度"].menu())
+                self.assertTrue(items["液态玻璃"].isChecked())
+                items["背景模糊"].trigger()
+                self.assertEqual(dialog.ui.cmb_float_blur_mode.currentData(), "blur")
+                self.assertEqual(dialog.ui.cmb_chart_blur_mode.currentData(), "blur")
+            finally:
+                delete(float_menu)
 
             # Reset appearance restores both blur modes to "glass".
             dialog.ui.btn_reset_appearance.click()
