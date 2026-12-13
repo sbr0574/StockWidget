@@ -422,3 +422,117 @@ class CocoaBackgroundBlurTests(QtTestCase):
                 delete(menu)
                 delete(window)
                 self.app.processEvents()
+
+    def test_unfocused_history_dialog_retains_skylight_active_glass_and_shadow(self):
+        import ctypes
+        import tempfile
+        from PySide6.QtCore import QEvent, QEventLoop, QTimer
+        from stockwidget.platform.capabilities import macos_liquid_glass_supported
+        from stockwidget.platform.window import _MACOS_BLUR_VIEWS, _macos_blur_bridge
+        from tests.support import CODES
+
+        if not macos_liquid_glass_supported():
+            self.skipTest("Requires macOS 26+ NSGlassEffectView")
+
+        bridge = _macos_blur_bridge()
+        self.assertIsNotNone(bridge)
+        objc = bridge["objc"]
+        sel = bridge["sel"]
+        get_bool = ctypes.CFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p)(("objc_msgSend", objc))
+        get_long = ctypes.CFUNCTYPE(ctypes.c_long, ctypes.c_void_p, ctypes.c_void_p)(("objc_msgSend", objc))
+        utf8 = ctypes.CFUNCTYPE(ctypes.c_char_p, ctypes.c_void_p, ctypes.c_void_p)(("objc_msgSend", objc))
+        idx_fn = ctypes.CFUNCTYPE(ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_ulong)(
+            ("objc_msgSend", objc)
+        )
+        cgs_win_fn = ctypes.CFUNCTYPE(ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_uint32)(
+            ("objc_msgSend", objc)
+        )
+
+        def wait_ms(ms):
+            loop = QEventLoop()
+            QTimer.singleShot(ms, loop.quit)
+            loop.exec()
+
+        def glass_blur_radius(layer):
+            if not layer:
+                return None
+            flts = bridge["ptr"](layer, sel(b"filters"))
+            count = get_long(flts, sel(b"count")) if flts else 0
+            for i in range(count):
+                flt = idx_fn(flts, sel(b"objectAtIndex:"), i)
+                name = bridge["ptr"](flt, sel(b"name"))
+                if name and utf8(name, sel(b"UTF8String")).decode() == "glassBackground":
+                    key = bridge["ptr_str"](bridge["cls"](b"NSString"), sel(b"stringWithUTF8String:"), b"inputBlurRadius")
+                    val = bridge["ptr_ptr"](flt, sel(b"valueForKey:"), key)
+                    if val:
+                        return utf8(bridge["ptr"](val, sel(b"description")), sel(b"UTF8String")).decode()
+            subs = bridge["ptr"](layer, sel(b"sublayers"))
+            if subs:
+                for i in range(get_long(subs, sel(b"count"))):
+                    res = glass_blur_radius(idx_fn(subs, sel(b"objectAtIndex:"), i))
+                    if res is not None:
+                        return res
+            return None
+
+        cgs_cls = bridge["cls"](b"NSCGSWindow")
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg_dir = os.path.join(tmp, "StockWidget")
+            with (
+                patch("stockwidget.core.config_store.config_paths", return_value=cfg_dir),
+                patch.object(QuotePresenter, "refresh"),
+                patch("stockwidget.ui.floating.widget.GlobalHotkeyManager", return_value=Mock()),
+            ):
+                cfg = {
+                    "watchlist": {"sh600519": {"checked": True}},
+                    "float_bg_blur": True,
+                    "float_blur_mode": "glass",
+                    "chart_bg_blur": True,
+                    "chart_blur_mode": "glass",
+                    "chart_popup_pinned": True,
+                }
+                window = FloatLabel(cfg, dict(CODES))
+                try:
+                    window.show()
+                    wait_ms(60)
+                    window.history._open(CODES["sh600519"])
+                    wait_ms(100)
+                    dialog = window.history.dialog
+                    self.assertIsNotNone(dialog)
+                    self.assertIn(dialog, _MACOS_BLUR_VIEWS)
+                    effect_ptr, kind, ns_window = _MACOS_BLUR_VIEWS[dialog]
+                    self.assertEqual(kind, "glass")
+                    self.assertTrue(get_bool(ns_window, sel(b"hasShadow")))
+
+                    bridge["void"](ns_window, sel(b"becomeKeyWindow"))
+                    wait_ms(40)
+                    bridge["void"](ns_window, sel(b"resignKeyWindow"))
+                    window.activateWindow()
+                    wait_ms(120)
+
+                    self.assertFalse(get_bool(ns_window, sel(b"isKeyWindow")))
+                    self.assertTrue(get_bool(ns_window, sel(b"_hasActiveAppearance")))
+                    self.assertTrue(get_bool(ns_window, sel(b"hasKeyAppearance")))
+                    wnum = get_long(ns_window, sel(b"windowNumber"))
+                    self.assertGreater(wnum, 0)
+                    cgs_win = cgs_win_fn(cgs_cls, sel(b"windowWithWindowID:"), wnum)
+                    self.assertTrue(cgs_win)
+                    self.assertTrue(get_bool(cgs_win, sel(b"hasKeyAppearance")))
+                    self.assertTrue(get_bool(cgs_win, sel(b"hasMainAppearance")))
+                    self.assertEqual(glass_blur_radius(bridge["ptr"](effect_ptr, sel(b"layer"))), "0")
+
+                    # Switching chart material to "blur" releases active appearance in AppKit and SkyLight.
+                    window.set_view_options(chart_blur_mode="blur")
+                    wait_ms(60)
+                    self.assertFalse(get_bool(ns_window, sel(b"_hasActiveAppearance")))
+                    self.assertFalse(get_bool(cgs_win, sel(b"hasKeyAppearance")))
+
+                    # Unpinned HistoryDialog still dismisses on ApplicationDeactivate.
+                    window.set_view_options(chart_blur_mode="glass", chart_popup_pinned=False)
+                    wait_ms(40)
+                    self.assertTrue(dialog.isVisible())
+                    self.app.sendEvent(dialog, QEvent(QEvent.Type.ApplicationDeactivate))
+                    wait_ms(40)
+                    self.assertFalse(dialog.isVisible())
+                finally:
+                    delete(window)
+                    self.app.processEvents()

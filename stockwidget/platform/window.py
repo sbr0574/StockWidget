@@ -35,6 +35,8 @@ def _set_macos_activation_policy(policy):
         objc = ctypes.CDLL(ctypes.util.find_library("objc"))
         objc.objc_getClass.argtypes = [ctypes.c_char_p]
         objc.objc_getClass.restype = ctypes.c_void_p
+        objc.object_getClass.argtypes = [ctypes.c_void_p]
+        objc.object_getClass.restype = ctypes.c_void_p
         objc.sel_registerName.argtypes = [ctypes.c_char_p]
         objc.sel_registerName.restype = ctypes.c_void_p
         pointer = ctypes.CFUNCTYPE(ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p)(("objc_msgSend", objc))
@@ -117,6 +119,8 @@ def _macos_cursor_bridge():
         appkit = ctypes.CDLL(ctypes.util.find_library("AppKit"))
         objc.objc_getClass.argtypes = [ctypes.c_char_p]
         objc.objc_getClass.restype = ctypes.c_void_p
+        objc.object_getClass.argtypes = [ctypes.c_void_p]
+        objc.object_getClass.restype = ctypes.c_void_p
         objc.sel_registerName.argtypes = [ctypes.c_char_p]
         objc.sel_registerName.restype = ctypes.c_void_p
         send_pointer = ctypes.CFUNCTYPE(ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p)(
@@ -298,6 +302,8 @@ def _macos_blur_bridge():
         appkit = ctypes.CDLL(ctypes.util.find_library("AppKit"))
         objc.objc_getClass.argtypes = [ctypes.c_char_p]
         objc.objc_getClass.restype = ctypes.c_void_p
+        objc.object_getClass.argtypes = [ctypes.c_void_p]
+        objc.object_getClass.restype = ctypes.c_void_p
         objc.sel_registerName.argtypes = [ctypes.c_char_p]
         objc.sel_registerName.restype = ctypes.c_void_p
         objc.objc_setAssociatedObject.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_ulong]
@@ -321,6 +327,8 @@ def _macos_blur_bridge():
             "ptr_str": ctypes.CFUNCTYPE(ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_char_p)(
                 ("objc_msgSend", objc)),
             "ptr_ptr": ctypes.CFUNCTYPE(ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p)(
+                ("objc_msgSend", objc)),
+            "bool": ctypes.CFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p)(
                 ("objc_msgSend", objc)),
             "bool_sel": ctypes.CFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p)(
                 ("objc_msgSend", objc)),
@@ -358,28 +366,46 @@ def _macos_appearance(bridge, dark: bool):
 
 
 def _set_macos_active_glass_window(bridge, ns_window, active: bool) -> None:
-    """保持液态玻璃浮窗在失焦时仍呈活跃通透态，避免 AppKit 自动退化为灰雾模糊。"""
+    """保持液态玻璃浮窗在失焦时仍呈活跃通透态，避免 AppKit/WindowServer 自动退化为灰雾模糊。"""
     if not ns_window:
         return
     objc = bridge["objc"]
     sel = bridge["sel"]
+    responds = sel(b"respondsToSelector:")
     key_ptr = ctypes.c_void_p(ctypes.addressof(_ACTIVE_GLASS_ASSOC_KEY))
     if active:
-        true_cls = bridge["ptr"](ns_window, sel(b"class"))
-        if true_cls:
-            for sel_name in (b"_hasActiveAppearance", b"_hasActiveAppearanceIgnoringKeyFocus"):
-                hook_key = (true_cls, sel_name)
+        target_classes = {
+            bridge["ptr"](ns_window, sel(b"class")),
+            objc.object_getClass(ns_window),
+        } - {None, 0}
+        bool_selectors = (
+            b"_hasActiveAppearance",
+            b"_hasActiveAppearanceIgnoringKeyFocus",
+            b"hasKeyAppearance",
+            b"_hasKeyAppearance",
+            b"hasMainAppearance",
+            b"_hasMainAppearance",
+            b"_hasActiveControls",
+        )
+        void_selectors = (
+            b"resignKeyAppearance",
+            b"_didResignKeyAppearance",
+            b"resignMainAppearance",
+        )
+        for target_cls in target_classes:
+            for sel_name in bool_selectors:
+                hook_key = (target_cls, sel_name)
                 if hook_key in _INSTALLED_ACTIVE_GLASS_HOOKS:
                     continue
                 selector = sel(sel_name)
-                method = objc.class_getInstanceMethod(true_cls, selector)
+                method = objc.class_getInstanceMethod(target_cls, selector)
                 if not method:
                     continue
                 orig_imp = objc.method_getImplementation(method)
                 enc = objc.method_getTypeEncoding(method)
                 orig_fn = ctypes.CFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p)(orig_imp)
 
-                def _make_hook(orig):
+                def _make_bool_hook(orig):
                     @ctypes.CFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p)
                     def _hook(self_ptr, cmd_ptr):
                         if objc.objc_getAssociatedObject(self_ptr, key_ptr):
@@ -387,11 +413,60 @@ def _set_macos_active_glass_window(bridge, ns_window, active: bool) -> None:
                         return orig(self_ptr, cmd_ptr)
                     return _hook
 
-                hook = _make_hook(orig_fn)
+                hook = _make_bool_hook(orig_fn)
                 _INSTALLED_ACTIVE_GLASS_HOOKS[hook_key] = (hook, orig_fn)
-                objc.class_replaceMethod(true_cls, selector, ctypes.cast(hook, ctypes.c_void_p), enc)
-    # OBJC_ASSOCIATION_ASSIGN = 0；对象释放时由 ObjC 运行时自动清除，避免指针复用误判。
-    objc.objc_setAssociatedObject(ns_window, key_ptr, key_ptr if active else None, 0)
+                objc.class_replaceMethod(target_cls, selector, ctypes.cast(hook, ctypes.c_void_p), enc)
+            for sel_name in void_selectors:
+                hook_key = (target_cls, sel_name)
+                if hook_key in _INSTALLED_ACTIVE_GLASS_HOOKS:
+                    continue
+                selector = sel(sel_name)
+                method = objc.class_getInstanceMethod(target_cls, selector)
+                if not method:
+                    continue
+                orig_imp = objc.method_getImplementation(method)
+                enc = objc.method_getTypeEncoding(method)
+                orig_fn = ctypes.CFUNCTYPE(None, ctypes.c_void_p, ctypes.c_void_p)(orig_imp)
+
+                def _make_void_hook(orig):
+                    @ctypes.CFUNCTYPE(None, ctypes.c_void_p, ctypes.c_void_p)
+                    def _hook(self_ptr, cmd_ptr):
+                        if objc.objc_getAssociatedObject(self_ptr, key_ptr):
+                            return
+                        orig(self_ptr, cmd_ptr)
+                    return _hook
+
+                hook = _make_void_hook(orig_fn)
+                _INSTALLED_ACTIVE_GLASS_HOOKS[hook_key] = (hook, orig_fn)
+                objc.class_replaceMethod(target_cls, selector, ctypes.cast(hook, ctypes.c_void_p), enc)
+        # OBJC_ASSOCIATION_ASSIGN = 0；对象释放时由 ObjC 运行时自动清除，避免指针复用误判。
+        objc.objc_setAssociatedObject(ns_window, key_ptr, key_ptr, 0)
+        acquire_key = sel(b"acquireKeyAppearance")
+        if bridge["bool_sel"](ns_window, responds, acquire_key):
+            bridge["void"](ns_window, acquire_key)
+        force_main = sel(b"_setForceMainAppearance:")
+        if bridge["bool_sel"](ns_window, responds, force_main):
+            bridge["void_bool"](ns_window, force_main, True)
+        acquire_main = sel(b"acquireMainAppearance")
+        if bridge["bool_sel"](ns_window, responds, acquire_main):
+            bridge["void"](ns_window, acquire_main)
+    else:
+        objc.objc_setAssociatedObject(ns_window, key_ptr, None, 0)
+        force_main = sel(b"_setForceMainAppearance:")
+        if bridge["bool_sel"](ns_window, responds, force_main):
+            bridge["void_bool"](ns_window, force_main, False)
+        resign_key = sel(b"resignKeyAppearance")
+        if (
+            not bridge["bool"](ns_window, sel(b"isKeyWindow"))
+            and bridge["bool_sel"](ns_window, responds, resign_key)
+        ):
+            bridge["void"](ns_window, resign_key)
+        resign_main = sel(b"resignMainAppearance")
+        if (
+            not bridge["bool"](ns_window, sel(b"isMainWindow"))
+            and bridge["bool_sel"](ns_window, responds, resign_main)
+        ):
+            bridge["void"](ns_window, resign_main)
 
 
 def _release_macos_blur_view(bridge, widget) -> None:
