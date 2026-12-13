@@ -175,6 +175,61 @@ class CocoaPopupCursorTests(QtTestCase):
 @unittest.skipUnless(sys.platform == "darwin" and os.environ.get("STOCKWIDGET_TEST_MACOS") == "1",
                      "Requires opt-in macOS Cocoa desktop session")
 class CocoaBackgroundBlurTests(QtTestCase):
+    @staticmethod
+    def _glass_blur_radius(bridge, effect_ptr):
+        import ctypes
+
+        objc, sel, get_long = bridge["objc"], bridge["sel"], bridge["ulong"]
+        utf8 = ctypes.CFUNCTYPE(ctypes.c_char_p, ctypes.c_void_p, ctypes.c_void_p)(("objc_msgSend", objc))
+        idx_fn = ctypes.CFUNCTYPE(ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_ulong)(
+            ("objc_msgSend", objc)
+        )
+
+        def glass_blur_radius(layer):
+            if not layer:
+                return None
+            flts = bridge["ptr"](layer, sel(b"filters"))
+            count = get_long(flts, sel(b"count")) if flts else 0
+            for i in range(count):
+                flt = idx_fn(flts, sel(b"objectAtIndex:"), i)
+                name = bridge["ptr"](flt, sel(b"name"))
+                if name and utf8(name, sel(b"UTF8String")).decode() == "glassBackground":
+                    key = bridge["ptr_str"](bridge["cls"](b"NSString"), sel(b"stringWithUTF8String:"), b"inputBlurRadius")
+                    val = bridge["ptr_ptr"](flt, sel(b"valueForKey:"), key)
+                    if val:
+                        return utf8(bridge["ptr"](val, sel(b"description")), sel(b"UTF8String")).decode()
+            subs = bridge["ptr"](layer, sel(b"sublayers"))
+            if subs:
+                for i in range(get_long(subs, sel(b"count"))):
+                    res = glass_blur_radius(idx_fn(subs, sel(b"objectAtIndex:"), i))
+                    if res is not None:
+                        return res
+            return None
+
+        return glass_blur_radius(bridge["ptr"](effect_ptr, sel(b"layer")))
+
+    def test_disabling_blur_removes_native_shadow_and_material(self):
+        from stockwidget.platform.window import _MACOS_BLUR_VIEWS, _macos_blur_bridge
+        from stockwidget.ui.history import HistoryDialog
+
+        bridge = _macos_blur_bridge()
+        sel = bridge["sel"]
+        with patch.object(QuotePresenter, "refresh"), patch("stockwidget.ui.floating.widget.GlobalHotkeyManager"):
+            window = FloatLabel({"float_bg_blur": False}, {})
+            self.addCleanup(delete, window)
+            chart = HistoryDialog(window)
+            for widget in (window, chart):
+                widget.show()
+                for enabled in (False, True, False):
+                    if widget is chart:
+                        widget.set_background_blur(enabled)
+                    else:
+                        window.set_view_options(float_bg_blur=enabled)
+                    self.app.processEvents()
+                    native = bridge["ptr"](int(widget.winId()), sel(b"window"))
+                    self.assertEqual(bridge["bool"](native, sel(b"hasShadow")), enabled)
+                    self.assertEqual(widget in _MACOS_BLUR_VIEWS, enabled)
+
     def test_native_blur_uses_liquid_glass_on_macos_26_and_syncs_appearance_on_fallback(self):
         import ctypes
         import ctypes.util
@@ -243,11 +298,6 @@ class CocoaBackgroundBlurTests(QtTestCase):
         objc = bridge["objc"]
         sel = bridge["sel"]
         get_bool = ctypes.CFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p)(("objc_msgSend", objc))
-        get_long = ctypes.CFUNCTYPE(ctypes.c_long, ctypes.c_void_p, ctypes.c_void_p)(("objc_msgSend", objc))
-        utf8 = ctypes.CFUNCTYPE(ctypes.c_char_p, ctypes.c_void_p, ctypes.c_void_p)(("objc_msgSend", objc))
-        idx_fn = ctypes.CFUNCTYPE(ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_ulong)(
-            ("objc_msgSend", objc)
-        )
         objc.object_getClassName.argtypes = [ctypes.c_void_p]
         objc.object_getClassName.restype = ctypes.c_char_p
 
@@ -255,27 +305,6 @@ class CocoaBackgroundBlurTests(QtTestCase):
             loop = QEventLoop()
             QTimer.singleShot(ms, loop.quit)
             loop.exec()
-
-        def glass_blur_radius(layer):
-            if not layer:
-                return None
-            flts = bridge["ptr"](layer, sel(b"filters"))
-            count = get_long(flts, sel(b"count")) if flts else 0
-            for i in range(count):
-                flt = idx_fn(flts, sel(b"objectAtIndex:"), i)
-                name = bridge["ptr"](flt, sel(b"name"))
-                if name and utf8(name, sel(b"UTF8String")).decode() == "glassBackground":
-                    key = bridge["ptr_str"](bridge["cls"](b"NSString"), sel(b"stringWithUTF8String:"), b"inputBlurRadius")
-                    val = bridge["ptr_ptr"](flt, sel(b"valueForKey:"), key)
-                    if val:
-                        return utf8(bridge["ptr"](val, sel(b"description")), sel(b"UTF8String")).decode()
-            subs = bridge["ptr"](layer, sel(b"sublayers"))
-            if subs:
-                for i in range(get_long(subs, sel(b"count"))):
-                    res = glass_blur_radius(idx_fn(subs, sel(b"objectAtIndex:"), i))
-                    if res is not None:
-                        return res
-            return None
 
         with patch.object(QuotePresenter, "refresh"), \
                 patch("stockwidget.ui.floating.widget.GlobalHotkeyManager", return_value=Mock()):
@@ -292,7 +321,7 @@ class CocoaBackgroundBlurTests(QtTestCase):
                 wait_ms(120)
                 self.assertFalse(get_bool(ns_window, sel(b"isKeyWindow")))
                 self.assertTrue(get_bool(ns_window, sel(b"_hasActiveAppearance")))
-                self.assertEqual(glass_blur_radius(bridge["ptr"](effect_ptr, sel(b"layer"))), "0")
+                self.assertEqual(self._glass_blur_radius(bridge, effect_ptr), "0")
 
                 # Switching material to "blur" mounts NSVisualEffectView and restores default non-key appearance.
                 window.set_view_options(float_blur_mode="blur")
@@ -369,35 +398,9 @@ class CocoaBackgroundBlurTests(QtTestCase):
         self.assertIsNotNone(bridge)
         objc = bridge["objc"]
         sel = bridge["sel"]
-        get_long = ctypes.CFUNCTYPE(ctypes.c_long, ctypes.c_void_p, ctypes.c_void_p)(("objc_msgSend", objc))
         get_double = ctypes.CFUNCTYPE(ctypes.c_double, ctypes.c_void_p, ctypes.c_void_p)(("objc_msgSend", objc))
-        utf8 = ctypes.CFUNCTYPE(ctypes.c_char_p, ctypes.c_void_p, ctypes.c_void_p)(("objc_msgSend", objc))
-        idx_fn = ctypes.CFUNCTYPE(ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_ulong)(
-            ("objc_msgSend", objc)
-        )
         objc.object_getClassName.argtypes = [ctypes.c_void_p]
         objc.object_getClassName.restype = ctypes.c_char_p
-
-        def glass_blur_radius(layer):
-            if not layer:
-                return None
-            flts = bridge["ptr"](layer, sel(b"filters"))
-            count = get_long(flts, sel(b"count")) if flts else 0
-            for i in range(count):
-                flt = idx_fn(flts, sel(b"objectAtIndex:"), i)
-                name = bridge["ptr"](flt, sel(b"name"))
-                if name and utf8(name, sel(b"UTF8String")).decode() == "glassBackground":
-                    key = bridge["ptr_str"](bridge["cls"](b"NSString"), sel(b"stringWithUTF8String:"), b"inputBlurRadius")
-                    val = bridge["ptr_ptr"](flt, sel(b"valueForKey:"), key)
-                    if val:
-                        return utf8(bridge["ptr"](val, sel(b"description")), sel(b"UTF8String")).decode()
-            subs = bridge["ptr"](layer, sel(b"sublayers"))
-            if subs:
-                for i in range(get_long(subs, sel(b"count"))):
-                    res = glass_blur_radius(idx_fn(subs, sel(b"objectAtIndex:"), i))
-                    if res is not None:
-                        return res
-            return None
 
         with patch.object(QuotePresenter, "refresh"), \
                 patch("stockwidget.ui.floating.widget.GlobalHotkeyManager", return_value=Mock()):
@@ -412,11 +415,15 @@ class CocoaBackgroundBlurTests(QtTestCase):
                 if ns_window:
                     bridge["void"](ns_window, sel(b"displayIfNeeded"))
                 self.assertEqual(kind, "glass_menu")
+                self.assertFalse(bridge["bool"](ns_window, sel(b"hasShadow")))
+                layer = bridge["ptr"](effect_ptr, sel(b"layer"))
+                self.assertTrue(bridge["bool"](layer, sel(b"masksToBounds")))
+                self.assertAlmostEqual(get_double(layer, sel(b"cornerRadius")), 12.0, places=1)
                 self.assertIn("NSGlassEffectView", objc.object_getClassName(effect_ptr).decode())
-                self.assertEqual(get_long(effect_ptr, sel(b"style")), 0)
+                self.assertEqual(bridge["ulong"](effect_ptr, sel(b"style")), 0)
                 self.assertIsNone(bridge["ptr"](effect_ptr, sel(b"tintColor")))
                 self.assertAlmostEqual(get_double(effect_ptr, sel(b"cornerRadius")), 12.0, places=1)
-                self.assertEqual(glass_blur_radius(bridge["ptr"](effect_ptr, sel(b"layer"))), "5")
+                self.assertEqual(self._glass_blur_radius(bridge, effect_ptr), "5")
             finally:
                 menu.close()
                 delete(menu)
@@ -439,11 +446,6 @@ class CocoaBackgroundBlurTests(QtTestCase):
         objc = bridge["objc"]
         sel = bridge["sel"]
         get_bool = ctypes.CFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p)(("objc_msgSend", objc))
-        get_long = ctypes.CFUNCTYPE(ctypes.c_long, ctypes.c_void_p, ctypes.c_void_p)(("objc_msgSend", objc))
-        utf8 = ctypes.CFUNCTYPE(ctypes.c_char_p, ctypes.c_void_p, ctypes.c_void_p)(("objc_msgSend", objc))
-        idx_fn = ctypes.CFUNCTYPE(ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_ulong)(
-            ("objc_msgSend", objc)
-        )
         cgs_win_fn = ctypes.CFUNCTYPE(ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_uint32)(
             ("objc_msgSend", objc)
         )
@@ -452,27 +454,6 @@ class CocoaBackgroundBlurTests(QtTestCase):
             loop = QEventLoop()
             QTimer.singleShot(ms, loop.quit)
             loop.exec()
-
-        def glass_blur_radius(layer):
-            if not layer:
-                return None
-            flts = bridge["ptr"](layer, sel(b"filters"))
-            count = get_long(flts, sel(b"count")) if flts else 0
-            for i in range(count):
-                flt = idx_fn(flts, sel(b"objectAtIndex:"), i)
-                name = bridge["ptr"](flt, sel(b"name"))
-                if name and utf8(name, sel(b"UTF8String")).decode() == "glassBackground":
-                    key = bridge["ptr_str"](bridge["cls"](b"NSString"), sel(b"stringWithUTF8String:"), b"inputBlurRadius")
-                    val = bridge["ptr_ptr"](flt, sel(b"valueForKey:"), key)
-                    if val:
-                        return utf8(bridge["ptr"](val, sel(b"description")), sel(b"UTF8String")).decode()
-            subs = bridge["ptr"](layer, sel(b"sublayers"))
-            if subs:
-                for i in range(get_long(subs, sel(b"count"))):
-                    res = glass_blur_radius(idx_fn(subs, sel(b"objectAtIndex:"), i))
-                    if res is not None:
-                        return res
-            return None
 
         cgs_cls = bridge["cls"](b"NSCGSWindow")
         with tempfile.TemporaryDirectory() as tmp:
@@ -512,13 +493,13 @@ class CocoaBackgroundBlurTests(QtTestCase):
                     self.assertFalse(get_bool(ns_window, sel(b"isKeyWindow")))
                     self.assertTrue(get_bool(ns_window, sel(b"_hasActiveAppearance")))
                     self.assertTrue(get_bool(ns_window, sel(b"hasKeyAppearance")))
-                    wnum = get_long(ns_window, sel(b"windowNumber"))
+                    wnum = bridge["ulong"](ns_window, sel(b"windowNumber"))
                     self.assertGreater(wnum, 0)
                     cgs_win = cgs_win_fn(cgs_cls, sel(b"windowWithWindowID:"), wnum)
                     self.assertTrue(cgs_win)
                     self.assertTrue(get_bool(cgs_win, sel(b"hasKeyAppearance")))
                     self.assertTrue(get_bool(cgs_win, sel(b"hasMainAppearance")))
-                    self.assertEqual(glass_blur_radius(bridge["ptr"](effect_ptr, sel(b"layer"))), "0")
+                    self.assertEqual(self._glass_blur_radius(bridge, effect_ptr), "0")
 
                     # Switching chart material to "blur" releases active appearance in AppKit and SkyLight.
                     window.set_view_options(chart_blur_mode="blur")

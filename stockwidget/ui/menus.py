@@ -26,7 +26,7 @@ from stockwidget.platform.capabilities import (
     tray_click_toggles,
 )
 from stockwidget.platform.window import apply_background_blur
-from stockwidget.ui.controls.style import accent_color, is_dark_theme
+from stockwidget.ui.controls.style import POPUP_RADIUS, accent_color, is_dark_theme, paint_popup_panel
 
 
 def _sync_toggles(toggles):
@@ -192,10 +192,8 @@ class _QuoteMenu(QMenu):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
-        flags = self.windowFlags() | Qt.WindowType.FramelessWindowHint
-        if not is_cocoa():
-            flags |= Qt.WindowType.NoDropShadowWindowHint
-        self.setWindowFlags(flags)
+        self.setWindowFlags(self.windowFlags() | Qt.FramelessWindowHint | Qt.NoDropShadowWindowHint)
+        self._native_surface = False
         self._menu_style = _QuoteMenuStyle()
         self._menu_style.setParent(self)
         self.setStyle(self._menu_style)
@@ -220,18 +218,13 @@ class _QuoteMenu(QMenu):
             return False
         return is_dark_theme()
 
-    def _corner_radius(self) -> int:
-        if macos_liquid_glass_supported():
-            return 12
-        return 9 if is_cocoa() else 8
-
     def _sync_surface_blur(self) -> None:
         if not (background_blur_supported() and is_cocoa()):
             return
-        apply_background_blur(
+        self._native_surface = apply_background_blur(
             self,
             True,
-            corner_radius=self._corner_radius(),
+            corner_radius=POPUP_RADIUS,
             dark=self._is_dark(),
             tint=None,
             material="menu",
@@ -258,31 +251,8 @@ class _QuoteMenu(QMenu):
             self._sync_surface_blur()
 
     def paintEvent(self, event):
-        blur_ok = background_blur_supported() and is_cocoa()
-        if blur_ok:
-            if not macos_liquid_glass_supported():
-                dark = self._is_dark()
-                border = QColor(255, 255, 255, 36) if dark else QColor(0, 0, 0, 24)
-                radius = float(self._corner_radius())
-                painter = QPainter(self)
-                painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-                painter.setPen(QPen(border, 1.0))
-                painter.setBrush(Qt.BrushStyle.NoBrush)
-                painter.drawRoundedRect(QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5), radius, radius)
-                painter.end()
-            super().paintEvent(event)
-            return
-        dark = self._is_dark()
-        base_rgb = (32, 34, 40) if dark else (248, 249, 251)
-        fill = QColor(*base_rgb, 248)
-        border = QColor(255, 255, 255, 42) if dark else QColor(0, 0, 0, 26)
-        radius = float(self._corner_radius())
-        painter = QPainter(self)
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-        painter.setPen(QPen(border, 1.0))
-        painter.setBrush(fill)
-        painter.drawRoundedRect(QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5), radius, radius)
-        painter.end()
+        if not self._native_surface:
+            paint_popup_panel(self, self._is_dark(), POPUP_RADIUS)
         super().paintEvent(event)
 
     def add_quit_action(self, callback):

@@ -114,7 +114,7 @@ class FloatLabel(DragBehaviorMixin, QWidget):
         self._updating_topmost = False
         self.quotes = QuotePresenter(self)
 
-        self.setWindowFlags(Qt.FramelessWindowHint | Qt.Tool)
+        self.setWindowFlags(Qt.FramelessWindowHint | Qt.Tool | Qt.NoDropShadowWindowHint)
         self.setAttribute(Qt.WA_TranslucentBackground, True)
         self.setFocusPolicy(Qt.StrongFocus)
         if sys.platform == "darwin":
@@ -456,6 +456,7 @@ class FloatLabel(DragBehaviorMixin, QWidget):
         self.panel.setStyleSheet(f"""
             QWidget#panel {{
                 background: rgba({r},{g},{b},{paint_a});
+                border: none;
                 border-radius: {radius}px;
             }}
             QTableView {{
@@ -944,7 +945,6 @@ class FloatLabel(DragBehaviorMixin, QWidget):
             if visible:
                 self.setAttribute(Qt.WA_ShowWithoutActivating, True)
                 self.show()
-                set_macos_window_resizable(self, False)
                 if (is_x11() or is_cocoa()) and through:
                     apply_click_through(self, True)
                 self._sync_background_blur()

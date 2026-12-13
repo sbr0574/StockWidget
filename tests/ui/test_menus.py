@@ -368,6 +368,20 @@ class MenuBehaviorTests(PagingTestCase):
             delete(tray.contextMenu())
             delete(tray)
 
+    def test_failed_glass_uses_readable_rounded_menu_without_square_shadow(self):
+        with patch("stockwidget.ui.menus.is_cocoa", return_value=True), \
+                patch("stockwidget.ui.menus.background_blur_supported", return_value=True), \
+                patch("stockwidget.ui.menus.apply_background_blur", return_value=False):
+            menu = self.menu()
+            menu.show()
+            self.app.processEvents()
+            self.assertTrue(menu.windowFlags() & Qt.NoDropShadowWindowHint)
+            image = menu.grab().toImage()
+            for x in (0, image.width() - 1):
+                for y in (0, image.height() - 1):
+                    self.assertEqual(image.pixelColor(x, y).alpha(), 0)
+            self.assertGreater(image.pixelColor(image.width() // 2, image.height() // 2).alpha(), 230)
+
     def test_cocoa_menu_always_uses_native_menu_material_without_tint_or_gray_fill(self):
         from stockwidget.platform.capabilities import effective_blur_bg_alpha
 

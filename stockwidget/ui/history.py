@@ -101,10 +101,7 @@ class HistoryDialog(QDialog):
     overview_toggled = Signal(bool)
 
     def __init__(self, parent):
-        flags = Qt.Tool | Qt.FramelessWindowHint
-        if not is_cocoa():
-            flags |= Qt.NoDropShadowWindowHint
-        super().__init__(parent, flags)
+        super().__init__(parent, Qt.Tool | Qt.FramelessWindowHint | Qt.NoDropShadowWindowHint)
         self.display_mode = "popup"
         self._restoring = False
         self._has_shown = False

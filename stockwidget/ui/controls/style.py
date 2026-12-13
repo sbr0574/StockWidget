@@ -474,6 +474,20 @@ QLabel#empty_watchlist_hint {{
 """
 
 
+POPUP_RADIUS = 12
+
+
+def paint_popup_panel(widget: QWidget, dark: bool, radius: int) -> None:
+    """未启用原生材质时给菜单和下拉列表提供可读的圆角底色。"""
+    fill = QColor(32, 34, 40, 248) if dark else QColor(248, 249, 251, 248)
+    border = QColor(255, 255, 255, 42) if dark else QColor(0, 0, 0, 26)
+    with QPainter(widget) as painter:
+        painter.setRenderHint(QPainter.Antialiasing)
+        painter.setPen(QPen(border, 1))
+        painter.setBrush(fill)
+        painter.drawRoundedRect(QRectF(widget.rect()).adjusted(0.5, 0.5, -0.5, -0.5), radius, radius)
+
+
 def draw_checkbox_indicator(
     painter: QPainter,
     rect: QRect | QRectF,

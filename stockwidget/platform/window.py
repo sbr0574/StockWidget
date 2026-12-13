@@ -8,7 +8,7 @@ import logging
 import sys
 import weakref
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QObject, Qt
 
 from stockwidget.platform.capabilities import (
     is_cocoa,
@@ -374,71 +374,28 @@ def _set_macos_active_glass_window(bridge, ns_window, active: bool) -> None:
     responds = sel(b"respondsToSelector:")
     key_ptr = ctypes.c_void_p(ctypes.addressof(_ACTIVE_GLASS_ASSOC_KEY))
     if active:
-        target_classes = {
-            bridge["ptr"](ns_window, sel(b"class")),
-            objc.object_getClass(ns_window),
-        } - {None, 0}
-        bool_selectors = (
-            b"_hasActiveAppearance",
-            b"_hasActiveAppearanceIgnoringKeyFocus",
-            b"hasKeyAppearance",
-            b"_hasKeyAppearance",
-            b"hasMainAppearance",
-            b"_hasMainAppearance",
-            b"_hasActiveControls",
-        )
-        void_selectors = (
-            b"resignKeyAppearance",
-            b"_didResignKeyAppearance",
-            b"resignMainAppearance",
-        )
-        for target_cls in target_classes:
-            for sel_name in bool_selectors:
-                hook_key = (target_cls, sel_name)
-                if hook_key in _INSTALLED_ACTIVE_GLASS_HOOKS:
-                    continue
-                selector = sel(sel_name)
-                method = objc.class_getInstanceMethod(target_cls, selector)
-                if not method:
-                    continue
-                orig_imp = objc.method_getImplementation(method)
-                enc = objc.method_getTypeEncoding(method)
-                orig_fn = ctypes.CFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p)(orig_imp)
+        # 只拦截实际 Qt 浮窗类的两次外观释放。其他实例调用原实现，
+        # 不改写全局外观查询、焦点状态或系统失焦通知。
+        target_cls = objc.object_getClass(ns_window)
+        for name in (b"resignKeyAppearance", b"resignMainAppearance"):
+            key = (target_cls, name)
+            if key in _INSTALLED_ACTIVE_GLASS_HOOKS:
+                continue
+            selector = sel(name)
+            method = objc.class_getInstanceMethod(target_cls, selector)
+            if not method:
+                continue
+            signature = ctypes.CFUNCTYPE(None, ctypes.c_void_p, ctypes.c_void_p)
+            original = signature(objc.method_getImplementation(method))
 
-                def _make_bool_hook(orig):
-                    @ctypes.CFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p)
-                    def _hook(self_ptr, cmd_ptr):
-                        if objc.objc_getAssociatedObject(self_ptr, key_ptr):
-                            return True
-                        return orig(self_ptr, cmd_ptr)
-                    return _hook
+            @signature
+            def resign(window, command, original=original):
+                if not objc.objc_getAssociatedObject(window, key_ptr):
+                    original(window, command)
 
-                hook = _make_bool_hook(orig_fn)
-                _INSTALLED_ACTIVE_GLASS_HOOKS[hook_key] = (hook, orig_fn)
-                objc.class_replaceMethod(target_cls, selector, ctypes.cast(hook, ctypes.c_void_p), enc)
-            for sel_name in void_selectors:
-                hook_key = (target_cls, sel_name)
-                if hook_key in _INSTALLED_ACTIVE_GLASS_HOOKS:
-                    continue
-                selector = sel(sel_name)
-                method = objc.class_getInstanceMethod(target_cls, selector)
-                if not method:
-                    continue
-                orig_imp = objc.method_getImplementation(method)
-                enc = objc.method_getTypeEncoding(method)
-                orig_fn = ctypes.CFUNCTYPE(None, ctypes.c_void_p, ctypes.c_void_p)(orig_imp)
-
-                def _make_void_hook(orig):
-                    @ctypes.CFUNCTYPE(None, ctypes.c_void_p, ctypes.c_void_p)
-                    def _hook(self_ptr, cmd_ptr):
-                        if objc.objc_getAssociatedObject(self_ptr, key_ptr):
-                            return
-                        orig(self_ptr, cmd_ptr)
-                    return _hook
-
-                hook = _make_void_hook(orig_fn)
-                _INSTALLED_ACTIVE_GLASS_HOOKS[hook_key] = (hook, orig_fn)
-                objc.class_replaceMethod(target_cls, selector, ctypes.cast(hook, ctypes.c_void_p), enc)
+            _INSTALLED_ACTIVE_GLASS_HOOKS[key] = resign
+            objc.class_replaceMethod(target_cls, selector, ctypes.cast(resign, ctypes.c_void_p),
+                                     objc.method_getTypeEncoding(method))
         # OBJC_ASSOCIATION_ASSIGN = 0；对象释放时由 ObjC 运行时自动清除，避免指针复用误判。
         objc.objc_setAssociatedObject(ns_window, key_ptr, key_ptr, 0)
         acquire_key = sel(b"acquireKeyAppearance")
@@ -473,18 +430,14 @@ def _release_macos_blur_view(bridge, widget) -> None:
     entry = _MACOS_BLUR_VIEWS.pop(widget, None)
     if not entry:
         return
-    if isinstance(entry, tuple):
-        effect = entry[0]
-        old_window = entry[2] if len(entry) >= 3 else None
-    else:
-        effect = entry
-        old_window = None
-    if old_window:
-        _set_macos_active_glass_window(bridge, old_window, False)
-    if effect:
-        sel = bridge["sel"]
-        bridge["void"](effect, sel(b"removeFromSuperview"))
-        bridge["void"](effect, sel(b"release"))
+    effect, kind, _ = entry
+    sel = bridge["sel"]
+    # Qt 可能已重建原生窗口，此时缓存的 NSWindow 地址不再有效。
+    if kind == "glass":
+        _set_macos_active_glass_window(bridge, bridge["ptr"](effect, sel(b"window")), False)
+    QObject.disconnect(widget._blur_release)
+    bridge["void"](effect, sel(b"removeFromSuperview"))
+    bridge["void"](effect, sel(b"release"))
 
 
 def _apply_blur_macos(
@@ -514,24 +467,22 @@ def _apply_blur_macos(
         sel = bridge["sel"]
         ns_window = bridge["ptr"](ns_view, sel(b"window"))
         superview = bridge["ptr"](ns_view, sel(b"superview"))
+        is_menu = material == "menu"
+        if ns_window:
+            # 矩形窗口阴影会露出菜单底角，也会给无模糊的浮窗勾边。
+            bridge["void_bool"](ns_window, sel(b"setHasShadow:"), enable and not is_menu)
         if not enable:
             _release_macos_blur_view(bridge, widget)
-            if ns_window:
-                _set_macos_active_glass_window(bridge, ns_window, False)
-                bridge["void"](ns_window, sel(b"invalidateShadow"))
             return True
         if not ns_window or not superview:
             return False
-        is_menu = material == "menu"
         want_glass = (
             material in ("glass", "menu")
             and macos_liquid_glass_supported()
             and bool(bridge["cls"](b"NSGlassEffectView"))
         )
         want_kind = ("glass_menu" if is_menu else "glass") if want_glass else ("vibrancy_menu" if is_menu else "vibrancy")
-        entry = _MACOS_BLUR_VIEWS.get(widget)
-        existing = (entry[0] if isinstance(entry, tuple) else entry) if entry else None
-        existing_kind = (entry[1] if isinstance(entry, tuple) and len(entry) >= 2 else "vibrancy") if entry else None
+        existing, existing_kind, _ = _MACOS_BLUR_VIEWS.get(widget, (None, None, None))
         if existing and (
             existing_kind != want_kind or bridge["ptr"](existing, sel(b"superview")) != superview
         ):
@@ -542,7 +493,6 @@ def _apply_blur_macos(
             rect = _NSRect(_NSPoint(0.0, 0.0), _NSSize(float(max(1, widget.width())), float(max(1, widget.height()))))
         else:
             rect.origin = _NSPoint(0.0, 0.0)
-        _set_macos_active_glass_window(bridge, ns_window, want_glass)
         if not existing:
             effect_cls = bridge["cls"](b"NSGlassEffectView" if want_glass else b"NSVisualEffectView")
             if not effect_cls:
@@ -555,14 +505,18 @@ def _apply_blur_macos(
             if not want_glass:
                 bridge["void_long"](effect, sel(b"setBlendingMode:"), NSVisualEffectBlendingModeBehindWindow)
                 bridge["void_long"](effect, sel(b"setState:"), NSVisualEffectStateActive)
+            if not want_glass or is_menu:
                 bridge["void_bool"](effect, sel(b"setWantsLayer:"), True)
             # 置于 superview 的 QNSView 下方，既能触发硬件玻璃/模糊管线，也不拦截 Qt 拖动与缩放事件。
             bridge["add_subview"](superview, sel(b"addSubview:positioned:relativeTo:"), effect, NSWindowBelow, ns_view)
-            _MACOS_BLUR_VIEWS[widget] = (effect, want_kind, ns_window)
+            # alloc 持有的引用还需在直接销毁窗口（尤其是临时菜单）时释放。
+            widget._blur_release = widget.destroyed.connect(lambda: bridge["void"](effect, sel(b"release")))
             existing = effect
         else:
             bridge["void_rect"](existing, sel(b"setFrame:"), rect)
-            _MACOS_BLUR_VIEWS[widget] = (existing, want_kind, ns_window)
+        _MACOS_BLUR_VIEWS[widget] = (existing, want_kind, ns_window)
+        if want_glass and not is_menu:
+            _set_macos_active_glass_window(bridge, ns_window, True)
         if bridge["bool_sel"](existing, sel(b"respondsToSelector:"), sel(b"layoutSubtreeIfNeeded")):
             bridge["void"](existing, sel(b"layoutSubtreeIfNeeded"))
 
@@ -608,6 +562,7 @@ def _apply_blur_macos(
                 else (NSVisualEffectMaterialHUDWindow if dark else NSVisualEffectMaterialPopover)
             )
             bridge["void_long"](existing, sel(b"setMaterial:"), effect_material)
+        if not want_glass or is_menu:
             layer = bridge["ptr"](existing, sel(b"layer"))
             if layer:
                 bridge["void_double"](layer, sel(b"setCornerRadius:"), float(max(0, corner_radius)))
