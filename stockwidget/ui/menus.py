@@ -236,8 +236,7 @@ class _QuoteMenu(QMenu):
             self._native_surface = apply_popup_material(self, self._is_dark())
 
     def paintEvent(self, event):
-        if not self._native_surface:
-            paint_popup_panel(self, self._is_dark())
+        paint_popup_panel(self, self._is_dark(), native=self._native_surface)
         super().paintEvent(event)
 
     def add_quit_action(self, callback):

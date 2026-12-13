@@ -505,15 +505,18 @@ def apply_popup_material(widget: QWidget, dark: bool, radius: int = POPUP_RADIUS
         widget, True, corner_radius=radius, dark=dark, tint=None, material="menu")
 
 
-def paint_popup_panel(widget: QWidget, dark: bool) -> None:
-    """未启用原生材质时给菜单和下拉列表提供可读的圆角底色。"""
-    fill = QColor(32, 34, 40, 248) if dark else QColor(248, 249, 251, 248)
-    border = QColor(255, 255, 255, 42) if dark else QColor(0, 0, 0, 26)
+def paint_popup_panel(widget: QWidget, dark: bool, *, native: bool) -> None:
+    """沿圆角内侧绘制一个物理像素的边线，原生玻璃下不叠加底色。"""
+    border = QColor(255, 255, 255, 66) if dark else QColor(0, 0, 0, 54)
+    width = 1 / widget.devicePixelRatioF()
+    inset = width / 2
+    radius = POPUP_RADIUS - inset
     with QPainter(widget) as painter:
         painter.setRenderHint(QPainter.Antialiasing)
-        painter.setPen(QPen(border, 1))
-        painter.setBrush(fill)
-        painter.drawRoundedRect(QRectF(widget.rect()).adjusted(0.5, 0.5, -0.5, -0.5), POPUP_RADIUS, POPUP_RADIUS)
+        painter.setPen(QPen(border, width))
+        if not native:
+            painter.setBrush(QColor(32, 34, 40, 248) if dark else QColor(248, 249, 251, 248))
+        painter.drawRoundedRect(QRectF(widget.rect()).adjusted(inset, inset, -inset, -inset), radius, radius)
 
 
 def draw_checkbox_indicator(
@@ -787,8 +790,7 @@ class _ComboPopup(QObject):
             self._dark = self.parent().palette().window().color().lightness() < 128
             self._native_surface = apply_popup_material(popup, self._dark)
         elif event.type() == QEvent.Paint:
-            if not self._native_surface:
-                paint_popup_panel(popup, self._dark)
+            paint_popup_panel(popup, self._dark, native=self._native_surface)
             return True
         return False
 

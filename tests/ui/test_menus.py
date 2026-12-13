@@ -370,7 +370,6 @@ class MenuBehaviorTests(PagingTestCase):
 
     def test_failed_glass_uses_readable_rounded_menu_without_square_shadow(self):
         with patch("stockwidget.ui.controls.style.is_cocoa", return_value=True), \
-                patch("stockwidget.ui.menus.background_blur_supported", return_value=True), \
                 patch("stockwidget.ui.controls.style.apply_background_blur", return_value=False):
             menu = self.menu()
             menu.show()
@@ -382,6 +381,27 @@ class MenuBehaviorTests(PagingTestCase):
                     self.assertEqual(image.pixelColor(x, y).alpha(), 0)
             self.assertGreater(image.pixelColor(image.width() // 2, image.height() // 2).alpha(), 230)
 
+    def test_glass_menu_and_submenu_have_thin_edges_and_transparent_corners(self):
+        with patch("stockwidget.ui.menus.apply_popup_material", return_value=True):
+            root = self.menu()
+            for menu in (root, actions(root)["不透明度"].menu()):
+                for dark in (False, True):
+                    with self.subTest(title=menu.title(), dark=dark), patch.object(menu, "_is_dark", return_value=dark):
+                        menu.show()
+                        self.app.processEvents()
+                        image = menu.grab().toImage()
+                        menu.close()
+                        right, bottom = image.width() - 1, image.height() - 1
+                        for x in (0, right):
+                            for y in (0, bottom):
+                                self.assertEqual(image.pixelColor(x, y).alpha(), 0)
+                        for x, y in ((0, bottom // 2), (right, bottom // 2), (right // 2, 0), (right // 2, bottom)):
+                            edge = image.pixelColor(x, y)
+                            self.assertGreater(edge.alpha(), 0)
+                            self.assertLess(edge.alpha(), 100)
+                            self.assertEqual(edge.lightness(), 255 if dark else 0)
+                        self.assertEqual(image.pixelColor(right // 2, 1).alpha(), 0)
+
     def test_cocoa_menu_always_uses_native_menu_material_without_tint_or_gray_fill(self):
         from stockwidget.platform.capabilities import effective_blur_bg_alpha
 
@@ -392,8 +412,6 @@ class MenuBehaviorTests(PagingTestCase):
             self.assertEqual(effective_blur_bg_alpha(215, True, "menu"), 215)
 
         with patch("stockwidget.ui.controls.style.is_cocoa", return_value=True), \
-                patch("stockwidget.ui.menus.background_blur_supported", return_value=True), \
-                patch("stockwidget.ui.menus.macos_liquid_glass_supported", return_value=True), \
                 patch("stockwidget.ui.controls.style.apply_background_blur") as blur_call:
             menu = self.menu("float")
             menu.show()
@@ -406,14 +424,12 @@ class MenuBehaviorTests(PagingTestCase):
                 self.assertEqual(kwargs["corner_radius"], 12)
                 img = menu.grab().toImage()
                 # Native Regular glass renders the frosted body; Qt top layer paints transparent background.
-                self.assertEqual(img.pixelColor(4, 4).alpha(), 0)
+                self.assertEqual(img.pixelColor(img.width() // 2, 4).alpha(), 0)
             finally:
                 menu.close()
 
         # Non-Cocoa retains the opaque 248 rounded panel fill.
-        with patch("stockwidget.ui.controls.style.is_cocoa", return_value=False), \
-                patch("stockwidget.ui.menus.background_blur_supported", return_value=False), \
-                patch("stockwidget.ui.menus.macos_liquid_glass_supported", return_value=False):
+        with patch("stockwidget.ui.controls.style.is_cocoa", return_value=False):
             opaque_menu = self.menu("float")
             opaque_menu.show()
             self.app.processEvents()
