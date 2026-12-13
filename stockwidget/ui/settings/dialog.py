@@ -6,7 +6,7 @@ from html import escape
 import sys
 import threading
 
-from PySide6.QtCore import Qt, QEvent, QSignalBlocker, QSize, Signal
+from PySide6.QtCore import Qt, QEvent, QSignalBlocker, Signal
 from PySide6.QtGui import QColor, QGuiApplication, QIcon, QKeySequence, QWheelEvent
 from PySide6.QtWidgets import (
     QApplication,
@@ -16,12 +16,9 @@ from PySide6.QtWidgets import (
     QColorDialog,
     QButtonGroup,
     QFileDialog,
-    QGridLayout,
-    QLabel,
     QMessageBox,
     QScrollBar,
     QScrollArea,
-    QSizePolicy,
     QSlider,
 )
 
@@ -48,6 +45,7 @@ from stockwidget.ui.controls.style import (
     LINUX_FONT_RULES,
     accent_color,
     apply_settings_theme,
+    install_settings_controls,
     is_dark_theme,
     set_color_button,
     settings_navigation_icon,
@@ -105,9 +103,9 @@ class SettingsDialog(QDialog):
         self._use_gitee_links = False
         self.ui = Ui_SettingDialog()
         self.ui.setupUi(self)
-        self._align_settings_controls()
-        self._init_blur_mode_controls()
-        self._designer_stylesheet = self.styleSheet()
+        for combo in (self.ui.cmb_float_blur_mode, self.ui.cmb_chart_blur_mode):
+            for mode, label in BLUR_MODES:
+                combo.addItem(label, mode)
         self._init_view_settings()
         if sys.platform == "linux":
             # 在指标池按文字宽度计算尺寸前应用字号，最终主题仍保留这些规则。
@@ -125,6 +123,7 @@ class SettingsDialog(QDialog):
         self._load_settings()
         self.ui.settings_navigation.currentRowChanged.connect(self._on_settings_page_changed)
         self.ui.settings_navigation.setCurrentRow(0)
+        install_settings_controls(self)
         self._apply_theme_stylesheet()
         QGuiApplication.styleHints().colorSchemeChanged.connect(self._apply_theme_stylesheet)
         QApplication.instance().paletteChanged.connect(self._apply_theme_stylesheet)
@@ -133,59 +132,6 @@ class SettingsDialog(QDialog):
         self._start_github_check()
         # 全局监听鼠标按下：点击设置页空白/其他区域时清除自选列表与指标池的选中
         QApplication.instance().installEventFilter(self)
-
-    def _align_settings_controls(self):
-        """统一设置页控件边距、滑块数值右对齐与字体下拉形态，避免跨平台错位。"""
-        self.ui.cb_auto_start_row_layout.setContentsMargins(10, 0, 10, 0)
-        self.ui.cmb_font.setEditable(False)
-        for label in (
-            self.ui.label_current_font_size,
-            self.ui.label_current_line_interval,
-            self.ui.label_bg_alpha,
-            self.ui.label_all_alpha,
-            self.ui.label_chart_bg_alpha,
-            self.ui.label_chart_all_alpha,
-        ):
-            label.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
-
-    def _init_blur_mode_controls(self):
-        """在 macOS 26+ 液态玻璃可用时提供主浮窗与图表浮窗的材质选择行（其余平台隐藏）。"""
-        def make_row(row_name: str, title_name: str, combo_name: str, title_text: str):
-            row = QWidget(self.ui.gb_background)
-            row.setObjectName(row_name)
-            row.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed)
-            layout = QGridLayout(row)
-            layout.setSpacing(5)
-            layout.setHorizontalSpacing(12)
-            layout.setContentsMargins(0, 0, 0, 0)
-            title = QLabel(title_text, row)
-            title.setObjectName(title_name)
-            title.setMinimumSize(QSize(0, 28))
-            title.setMaximumSize(QSize(16777215, 28))
-            title.setProperty("settingTitle", True)
-            layout.addWidget(title, 0, 0, 1, 1)
-            combo = QComboBox(row)
-            combo.setObjectName(combo_name)
-            combo.setMinimumSize(QSize(110, 28))
-            for mode, label in BLUR_MODES:
-                combo.addItem(label, mode)
-            layout.addWidget(combo, 0, 1, 1, 1, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
-            return row, combo
-
-        self.ui.float_blur_mode_row, self.ui.cmb_float_blur_mode = make_row(
-            "float_blur_mode_row", "float_blur_mode_title", "cmb_float_blur_mode", "主浮窗背景材质"
-        )
-        self.ui.gb_backgroundLayout.insertWidget(
-            self.ui.gb_backgroundLayout.indexOf(self.ui.cb_float_blur_row) + 1,
-            self.ui.float_blur_mode_row,
-        )
-        self.ui.chart_blur_mode_row, self.ui.cmb_chart_blur_mode = make_row(
-            "chart_blur_mode_row", "chart_blur_mode_title", "cmb_chart_blur_mode", "图表浮窗背景材质"
-        )
-        self.ui.gb_backgroundLayout.insertWidget(
-            self.ui.gb_backgroundLayout.indexOf(self.ui.cb_chart_blur_row) + 1,
-            self.ui.chart_blur_mode_row,
-        )
 
     def _init_hotkey_status(self):
         self._hotkey_rows = []
@@ -270,9 +216,7 @@ class SettingsDialog(QDialog):
         self._applied_color_mode = mode
         dark = mode == "dark" or (mode == "system" and is_dark_theme())
         palette = QApplication.palette() if mode == "system" else theme_palette(dark, QApplication.palette())
-        apply_settings_theme(self, dark, palette, linux_fonts=sys.platform == "linux",
-                             macos_groups=sys.platform == "darwin",
-                             extra_stylesheet=self._designer_stylesheet)
+        apply_settings_theme(self, dark, palette, linux_fonts=sys.platform == "linux")
         for component in (self.metric_pool, self.taskbar_settings.metric_pool, self.watchlist_editor):
             component.set_theme(dark)
         self._sync_mini_chart()

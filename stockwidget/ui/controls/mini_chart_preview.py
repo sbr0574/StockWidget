@@ -72,7 +72,7 @@ class MiniChartOption(QPushButton):
         self.style().drawControl(QStyle.CE_PushButton, button, painter, self)
         fm = QFontMetrics(self.font())
         left = 6
-        name_width = fm.horizontalAdvance("名称") + 4
+        name_width = fm.horizontalAdvance("名称") + 10
         percent_width = fm.horizontalAdvance("+4.20%") + 10
         chart_width = max(1, self.width() - 2 * left - name_width - percent_width)
         plot_width = min(chart_width, mini_chart_width(self.font(), self.kind)) if self.kind == "kline" else chart_width

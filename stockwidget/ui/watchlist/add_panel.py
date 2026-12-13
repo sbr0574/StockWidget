@@ -36,14 +36,8 @@ from PySide6.QtWidgets import (
 )
 
 from stockwidget.core.watchlist import query_search_index
-from stockwidget.platform.capabilities import (
-    background_blur_supported,
-    effective_blur_bg_alpha,
-    is_cocoa,
-)
-from stockwidget.platform.window import apply_background_blur
 from stockwidget.ui.controls.settings_widgets import FilledCheckBox
-from stockwidget.ui.controls.style import accent_rgba, theme_palette
+from stockwidget.ui.controls.style import accent_rgba, apply_popup_material, theme_palette
 
 
 ENTRY_ROLE = Qt.ItemDataRole.UserRole + 1
@@ -278,7 +272,7 @@ class AddCodePanel(QFrame):
 
     def __init__(self, placeholder: str, parent=None):
         # 使用可激活的工具窗口，让 Windows 输入法获得搜索框所在窗口的焦点。
-        super().__init__(parent, Qt.WindowType.Tool | Qt.WindowType.FramelessWindowHint)
+        super().__init__(parent, Qt.Tool | Qt.FramelessWindowHint | Qt.NoDropShadowWindowHint)
         self.setObjectName("add_code_panel")
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
         self.setFrameShape(QFrame.Shape.StyledPanel)
@@ -289,7 +283,7 @@ class AddCodePanel(QFrame):
         self._page = 1
         self.current_result = None
         self._dark = False
-        self._panel_tint = (250, 250, 250, 220)
+        self._native_surface = False
 
         from stockwidget.ui.generated.ui_add_code_panel import Ui_AddCodePanel
         self.ui = Ui_AddCodePanel()
@@ -328,37 +322,22 @@ class AddCodePanel(QFrame):
         self.set_theme(False)
         self.refresh_results()
 
-    def _blur_material(self) -> str:
-        parent = self.parentWidget()
-        win = getattr(parent, "win", None) if parent is not None else None
-        options = getattr(win, "view_options", None)
-        mode = getattr(options, "float_blur_mode", "glass")
-        return mode if mode in ("glass", "blur") else "glass"
-
     def set_theme(self, dark: bool):
         self._dark = bool(dark)
-        blur_ok = background_blur_supported() and is_cocoa()
-        material = self._blur_material()
         if dark:
-            base_rgb = (44, 44, 46)
+            background = "rgb(44, 44, 46)"
             foreground = "rgb(242, 242, 247)"
             border = "rgb(103, 103, 104)"
             field = "rgb(58, 58, 60)"
             selected = accent_rgba(0.22)
             hovered = accent_rgba(0.12)
         else:
-            base_rgb = (250, 250, 250)
+            background = "rgb(250, 250, 250)"
             foreground = "rgb(28, 28, 30)"
             border = "rgb(180, 180, 180)"
             field = "rgb(255, 255, 255)"
             selected = accent_rgba(0.16)
             hovered = accent_rgba(0.08)
-        self._panel_tint = (*base_rgb, 220)
-        if blur_ok:
-            paint_a = effective_blur_bg_alpha(220, True, material)
-            background = f"rgba({base_rgb[0]}, {base_rgb[1]}, {base_rgb[2]}, {paint_a})"
-        else:
-            background = f"rgb({base_rgb[0]}, {base_rgb[1]}, {base_rgb[2]})"
         self.result_delegate.set_theme(dark)
         for checkbox in self.findChildren(FilledCheckBox):
             checkbox.set_theme(dark)
@@ -400,12 +379,12 @@ class AddCodePanel(QFrame):
         """)
         # 样式刷新后同步原生搜索框，避免 Tool 窗口沿用系统的另一种颜色模式。
         self.search_input.setPalette(theme_palette(dark, QApplication.palette()))
-        if self.isVisible() and blur_ok:
-            apply_background_blur(
-                self, True, corner_radius=8, dark=self._dark, tint=self._panel_tint, material=material
-            )
+        if self.isVisible():
+            self._native_surface = apply_popup_material(self, self._dark, 8)
 
     def paintEvent(self, event):
+        if self._native_surface:
+            return
         # 透明工具窗口不自动填充矩形底色，只绘制一次带圆角的面板表面。
         option = QStyleOption()
         option.initFrom(self)
@@ -482,18 +461,13 @@ class AddCodePanel(QFrame):
 
     def showEvent(self, event):
         super().showEvent(event)
-        if background_blur_supported() and is_cocoa():
-            apply_background_blur(
-                self, True, corner_radius=8, dark=self._dark, tint=self._panel_tint, material=self._blur_material()
-            )
+        self._native_surface = apply_popup_material(self, self._dark, 8)
         QApplication.instance().installEventFilter(self)
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
-        if self.isVisible() and background_blur_supported() and is_cocoa():
-            apply_background_blur(
-                self, True, corner_radius=8, dark=self._dark, tint=self._panel_tint, material=self._blur_material()
-            )
+        if self.isVisible():
+            self._native_surface = apply_popup_material(self, self._dark, 8)
 
     def hideEvent(self, event):
         QApplication.instance().removeEventFilter(self)

@@ -369,9 +369,9 @@ class MenuBehaviorTests(PagingTestCase):
             delete(tray)
 
     def test_failed_glass_uses_readable_rounded_menu_without_square_shadow(self):
-        with patch("stockwidget.ui.menus.is_cocoa", return_value=True), \
+        with patch("stockwidget.ui.controls.style.is_cocoa", return_value=True), \
                 patch("stockwidget.ui.menus.background_blur_supported", return_value=True), \
-                patch("stockwidget.ui.menus.apply_background_blur", return_value=False):
+                patch("stockwidget.ui.controls.style.apply_background_blur", return_value=False):
             menu = self.menu()
             menu.show()
             self.app.processEvents()
@@ -391,10 +391,10 @@ class MenuBehaviorTests(PagingTestCase):
         with patch("stockwidget.platform.capabilities.is_cocoa", return_value=False):
             self.assertEqual(effective_blur_bg_alpha(215, True, "menu"), 215)
 
-        with patch("stockwidget.ui.menus.is_cocoa", return_value=True), \
+        with patch("stockwidget.ui.controls.style.is_cocoa", return_value=True), \
                 patch("stockwidget.ui.menus.background_blur_supported", return_value=True), \
                 patch("stockwidget.ui.menus.macos_liquid_glass_supported", return_value=True), \
-                patch("stockwidget.ui.menus.apply_background_blur") as blur_call:
+                patch("stockwidget.ui.controls.style.apply_background_blur") as blur_call:
             menu = self.menu("float")
             menu.show()
             self.app.processEvents()
@@ -411,7 +411,7 @@ class MenuBehaviorTests(PagingTestCase):
                 menu.close()
 
         # Non-Cocoa retains the opaque 248 rounded panel fill.
-        with patch("stockwidget.ui.menus.is_cocoa", return_value=False), \
+        with patch("stockwidget.ui.controls.style.is_cocoa", return_value=False), \
                 patch("stockwidget.ui.menus.background_blur_supported", return_value=False), \
                 patch("stockwidget.ui.menus.macos_liquid_glass_supported", return_value=False):
             opaque_menu = self.menu("float")

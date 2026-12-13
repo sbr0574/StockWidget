@@ -25,8 +25,7 @@ from stockwidget.platform.capabilities import (
     opacity_supported,
     tray_click_toggles,
 )
-from stockwidget.platform.window import apply_background_blur
-from stockwidget.ui.controls.style import POPUP_RADIUS, accent_color, is_dark_theme, paint_popup_panel
+from stockwidget.ui.controls.style import accent_color, apply_popup_material, contrast_text, is_dark_theme, paint_popup_panel
 
 
 def _sync_toggles(toggles):
@@ -131,9 +130,7 @@ class _QuoteMenuStyle(QProxyStyle):
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(pill_bg)
             painter.drawRoundedRect(pill, 6.0, 6.0)
-            rgb = (v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4 for v in pill_bg.getRgbF()[:3])
-            luminance = sum(v * weight for v, weight in zip(rgb, (0.2126, 0.7152, 0.0722)))
-            fg = QColor(Qt.GlobalColor.black if luminance > 0.179 else Qt.GlobalColor.white)
+            fg = contrast_text(pill_bg)
         elif destructive:
             fg = QColor("#ff7676" if dark else "#c5221f")
         else:
@@ -218,18 +215,6 @@ class _QuoteMenu(QMenu):
             return False
         return is_dark_theme()
 
-    def _sync_surface_blur(self) -> None:
-        if not (background_blur_supported() and is_cocoa()):
-            return
-        self._native_surface = apply_background_blur(
-            self,
-            True,
-            corner_radius=POPUP_RADIUS,
-            dark=self._is_dark(),
-            tint=None,
-            material="menu",
-        )
-
     def _sync_popup_size(self) -> None:
         self.ensurePolished()
         hint = self.sizeHint()
@@ -243,16 +228,16 @@ class _QuoteMenu(QMenu):
     def showEvent(self, event):
         self._sync_popup_size()
         super().showEvent(event)
-        self._sync_surface_blur()
+        self._native_surface = apply_popup_material(self, self._is_dark())
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
         if self.isVisible():
-            self._sync_surface_blur()
+            self._native_surface = apply_popup_material(self, self._is_dark())
 
     def paintEvent(self, event):
         if not self._native_surface:
-            paint_popup_panel(self, self._is_dark(), POPUP_RADIUS)
+            paint_popup_panel(self, self._is_dark())
         super().paintEvent(event)
 
     def add_quit_action(self, callback):

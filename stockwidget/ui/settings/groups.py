@@ -4,7 +4,7 @@ from contextlib import ExitStack
 import os
 import sys
 
-from PySide6.QtCore import QObject, QSignalBlocker, Qt, QUrl
+from PySide6.QtCore import QObject, QSignalBlocker, QUrl
 from PySide6.QtGui import QColor, QDesktopServices
 from PySide6.QtWidgets import (
     QCheckBox,
@@ -153,8 +153,6 @@ class TaskbarStyleSettings(_SettingsGroup):
         self.auto_color.toggled.connect(lambda value: source.set_view_options(taskbar_auto_color=value))
         self._publish(opacity=self._value_control("taskbar_opacity_pct", QSlider),
                       opacity_label=self._control(QLabel, "taskbar_opacity_pct_label"))
-        self.font_size_label.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
-        self.opacity_label.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         self.opacity.sliderMoved.connect(lambda value: self.opacity_label.setText(f"{value}%"))
         self.sync()
 

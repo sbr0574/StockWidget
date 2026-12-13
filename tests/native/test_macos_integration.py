@@ -385,6 +385,47 @@ class CocoaBackgroundBlurTests(QtTestCase):
                         delete(window)
                         self.app.processEvents()
 
+    def test_settings_popups_mount_clipped_menu_material_and_reopen(self):
+        from stockwidget.platform.capabilities import macos_liquid_glass_supported
+        from stockwidget.platform.window import _MACOS_BLUR_VIEWS, _macos_blur_bridge
+        from stockwidget.ui.settings.dialog import SettingsDialog
+
+        bridge = _macos_blur_bridge()
+        sel = bridge["sel"]
+        expected = "glass_menu" if macos_liquid_glass_supported() else "vibrancy_menu"
+        with patch.object(QuotePresenter, "refresh"), patch("stockwidget.ui.floating.widget.GlobalHotkeyManager"), \
+                patch.object(SettingsDialog, "_start_github_check"):
+            window = FloatLabel({"float_blur_mode": "blur"}, {})
+            self.addCleanup(delete, window)
+            dialog = SettingsDialog(window)
+            self.addCleanup(delete, dialog)
+            dialog.show()
+            ui = dialog.ui
+            for page, combo in ((ui.watchlist, None), (ui.data, ui.cmb_name_length), (ui.floating, ui.cmb_font)):
+                ui.settings_pages.setCurrentWidget(page)
+                self.app.processEvents()
+                for mode in ("dark", "light"):
+                    window.set_view_options(color_mode=mode)
+                    if combo is None:
+                        ui.btn_add.click()
+                        popup = dialog.watchlist_editor.add_code_panel
+                    else:
+                        combo.showPopup()
+                        popup = combo.view().window()
+                    self.app.processEvents()
+                    effect, kind, native = _MACOS_BLUR_VIEWS[popup]
+                    self.assertEqual(kind, expected)
+                    self.assertFalse(bridge["bool"](native, sel(b"hasShadow")))
+                    layer = bridge["ptr"](effect, sel(b"layer"))
+                    self.assertTrue(bridge["bool"](layer, sel(b"masksToBounds")))
+                    overlay = popup.grab().toImage()
+                    self.assertEqual(overlay.pixelColor(0, 0).alpha(), 0)
+                    self.assertEqual(overlay.pixelColor(overlay.width() // 2, 3).alpha(), 0)
+                    if combo is None:
+                        popup.hide()
+                    else:
+                        combo.hidePopup()
+
     def test_quote_menu_mounts_native_regular_glass_without_tint_on_macos_26(self):
         import ctypes
         from PySide6.QtCore import QPoint

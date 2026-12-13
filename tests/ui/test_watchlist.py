@@ -735,9 +735,38 @@ class WatchlistDialogTests(SettingsTestCase):
             self.assertEqual(popup.width(), available_width)
         self.assertLessEqual(popup.width(), available_width)
 
-    def test_multiple_watchlist_rows_render_centered_checked_indicators(self):
-        from PySide6.QtWidgets import QStyleOptionViewItem
+    def test_row_selection_spans_all_columns_and_keeps_cost_editable(self):
+        dialog, window = self._make_dialog({"sh600519": {"checked": True, "cost": 15},
+                                            "sh000001": {"checked": True}})
+        dialog.show()
+        table = dialog.ui.list_codes
+        self.assertFalse(table.showGrid())
+        for mode in ("light", "dark"):
+            window.set_view_options(color_mode=mode)
+            table.setCurrentCell(0, 1)
+            self.qt_app.processEvents()
+            rendered = table.viewport().grab().toImage()
+            scale = rendered.devicePixelRatio()
 
+            def sample(column, row):
+                cell = table.visualRect(table.model().index(row, column))
+                return rendered.pixelColor(round((cell.x() + 10) * scale), round((cell.top() + 6) * scale))
+
+            self.assertEqual(sample(0, 0), sample(1, 0))
+            self.assertEqual(sample(1, 0), sample(2, 0))
+            self.assertNotEqual(sample(0, 0), sample(0, 1))
+        self.assertFalse(table.item(1, 2).flags() & Qt.ItemIsEditable)
+        table.editItem(table.item(0, 2))
+        self.qt_app.processEvents()
+        editor = table.indexWidget(table.model().index(0, 2))
+        self.assertIsNotNone(editor)
+        editor.selectAll()
+        QTest.keyClicks(editor, "12.5")
+        QTest.keyClick(editor, Qt.Key_Return)
+        self.qt_app.processEvents()
+        self.assertEqual(window.watchlist["sh600519"]["cost"], 12.5)
+
+    def test_multiple_watchlist_rows_render_centered_checked_indicators(self):
         dialog, _window = self._make_dialog()
         dialog.show()
         self.qt_app.processEvents()
@@ -760,10 +789,7 @@ class WatchlistDialogTests(SettingsTestCase):
         for row in range(3):
             index = table.model().index(row, 0)
             cell = table.visualRect(index)
-            option = QStyleOptionViewItem()
-            option.initFrom(table)
-            option.rect = cell
-            _opt, check_rect, _style, _widget = delegate._centered_check_rect(option, index)
+            check_rect = delegate._centered_check_rect(cell)
             self.assertEqual(check_rect.center(), cell.center())
 
             bg = image.pixelColor(round((cell.left() + 2) * dpr), round((cell.top() + 2) * dpr))

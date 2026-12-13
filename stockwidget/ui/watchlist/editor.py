@@ -4,6 +4,7 @@ from PySide6.QtCore import (
     Qt,
     QPoint,
     QRect,
+    QRectF,
     QEvent,
     QItemSelectionModel,
     QModelIndex,
@@ -11,16 +12,17 @@ from PySide6.QtCore import (
     QSignalBlocker,
     Signal,
 )
-from PySide6.QtGui import QCursor, QDrag, QGuiApplication, QPalette, QStandardItem, QStandardItemModel
+from PySide6.QtGui import (
+    QCursor, QDrag, QFont, QFontMetrics, QGuiApplication, QPainter, QPalette, QPen,
+    QStandardItem, QStandardItemModel,
+)
 from PySide6.QtWidgets import (
     QTableWidget,
-    QApplication,
     QAbstractItemView,
     QTableWidgetItem,
     QAbstractItemDelegate,
     QStyledItemDelegate,
     QStyle,
-    QStyleOptionViewItem,
     QLineEdit,
     QCompleter,
     QHeaderView,
@@ -29,7 +31,7 @@ from PySide6.QtWidgets import (
 from shiboken6 import isValid
 
 from stockwidget.core.watchlist import build_search_index, search_suggestions, parse_positive_cost
-from stockwidget.ui.controls.style import draw_checkbox_indicator
+from stockwidget.ui.controls.style import accent_color, draw_checkbox_indicator
 from stockwidget.ui.watchlist.add_panel import (
     ADDED_ROLE,
     ENTRY_ROLE,
@@ -66,6 +68,7 @@ class WatchlistTable(QTableWidget):
 
 SEARCH_PLACEHOLDER = "搜索代码、名称、拼音或缩写，空格区分关键词"
 
+
 class CodeSearchEditor(QLineEdit):
     """自选列表的全范围快速搜索输入框。"""
 
@@ -75,10 +78,77 @@ class CodeSearchEditor(QLineEdit):
         self.setToolTip(SEARCH_PLACEHOLDER)
 
 
-class CodeCompleterDelegate(QStyledItemDelegate):
+class _WatchlistDelegate(QStyledItemDelegate):
+    """三列共用一个圆角行背景。各单元格只绘制自己覆盖的部分。"""
+
+    @staticmethod
+    def _draw_row(painter, option, index):
+        table = option.widget
+        selected = table.selectionModel().isRowSelected(index.row(), index.parent())
+        row = QRectF(option.rect)
+        row.setLeft(table.columnViewportPosition(0) + 1)
+        row.setRight(table.columnViewportPosition(2) + table.columnWidth(2) - 1)
+        painter.save()
+        painter.setClipRect(option.rect, Qt.IntersectClip)
+        if selected:
+            painter.setRenderHint(QPainter.Antialiasing)
+            accent = accent_color()
+            painter.setPen(QPen(accent, 1.5))
+            accent.setAlpha(28)
+            painter.setBrush(accent)
+            painter.drawRoundedRect(row.adjusted(0, 2, 0, -2), 8, 8)
+        elif index.row() + 1 < index.model().rowCount():
+            color = option.palette.text().color()
+            color.setAlpha(24)
+            painter.setPen(color)
+            painter.drawLine(10, option.rect.bottom(), int(row.right()) - 10, option.rect.bottom())
+        painter.restore()
+
+    def paint(self, painter, option, index):
+        self._draw_row(painter, option, index)
+        if option.state & QStyle.State_Editing:
+            return
+        painter.save()
+        text = index.data() or ""
+        painter.setPen(option.palette.text().color() if text else option.palette.placeholderText().color())
+        rect = option.rect.adjusted(4, 0, -12, 0)
+        painter.drawText(rect, Qt.AlignRight | Qt.AlignVCenter, option.fontMetrics.elidedText(
+            text or "—", Qt.ElideRight, rect.width()))
+        painter.restore()
+
+
+class CodeCompleterDelegate(_WatchlistDelegate):
+    DETAILS_ROLE = Qt.UserRole + 1
+
     def __init__(self, owner):
         super().__init__(owner)
         self.owner = owner
+
+    def paint(self, painter, option, index):
+        self._draw_row(painter, option, index)
+        if option.state & QStyle.State_Editing:
+            return
+        name, details = index.data(self.DETAILS_ROLE) or ("", "")
+        rect = option.rect.adjusted(6, 0, -6, 0)
+        painter.save()
+        font = QFont(option.font)
+        font.setPixelSize(13)
+        font.setWeight(QFont.Medium)
+        painter.setFont(font)
+        painter.setPen(option.palette.text().color())
+        title = QFontMetrics(font).elidedText(name or details, Qt.ElideRight, rect.width())
+        painter.drawText(rect.adjusted(0, 0, 0, -16 if name and details else 0),
+                         Qt.AlignLeft | Qt.AlignVCenter, title)
+        if name and details:
+            font.setPixelSize(11)
+            font.setWeight(QFont.Normal)
+            painter.setFont(font)
+            color = option.palette.text().color()
+            color.setAlpha(165)
+            painter.setPen(color)
+            painter.drawText(rect.adjusted(0, 18, 0, 0), Qt.AlignLeft | Qt.AlignVCenter,
+                             QFontMetrics(font).elidedText(details, Qt.ElideRight, rect.width()))
+        painter.restore()
 
     def createEditor(self, parent, option, index):
         self.owner._ensure_search_index()
@@ -130,51 +200,33 @@ class CodeCompleterDelegate(QStyledItemDelegate):
         self.owner._commit_code_editor(editor)
 
 
-class CenteredCheckBoxDelegate(QStyledItemDelegate):
+class CenteredCheckBoxDelegate(_WatchlistDelegate):
     """同步居中绘制与点击区域，避免勾选框显示位置和命中位置不一致。"""
 
     _INDICATOR_SIZE = 15
 
-    def _centered_check_rect(self, option, index):
-        opt = QStyleOptionViewItem(option)
-        self.initStyleOption(opt, index)
-        widget = opt.widget
-        style = widget.style() if widget is not None else QApplication.style()
+    def _centered_check_rect(self, cell):
         rect = QRect(0, 0, self._INDICATOR_SIZE, self._INDICATOR_SIZE)
-        rect.moveCenter(opt.rect.center())
-        return opt, rect, style, widget
+        rect.moveCenter(cell.center())
+        return rect
 
     def paint(self, painter, option, index):
-        opt, check_rect, style, widget = self._centered_check_rect(option, index)
-        panel_opt = QStyleOptionViewItem(opt)
-        panel_opt.text = ""
-        panel_opt.features &= ~QStyleOptionViewItem.ViewItemFeature.HasCheckIndicator
-        style.drawPrimitive(QStyle.PrimitiveElement.PE_PanelItemViewItem, panel_opt, painter, widget)
-        dark = opt.palette.color(QPalette.ColorRole.Base).lightness() < 128
-        enabled = bool(opt.state & QStyle.StateFlag.State_Enabled)
-        hovered = bool(opt.state & QStyle.StateFlag.State_MouseOver)
+        self._draw_row(painter, option, index)
         draw_checkbox_indicator(
-            painter,
-            check_rect,
-            opt.checkState,
-            enabled=enabled,
-            hovered=hovered,
-            dark=dark,
-            palette=opt.palette,
+            painter, self._centered_check_rect(option.rect), Qt.CheckState(index.data(Qt.CheckStateRole)),
+            enabled=bool(option.state & QStyle.State_Enabled),
+            hovered=bool(option.state & QStyle.State_MouseOver),
+            dark=option.palette.window().color().lightness() < 128,
         )
 
     def editorEvent(self, event, model, option, index):
-        if (event.type() == QEvent.MouseButtonRelease
-                and event.button() == Qt.LeftButton
+        if (event.type() == QEvent.MouseButtonRelease and event.button() == Qt.LeftButton
                 and index.flags() & Qt.ItemIsUserCheckable):
-            _, check_rect, _, _ = self._centered_check_rect(option, index)
-            if check_rect.contains(event.position().toPoint()):
-                # index.data(CheckStateRole) 在 PySide6 中返回整数而非枚举，
-                # 需按数值比较（CheckState.Checked == 2）
-                state = index.data(Qt.CheckStateRole)
-                checked = getattr(state, "value", state) == 2
-                new_state = Qt.CheckState.Unchecked if checked else Qt.CheckState.Checked
-                return model.setData(index, new_state.value, Qt.ItemDataRole.CheckStateRole)
+            if not self._centered_check_rect(option.rect).contains(event.position().toPoint()):
+                return False
+            checked = Qt.CheckState(index.data(Qt.CheckStateRole)) == Qt.Checked
+            new_state = Qt.Unchecked if checked else Qt.Checked
+            return model.setData(index, new_state.value, Qt.CheckStateRole)
         return super().editorEvent(event, model, option, index)
 
 
@@ -204,10 +256,15 @@ class WatchlistEditor(QObject):
         self.btn_top.clicked.connect(self._top_code)
         self.btn_top.setToolTip("选中条目移动到列表顶部")
         self.list_codes.itemSelectionChanged.connect(self._update_watchlist_action_buttons)
+        self.list_codes.itemSelectionChanged.connect(self._viewport.update)
         self.list_codes.currentCellChanged.connect(self._update_watchlist_action_buttons)
         self._update_watchlist_action_buttons()
 
     def set_theme(self, dark: bool):
+        # QTableView 在代理绘制前会先铺一层矩形选中底色。
+        palette = self.list_codes.palette()
+        palette.setColor(QPalette.Highlight, Qt.transparent)
+        self.list_codes.setPalette(palette)
         self.add_code_panel.set_theme(dark)
 
     def is_active(self):
@@ -239,10 +296,15 @@ class WatchlistEditor(QObject):
         return super().eventFilter(obj, ev)
 
     def _init_code_table(self, watchlist):
-        self.list_codes.setHorizontalHeaderLabels(["显示", "代码", "成本"])
-        self.list_codes.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeToContents)
-        self.list_codes.horizontalHeader().setSectionResizeMode(1, QHeaderView.Stretch)
-        self.list_codes.horizontalHeader().setSectionResizeMode(2, QHeaderView.ResizeToContents)
+        self.list_codes.setHorizontalHeaderLabels(["显示", "证券", "成本"])
+        self.list_codes.horizontalHeaderItem(1).setTextAlignment(Qt.AlignLeft | Qt.AlignVCenter)
+        self.list_codes.horizontalHeaderItem(2).setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
+        header = self.list_codes.horizontalHeader()
+        header.setSectionResizeMode(0, QHeaderView.Fixed)
+        header.resizeSection(0, 56)
+        header.setSectionResizeMode(1, QHeaderView.Stretch)
+        header.setSectionResizeMode(2, QHeaderView.Fixed)
+        header.resizeSection(2, 110)
         # 单击不进入编辑，便于整行拖动排序
         self.list_codes.setEditTriggers(
             QAbstractItemView.EditTrigger.DoubleClicked
@@ -252,6 +314,7 @@ class WatchlistEditor(QObject):
         self.list_codes.setDropIndicatorShown(True)
         self.list_codes.setItemDelegateForColumn(0, CenteredCheckBoxDelegate(self))
         self.list_codes.setItemDelegateForColumn(1, CodeCompleterDelegate(self))
+        self.list_codes.setItemDelegateForColumn(2, _WatchlistDelegate(self))
 
         self.empty_watchlist_hint = QLabel(
             "双击空白处添加条目", self._viewport
@@ -376,6 +439,9 @@ class WatchlistEditor(QObject):
                 self.list_codes.setItem(row, 1, code_item)
             code_item.setText(entry_display_text(entry))
             code_item.setData(Qt.UserRole, value_key)
+            details = "  ·  ".join(str(part) for part in (entry.get("type"), entry["code"]) if part)
+            code_item.setData(CodeCompleterDelegate.DETAILS_ROLE, (entry["name"], details))
+            code_item.setToolTip(code_item.text())
 
             cost_item = self.list_codes.item(row, 2)
             if cost_item is None:

@@ -33,9 +33,8 @@ class Ui_SettingDialog(object):
     def setupUi(self, SettingDialog):
         if not SettingDialog.objectName():
             SettingDialog.setObjectName(u"SettingDialog")
-        SettingDialog.resize(736, 496)
+        SettingDialog.resize(784, 560)
         SettingDialog.setMinimumSize(QSize(736, 496))
-        SettingDialog.setMaximumSize(QSize(736, 496))
         SettingDialog.setSizeGripEnabled(False)
         self.settingsShellLayout = QHBoxLayout(SettingDialog)
         self.settingsShellLayout.setSpacing(0)
@@ -69,8 +68,8 @@ class Ui_SettingDialog(object):
         self.settings_navigation.setUniformItemSizes(True)
         self.settings_navigation.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.settings_navigation.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
-        self.settings_navigation.setSpacing(3)
-        self.settings_navigation.setIconSize(QSize(16, 16))
+        self.settings_navigation.setSpacing(2)
+        self.settings_navigation.setIconSize(QSize(20, 20))
 
         self.settingsSidebarLayout.addWidget(self.settings_navigation)
 
@@ -119,9 +118,6 @@ class Ui_SettingDialog(object):
         self.watchlistToolbar.setObjectName(u"watchlistToolbar")
         self.btn_add = QPushButton(self.gb_list)
         self.btn_add.setObjectName(u"btn_add")
-        icon = QIcon(QIcon.fromTheme(QIcon.ThemeIcon.ListAdd))
-        self.btn_add.setIcon(icon)
-        self.btn_add.setIconSize(QSize(12, 12))
         self.btn_add.setAutoDefault(False)
         self.btn_add.setFlat(True)
         self.btn_add.setMinimumSize(QSize(110, 28))
@@ -131,9 +127,6 @@ class Ui_SettingDialog(object):
 
         self.btn_del = QPushButton(self.gb_list)
         self.btn_del.setObjectName(u"btn_del")
-        icon1 = QIcon(QIcon.fromTheme(QIcon.ThemeIcon.ListRemove))
-        self.btn_del.setIcon(icon1)
-        self.btn_del.setIconSize(QSize(12, 12))
         self.btn_del.setAutoDefault(False)
         self.btn_del.setFlat(True)
         self.btn_del.setMinimumSize(QSize(110, 28))
@@ -143,9 +136,6 @@ class Ui_SettingDialog(object):
 
         self.btn_top = QPushButton(self.gb_list)
         self.btn_top.setObjectName(u"btn_top")
-        icon2 = QIcon(QIcon.fromTheme(QIcon.ThemeIcon.GoUp))
-        self.btn_top.setIcon(icon2)
-        self.btn_top.setIconSize(QSize(12, 12))
         self.btn_top.setAutoDefault(False)
         self.btn_top.setFlat(True)
         self.btn_top.setMinimumSize(QSize(110, 28))
@@ -182,16 +172,17 @@ class Ui_SettingDialog(object):
         self.list_codes.setDefaultDropAction(Qt.DropAction.MoveAction)
         self.list_codes.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
         self.list_codes.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
-        self.list_codes.setShowGrid(True)
+        self.list_codes.setShowGrid(False)
         self.list_codes.setRowCount(0)
         self.list_codes.setColumnCount(3)
         sizePolicy.setHeightForWidth(self.list_codes.sizePolicy().hasHeightForWidth())
         self.list_codes.setSizePolicy(sizePolicy)
         self.list_codes.setMinimumSize(QSize(0, 200))
         self.list_codes.horizontalHeader().setCascadingSectionResizes(True)
-        self.list_codes.horizontalHeader().setHighlightSections(True)
+        self.list_codes.horizontalHeader().setHighlightSections(False)
         self.list_codes.verticalHeader().setVisible(False)
         self.list_codes.verticalHeader().setCascadingSectionResizes(False)
+        self.list_codes.verticalHeader().setDefaultSectionSize(46)
 
         self.gb_listLayout.addWidget(self.list_codes)
 
@@ -607,7 +598,7 @@ class Ui_SettingDialog(object):
         self.cb_auto_start_row_layout.setSpacing(5)
         self.cb_auto_start_row_layout.setObjectName(u"cb_auto_start_row_layout")
         self.cb_auto_start_row_layout.setHorizontalSpacing(12)
-        self.cb_auto_start_row_layout.setContentsMargins(0, 0, 0, 0)
+        self.cb_auto_start_row_layout.setContentsMargins(14, 0, 14, 0)
         self.cb_auto_start_title = QLabel(self.cb_auto_start_row)
         self.cb_auto_start_title.setObjectName(u"cb_auto_start_title")
         self.cb_auto_start_title.setMinimumSize(QSize(0, 28))
@@ -1838,27 +1829,27 @@ class Ui_SettingDialog(object):
         self.color_mode_options = QWidget(self.color_mode_row)
         self.color_mode_options.setObjectName(u"color_mode_options")
         self.color_mode_options_layout = QHBoxLayout(self.color_mode_options)
-        self.color_mode_options_layout.setSpacing(14)
+        self.color_mode_options_layout.setSpacing(2)
         self.color_mode_options_layout.setObjectName(u"color_mode_options_layout")
         self.color_mode_options_layout.setContentsMargins(0, 0, 0, 0)
         self.rb_color_system = QRadioButton(self.color_mode_options)
         self.rb_color_system.setObjectName(u"rb_color_system")
-        self.rb_color_system.setMinimumSize(QSize(0, 28))
-        self.rb_color_system.setMaximumSize(QSize(16777215, 28))
+        self.rb_color_system.setMinimumSize(QSize(68, 26))
+        self.rb_color_system.setMaximumSize(QSize(16777215, 26))
 
         self.color_mode_options_layout.addWidget(self.rb_color_system)
 
         self.rb_color_light = QRadioButton(self.color_mode_options)
         self.rb_color_light.setObjectName(u"rb_color_light")
-        self.rb_color_light.setMinimumSize(QSize(0, 28))
-        self.rb_color_light.setMaximumSize(QSize(16777215, 28))
+        self.rb_color_light.setMinimumSize(QSize(68, 26))
+        self.rb_color_light.setMaximumSize(QSize(16777215, 26))
 
         self.color_mode_options_layout.addWidget(self.rb_color_light)
 
         self.rb_color_dark = QRadioButton(self.color_mode_options)
         self.rb_color_dark.setObjectName(u"rb_color_dark")
-        self.rb_color_dark.setMinimumSize(QSize(0, 28))
-        self.rb_color_dark.setMaximumSize(QSize(16777215, 28))
+        self.rb_color_dark.setMinimumSize(QSize(68, 26))
+        self.rb_color_dark.setMaximumSize(QSize(16777215, 26))
 
         self.color_mode_options_layout.addWidget(self.rb_color_dark)
 
@@ -1952,6 +1943,7 @@ class Ui_SettingDialog(object):
 
         self.cmb_font = QFontComboBox(self.gb_text)
         self.cmb_font.setObjectName(u"cmb_font")
+        self.cmb_font.setEditable(False)
         self.cmb_font.setMinimumSize(QSize(0, 28))
         self.cmb_font.setMaximumSize(QSize(16777215, 28))
 
@@ -1979,6 +1971,7 @@ class Ui_SettingDialog(object):
 
         self.label_current_font_size = QLabel(self.gb_text)
         self.label_current_font_size.setObjectName(u"label_current_font_size")
+        self.label_current_font_size.setAlignment(Qt.AlignmentFlag.AlignRight|Qt.AlignmentFlag.AlignVCenter)
         self.label_current_font_size.setMinimumSize(QSize(60, 28))
         self.label_current_font_size.setMaximumSize(QSize(60, 28))
 
@@ -2005,6 +1998,7 @@ class Ui_SettingDialog(object):
 
         self.label_current_line_interval = QLabel(self.gb_text)
         self.label_current_line_interval.setObjectName(u"label_current_line_interval")
+        self.label_current_line_interval.setAlignment(Qt.AlignmentFlag.AlignRight|Qt.AlignmentFlag.AlignVCenter)
         self.label_current_line_interval.setMinimumSize(QSize(60, 28))
         self.label_current_line_interval.setMaximumSize(QSize(60, 28))
 
@@ -2252,6 +2246,27 @@ class Ui_SettingDialog(object):
 
         self.gb_backgroundLayout.addWidget(self.cb_float_blur_row)
 
+        self.float_blur_mode_row = QWidget(self.gb_background)
+        self.float_blur_mode_row.setObjectName(u"float_blur_mode_row")
+        self.float_blur_mode_layout = QHBoxLayout(self.float_blur_mode_row)
+        self.float_blur_mode_layout.setObjectName(u"float_blur_mode_layout")
+        self.float_blur_mode_layout.setContentsMargins(0, 0, 0, 0)
+        self.float_blur_mode_title = QLabel(self.float_blur_mode_row)
+        self.float_blur_mode_title.setObjectName(u"float_blur_mode_title")
+        self.float_blur_mode_title.setProperty(u"settingTitle", True)
+
+        self.float_blur_mode_layout.addWidget(self.float_blur_mode_title)
+
+        self.cmb_float_blur_mode = QComboBox(self.float_blur_mode_row)
+        self.cmb_float_blur_mode.setObjectName(u"cmb_float_blur_mode")
+        self.cmb_float_blur_mode.setMinimumSize(QSize(110, 28))
+        self.cmb_float_blur_mode.setMaximumSize(QSize(110, 28))
+
+        self.float_blur_mode_layout.addWidget(self.cmb_float_blur_mode, 0, Qt.AlignmentFlag.AlignRight)
+
+
+        self.gb_backgroundLayout.addWidget(self.float_blur_mode_row)
+
         self.float_opacity_grid = QGridLayout()
         self.float_opacity_grid.setSpacing(10)
         self.float_opacity_grid.setObjectName(u"float_opacity_grid")
@@ -2277,6 +2292,7 @@ class Ui_SettingDialog(object):
 
         self.label_bg_alpha = QLabel(self.gb_background)
         self.label_bg_alpha.setObjectName(u"label_bg_alpha")
+        self.label_bg_alpha.setAlignment(Qt.AlignmentFlag.AlignRight|Qt.AlignmentFlag.AlignVCenter)
         self.label_bg_alpha.setMinimumSize(QSize(60, 28))
         self.label_bg_alpha.setMaximumSize(QSize(60, 28))
 
@@ -2304,6 +2320,7 @@ class Ui_SettingDialog(object):
 
         self.label_all_alpha = QLabel(self.gb_background)
         self.label_all_alpha.setObjectName(u"label_all_alpha")
+        self.label_all_alpha.setAlignment(Qt.AlignmentFlag.AlignRight|Qt.AlignmentFlag.AlignVCenter)
         self.label_all_alpha.setMinimumSize(QSize(60, 28))
         self.label_all_alpha.setMaximumSize(QSize(60, 28))
 
@@ -2378,6 +2395,27 @@ class Ui_SettingDialog(object):
 
         self.gb_backgroundLayout.addWidget(self.cb_chart_blur_row)
 
+        self.chart_blur_mode_row = QWidget(self.gb_background)
+        self.chart_blur_mode_row.setObjectName(u"chart_blur_mode_row")
+        self.chart_blur_mode_layout = QHBoxLayout(self.chart_blur_mode_row)
+        self.chart_blur_mode_layout.setObjectName(u"chart_blur_mode_layout")
+        self.chart_blur_mode_layout.setContentsMargins(0, 0, 0, 0)
+        self.chart_blur_mode_title = QLabel(self.chart_blur_mode_row)
+        self.chart_blur_mode_title.setObjectName(u"chart_blur_mode_title")
+        self.chart_blur_mode_title.setProperty(u"settingTitle", True)
+
+        self.chart_blur_mode_layout.addWidget(self.chart_blur_mode_title)
+
+        self.cmb_chart_blur_mode = QComboBox(self.chart_blur_mode_row)
+        self.cmb_chart_blur_mode.setObjectName(u"cmb_chart_blur_mode")
+        self.cmb_chart_blur_mode.setMinimumSize(QSize(110, 28))
+        self.cmb_chart_blur_mode.setMaximumSize(QSize(110, 28))
+
+        self.chart_blur_mode_layout.addWidget(self.cmb_chart_blur_mode, 0, Qt.AlignmentFlag.AlignRight)
+
+
+        self.gb_backgroundLayout.addWidget(self.chart_blur_mode_row)
+
         self.chart_opacity_grid = QGridLayout()
         self.chart_opacity_grid.setSpacing(10)
         self.chart_opacity_grid.setObjectName(u"chart_opacity_grid")
@@ -2403,6 +2441,7 @@ class Ui_SettingDialog(object):
 
         self.label_chart_bg_alpha = QLabel(self.gb_background)
         self.label_chart_bg_alpha.setObjectName(u"label_chart_bg_alpha")
+        self.label_chart_bg_alpha.setAlignment(Qt.AlignmentFlag.AlignRight|Qt.AlignmentFlag.AlignVCenter)
         self.label_chart_bg_alpha.setMinimumSize(QSize(60, 28))
         self.label_chart_bg_alpha.setMaximumSize(QSize(60, 28))
 
@@ -2430,6 +2469,7 @@ class Ui_SettingDialog(object):
 
         self.label_chart_all_alpha = QLabel(self.gb_background)
         self.label_chart_all_alpha.setObjectName(u"label_chart_all_alpha")
+        self.label_chart_all_alpha.setAlignment(Qt.AlignmentFlag.AlignRight|Qt.AlignmentFlag.AlignVCenter)
         self.label_chart_all_alpha.setMinimumSize(QSize(60, 28))
         self.label_chart_all_alpha.setMaximumSize(QSize(60, 28))
 
@@ -2456,9 +2496,9 @@ class Ui_SettingDialog(object):
         self.iconChoicesRow.setObjectName(u"iconChoicesRow")
         self.btn_icon_default = QPushButton(self.gb_icon)
         self.btn_icon_default.setObjectName(u"btn_icon_default")
-        icon3 = QIcon()
-        icon3.addFile(u":/StockWidget.ico", QSize(), QIcon.Mode.Normal, QIcon.State.Off)
-        self.btn_icon_default.setIcon(icon3)
+        icon = QIcon()
+        icon.addFile(u":/StockWidget.ico", QSize(), QIcon.Mode.Normal, QIcon.State.Off)
+        self.btn_icon_default.setIcon(icon)
         self.btn_icon_default.setIconSize(QSize(32, 32))
         self.btn_icon_default.setCheckable(True)
         self.btn_icon_default.setAutoExclusive(True)
@@ -2471,9 +2511,9 @@ class Ui_SettingDialog(object):
 
         self.btn_icon_dark = QPushButton(self.gb_icon)
         self.btn_icon_dark.setObjectName(u"btn_icon_dark")
-        icon4 = QIcon()
-        icon4.addFile(u":/DarkSW.ico", QSize(), QIcon.Mode.Normal, QIcon.State.Off)
-        self.btn_icon_dark.setIcon(icon4)
+        icon1 = QIcon()
+        icon1.addFile(u":/DarkSW.ico", QSize(), QIcon.Mode.Normal, QIcon.State.Off)
+        self.btn_icon_dark.setIcon(icon1)
         self.btn_icon_dark.setIconSize(QSize(32, 32))
         self.btn_icon_dark.setCheckable(True)
         self.btn_icon_dark.setAutoExclusive(True)
@@ -2486,9 +2526,9 @@ class Ui_SettingDialog(object):
 
         self.btn_icon_lightG = QPushButton(self.gb_icon)
         self.btn_icon_lightG.setObjectName(u"btn_icon_lightG")
-        icon5 = QIcon()
-        icon5.addFile(u":/LightGlass.ico", QSize(), QIcon.Mode.Normal, QIcon.State.Off)
-        self.btn_icon_lightG.setIcon(icon5)
+        icon2 = QIcon()
+        icon2.addFile(u":/LightGlass.ico", QSize(), QIcon.Mode.Normal, QIcon.State.Off)
+        self.btn_icon_lightG.setIcon(icon2)
         self.btn_icon_lightG.setIconSize(QSize(32, 32))
         self.btn_icon_lightG.setCheckable(True)
         self.btn_icon_lightG.setAutoExclusive(True)
@@ -2502,9 +2542,9 @@ class Ui_SettingDialog(object):
         self.btn_icon_darkG = QPushButton(self.gb_icon)
         self.btn_icon_darkG.setObjectName(u"btn_icon_darkG")
         self.btn_icon_darkG.setEnabled(True)
-        icon6 = QIcon()
-        icon6.addFile(u":/DarkGlass.ico", QSize(), QIcon.Mode.Normal, QIcon.State.Off)
-        self.btn_icon_darkG.setIcon(icon6)
+        icon3 = QIcon()
+        icon3.addFile(u":/DarkGlass.ico", QSize(), QIcon.Mode.Normal, QIcon.State.Off)
+        self.btn_icon_darkG.setIcon(icon3)
         self.btn_icon_darkG.setIconSize(QSize(32, 32))
         self.btn_icon_darkG.setCheckable(True)
         self.btn_icon_darkG.setAutoExclusive(True)
@@ -2729,6 +2769,7 @@ class Ui_SettingDialog(object):
 
         self.taskbar_opacity_pct_label = QLabel(self.taskbar_style_settings_body)
         self.taskbar_opacity_pct_label.setObjectName(u"taskbar_opacity_pct_label")
+        self.taskbar_opacity_pct_label.setAlignment(Qt.AlignmentFlag.AlignRight|Qt.AlignmentFlag.AlignVCenter)
         self.taskbar_opacity_pct_label.setMinimumSize(QSize(60, 28))
         self.taskbar_opacity_pct_label.setMaximumSize(QSize(60, 28))
 
@@ -2756,6 +2797,7 @@ class Ui_SettingDialog(object):
 
         self.taskbar_font_size_label = QLabel(self.taskbar_style_settings_body)
         self.taskbar_font_size_label.setObjectName(u"taskbar_font_size_label")
+        self.taskbar_font_size_label.setAlignment(Qt.AlignmentFlag.AlignRight|Qt.AlignmentFlag.AlignVCenter)
         self.taskbar_font_size_label.setMinimumSize(QSize(60, 28))
         self.taskbar_font_size_label.setMaximumSize(QSize(60, 28))
 
@@ -3295,6 +3337,8 @@ class Ui_SettingDialog(object):
 
 #if QT_CONFIG(shortcut)
         self.average_period_title.setBuddy(self.cmb_average_period)
+        self.float_blur_mode_title.setBuddy(self.cmb_float_blur_mode)
+        self.chart_blur_mode_title.setBuddy(self.cmb_chart_blur_mode)
 #endif // QT_CONFIG(shortcut)
 
         self.retranslateUi(SettingDialog)
@@ -3614,6 +3658,7 @@ class Ui_SettingDialog(object):
 #if QT_CONFIG(accessibility)
         self.cb_float_blur.setAccessibleDescription(QCoreApplication.translate("SettingDialog", u"\u5f00\u542f\u80cc\u666f\u6a21\u7cca\u540e\uff0c\u6d6e\u7a97\u6574\u4f53\u4e0d\u900f\u660e\u5ea6\u4e0d\u53ef\u8c03\u6574\uff0c\u9f20\u6807\u7a7f\u900f\u529f\u80fd\u5c06\u88ab\u5173\u95ed\u3002", None))
 #endif // QT_CONFIG(accessibility)
+        self.float_blur_mode_title.setText(QCoreApplication.translate("SettingDialog", u"\u4e3b\u6d6e\u7a97\u80cc\u666f\u6750\u8d28", None))
         self.label_bg.setText(QCoreApplication.translate("SettingDialog", u"\u4e3b\u6d6e\u7a97\u80cc\u666f\u4e0d\u900f\u660e\u5ea6", None))
         self.label_bg_alpha.setText(QCoreApplication.translate("SettingDialog", u"100%", None))
         self.label_all.setText(QCoreApplication.translate("SettingDialog", u"\u4e3b\u6d6e\u7a97\u6574\u4f53\u4e0d\u900f\u660e\u5ea6", None))
@@ -3632,6 +3677,7 @@ class Ui_SettingDialog(object):
 #if QT_CONFIG(accessibility)
         self.cb_chart_blur.setAccessibleDescription(QCoreApplication.translate("SettingDialog", u"\u5f00\u542f\u80cc\u666f\u6a21\u7cca\u540e\uff0c\u56fe\u8868\u6d6e\u7a97\u6574\u4f53\u4e0d\u900f\u660e\u5ea6\u4e0d\u53ef\u8c03\u6574\u3002", None))
 #endif // QT_CONFIG(accessibility)
+        self.chart_blur_mode_title.setText(QCoreApplication.translate("SettingDialog", u"\u56fe\u8868\u6d6e\u7a97\u80cc\u666f\u6750\u8d28", None))
         self.label_chart_bg.setText(QCoreApplication.translate("SettingDialog", u"\u56fe\u8868\u6d6e\u7a97\u80cc\u666f\u4e0d\u900f\u660e\u5ea6", None))
         self.label_chart_bg_alpha.setText(QCoreApplication.translate("SettingDialog", u"100%", None))
         self.label_chart_all.setText(QCoreApplication.translate("SettingDialog", u"\u56fe\u8868\u6d6e\u7a97\u6574\u4f53\u4e0d\u900f\u660e\u5ea6", None))
