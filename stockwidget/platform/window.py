@@ -425,8 +425,10 @@ def _apply_blur_macos(
         return False
     NSVisualEffectBlendingModeBehindWindow = 0
     NSVisualEffectStateActive = 1
+    NSVisualEffectMaterialMenu = 5
     NSVisualEffectMaterialPopover = 6
     NSVisualEffectMaterialHUDWindow = 13
+    NSGlassEffectViewStyleRegular = 0
     NSGlassEffectViewStyleClear = 1
     NSViewWidthAndHeightSizable = 18
     NSWindowBelow = -1
@@ -445,12 +447,13 @@ def _apply_blur_macos(
             return True
         if not ns_window or not superview:
             return False
+        is_menu = material == "menu"
         want_glass = (
-            material == "glass"
+            material in ("glass", "menu")
             and macos_liquid_glass_supported()
             and bool(bridge["cls"](b"NSGlassEffectView"))
         )
-        want_kind = "glass" if want_glass else "vibrancy"
+        want_kind = ("glass_menu" if is_menu else "glass") if want_glass else ("vibrancy_menu" if is_menu else "vibrancy")
         entry = _MACOS_BLUR_VIEWS.get(widget)
         existing = (entry[0] if isinstance(entry, tuple) else entry) if entry else None
         existing_kind = (entry[1] if isinstance(entry, tuple) and len(entry) >= 2 else "vibrancy") if entry else None
@@ -496,7 +499,11 @@ def _apply_blur_macos(
             responds = sel(b"respondsToSelector:")
             set_style = sel(b"setStyle:")
             if bridge["bool_sel"](existing, responds, set_style):
-                bridge["void_long"](existing, set_style, NSGlassEffectViewStyleClear)
+                bridge["void_long"](
+                    existing,
+                    set_style,
+                    NSGlassEffectViewStyleRegular if is_menu else NSGlassEffectViewStyleClear,
+                )
             set_radius = sel(b"setCornerRadius:")
             if bridge["bool_sel"](existing, responds, set_radius):
                 bridge["void_double"](existing, set_radius, float(max(0, corner_radius)))
@@ -520,8 +527,12 @@ def _apply_blur_macos(
             if bridge["bool_sel"](existing, responds, changed_key):
                 bridge["void"](existing, changed_key)
         else:
-            material = NSVisualEffectMaterialHUDWindow if dark else NSVisualEffectMaterialPopover
-            bridge["void_long"](existing, sel(b"setMaterial:"), material)
+            effect_material = (
+                NSVisualEffectMaterialMenu
+                if is_menu
+                else (NSVisualEffectMaterialHUDWindow if dark else NSVisualEffectMaterialPopover)
+            )
+            bridge["void_long"](existing, sel(b"setMaterial:"), effect_material)
             layer = bridge["ptr"](existing, sel(b"layer"))
             if layer:
                 bridge["void_double"](layer, sel(b"setCornerRadius:"), float(max(0, corner_radius)))

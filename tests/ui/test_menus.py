@@ -368,6 +368,47 @@ class MenuBehaviorTests(PagingTestCase):
             delete(tray.contextMenu())
             delete(tray)
 
+    def test_cocoa_menu_always_uses_native_menu_material_without_tint_or_gray_fill(self):
+        from stockwidget.platform.capabilities import effective_blur_bg_alpha
+
+        self.win.set_view_options(float_blur_mode="blur")
+        with patch("stockwidget.platform.capabilities.is_cocoa", return_value=True):
+            self.assertEqual(effective_blur_bg_alpha(215, True, "menu"), 0)
+        with patch("stockwidget.platform.capabilities.is_cocoa", return_value=False):
+            self.assertEqual(effective_blur_bg_alpha(215, True, "menu"), 215)
+
+        with patch("stockwidget.ui.menus.is_cocoa", return_value=True), \
+                patch("stockwidget.ui.menus.background_blur_supported", return_value=True), \
+                patch("stockwidget.ui.menus.macos_liquid_glass_supported", return_value=True), \
+                patch("stockwidget.ui.menus.apply_background_blur") as blur_call:
+            menu = self.menu("float")
+            menu.show()
+            self.app.processEvents()
+            try:
+                self.assertGreaterEqual(blur_call.call_count, 1)
+                kwargs = blur_call.call_args.kwargs
+                self.assertEqual(kwargs["material"], "menu")
+                self.assertIsNone(kwargs["tint"])
+                self.assertEqual(kwargs["corner_radius"], 12)
+                img = menu.grab().toImage()
+                # Native Regular glass renders the frosted body; Qt top layer paints transparent background.
+                self.assertEqual(img.pixelColor(4, 4).alpha(), 0)
+            finally:
+                menu.close()
+
+        # Non-Cocoa retains the opaque 248 rounded panel fill.
+        with patch("stockwidget.ui.menus.is_cocoa", return_value=False), \
+                patch("stockwidget.ui.menus.background_blur_supported", return_value=False), \
+                patch("stockwidget.ui.menus.macos_liquid_glass_supported", return_value=False):
+            opaque_menu = self.menu("float")
+            opaque_menu.show()
+            self.app.processEvents()
+            try:
+                img = opaque_menu.grab().toImage()
+                self.assertEqual(img.pixelColor(opaque_menu.width() // 2, 4).alpha(), 248)
+            finally:
+                opaque_menu.close()
+
 
 if __name__ == "__main__":
     import unittest

@@ -355,3 +355,70 @@ class CocoaBackgroundBlurTests(QtTestCase):
                     finally:
                         delete(window)
                         self.app.processEvents()
+
+    def test_quote_menu_mounts_native_regular_glass_without_tint_on_macos_26(self):
+        import ctypes
+        from PySide6.QtCore import QPoint
+        from stockwidget.platform.capabilities import macos_liquid_glass_supported
+        from stockwidget.platform.window import _MACOS_BLUR_VIEWS, _macos_blur_bridge
+
+        if not macos_liquid_glass_supported():
+            self.skipTest("Requires macOS 26+ NSGlassEffectView")
+
+        bridge = _macos_blur_bridge()
+        self.assertIsNotNone(bridge)
+        objc = bridge["objc"]
+        sel = bridge["sel"]
+        get_long = ctypes.CFUNCTYPE(ctypes.c_long, ctypes.c_void_p, ctypes.c_void_p)(("objc_msgSend", objc))
+        get_double = ctypes.CFUNCTYPE(ctypes.c_double, ctypes.c_void_p, ctypes.c_void_p)(("objc_msgSend", objc))
+        utf8 = ctypes.CFUNCTYPE(ctypes.c_char_p, ctypes.c_void_p, ctypes.c_void_p)(("objc_msgSend", objc))
+        idx_fn = ctypes.CFUNCTYPE(ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_ulong)(
+            ("objc_msgSend", objc)
+        )
+        objc.object_getClassName.argtypes = [ctypes.c_void_p]
+        objc.object_getClassName.restype = ctypes.c_char_p
+
+        def glass_blur_radius(layer):
+            if not layer:
+                return None
+            flts = bridge["ptr"](layer, sel(b"filters"))
+            count = get_long(flts, sel(b"count")) if flts else 0
+            for i in range(count):
+                flt = idx_fn(flts, sel(b"objectAtIndex:"), i)
+                name = bridge["ptr"](flt, sel(b"name"))
+                if name and utf8(name, sel(b"UTF8String")).decode() == "glassBackground":
+                    key = bridge["ptr_str"](bridge["cls"](b"NSString"), sel(b"stringWithUTF8String:"), b"inputBlurRadius")
+                    val = bridge["ptr_ptr"](flt, sel(b"valueForKey:"), key)
+                    if val:
+                        return utf8(bridge["ptr"](val, sel(b"description")), sel(b"UTF8String")).decode()
+            subs = bridge["ptr"](layer, sel(b"sublayers"))
+            if subs:
+                for i in range(get_long(subs, sel(b"count"))):
+                    res = glass_blur_radius(idx_fn(subs, sel(b"objectAtIndex:"), i))
+                    if res is not None:
+                        return res
+            return None
+
+        with patch.object(QuotePresenter, "refresh"), \
+                patch("stockwidget.ui.floating.widget.GlobalHotkeyManager", return_value=Mock()):
+            window = FloatLabel({"float_bg_blur": True, "float_blur_mode": "blur"}, {})
+            menu = window.build_context_menu("float")
+            try:
+                menu.popup(QPoint(180, 180))
+                self.app.processEvents()
+                self.assertIn(menu, _MACOS_BLUR_VIEWS)
+                effect_ptr, kind, ns_window = _MACOS_BLUR_VIEWS[menu]
+                bridge["void"](effect_ptr, sel(b"layoutSubtreeIfNeeded"))
+                if ns_window:
+                    bridge["void"](ns_window, sel(b"displayIfNeeded"))
+                self.assertEqual(kind, "glass_menu")
+                self.assertIn("NSGlassEffectView", objc.object_getClassName(effect_ptr).decode())
+                self.assertEqual(get_long(effect_ptr, sel(b"style")), 0)
+                self.assertIsNone(bridge["ptr"](effect_ptr, sel(b"tintColor")))
+                self.assertAlmostEqual(get_double(effect_ptr, sel(b"cornerRadius")), 12.0, places=1)
+                self.assertEqual(glass_blur_radius(bridge["ptr"](effect_ptr, sel(b"layer"))), "5")
+            finally:
+                menu.close()
+                delete(menu)
+                delete(window)
+                self.app.processEvents()

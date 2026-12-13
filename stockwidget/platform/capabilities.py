@@ -111,6 +111,8 @@ def effective_blur_bg_alpha(alpha: int, blur_active: bool, material: str = "glas
     alpha = max(0, min(255, int(alpha)))
     if not blur_active or not is_cocoa():
         return alpha
+    if material == "menu":
+        return 0
     if material == "glass" and macos_liquid_glass_supported():
         return max(4, round(alpha * 0.26))
     return max(8, round(alpha * 0.42))

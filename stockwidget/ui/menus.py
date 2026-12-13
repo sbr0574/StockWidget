@@ -20,7 +20,6 @@ from stockwidget.data.update_check import project_links
 from stockwidget.platform.capabilities import (
     background_blur_supported,
     click_through_supported,
-    effective_blur_bg_alpha,
     is_cocoa,
     macos_liquid_glass_supported,
     opacity_supported,
@@ -74,7 +73,7 @@ class _QuoteMenuStyle(QProxyStyle):
         if metric == QStyle.PixelMetric.PM_MenuPanelWidth:
             return 5
         if metric == QStyle.PixelMetric.PM_MenuHMargin:
-            return 4
+            return 5
         if metric == QStyle.PixelMetric.PM_MenuVMargin:
             return 5
         if metric == QStyle.PixelMetric.PM_MenuDesktopFrameWidth:
@@ -90,7 +89,7 @@ class _QuoteMenuStyle(QProxyStyle):
             text = option.text.replace("&", "")
             text_width = option.fontMetrics.horizontalAdvance(text)
             width = max(136, self._LEFT_GUTTER + text_width + self._RIGHT_GUTTER + 8)
-            height = max(26, option.fontMetrics.height() + 9)
+            height = max(24, option.fontMetrics.height() + 8)
             return QSize(width, height)
         return super().sizeFromContents(contents_type, option, size, widget)
 
@@ -114,10 +113,10 @@ class _QuoteMenuStyle(QProxyStyle):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
 
         if option.menuItemType == QStyleOptionMenuItem.MenuItemType.Separator:
-            line_color = QColor(255, 255, 255, 36) if dark else QColor(0, 0, 0, 24)
+            line_color = QColor(255, 255, 255, 30) if dark else QColor(0, 0, 0, 22)
             y = option.rect.center().y() + 0.5
             painter.setPen(QPen(line_color, 1.0))
-            painter.drawLine(QPointF(option.rect.left() + 10, y), QPointF(option.rect.right() - 10, y))
+            painter.drawLine(QPointF(option.rect.left() + 11, y), QPointF(option.rect.right() - 11, y))
             painter.restore()
             return
 
@@ -127,7 +126,7 @@ class _QuoteMenuStyle(QProxyStyle):
         destructive = opt_text_color.red() > opt_text_color.green() + 50
 
         if selected:
-            pill = QRectF(option.rect).adjusted(4.0, 1.0, -4.0, -1.0)
+            pill = QRectF(option.rect).adjusted(5.0, 1.0, -5.0, -1.0)
             pill_bg = QColor("#e5484d") if destructive else accent_color()
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(pill_bg)
@@ -138,7 +137,7 @@ class _QuoteMenuStyle(QProxyStyle):
         elif destructive:
             fg = QColor("#ff7676" if dark else "#c5221f")
         else:
-            fg = QColor("#f2f2f7" if dark else "#1c1c1e")
+            fg = QColor(255, 255, 255, 236) if dark else QColor(0, 0, 0, 224)
         if not enabled:
             fg.setAlpha(round(fg.alpha() * 0.38))
 
@@ -221,31 +220,21 @@ class _QuoteMenu(QMenu):
             return False
         return is_dark_theme()
 
-    def _blur_material(self) -> str:
-        widget = self.parentWidget()
-        while widget is not None:
-            options = getattr(widget, "view_options", None)
-            if options is not None:
-                mode = getattr(options, "float_blur_mode", "glass")
-                return mode if mode in ("glass", "blur") else "glass"
-            widget = widget.parentWidget()
-        return "glass"
-
     def _corner_radius(self) -> int:
-        return 12 if (macos_liquid_glass_supported() and self._blur_material() == "glass") else 9
+        if macos_liquid_glass_supported():
+            return 12
+        return 9 if is_cocoa() else 8
 
     def _sync_surface_blur(self) -> None:
         if not (background_blur_supported() and is_cocoa()):
             return
-        dark = self._is_dark()
-        tint = (32, 34, 40, 215) if dark else (248, 249, 251, 215)
         apply_background_blur(
             self,
             True,
             corner_radius=self._corner_radius(),
-            dark=dark,
-            tint=tint,
-            material=self._blur_material(),
+            dark=self._is_dark(),
+            tint=None,
+            material="menu",
         )
 
     def _sync_popup_size(self) -> None:
@@ -269,11 +258,23 @@ class _QuoteMenu(QMenu):
             self._sync_surface_blur()
 
     def paintEvent(self, event):
-        dark = self._is_dark()
         blur_ok = background_blur_supported() and is_cocoa()
+        if blur_ok:
+            if not macos_liquid_glass_supported():
+                dark = self._is_dark()
+                border = QColor(255, 255, 255, 36) if dark else QColor(0, 0, 0, 24)
+                radius = float(self._corner_radius())
+                painter = QPainter(self)
+                painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+                painter.setPen(QPen(border, 1.0))
+                painter.setBrush(Qt.BrushStyle.NoBrush)
+                painter.drawRoundedRect(QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5), radius, radius)
+                painter.end()
+            super().paintEvent(event)
+            return
+        dark = self._is_dark()
         base_rgb = (32, 34, 40) if dark else (248, 249, 251)
-        alpha = effective_blur_bg_alpha(215, True, self._blur_material()) if blur_ok else 248
-        fill = QColor(*base_rgb, alpha)
+        fill = QColor(*base_rgb, 248)
         border = QColor(255, 255, 255, 42) if dark else QColor(0, 0, 0, 26)
         radius = float(self._corner_radius())
         painter = QPainter(self)
