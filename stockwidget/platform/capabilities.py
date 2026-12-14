@@ -269,6 +269,26 @@ def tray_click_toggles() -> bool:
     return sys.platform == "win32"
 
 
+def taskbar_supported() -> bool:
+    """Windows 任务栏行情模式仅在 Windows 支持。"""
+    return sys.platform == "win32"
+
+
+def menubar_supported() -> bool:
+    """macOS 菜单栏行情模式仅在 macOS 支持。"""
+    return sys.platform == "darwin"
+
+
+def bar_mode_supported() -> bool:
+    """系统栏行情模式（Windows 任务栏 / macOS 菜单栏）是否可用。"""
+    return taskbar_supported() or menubar_supported()
+
+
+def hide_tray_icon_supported() -> bool:
+    """隐藏程序托盘/菜单栏图标在 Windows 与 macOS 支持。"""
+    return sys.platform in ("win32", "darwin")
+
+
 def unsupported_tooltip(feature: str, suggest_x11: bool = True) -> str:
     """为不支持的功能生成中文提示，用于控件 tooltip。feature: 中文功能名。
 

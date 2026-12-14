@@ -14,11 +14,12 @@ from stockwidget.core.quote_presentation import (
 )
 from stockwidget.core.view_options import (
     APPEARANCE_OPTION_KEYS, CHART_SHORTCUT_DEFAULTS, MAX_FONT_PT, MIN_BG_ALPHA_PCT, MIN_FONT_PT, MIN_OPACITY_PCT,
-    ViewOptions, bounded_int, taskbar_font_point_limit,
+    ViewOptions, bounded_int, menubar_font_point_limit, taskbar_font_point_limit,
 )
 from stockwidget.core.watchlist import normalize_watchlist
 from stockwidget.core.window_rules import normalize_hide_times
 from stockwidget.platform.capabilities import (
+    bar_mode_supported,
     is_wayland,
     is_x11,
     is_cocoa,
@@ -27,11 +28,13 @@ from stockwidget.platform.capabilities import (
     background_blur_supported,
     effective_blur_bg_alpha,
     macos_liquid_glass_supported,
+    menubar_supported,
     opacity_supported,
     force_top_supported,
     default_font_family,
     boundary_check_supported,
     edge_hide_supported,
+    taskbar_supported,
 )
 from stockwidget.platform.hotkeys import GlobalHotkeyManager, HotkeyResult
 from stockwidget.platform.window import (
@@ -88,6 +91,8 @@ class FloatLabel(DragBehaviorMixin, QWidget):
     drag_finished = Signal(bool)
     taskbar_options_changed = Signal()
     taskbar_status_changed = Signal(str)
+    menubar_options_changed = Signal()
+    menubar_status_changed = Signal(str)
     configuration_changed = Signal()
     presentation_changed = Signal()
     hotkey_triggered = Signal()
@@ -96,6 +101,7 @@ class FloatLabel(DragBehaviorMixin, QWidget):
     topmost_changed = Signal()
     display_flags_changed = Signal()  # 显示指标/表头/网格/统一颜色等显示相关设置变化
     taskbar_geometry_changed = Signal()
+    menubar_geometry_changed = Signal()
     hide_options_changed = Signal()
     position_options_changed = Signal()
     update_availability_changed = Signal(bool)
@@ -106,8 +112,12 @@ class FloatLabel(DragBehaviorMixin, QWidget):
         self._open_settings_cb = None
         self._quit_cb = None
         self._taskbar_visibility_provider = lambda: False
+        self._menubar_visibility_provider = lambda: False
+        self._menubar_dark_provider = None
         self.taskbar_status = "任务栏显示已关闭"
+        self.menubar_status = "菜单栏显示已关闭"
         self._taskbar_geometry = None
+        self._menubar_geometry = None
         self.widget_visible = True
         self.has_update = False
         self.taskbar_preview_active = False
@@ -179,12 +189,14 @@ class FloatLabel(DragBehaviorMixin, QWidget):
         self.model = SimpleTableModel(headers=[], align_right_cols=[])
         self.right_model = SimpleTableModel(parent=self)
         self.taskbar_model = SimpleTableModel(parent=self)
+        self.menubar_model = SimpleTableModel(parent=self)
         self.table.setModel(self.model)
         self.right_table.setModel(self.right_model)
 
         self.k_delegate = MiniChartDelegate(self.table, base_pt=12)
         self.right_k_delegate = MiniChartDelegate(self.right_table, base_pt=12)
         self.taskbar_k_delegate = MiniChartDelegate(self, base_pt=12)
+        self.menubar_k_delegate = MiniChartDelegate(self, base_pt=12)
         self._default_item_delegate = QuoteItemDelegate(self.table)
         self._right_default_delegate = QuoteItemDelegate(self.right_table)
         self.table.setItemDelegate(self._default_item_delegate)
@@ -290,17 +302,30 @@ class FloatLabel(DragBehaviorMixin, QWidget):
         self.start_on_boot = bool(cfg.get("start_on_boot", False))
         self.taskbar_screen = cfg.get("taskbar_screen", "") if isinstance(cfg.get("taskbar_screen", ""), str) else ""
         mode = cfg.get("display_mode", "float")
-        self.display_mode = mode if sys.platform == "win32" and mode in ("float", "taskbar", "both") else "float"
+        if taskbar_supported():
+            self.display_mode = mode if mode in ("float", "taskbar", "both") else "float"
+        elif menubar_supported():
+            self.display_mode = mode if mode in ("float", "menubar", "both") else "float"
+        else:
+            self.display_mode = "float"
         # 以 96 DPI 像素保存任务栏左侧距离，保留高 DPI 下的像素精度。
         x = cfg.get("taskbar_x")
         self.taskbar_x = x if type(x) in (int, float) and 0 <= x < 2**31 else None
         self._legacy_taskbar_offset = bounded_int(cfg.get("taskbar_offset"), 0, -2000, 2000)
         self.view_options = ViewOptions.from_config(cfg, metrics=self.visible_metrics)
         self._sync_chart_opacity(self.view_options)
-        if not self.view_options.taskbar_enabled:
+        if taskbar_supported():
+            if not self.view_options.taskbar_enabled:
+                self.display_mode = "float"
+            elif self.display_mode != "float":
+                self.display_mode = "both" if self.view_options.taskbar_dual_open else "taskbar"
+        elif menubar_supported():
+            if not self.view_options.menubar_enabled:
+                self.display_mode = "float"
+            elif self.display_mode != "float":
+                self.display_mode = "both" if self.view_options.menubar_dual_open else "menubar"
+        else:
             self.display_mode = "float"
-        elif self.display_mode != "float":
-            self.display_mode = "both" if self.view_options.taskbar_dual_open else "taskbar"
 
     def reset_appearance(self):
         self._load_appearance_config({})
@@ -315,6 +340,8 @@ class FloatLabel(DragBehaviorMixin, QWidget):
             table.horizontalHeader().setVisible(self.header_visible)
         self.apply_style()
         self.set_window_opacity_percent(self.opacity_pct)
+        self.taskbar_options_changed.emit()
+        self.menubar_options_changed.emit()
         self.display_flags_changed.emit()
 
     def reset_shortcuts(self):
@@ -349,6 +376,7 @@ class FloatLabel(DragBehaviorMixin, QWidget):
         self.quotes.reproject()
         self.view_options_changed.emit()
         self.taskbar_options_changed.emit()
+        self.menubar_options_changed.emit()
         self.quotes.clear_sort()
         self._register_current()
         self._keep_top_timer.stop()
@@ -374,6 +402,12 @@ class FloatLabel(DragBehaviorMixin, QWidget):
 
     def set_taskbar_visibility_provider(self, fn):
         self._taskbar_visibility_provider = fn
+
+    def set_menubar_visibility_provider(self, fn):
+        self._menubar_visibility_provider = fn
+
+    def set_menubar_dark_provider(self, fn):
+        self._menubar_dark_provider = fn
 
     def set_on_change(self, fn):
         self._on_change = fn or (lambda: None)
@@ -429,6 +463,10 @@ class FloatLabel(DragBehaviorMixin, QWidget):
         taskbar_colors = (unicolor, color, self.up_color, self.down_color, self.neutral_color)
         self.taskbar_model.set_colors(*taskbar_colors)
         self.taskbar_k_delegate.set_colors(*taskbar_colors)
+        _mb_font, mb_color, _mb_opacity, mb_unicolor = self.get_menubar_appearance()
+        menubar_colors = (mb_unicolor, mb_color, self.up_color, self.down_color, self.neutral_color)
+        self.menubar_model.set_colors(*menubar_colors)
+        self.menubar_k_delegate.set_colors(*menubar_colors)
         if hasattr(self, "pager"):
             self.pager.set_page(self.quotes.get_page("float"), self.fg, self.font)
         for table in self.float_tables:
@@ -558,10 +596,37 @@ class FloatLabel(DragBehaviorMixin, QWidget):
         height, dpi = self._taskbar_geometry or (round(44 * scale), round(96 * scale))
         return taskbar_font_point_limit(height, dpi, self.view_options.taskbar_rows)
 
+    def get_menubar_appearance(self):
+        options = self.view_options
+        if options.menubar_auto_color:
+            dark = self._menubar_dark_provider() if callable(self._menubar_dark_provider) else None
+            if dark is None:
+                dark = is_dark_theme()
+            color = QColor("#FFFFFF" if dark else "#000000")
+        else:
+            color = _config_color(options.menubar_color, self.fg)
+        font = QFont(self.font)
+        font.setPointSize(options.menubar_font_size)
+        return font, color, options.menubar_opacity_pct, self.unicolor
+
+    def set_menubar_geometry(self, height, dpr):
+        geometry = (int(height), round(float(dpr), 2))
+        if self._menubar_geometry != geometry:
+            self._menubar_geometry = geometry
+            self.menubar_geometry_changed.emit()
+
+    def menubar_font_size_limit(self):
+        scale = max(1.0, float(self.devicePixelRatioF()))
+        height, dpr = self._menubar_geometry or (round(22 * scale), scale)
+        return menubar_font_point_limit(height, dpr, self.view_options.menubar_lines)
+
     def _sync_taskbar_theme(self, *_args):
-        if self.view_options.taskbar_auto_color:
+        if self.view_options.taskbar_auto_color or self.view_options.menubar_auto_color:
             self._sync_colors_to_views()
-            self.taskbar_options_changed.emit()
+            if self.view_options.taskbar_auto_color:
+                self.taskbar_options_changed.emit()
+            if self.view_options.menubar_auto_color:
+                self.menubar_options_changed.emit()
             self.presentation_changed.emit()
 
     def set_view_options(self, **changes):
@@ -576,6 +641,9 @@ class FloatLabel(DragBehaviorMixin, QWidget):
             self.position_controller.set_locating(False)
             if old["taskbar_enabled"]:
                 self.finish_drag(False)
+        if (old["menubar_enabled"], old["menubar_dual_open"]) != (
+                options.menubar_enabled, options.menubar_dual_open):
+            self.position_controller.set_locating(False)
         self.view_options = options
         if self.float_blur_active and self.click_through:
             self.click_through = False
@@ -587,18 +655,37 @@ class FloatLabel(DragBehaviorMixin, QWidget):
             self.apply_style()
         if not old["taskbar_enabled"] and options.taskbar_enabled:
             self.taskbar_screen = ""
-        if not options.taskbar_enabled:
-            self.display_mode = "float"
-            self.taskbar_preview_active = False
-        elif self.display_mode != "float" or (sys.platform == "win32" and (
-                not old["taskbar_enabled"] or not old["taskbar_dual_open"] and options.taskbar_dual_open)):
-            self.display_mode = "both" if options.taskbar_dual_open else "taskbar"
-            if not old["taskbar_enabled"] and not self.widget_visible:
-                self.widget_visible = True
-                self.widget_visibility_changed.emit()
+        if taskbar_supported():
+            if not options.taskbar_enabled:
+                if old["taskbar_enabled"] or self.display_mode == "taskbar" or not options.menubar_enabled:
+                    self.display_mode = "float"
+                    self.taskbar_preview_active = False
+            elif self.display_mode != "float" or (
+                not old["taskbar_enabled"] or not old["taskbar_dual_open"] and options.taskbar_dual_open
+            ):
+                self.display_mode = "both" if options.taskbar_dual_open else "taskbar"
+                if not old["taskbar_enabled"] and not self.widget_visible:
+                    self.widget_visible = True
+                    self.widget_visibility_changed.emit()
+        elif menubar_supported():
+            if not options.menubar_enabled:
+                if old["menubar_enabled"] or self.display_mode == "menubar" or not options.taskbar_enabled:
+                    self.display_mode = "float"
+            elif self.display_mode != "float" or (
+                not old["menubar_enabled"] or not old["menubar_dual_open"] and options.menubar_dual_open
+            ):
+                self.display_mode = "both" if options.menubar_dual_open else "menubar"
+                if not old["menubar_enabled"] and not self.widget_visible:
+                    self.widget_visible = True
+                    self.widget_visibility_changed.emit()
+        else:
+            if not options.taskbar_enabled:
+                self.display_mode = "float"
+                self.taskbar_preview_active = False
         self.quotes.view_options_changed(previous)
         self.view_options_changed.emit()
         self.taskbar_options_changed.emit()
+        self.menubar_options_changed.emit()
         self._notify_change()
 
     # ----- 应用设置 -----
@@ -844,14 +931,29 @@ class FloatLabel(DragBehaviorMixin, QWidget):
             self.quotes.change_page("float", delta)
         if self.taskbar_visible:
             self.quotes.change_page("taskbar", delta)
+        if self.menubar_visible:
+            self.quotes.change_page("menubar", delta)
 
     # ----- 鼠标穿透 / 浮窗置顶 / 强制置顶 / 快捷键开关 -----
     def set_display_mode(self, mode, *, taskbar_screen=None):
-        if mode not in ("float", "taskbar", "both"):
+        if mode not in ("float", "taskbar", "menubar", "both"):
             return
         self.position_controller.set_locating(False)
-        if sys.platform != "win32" or not self.view_options.taskbar_enabled:
-            mode = "float"
+        if mode == "taskbar":
+            if not taskbar_supported() or not self.view_options.taskbar_enabled:
+                mode = "float"
+        elif mode == "menubar":
+            if not menubar_supported() or not self.view_options.menubar_enabled:
+                mode = "float"
+        elif mode == "both":
+            if taskbar_supported():
+                if not self.view_options.taskbar_enabled:
+                    mode = "float"
+            elif menubar_supported():
+                if not self.view_options.menubar_enabled:
+                    mode = "float"
+            else:
+                mode = "float"
         if mode != self.display_mode and self._drag_pos is not None:
             self.finish_drag(False)
         if taskbar_screen is not None:
@@ -863,13 +965,17 @@ class FloatLabel(DragBehaviorMixin, QWidget):
             return
         self.display_mode = mode
         if mode != "float":
-            self.view_options.taskbar_dual_open = mode == "both"
+            if taskbar_supported():
+                self.view_options.taskbar_dual_open = mode == "both"
+            elif menubar_supported():
+                self.view_options.menubar_dual_open = mode == "both"
         was_hidden = not self.widget_visible
         self.widget_visible = True
         if was_hidden:
             self.widget_visibility_changed.emit()
         self.sync_refresh_timer()
         self.taskbar_options_changed.emit()
+        self.menubar_options_changed.emit()
         self._notify_change()
 
     @property
@@ -877,9 +983,13 @@ class FloatLabel(DragBehaviorMixin, QWidget):
         return self.widget_visible and self._taskbar_visibility_provider() and (
             self.display_mode != "float" or self.taskbar_preview_active)
 
+    @property
+    def menubar_visible(self):
+        return self.widget_visible and self._menubar_visibility_provider() and self.display_mode != "float"
+
     def sync_refresh_timer(self):
         float_visible = self.isVisible() and not self.position_controller.collapsed
-        if float_visible or self.taskbar_visible or self.history.chart_visible:
+        if float_visible or self.taskbar_visible or self.menubar_visible or self.history.chart_visible:
             if not self.timer.isActive():
                 self.timer.start()
                 self.quotes.refresh()
@@ -1041,12 +1151,30 @@ class FloatLabel(DragBehaviorMixin, QWidget):
         return build_quote_menu(self, surface)
 
     def get_surface_metrics(self, surface):
-        if surface == "float" or self.view_options.taskbar_sync_metrics:
+        if surface == "float":
+            return list(self.visible_metrics)
+        if surface == "menubar":
+            return list(self.visible_metrics if self.view_options.menubar_sync_metrics else self.view_options.menubar_metrics)
+        if self.view_options.taskbar_sync_metrics:
             return list(self.visible_metrics)
         return list(self.view_options.taskbar_metrics)
 
     def set_surface_metric_visible(self, surface, metric_id, visible):
-        if surface == "float" or self.view_options.taskbar_sync_metrics:
+        if surface == "float":
+            self.set_metric_visible(metric_id, visible)
+            return
+        if surface == "menubar":
+            if self.view_options.menubar_sync_metrics:
+                self.set_metric_visible(metric_id, visible)
+            else:
+                metrics = list(self.view_options.menubar_metrics)
+                if visible and metric_id not in metrics:
+                    metrics.append(metric_id)
+                elif not visible and metric_id in metrics:
+                    metrics.remove(metric_id)
+                self.set_view_options(menubar_metrics=metrics)
+            return
+        if self.view_options.taskbar_sync_metrics:
             self.set_metric_visible(metric_id, visible)
         else:
             metrics = list(self.view_options.taskbar_metrics)
@@ -1071,7 +1199,7 @@ class FloatLabel(DragBehaviorMixin, QWidget):
     def showEvent(self, event):
         super().showEvent(event)
         set_macos_window_resizable(self, False)
-        if not self._updating_topmost and self.display_mode != "taskbar" and not self.widget_visible:
+        if not self._updating_topmost and self.display_mode not in ("taskbar", "menubar") and not self.widget_visible:
             self.widget_visible = True
             self.widget_visibility_changed.emit()
         self.quotes.sync_page_timers()
@@ -1100,7 +1228,7 @@ class FloatLabel(DragBehaviorMixin, QWidget):
             return
         if self.position_controller.location_surface == "float":
             self.position_controller.set_locating(False)
-        if self.display_mode != "taskbar" and self.widget_visible and not self.taskbar_preview_active:
+        if self.display_mode not in ("taskbar", "menubar") and self.widget_visible and not self.taskbar_preview_active:
             self.widget_visible = False
             self.widget_visibility_changed.emit()
         self.sync_refresh_timer()
@@ -1121,6 +1249,12 @@ class FloatLabel(DragBehaviorMixin, QWidget):
             pass
         ensure_topmost(self)
 
+    def _toggle_bar_mode(self):
+        if menubar_supported():
+            self.set_view_options(menubar_enabled=not self.view_options.menubar_enabled)
+        elif taskbar_supported():
+            self.set_view_options(taskbar_enabled=not self.view_options.taskbar_enabled)
+
     def _register_current(self) -> HotkeyResult:
         """分别注册已启用的快捷键，并保留各自的注册结果。"""
         self._hotkeys.unregister_all()
@@ -1131,7 +1265,7 @@ class FloatLabel(DragBehaviorMixin, QWidget):
             "hotkey_unicolor": self.toggle_unicolor,
             "hotkey_prev_page": lambda: self.step_page(-1),
             "hotkey_next_page": lambda: self.step_page(1),
-            "hotkey_taskbar": lambda: self.set_view_options(taskbar_enabled=not self.view_options.taskbar_enabled),
+            "hotkey_taskbar": self._toggle_bar_mode,
             "hotkey_chart_open": self.history.open_chart,
             "hotkey_chart_pin": self.history.toggle_popup_pin,
             "hotkey_chart_close": self.history.close_popup,
@@ -1142,7 +1276,7 @@ class FloatLabel(DragBehaviorMixin, QWidget):
         for key, action in actions.items():
             if not getattr(self, key + "_enabled"):
                 continue
-            if (not supported or key == "hotkey_taskbar" and sys.platform != "win32"
+            if (not supported or key == "hotkey_taskbar" and not bar_mode_supported()
                     or key == "hotkey_click_through" and not click_through_supported()):
                 self.hotkey_results[key] = HotkeyResult(False, "unsupported")
             else:
@@ -1161,7 +1295,7 @@ class FloatLabel(DragBehaviorMixin, QWidget):
         if not visible and self._drag_pos is not None:
             self.finish_drag(False)
         self.widget_visible = visible
-        if visible and self.display_mode != "taskbar":
+        if visible and self.display_mode not in ("taskbar", "menubar"):
             self.show()
             self.raise_()
             self.activateWindow()

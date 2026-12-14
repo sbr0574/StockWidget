@@ -23,10 +23,12 @@ from stockwidget.data.bar_cache import BarCache
 from stockwidget.data.code_lists import CODES_RETRY_SECONDS, CodeListManager
 from stockwidget.data.update_check import get_update_info
 from stockwidget.platform.autostart import set_start_on_boot
+from stockwidget.platform.capabilities import hide_tray_icon_supported, menubar_supported
 from stockwidget.platform.window import sync_macos_dock_icon
 from stockwidget.ui.settings.dialog import SettingsDialog
 from stockwidget.ui.controls.style import ApplicationTheme
 from stockwidget.ui.menus import TrayIcon
+from stockwidget.ui.floating.menubar import MenuBarController
 from stockwidget.ui.floating.widget import FloatLabel
 from stockwidget.ui.floating.taskbar import TaskbarController
 
@@ -106,9 +108,16 @@ class App(QApplication):
 
         # 启动浮窗
         self.settings_dlg = None
-        self.taskbar = TaskbarController(self.win, self.open_settings, self)
-        self.aboutToQuit.connect(self.taskbar.close)
-        self.taskbar.apply_mode()
+        if menubar_supported():
+            self.taskbar = None
+            self.menubar = MenuBarController(self.win, self.open_settings, self)
+            self.aboutToQuit.connect(self.menubar.close)
+            self.menubar.apply_mode()
+        else:
+            self.menubar = None
+            self.taskbar = TaskbarController(self.win, self.open_settings, self)
+            self.aboutToQuit.connect(self.taskbar.close)
+            self.taskbar.apply_mode()
         if self.win.isVisible():
             self.win.raise_()
             self.win.activateWindow()
@@ -148,7 +157,7 @@ class App(QApplication):
     def _sync_application_options(self):
         options = self.win.view_options
         self.theme.set_mode(options.color_mode, accent=None if options.accent_follow_system else options.accent_color)
-        self.tray.setVisible(not (sys.platform == "win32" and options.hide_tray_icon))
+        self.tray.setVisible(not (hide_tray_icon_supported() and options.hide_tray_icon))
 
     def open_settings(self):
         if not self.settings_dlg or not self.settings_dlg.isVisible():
@@ -159,8 +168,10 @@ class App(QApplication):
                 return
         screens = QApplication.screens()
         target = None
-        if self.win.display_mode == "taskbar":
+        if self.win.display_mode == "taskbar" and getattr(self, "taskbar", None) is not None:
             target = self.taskbar.screen()
+        elif self.win.display_mode == "menubar" and getattr(self, "menubar", None) is not None:
+            target = self.menubar.screen()
         if target is None:
             bounds = best_screen(*self.win.position_controller.full_geometry().getRect(),
                                  [s.geometry().getRect() for s in screens])

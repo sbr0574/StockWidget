@@ -1,0 +1,456 @@
+"""macOS 菜单栏行情绘制与控制器；复用行情展示与图表/菜单交互入口。"""
+
+import logging
+import time
+
+from PySide6.QtCore import QObject, QPoint, QRect, Qt, QTimer
+from PySide6.QtGui import QColor, QCursor, QFont, QFontMetrics, QGuiApplication, QImage, QPainter
+from PySide6.QtWidgets import QApplication
+
+from stockwidget.core.quote_presentation import BidAskCell, MiniChartCell
+from stockwidget.core.view_options import (
+    MAX_MENUBAR_ITEMS,
+    menubar_font_pixels,
+    menubar_split_metrics,
+)
+from stockwidget.platform.capabilities import is_cocoa, menubar_supported
+from stockwidget.platform.menubar import NativeMenuBarHost
+from stockwidget.ui.controls.mini_chart import mini_chart_width
+from stockwidget.ui.controls.quote_view import bid_ask_width, paint_bid_ask
+
+
+def menubar_message(source) -> str:
+    if source.hide_notice.text():
+        return source.hide_notice.text()
+    if not source.get_surface_metrics("menubar"):
+        return "请选择菜单栏显示指标"
+    message = source.message_label.text()
+    if source._message_kind != "metrics" and message:
+        return message
+    return "暂无行情" if not source.menubar_model.rowCount() else ""
+
+
+def _measure_cell_width(model, row: int, col: int, font: QFont, fm: QFontMetrics, dpr: float, mini_chart_type: str) -> int:
+    header = str(model.headerData(col, Qt.Horizontal) or "")
+    index = model.index(row, col)
+    cell = index.data(Qt.UserRole)
+    if header == "迷你图" or isinstance(cell, MiniChartCell):
+        return round(24 * dpr) if mini_chart_type == "kline" else mini_chart_width(font, mini_chart_type)
+    if isinstance(cell, BidAskCell):
+        return bid_ask_width(cell, font, max(1, round(2 * dpr)))
+    text = str(model.data(index, Qt.DisplayRole) or "")
+    # 给最后一个字符留出 2px 余量，避免小数宽度截断。
+    return fm.horizontalAdvance(text) + max(2, round(1.5 * dpr))
+
+
+def _fit_line_widths(model, row: int, cols: list[int], raw_widths: list[int], max_content_px: int,
+                     col_gap: int, mini_chart_type: str) -> list[int]:
+    if not cols:
+        return []
+    total_gap = col_gap * max(0, len(cols) - 1)
+    available = max(1, max_content_px - total_gap)
+    total = sum(raw_widths)
+    if total <= available:
+        return list(raw_widths)
+    fixed = {
+        i for i, col in enumerate(cols)
+        if str(model.headerData(col, Qt.Horizontal) or "") == "迷你图" and mini_chart_type != "kline"
+    }
+    fixed_width = sum(raw_widths[i] for i in fixed)
+    variable_width = sum(width for i, width in enumerate(raw_widths) if i not in fixed)
+    remaining = max(0, available - fixed_width)
+    return [
+        width if i in fixed else max(1, int(width * remaining / max(1, variable_width)))
+        for i, width in enumerate(raw_widths)
+    ]
+
+
+def _paint_line(painter: QPainter, source, model, row: int, cols: list[int], widths: list[int],
+                start_x: int, center_y: float, graphic_top: int, graphic_height: int,
+                font: QFont, fm: QFontMetrics, col_gap: int, dpr: float) -> None:
+    text_height = max(graphic_height, fm.height() + 2)
+    text_top = round(center_y - text_height / 2)
+    x = start_x
+    bid_ask_pad = max(1, round(2 * dpr))
+    for i, (col, width) in enumerate(zip(cols, widths)):
+        index = model.index(row, col)
+        cell = model.data(index, Qt.UserRole)
+        painter.save()
+        if isinstance(cell, BidAskCell):
+            rect = QRect(x, graphic_top, width, max(1, graphic_height))
+            painter.setClipRect(rect)
+            paint_bid_ask(painter, rect, font, cell, model, bid_ask_pad)
+        elif isinstance(cell, MiniChartCell):
+            rect = QRect(x, graphic_top, width, max(1, graphic_height))
+            painter.setClipRect(rect)
+            source.menubar_k_delegate.paint_cell(painter, rect, cell, draw_axis=True)
+        else:
+            rect = QRect(x, text_top, width, text_height)
+            painter.setClipRect(QRect(x, 0, width, painter.device().height()))
+            painter.setPen(model.data(index, Qt.ForegroundRole))
+            raw = str(model.data(index, Qt.DisplayRole) or "")
+            text = fm.elidedText(raw, Qt.ElideRight, max(1, width))
+            align = Qt.AlignCenter if len(cols) == 1 else (Qt.AlignLeft | Qt.AlignVCenter)
+            painter.drawText(rect, align, text)
+        painter.restore()
+        x += width + (col_gap if i + 1 < len(cols) else 0)
+
+
+def _slot_tooltip(source, model, row: int) -> str:
+    parts = []
+    instrument = source.quotes.instrument_at("menubar", row, 0)
+    inst_name = str((instrument or {}).get("name") or "").strip()
+    headers = [str(model.headerData(c, Qt.Horizontal) or "") for c in range(model.columnCount())]
+    for col, header in enumerate(headers):
+        index = model.index(row, col)
+        cell = model.data(index, Qt.UserRole)
+        if isinstance(cell, MiniChartCell):
+            continue
+        text = str(model.data(index, Qt.DisplayRole) or "").strip()
+        if text:
+            parts.append(text)
+    if inst_name and "名称" not in headers:
+        parts.insert(0, inst_name)
+    return " ".join(parts)
+
+
+def render_menubar_slots(source, height_pt: float = 22.0, dpr: float = 2.0, *,
+                         max_slot_width_pt: int = 180) -> list[tuple[QImage, str]]:
+    """渲染 macOS 菜单栏的独立个股项图像列表（最多 4 只，每项返回 (QImage, tooltip)）。"""
+    dpr = max(1.0, float(dpr))
+    height_px = max(16, round(float(height_pt) * dpr))
+    pad_x = max(4, round(5 * dpr))
+    col_gap = max(3, round(4 * dpr))
+    max_width_px = max(round(60 * dpr), round(max_slot_width_pt * dpr))
+    options = source.view_options
+    appearance_font, color, opacity, _unicolor = source.get_menubar_appearance()
+
+    message = menubar_message(source)
+    if message:
+        font = QFont(appearance_font)
+        font.setPixelSize(menubar_font_pixels(height_px, dpr, 1, appearance_font.pointSizeF()))
+        fm = QFontMetrics(font)
+        width_px = min(round(260 * dpr), max(round(64 * dpr), fm.horizontalAdvance(message) + pad_x * 2 + 2))
+        image = QImage(width_px, height_px, QImage.Format_ARGB32_Premultiplied)
+        image.fill(Qt.transparent)
+        painter = QPainter(image)
+        try:
+            painter.setOpacity(opacity / 100)
+            painter.setFont(font)
+            painter.setRenderHint(QPainter.TextAntialiasing)
+            painter.setPen(QColor("#ff6666") if source.message_label.text() and source._message_kind is None else color)
+            painter.drawText(
+                image.rect().adjusted(pad_x, 0, -pad_x, 0),
+                Qt.AlignCenter,
+                fm.elidedText(message, Qt.ElideRight, max(1, width_px - pad_x * 2)),
+            )
+        finally:
+            painter.end()
+        image.setDevicePixelRatio(dpr)
+        return [(image, message)]
+
+    model = source.menubar_model
+    rows = min(model.rowCount(), MAX_MENUBAR_ITEMS)
+    cols = model.columnCount()
+    if rows <= 0 or cols <= 0:
+        return []
+
+    headers = [str(model.headerData(c, Qt.Horizontal) or "") for c in range(cols)]
+    top_cols, bottom_cols = menubar_split_metrics(headers, options.menubar_lines)
+    two_line = bool(bottom_cols)
+    effective_lines = 2 if two_line else 1
+    px_size = menubar_font_pixels(height_px, dpr, effective_lines, appearance_font.pointSizeF())
+    font = QFont(appearance_font)
+    font.setPixelSize(px_size)
+    fm = QFontMetrics(font)
+    source.menubar_k_delegate.set_point_size(max(5, round(px_size / dpr)))
+    max_content_px = max(1, max_width_px - pad_x * 2)
+
+    slots: list[tuple[QImage, str]] = []
+    for row in range(rows):
+        top_raw = [_measure_cell_width(model, row, col, font, fm, dpr, options.mini_chart_type) for col in top_cols]
+        bottom_raw = [
+            _measure_cell_width(model, row, col, font, fm, dpr, options.mini_chart_type) for col in bottom_cols
+        ]
+        top_widths = _fit_line_widths(model, row, top_cols, top_raw, max_content_px, col_gap, options.mini_chart_type)
+        bottom_widths = _fit_line_widths(
+            model, row, bottom_cols, bottom_raw, max_content_px, col_gap, options.mini_chart_type
+        )
+        top_line_w = sum(top_widths) + col_gap * max(0, len(top_widths) - 1)
+        bottom_line_w = sum(bottom_widths) + col_gap * max(0, len(bottom_widths) - 1)
+        content_w = max(1, top_line_w, bottom_line_w)
+        width_px = max(round(24 * dpr), content_w + pad_x * 2)
+
+        image = QImage(width_px, height_px, QImage.Format_ARGB32_Premultiplied)
+        image.fill(Qt.transparent)
+        painter = QPainter(image)
+        try:
+            painter.setOpacity(opacity / 100)
+            painter.setFont(font)
+            painter.setRenderHint(QPainter.TextAntialiasing)
+            painter.setRenderHint(QPainter.Antialiasing)
+            if two_line:
+                half = height_px // 2
+                top_start_x = pad_x + (content_w - top_line_w) // 2
+                bottom_start_x = pad_x + (content_w - bottom_line_w) // 2
+                _paint_line(
+                    painter, source, model, row, top_cols, top_widths,
+                    top_start_x, height_px * 0.27, 1, max(1, half - 1),
+                    font, fm, col_gap, dpr,
+                )
+                _paint_line(
+                    painter, source, model, row, bottom_cols, bottom_widths,
+                    bottom_start_x, height_px * 0.73, half, max(1, height_px - half - 1),
+                    font, fm, col_gap, dpr,
+                )
+            else:
+                start_x = pad_x + (content_w - top_line_w) // 2
+                _paint_line(
+                    painter, source, model, row, top_cols, top_widths,
+                    start_x, height_px * 0.5, 2, max(1, height_px - 4),
+                    font, fm, col_gap, dpr,
+                )
+        finally:
+            painter.end()
+        image.setDevicePixelRatio(dpr)
+        slots.append((image, _slot_tooltip(source, model, row)))
+    return slots
+
+
+class MenuBarController(QObject):
+    """协调 macOS 菜单栏状态项生命周期、自动配色监测与点击交互。"""
+
+    def __init__(self, source, open_settings, parent=None):
+        super().__init__(parent)
+        self.source = source
+        source.set_open_settings_callback(open_settings)
+        self.native = None
+        self._active = False
+        self._closed = False
+        self._refresh_pending = False
+        self._last_dark = None
+        self._active_menu = None
+        self._closing_menu = False
+        self._suppress_menu_until = 0.0
+        self._last_menu_slot = None
+        self._last_menu_anchor = QRect()
+
+        self.timer = QTimer(self)
+        self.timer.setInterval(1000)
+        self.timer.timeout.connect(self.refresh)
+
+        source.menubar_options_changed.connect(self.apply_mode)
+        source.widget_visibility_changed.connect(self.apply_mode)
+        source.presentation_changed.connect(self.schedule_refresh)
+        QGuiApplication.styleHints().colorSchemeChanged.connect(self.schedule_refresh)
+        QApplication.instance().paletteChanged.connect(self.schedule_refresh)
+
+        source.set_menubar_visibility_provider(lambda: self._active and not self._closed)
+        source.set_menubar_dark_provider(self._is_dark_menubar)
+
+    @property
+    def enabled(self) -> bool:
+        return (
+            menubar_supported()
+            and self.source.view_options.menubar_enabled
+            and self.source.widget_visible
+            and self.source.display_mode != "float"
+        )
+
+    def _status(self, text: str):
+        if self.source.menubar_status != text:
+            self.source.menubar_status = text
+            self.source.menubar_status_changed.emit(text)
+
+    def _is_dark_menubar(self) -> bool | None:
+        if self.native is None or self._closed:
+            return None
+        try:
+            return self.native.is_dark_menubar()
+        except Exception:
+            return None
+
+    def screen(self):
+        if not self._active:
+            return None
+        rect = self.native.active_rect() if self.native is not None else None
+        if rect is not None:
+            point = QPoint(rect[0] + rect[2] // 2, rect[1] + rect[3] // 2)
+            target = QApplication.screenAt(point)
+            if target is not None:
+                return target
+        return QApplication.primaryScreen()
+
+    def apply_mode(self):
+        if self._closed:
+            return
+        if self.enabled:
+            if not self.timer.isActive():
+                self.timer.start()
+            self.refresh()
+        else:
+            self.timer.stop()
+            self._close_context_menu()
+            if self.native:
+                self.native.hide()
+            self._active = False
+            self._status("已隐藏" if not self.source.widget_visible else "菜单栏显示已关闭")
+        if not self.source.widget_visible or (self.source.display_mode == "menubar" and self._active):
+            self.source.hide()
+        else:
+            self.source.show()
+        self.source.sync_refresh_timer()
+
+    def schedule_refresh(self):
+        if not self._closed and self.enabled and not self._refresh_pending:
+            self._refresh_pending = True
+            QTimer.singleShot(0, self, self.refresh)
+
+    def _display_dpr(self) -> float:
+        screen = self.screen() or QApplication.primaryScreen()
+        if screen is not None:
+            return max(1.0, float(screen.devicePixelRatio()))
+        return max(1.0, float(self.source.devicePixelRatioF()))
+
+    def refresh(self):
+        self._refresh_pending = False
+        if self._closed or not self.enabled:
+            return
+        was_active = self._active
+        try:
+            if not is_cocoa():
+                raise OSError("菜单栏显示需要 macOS 桌面会话")
+            if self.native is None:
+                self.native = NativeMenuBarHost(self._native_click, max_slots=MAX_MENUBAR_ITEMS)
+            height_pt = self.native.thickness()
+            dpr = self._display_dpr()
+            height_px = max(16, round(height_pt * dpr))
+            self.source.set_menubar_geometry(height_px, dpr)
+
+            dark = self._is_dark_menubar()
+            if dark is not None and dark != self._last_dark:
+                self._last_dark = dark
+                if self.source.view_options.menubar_auto_color:
+                    self.source._sync_colors_to_views()
+
+            slots = render_menubar_slots(self.source, height_pt=height_pt, dpr=dpr)
+            frames = [
+                (
+                    image.width(),
+                    image.height(),
+                    image.bytesPerLine(),
+                    bytes(image.constBits()),
+                    image.width() / dpr,
+                    image.height() / dpr,
+                    tooltip,
+                )
+                for image, tooltip in slots
+            ]
+            self.native.present(frames)
+            # 首次挂载状态按钮后再采样一次真实菜单栏深浅外观，确保与壁纸一致。
+            refreshed_dark = self._is_dark_menubar()
+            if refreshed_dark is not None and refreshed_dark != self._last_dark:
+                self._last_dark = refreshed_dark
+                if self.source.view_options.menubar_auto_color:
+                    self.source._sync_colors_to_views()
+                    slots = render_menubar_slots(self.source, height_pt=height_pt, dpr=dpr)
+                    frames = [
+                        (
+                            image.width(),
+                            image.height(),
+                            image.bytesPerLine(),
+                            bytes(image.constBits()),
+                            image.width() / dpr,
+                            image.height() / dpr,
+                            tooltip,
+                        )
+                        for image, tooltip in slots
+                    ]
+                    self.native.present(frames)
+
+            self._active = True
+            page = self.source.quotes.get_page("menubar")
+            self._status(f"已显示在菜单栏 · 第 {page.index + 1}/{page.count} 页")
+            if not was_active and self.source.display_mode == "menubar":
+                self.source.hide()
+        except (OSError, ValueError) as error:
+            if self.native:
+                self.native.hide()
+            self._active = False
+            status = f"{error}；暂用浮窗，将自动重试"
+            if self.source.menubar_status != status:
+                logging.getLogger(__name__).warning("%s", status)
+            self._status(status)
+            if self.source.display_mode == "menubar":
+                self.source.show()
+        if was_active != self._active:
+            self.source.sync_refresh_timer()
+
+    def _native_click(self, slot: int, button: str, rect):
+        cursor = QCursor.pos()
+        anchor = QRect(*rect) if rect is not None else QRect(cursor.x() - 24, max(0, cursor.y() - 12), 48, 24)
+        QTimer.singleShot(0, self, lambda: self._dispatch_click(slot, button, anchor))
+
+    def _dispatch_click(self, slot: int, button: str, anchor: QRect):
+        if self._closed or not self._active:
+            return
+        if button == "right":
+            self._show_context_menu(slot, anchor)
+            return
+        self._close_context_menu()
+        if menubar_message(self.source):
+            return
+        if 0 <= slot < self.source.menubar_model.rowCount():
+            opened = self.source.history.toggle_or_open_row("menubar", slot, 0, anchor_rect=anchor)
+            if opened and self.native is not None:
+                self.native.activate_app()
+
+    def _close_context_menu(self):
+        menu = self._active_menu
+        if menu is not None:
+            self._closing_menu = True
+            try:
+                menu.close()
+            finally:
+                self._closing_menu = False
+            self._active_menu = None
+
+    def _on_menu_about_to_hide(self, menu):
+        if self._active_menu is menu:
+            self._active_menu = None
+        if not self._closing_menu:
+            hit_slot = self._last_menu_anchor.isValid() and self._last_menu_anchor.adjusted(-4, -4, 4, 4).contains(
+                QCursor.pos()
+            )
+            self._suppress_menu_until = time.monotonic() + 0.35 if hit_slot else 0.0
+        else:
+            self._suppress_menu_until = 0.0
+        menu.deleteLater()
+
+    def _show_context_menu(self, slot: int, anchor: QRect):
+        if self._active_menu is not None and self._active_menu.isVisible():
+            same_slot = self._last_menu_slot == slot
+            self._close_context_menu()
+            if same_slot:
+                self._suppress_menu_until = 0.0
+                return
+        if self._last_menu_slot == slot and time.monotonic() < self._suppress_menu_until:
+            self._suppress_menu_until = 0.0
+            return
+        self._last_menu_slot = slot
+        self._last_menu_anchor = QRect(anchor)
+        if self.native is not None:
+            self.native.activate_app()
+        menu = self.source.build_context_menu("menubar")
+        self._active_menu = menu
+        menu.aboutToHide.connect(lambda m=menu: self._on_menu_about_to_hide(m))
+        menu.popup(anchor.bottomLeft() + QPoint(0, 1))
+
+    def close(self):
+        self._closed = True
+        self.timer.stop()
+        self._close_context_menu()
+        self._active = False
+        if self.native:
+            self.native.close()
+            self.native = None

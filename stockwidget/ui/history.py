@@ -1036,6 +1036,7 @@ class HistoryController(QObject):
         self._clicked_instrument = None
         self._surface = "float"
         self._taskbar_position = QPoint()
+        self._bar_anchor = QRect()
         self._restore_pinned_chart = None
         self._hiding_with_widget = False
         self._clearing_cache = False
@@ -1080,10 +1081,17 @@ class HistoryController(QObject):
                     and self.window.view_options.chart_popup_pinned and not self.chart_visible):
                 self._restore_chart(pending)
 
+    def _default_surface(self):
+        if self.window.display_mode == "menubar":
+            return "menubar"
+        if self.window.display_mode == "taskbar":
+            return "taskbar"
+        return "float"
+
     def _restore_chart(self, state: dict):
         overview = bool(state.get("overview"))
         saved = state.get("instrument")
-        self._set_anchor("taskbar" if self.window.display_mode == "taskbar" else "float", None)
+        self._set_anchor(self._default_surface(), None)
         if overview:
             target = self._resolve_saved_instrument(saved, fallback=False)
             self._open(target, overview=True)
@@ -1091,19 +1099,44 @@ class HistoryController(QObject):
             target = self._resolve_saved_instrument(saved, fallback=True)
             self._open(target, overview=False)
 
-    def open_row(self, surface, row, block=0, *, global_pos=None):
+    def open_row(self, surface, row, block=0, *, global_pos=None, anchor_rect=None):
         if not self.window.view_options.chart_enabled:
             return
         instrument = self.window.quotes.instrument_at(surface, row, block)
         if instrument is None:
             return
-        self._set_anchor(surface, global_pos)
+        self._set_anchor(surface, global_pos, anchor_rect=anchor_rect)
         self._open(instrument)
 
-    def _set_anchor(self, surface, global_pos):
+    def toggle_or_open_row(self, surface, row, block=0, *, global_pos=None, anchor_rect=None) -> bool:
+        """用于 macOS 菜单栏点击：点击不同标的切换图表，再次点击同一未固定标的则收起。"""
+        if not self.window.view_options.chart_enabled:
+            return False
+        instrument = self.window.quotes.instrument_at(surface, row, block)
+        if instrument is None:
+            return False
+        if (self.chart_visible and not self.dialog.overview_mode
+                and not self.window.view_options.chart_popup_pinned
+                and self._is_current_instrument(instrument)):
+            self.dialog.close()
+            return False
+        was_visible = self.chart_visible
+        self._set_anchor(surface, global_pos, anchor_rect=anchor_rect)
+        self._open(instrument)
+        if was_visible and not self.window.view_options.chart_popup_pinned and anchor_rect is not None:
+            self._place_floating(restore=True)
+        return True
+
+    def _set_anchor(self, surface, global_pos, *, anchor_rect=None):
         self._surface = surface
-        if surface == "taskbar":
-            self._taskbar_position = QPoint(global_pos if global_pos is not None else QCursor.pos())
+        if surface in ("taskbar", "menubar"):
+            if anchor_rect is not None and anchor_rect.isValid():
+                self._bar_anchor = QRect(anchor_rect)
+                self._taskbar_position = QPoint(anchor_rect.center())
+            else:
+                pos = QPoint(global_pos if global_pos is not None else QCursor.pos())
+                self._taskbar_position = pos
+                self._bar_anchor = QRect(pos, QSize(1, 1))
 
     @property
     def chart_visible(self) -> bool:
@@ -1136,7 +1169,7 @@ class HistoryController(QObject):
             self.dialog.raise_()
             self.dialog.activateWindow()
             return
-        self._set_anchor("taskbar" if self.window.display_mode == "taskbar" else "float", None)
+        self._set_anchor(self._default_surface(), None)
         target = self._resolve_saved_instrument(
             self.instrument or self.window.view_options.chart_last_instrument,
             fallback=True,
@@ -1155,7 +1188,7 @@ class HistoryController(QObject):
             return
         opened = self.dialog is not None and self.dialog.isVisible()
         if not opened:
-            self._set_anchor("taskbar" if self.window.display_mode == "taskbar" else "float", None)
+            self._set_anchor(self._default_surface(), None)
         self._open(self.instrument if opened else None, overview=True)
 
     def _sync_dialog_title(self):
@@ -1340,15 +1373,23 @@ class HistoryController(QObject):
                 y = max(area.top(), min(area.bottom() - self.dialog.height() + 1, saved_pos[1]))
                 self.dialog.move(x, y)
                 return
-        anchor = (self.window.position_controller.full_geometry() if self._surface == "float"
-                  else QRect(self._taskbar_position, QSize(1, 1)))
+        anchor = (
+            self.window.position_controller.full_geometry()
+            if self._surface == "float"
+            else (QRect(self._bar_anchor) if self._bar_anchor.isValid() else QRect(self._taskbar_position, QSize(1, 1)))
+        )
         bounds = best_screen(*anchor.getRect(), screens)
         if bounds and restore:
             size = options.chart_popup_size
             self.dialog.restore_size(size, QRect(*bounds))
-            self.dialog.move(*adjacent_popup_position(anchor.getRect(), bounds,
-                                                     self.dialog.width(), self.dialog.height(),
-                                                     prefer_above=self._surface == "taskbar"))
+            self.dialog.move(*adjacent_popup_position(
+                anchor.getRect(),
+                bounds,
+                self.dialog.width(),
+                self.dialog.height(),
+                prefer_above=self._surface == "taskbar",
+                prefer_below=self._surface == "menubar",
+            ))
 
     def _apply_theme(self):
         if self.dialog is None:

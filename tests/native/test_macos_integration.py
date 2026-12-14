@@ -597,3 +597,86 @@ class CocoaBackgroundBlurTests(QtTestCase):
                 finally:
                     delete(window)
                     self.app.processEvents()
+
+
+@unittest.skipUnless(sys.platform == "darwin" and os.environ.get("STOCKWIDGET_TEST_MACOS") == "1",
+                     "Requires opt-in macOS Cocoa desktop session")
+class CocoaMenuBarTests(QtTestCase):
+    def test_native_menubar_presents_individual_status_items_and_handles_click(self):
+        import tempfile
+        from stockwidget.ui.floating.menubar import MenuBarController
+
+        self.assertEqual(self.app.platformName(), "cocoa")
+        watchlist = {
+            "sh600519": {"code": "600519", "market": "sh", "name": "贵州茅台", "type": "股", "checked": True},
+            "sz000001": {"code": "000001", "market": "sz", "name": "平安银行", "type": "股", "checked": True},
+            "hk00700": {"code": "00700", "market": "hk", "name": "腾讯控股", "type": "股", "checked": True},
+        }
+        codes = {key: {k: v for k, v in entry.items() if k != "checked"} for key, entry in watchlist.items()}
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg_dir = os.path.join(tmp, "StockWidget")
+            with (
+                patch("stockwidget.core.config_store.config_paths", return_value=cfg_dir),
+                patch.object(QuotePresenter, "refresh"),
+                patch("stockwidget.ui.floating.widget.GlobalHotkeyManager", return_value=Mock()),
+            ):
+                window = FloatLabel(
+                    {
+                        "watchlist": watchlist,
+                        "menubar_enabled": True,
+                        "display_mode": "menubar",
+                        "menubar_max_items": 4,
+                        "menubar_lines": 2,
+                    },
+                    codes,
+                )
+                controller = MenuBarController(window, Mock())
+                try:
+                    window._clear_message()
+                    rows = [
+                        {"名称": "贵州茅台", "现价": "1520.00", "涨幅": "+1.25%"},
+                        {"名称": "平安银行", "现价": "11.50", "涨幅": "-0.43%"},
+                        {"名称": "腾讯控股", "现价": "380.20", "涨幅": "+0.80%"},
+                    ]
+                    roles = [
+                        {"名称": "text", "现价": "up", "涨幅": "up"},
+                        {"名称": "text", "现价": "down", "涨幅": "down"},
+                        {"名称": "text", "现价": "up", "涨幅": "up"},
+                    ]
+                    window.quotes._last_keys = list(watchlist)
+                    window.quotes._last_full_rows = rows
+                    window.quotes._last_color_roles = roles
+                    window.quotes._last_sort_values = [{} for _ in rows]
+                    window.quotes.project_rows(rows, roles)
+                    controller.apply_mode()
+                    self.app.processEvents()
+
+                    self.assertTrue(window.menubar_visible)
+                    self.assertIsNotNone(controller.native)
+                    self.assertEqual(len(controller.native._items), 4)
+                    self.assertEqual(controller.native._visible_slots, [True, True, True, False])
+                    self.assertIsInstance(controller.native.is_dark_menubar(), bool)
+
+                    # 触发第 2 个状态项原生按钮点击，验证打开对应个股图表浮窗
+                    bridge = controller.native._bridge
+                    with patch.object(window.history, "_start"):
+                        bridge["void_ptr"](
+                            controller.native._buttons[1],
+                            bridge["sel"](b"performClick:"),
+                            None,
+                        )
+                        self.app.processEvents()
+                        self.assertTrue(window.history.chart_visible)
+                        self.assertEqual(window.history.instrument["code"], "000001")
+                        window.history.close_popup()
+                        self.app.processEvents()
+
+                    # 切换单行排布并关闭清理状态项
+                    window.set_view_options(menubar_lines=1)
+                    self.app.processEvents()
+                    self.assertEqual(controller.native._visible_slots, [True, True, True, False])
+                finally:
+                    controller.close()
+                    delete(controller)
+                    delete(window)
+                    self.app.processEvents()

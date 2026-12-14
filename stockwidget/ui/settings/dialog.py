@@ -27,16 +27,20 @@ from stockwidget.core.view_options import BLUR_MODES, CHART_SHORTCUT_DEFAULTS
 from stockwidget.core.window_rules import MAX_HIDE_TIMES
 from stockwidget.data.update_check import get_update_info, github_available, project_links
 from stockwidget.platform.capabilities import (
+    bar_mode_supported,
     hotkeys_supported,
     click_through_supported,
     background_blur_supported,
     background_blur_unsupported_tooltip,
+    hide_tray_icon_supported,
     macos_liquid_glass_supported,
+    menubar_supported,
     opacity_supported,
     force_top_supported,
     boundary_check_supported,
     edge_hide_supported,
     start_on_boot_supported,
+    taskbar_supported,
     unsupported_tooltip,
 )
 from stockwidget.platform.hotkeys import HotkeyResult
@@ -57,6 +61,7 @@ from stockwidget.ui.settings.groups import (
     DataDirectorySettings,
     FloatRowSettings,
     FloatSplitSettings,
+    MenuBarSettings,
     TaskbarSettings,
 )
 from stockwidget.ui.watchlist.editor import WatchlistEditor
@@ -141,10 +146,12 @@ class SettingsDialog(QDialog):
             checkbox = getattr(self.ui, "cb_hotkey_" + name)
             editor = getattr(self.ui, "keyseq_" + name)
             status = getattr(self.ui, key + "_status")
-            if key == "hotkey_taskbar" and sys.platform != "win32":
-                for control in (checkbox, editor, status):
-                    control.hide()
-                continue
+            if key == "hotkey_taskbar":
+                if not bar_mode_supported():
+                    for control in (checkbox, editor, status):
+                        control.hide()
+                    continue
+                checkbox.setText("切换菜单栏行情模式" if menubar_supported() else "切换任务栏行情模式")
             self._hotkey_rows.append((key, checkbox, editor))
             editor.setMaximumSequenceLength(1)
             self._hotkey_status[key] = status
@@ -217,7 +224,12 @@ class SettingsDialog(QDialog):
         dark = mode == "dark" or (mode == "system" and is_dark_theme())
         palette = QApplication.palette() if mode == "system" else theme_palette(dark, QApplication.palette())
         apply_settings_theme(self, dark, palette, linux_fonts=sys.platform == "linux")
-        for component in (self.metric_pool, self.taskbar_settings.metric_pool, self.watchlist_editor):
+        for component in (
+            self.metric_pool,
+            self.taskbar_settings.metric_pool,
+            self.menubar_settings.metric_pool,
+            self.watchlist_editor,
+        ):
             component.set_theme(dark)
         self._sync_mini_chart()
         self._refresh_color_buttons()
@@ -388,10 +400,12 @@ class SettingsDialog(QDialog):
         self.float_row_settings = self.ui.float_row_settings
         self.float_split_settings = self.ui.float_split_settings
         self.taskbar_settings = self.ui.taskbar_settings
+        self.menubar_settings = self.ui.menubar_settings
         self._view_bindings = []
         for group, kind in ((self.float_row_settings, FloatRowSettings),
                             (self.float_split_settings, FloatSplitSettings),
-                            (self.taskbar_settings, TaskbarSettings)):
+                            (self.taskbar_settings, TaskbarSettings),
+                            (self.menubar_settings, MenuBarSettings)):
             binding = kind(group)
             binding.bind(self.win)
             self._view_bindings.append(binding)
@@ -523,7 +537,26 @@ class SettingsDialog(QDialog):
 
     def _apply_platform_limits(self):
         """隐藏其他平台的专属设置；受会话限制的通用功能保留说明。"""
-        self.ui.settings_navigation.item(5).setHidden(sys.platform != "win32")
+        is_mac = menubar_supported()
+        nav_item = self.ui.settings_navigation.item(5)
+        nav_item.setHidden(not bar_mode_supported())
+        nav_item.setText("菜单栏" if is_mac else "任务栏")
+        self.ui.taskbar_title.setText("菜单栏" if is_mac else "任务栏")
+        self.ui.taskbar_title.setAccessibleName("菜单栏设置" if is_mac else "任务栏设置")
+        self.ui.taskbar_settings.setVisible(taskbar_supported())
+        self.ui.menubar_settings.setVisible(is_mac)
+        self.ui.cb_hide_tray_icon_row.setVisible(hide_tray_icon_supported())
+        if is_mac:
+            hide_title = "隐藏程序菜单栏图标"
+            hide_desc = "开启后不在 macOS 菜单栏中显示本程序图标，可通过菜单栏行情右键或全局快捷键打开设置。"
+        else:
+            hide_title = "隐藏托盘图标"
+            hide_desc = "开启后不在 Windows 托盘中显示本程序图标。"
+        self.ui.cb_hide_tray_icon_title.setText(hide_title)
+        self.ui.cb_hide_tray_icon_description.setText(hide_desc)
+        self.ui.cb_hide_tray_icon.setText(hide_title)
+        self.ui.cb_hide_tray_icon.setAccessibleName(hide_title)
+        self.ui.cb_hide_tray_icon.setAccessibleDescription(hide_desc)
         if not hotkeys_supported():
             for _key, checkbox, editor in self._hotkey_rows:
                 for control in (checkbox, editor):
@@ -697,7 +730,8 @@ class SettingsDialog(QDialog):
 
     def _metric_lists(self):
         return (self.metric_pool.available_pool, self.metric_pool.displayed_pool,
-                self.taskbar_settings.metric_pool.available_pool, self.taskbar_settings.metric_pool.displayed_pool)
+                self.taskbar_settings.metric_pool.available_pool, self.taskbar_settings.metric_pool.displayed_pool,
+                self.menubar_settings.metric_pool.available_pool, self.menubar_settings.metric_pool.displayed_pool)
 
     def _clear_metric_selections(self, keep=None):
         for pool in self._metric_lists():

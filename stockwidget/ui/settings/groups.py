@@ -23,7 +23,8 @@ from PySide6.QtWidgets import (
 )
 
 from stockwidget.core.config_store import config_paths
-from stockwidget.core.view_options import PAGE_MODES
+from stockwidget.core.view_options import MENUBAR_LINE_MODES, MENUBAR_PAGE_MODES, PAGE_MODES
+from stockwidget.platform.capabilities import menubar_supported, taskbar_supported
 from stockwidget.ui.controls.metrics import MetricPoolWidget
 from stockwidget.ui.controls.style import set_color_button
 
@@ -302,7 +303,127 @@ class TaskbarSettings(_SettingsGroup):
         self.body.setEnabled(source.view_options.taskbar_enabled)
         self.dual.setChecked(source.view_options.taskbar_dual_open)
         self.rows.setValue(source.view_options.taskbar_rows)
-        self.group.setEnabled(sys.platform == "win32")
+        self.group.setEnabled(taskbar_supported())
         self.enabled.setToolTip(source.taskbar_status)
+        for binding in self.bindings:
+            binding.sync()
+
+
+class MenuBarMetricSettings(_SyncedGroup):
+    def bind(self, source):
+        super().bind(source, "menubar_sync_metrics")
+        self._publish(metric_pool=self._control(MetricPoolWidget, "menubar_metric_pool"))
+        self.metric_pool.visible_metrics_changed.connect(self._metrics_changed)
+        self._connect_sync()
+
+    def _metrics_changed(self, metrics):
+        if not self.source.view_options.menubar_sync_metrics:
+            self.source.set_view_options(menubar_metrics=metrics)
+
+    def _sync(self):
+        self._sync_switch()
+        self.metric_pool.set_visible_metrics(self.source.get_surface_metrics("menubar"))
+
+
+class MenuBarStyleSettings(_SettingsGroup):
+    def bind(self, source):
+        super().bind(source)
+        self._publish(max_items=self._value_control("menubar_max_items"))
+        self._publish(lines=self._control(QComboBox, "menubar_lines"))
+        for index, (value, _label) in enumerate(MENUBAR_LINE_MODES):
+            self.lines.setItemData(index, value)
+        self.lines.currentIndexChanged.connect(
+            lambda _: self.source.set_view_options(menubar_lines=self.lines.currentData())
+        )
+        self._publish(
+            font_size=self._value_control("menubar_font_size", QSlider),
+            font_size_label=self._control(QLabel, "menubar_font_size_label"),
+        )
+        self.font_size.sliderMoved.connect(lambda value: self.font_size_label.setText(f"{value} pt"))
+        self._publish(color=self._control(QPushButton, "btn_menubar_color"))
+        self.color.clicked.connect(self._pick_color)
+        self._publish(auto_color=self._control(QCheckBox, "menubar_auto_color"))
+        self.auto_color.toggled.connect(lambda value: source.set_view_options(menubar_auto_color=value))
+        self._publish(
+            opacity=self._value_control("menubar_opacity_pct", QSlider),
+            opacity_label=self._control(QLabel, "menubar_opacity_pct_label"),
+        )
+        self.opacity.sliderMoved.connect(lambda value: self.opacity_label.setText(f"{value}%"))
+        self.sync()
+
+    def _pick_color(self):
+        color = QColorDialog.getColor(QColor(self.source.view_options.menubar_color), self.group, "菜单栏文字颜色")
+        if color.isValid():
+            self.source.set_view_options(menubar_color=color.name())
+
+    def _sync(self):
+        options = self.source.view_options
+        _font, color, opacity, _unicolor = self.source.get_menubar_appearance()
+        self.max_items.setValue(options.menubar_max_items)
+        self.lines.setCurrentIndex(max(0, self.lines.findData(options.menubar_lines)))
+        self.font_size.setMaximum(self.source.menubar_font_size_limit())
+        self.font_size.setValue(options.menubar_font_size)
+        self.font_size_label.setText(f"{self.font_size.value()} pt")
+        set_color_button(self.color, color, "菜单栏文字颜色")
+        self.opacity.setValue(opacity)
+        self.opacity_label.setText(f"{opacity}%")
+        automatic = options.menubar_auto_color
+        self.auto_color.setChecked(automatic)
+        self.color.setEnabled(not automatic)
+
+
+class MenuBarPagingSettings(_SettingsGroup):
+    def bind(self, source):
+        super().bind(source)
+        self._publish(mode=self._control(QComboBox, "menubar_page_mode"))
+        for index, (value, _label) in enumerate(MENUBAR_PAGE_MODES):
+            self.mode.setItemData(index, value)
+        self.mode.currentIndexChanged.connect(
+            lambda _: self.source.set_view_options(menubar_page_mode=self.mode.currentData())
+        )
+        self._publish(interval=self._value_control("menubar_page_interval"))
+        self.sync()
+
+    def _sync(self):
+        mode, seconds = self.source.view_options.page_settings("menubar")
+        self.mode.setCurrentIndex(max(0, self.mode.findData(mode)))
+        self.interval.setValue(seconds)
+        self.interval.setEnabled(mode == "auto")
+
+
+class MenuBarSettings(_SettingsGroup):
+    def bind(self, source):
+        super().bind(source)
+        self._publish(
+            enabled=self._control(QCheckBox, "menubar_enabled"),
+            dual=self._control(QCheckBox, "menubar_dual_open"),
+        )
+        self.dual.toggled.connect(lambda value: source.set_view_options(menubar_dual_open=value))
+        self.bindings = []
+        for name, kind in (
+            ("style", MenuBarStyleSettings),
+            ("metrics", MenuBarMetricSettings),
+            ("paging", MenuBarPagingSettings),
+        ):
+            object_name = "menubar_metric_settings" if name == "metrics" else f"menubar_{name}_settings"
+            group = self._control(QGroupBox, object_name)
+            self._publish(**{name: group})
+            binding = kind(group)
+            binding.bind(source)
+            self.bindings.append(binding)
+        self._publish(metric_pool=self.metrics.metric_pool)
+        self.enabled.toggled.connect(lambda value: source.set_view_options(menubar_enabled=value))
+        source.menubar_status_changed.connect(self.enabled.setToolTip)
+        source.menubar_geometry_changed.connect(self.sync)
+        self._connect_sync()
+
+    def _sync(self):
+        source = self.source
+        self.enabled.setChecked(source.view_options.menubar_enabled)
+        self.body.setVisible(source.view_options.menubar_enabled)
+        self.body.setEnabled(source.view_options.menubar_enabled)
+        self.dual.setChecked(source.view_options.menubar_dual_open)
+        self.group.setEnabled(menubar_supported())
+        self.enabled.setToolTip(source.menubar_status)
         for binding in self.bindings:
             binding.sync()

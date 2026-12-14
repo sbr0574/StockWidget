@@ -12,7 +12,7 @@ from PySide6.QtWidgets import (
     QProxyStyle, QPushButton, QRadioButton, QSlider, QStyle, QStyledItemDelegate, QWidget,
 )
 
-from stockwidget.platform.capabilities import is_cocoa
+from stockwidget.platform.capabilities import is_cocoa, menubar_supported
 from stockwidget.platform.window import apply_background_blur
 from stockwidget.ui.controls.settings_widgets import FilledCheckBox, ToggleSwitch
 
@@ -124,9 +124,12 @@ _SETTINGS_ICON_PATHS = (
 )
 
 
+_MENUBAR_NAV_ICON_PATH = 'M3 4h18v16H3zM3 9h18M11 6.5h2m2 0h2'
+
+
 def settings_navigation_icon(index: int, device_pixel_ratio: float = 1.0, palette=None) -> QIcon:
     """Render the sidebar's line icons with the settings text color."""
-    path = _SETTINGS_ICON_PATHS[index]
+    path = _MENUBAR_NAV_ICON_PATH if index == 5 and menubar_supported() else _SETTINGS_ICON_PATHS[index]
     icon = _line_icon(path, 20, device_pixel_ratio, palette)
     selected = QPalette(palette or QApplication.palette())
     selected.setColor(QPalette.WindowText, contrast_text(accent_color()))

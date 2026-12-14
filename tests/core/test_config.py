@@ -494,3 +494,68 @@ class PageMathTests(unittest.TestCase):
         self.assertTrue(opts.taskbar_enabled)
         self.assertFalse(opts.taskbar_sync_metrics)
         self.assertEqual(ViewOptions.from_config(opts.to_config()).to_config(), opts.to_config())
+
+    def test_menubar_options_font_limits_split_metrics_and_popup_placement(self):
+        from stockwidget.core.view_options import (
+            menubar_font_pixels,
+            menubar_font_point_limit,
+            menubar_split_metrics,
+        )
+        from stockwidget.core.window_rules import adjacent_popup_position
+
+        defaults = ViewOptions.from_config({})
+        self.assertFalse(defaults.menubar_enabled)
+        self.assertFalse(defaults.menubar_dual_open)
+        self.assertEqual(defaults.menubar_max_items, 4)
+        self.assertEqual(defaults.menubar_lines, 2)
+        self.assertEqual(defaults.menubar_page_mode, "first")
+        self.assertEqual(defaults.menubar_page_interval, 5)
+        self.assertTrue(defaults.menubar_sync_metrics)
+        self.assertTrue(defaults.menubar_auto_color)
+        self.assertEqual(defaults.menubar_opacity_pct, 100)
+        self.assertEqual(defaults.menubar_font_size, 9)
+        self.assertEqual(defaults.split_settings("menubar"), (False, False))
+        self.assertEqual(defaults.page_settings("menubar"), ("first", 5))
+
+        clamped = ViewOptions.from_config({
+            "menubar_enabled": True,
+            "menubar_max_items": 99,
+            "menubar_lines": 5,
+            "menubar_page_mode": "manual",
+            "menubar_page_interval": 0,
+            "menubar_font_size": 30,
+            "menubar_opacity_pct": 1,
+            "menubar_metrics": ["price", "change_pct", "price"],
+            "float_split_enabled": True,
+        })
+        self.assertEqual(clamped.menubar_max_items, 4)
+        self.assertEqual(clamped.menubar_lines, 2)
+        self.assertEqual(clamped.menubar_page_mode, "first")
+        self.assertEqual(clamped.menubar_page_interval, 1)
+        self.assertEqual(clamped.menubar_font_size, 15)
+        self.assertEqual(clamped.menubar_opacity_pct, 10)
+        self.assertEqual(clamped.menubar_metrics, ["price", "change_pct"])
+        self.assertFalse(clamped.menubar_sync_metrics)
+        self.assertEqual(clamped.split_settings("menubar"), (False, False))
+        self.assertEqual(ViewOptions.from_config(clamped.to_config()), clamped)
+
+        self.assertEqual(menubar_font_point_limit(44, 2.0, 2), 10)
+        self.assertEqual(menubar_font_point_limit(22, 1.0, 2), 10)
+        self.assertEqual(menubar_font_point_limit(44, 2.0, 1), 15)
+        self.assertEqual(menubar_font_pixels(44, 2.0, 2, 15), 20)
+        self.assertEqual(menubar_font_pixels(44, 2.0, 1, 12), 24)
+
+        self.assertEqual(menubar_split_metrics(["名称", "现价", "涨幅"], 2), ([0], [1, 2]))
+        self.assertEqual(menubar_split_metrics(["现价", "名称", "涨幅"], 2), ([1], [0, 2]))
+        self.assertEqual(menubar_split_metrics(["现价", "涨幅"], 2), ([0], [1]))
+        self.assertEqual(menubar_split_metrics(["名称"], 2), ([0], []))
+        self.assertEqual(menubar_split_metrics(["名称", "现价", "涨幅"], 1), ([0, 1, 2], []))
+
+        x, y = adjacent_popup_position((1400, 0, 80, 28), (0, 28, 1920, 1052), 480, 340, prefer_below=True)
+        self.assertEqual(x, 1400)
+        self.assertEqual(y, 36)
+        clamped_x, clamped_y = adjacent_popup_position(
+            (1820, 0, 80, 28), (0, 28, 1920, 1052), 480, 340, prefer_below=True
+        )
+        self.assertEqual(clamped_x, 1920 - 480)
+        self.assertEqual(clamped_y, 36)

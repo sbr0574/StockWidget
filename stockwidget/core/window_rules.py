@@ -48,14 +48,19 @@ def adjacent_popup_size(anchor, bounds, preferred, minimum, gap=8):
     return max(viable, key=lambda size: size[0] * size[1]) if viable else (width, height)
 
 
-def adjacent_popup_position(anchor, bounds, width, height, *, prefer_above=False, gap=8):
+def adjacent_popup_position(anchor, bounds, width, height, *, prefer_above=False, prefer_below=False, gap=8):
     """把图表放在行情旁，空间不足时换边并限制在当前屏幕可用区域。"""
     left, top, anchor_w, anchor_h = anchor
     right = (left + anchor_w + gap, top)
     left_side = (left - width - gap, top)
     below = (left, top + anchor_h + gap)
     above = (left, top - height - gap)
-    candidates = (above, below, right, left_side) if prefer_above else (right, left_side, below, above)
+    if prefer_below:
+        candidates = (below, above, right, left_side)
+    elif prefer_above:
+        candidates = (above, below, right, left_side)
+    else:
+        candidates = (right, left_side, below, above)
     for position in candidates:
         x, y = clamp_point(*position, bounds, width, height)
         if ((position == right and x >= right[0])

@@ -8,17 +8,22 @@ from stockwidget.core.quote_presentation import DEFAULT_VISIBLE_METRICS, normali
 
 
 PAGE_MODES = (("first", "只显示前 N 行"), ("manual", "手动翻页"), ("auto", "自动翻页"))
+MENUBAR_PAGE_MODES = (("first", "只显示前 N 只"), ("auto", "自动翻页"))
+MENUBAR_LINE_MODES = ((1, "单行"), (2, "双行"))
+MAX_MENUBAR_ITEMS = 4
 BLUR_MODES = (("glass", "液态玻璃"), ("blur", "普通模糊"))
 MIN_BG_ALPHA_PCT = 1
 MIN_OPACITY_PCT = 10
 MIN_FONT_PT = 5
 MAX_FONT_PT = 15
 TASKBAR_STYLE_KEYS = ("taskbar_color", "taskbar_auto_color", "taskbar_opacity_pct", "taskbar_font_size")
+MENUBAR_STYLE_KEYS = ("menubar_color", "menubar_auto_color", "menubar_opacity_pct", "menubar_font_size")
 APPEARANCE_OPTION_KEYS = (
     "color_mode", "accent_follow_system", "accent_color",
     "float_bg_blur", "float_blur_mode", "chart_sync_opacity", "chart_bg_blur", "chart_blur_mode",
     "chart_bg_alpha_pct", "chart_opacity_pct",
     *TASKBAR_STYLE_KEYS,
+    *MENUBAR_STYLE_KEYS,
 )
 CHART_SHORTCUT_DEFAULTS = {
     "prev_stock": "Left",
@@ -55,6 +60,32 @@ def taskbar_font_pixels(height, dpi, rows, point_size):
 def taskbar_font_point_limit(height, dpi, rows):
     pixels = taskbar_font_pixels(height, dpi, rows, MAX_FONT_PT)
     return max(MIN_FONT_PT, min(MAX_FONT_PT, int(pixels * 72 / dpi + .5)))
+
+
+def menubar_font_pixels(height, dpr, lines, point_size):
+    """计算 macOS 菜单栏文字的物理像素字号（1pt = dpr px）。"""
+    dpr = max(1.0, float(dpr))
+    lines = 2 if int(lines) >= 2 else 1
+    point_size = max(MIN_FONT_PT, min(MAX_FONT_PT, point_size))
+    max_px = (max(1, (int(height) - round(2 * dpr)) // 2) if lines == 2
+              else max(1, int(height) - round(4 * dpr)))
+    return max(7, min(round(point_size * dpr), max_px))
+
+
+def menubar_font_point_limit(height, dpr, lines):
+    """根据菜单栏高度、缩放比和单/双行模式计算最大可选字号（pt）。"""
+    dpr = max(1.0, float(dpr))
+    pixels = menubar_font_pixels(height, dpr, lines, MAX_FONT_PT)
+    return max(MIN_FONT_PT, min(MAX_FONT_PT, int(pixels / dpr + 0.5)))
+
+
+def menubar_split_metrics(headers, lines):
+    """将单只个股的已选指标分配到单行或上下两行，返回 (top_indices, bottom_indices)。"""
+    count = len(headers)
+    if count <= 1 or int(lines) <= 1:
+        return list(range(count)), []
+    top_index = headers.index("名称") if "名称" in headers else 0
+    return [top_index], [index for index in range(count) if index != top_index]
 
 
 @dataclass
@@ -107,6 +138,18 @@ class ViewOptions:
     taskbar_opacity_pct: int = 50
     taskbar_font_size: int = 8
     taskbar_dual_open: bool = False
+    menubar_enabled: bool = False
+    menubar_dual_open: bool = False
+    menubar_max_items: int = MAX_MENUBAR_ITEMS
+    menubar_lines: int = 2
+    menubar_page_mode: str = "first"
+    menubar_page_interval: int = 5
+    menubar_metrics: list[str] = field(default_factory=lambda: list(DEFAULT_VISIBLE_METRICS))
+    menubar_sync_metrics: bool = True
+    menubar_color: str = "#FFFFFF"
+    menubar_auto_color: bool = True
+    menubar_opacity_pct: int = 100
+    menubar_font_size: int = 9
 
     @classmethod
     def from_config(cls, cfg, metrics=None):
@@ -118,11 +161,18 @@ class ViewOptions:
             ("taskbar_font_size", MIN_FONT_PT, MAX_FONT_PT),
             ("taskbar_opacity_pct", MIN_OPACITY_PCT, 100), ("chart_bg_alpha_pct", MIN_BG_ALPHA_PCT, 100),
             ("chart_opacity_pct", MIN_OPACITY_PCT, 100),
+            ("menubar_max_items", 1, MAX_MENUBAR_ITEMS),
+            ("menubar_lines", 1, 2),
+            ("menubar_page_interval", 1, 3600),
+            ("menubar_font_size", MIN_FONT_PT, MAX_FONT_PT),
+            ("menubar_opacity_pct", MIN_OPACITY_PCT, 100),
         ):
             setattr(result, key, bounded_int(getattr(result, key), getattr(defaults, key), low, high))
         for key in ("float_page_mode", "taskbar_page_mode"):
             if getattr(result, key) not in ("first", "manual", "auto"):
                 setattr(result, key, getattr(defaults, key))
+        if result.menubar_page_mode not in ("first", "auto"):
+            result.menubar_page_mode = defaults.menubar_page_mode
         for key in ("float_blur_mode", "chart_blur_mode"):
             if getattr(result, key) not in ("glass", "blur"):
                 setattr(result, key, getattr(defaults, key))
@@ -178,12 +228,19 @@ class ViewOptions:
         if "taskbar_metrics" not in cfg and metrics is not None:
             result.taskbar_metrics = metrics
         result.taskbar_metrics = normalize_visible_metrics(result.taskbar_metrics)
+        if "menubar_metrics" not in cfg and metrics is not None:
+            result.menubar_metrics = metrics
+        result.menubar_metrics = normalize_visible_metrics(result.menubar_metrics)
         if "float_paging_enabled" not in cfg:
             result.float_paging_enabled = bounded_int(cfg.get("float_max_rows", 0), 0, 0, 20) > 0
         if "taskbar_enabled" not in cfg:
             result.taskbar_enabled = cfg.get("display_mode", "float") in ("taskbar", "both")
+        if "menubar_enabled" not in cfg:
+            result.menubar_enabled = cfg.get("display_mode", "float") == "menubar"
         if "taskbar_sync_metrics" not in cfg:
             result.taskbar_sync_metrics = "taskbar_metrics" not in cfg
+        if "menubar_sync_metrics" not in cfg:
+            result.menubar_sync_metrics = "menubar_metrics" not in cfg
         legacy_appearance = "taskbar_sync_font" in cfg or "taskbar_sync_color" in cfg
         legacy_sync = cfg.get("taskbar_sync_appearance", legacy_appearance
                               and cfg.get("taskbar_sync_font", True) and cfg.get("taskbar_sync_color", True))
@@ -197,15 +254,20 @@ class ViewOptions:
             result.taskbar_sync_paging = "taskbar_page_mode" not in cfg
         if not isinstance(result.taskbar_color, str):
             result.taskbar_color = defaults.taskbar_color
+        if not isinstance(result.menubar_color, str):
+            result.menubar_color = defaults.menubar_color
         for key in ("chart_enabled", "float_bg_blur", "chart_sync_opacity", "chart_bg_blur", "chart_popup_pinned",
                     "chart_details_enabled", "chart_average_enabled", "chart_volume_enabled", "chart_order_book_enabled",
                     "accent_follow_system", "hide_tray_icon", "float_paging_enabled", "taskbar_enabled",
                     "taskbar_sync_metrics", "taskbar_sync_paging", "taskbar_auto_color", "taskbar_dual_open",
                     "float_split_enabled", "float_split_separator", "taskbar_sync_split",
-                    "taskbar_split_enabled", "taskbar_split_separator"):
+                    "taskbar_split_enabled", "taskbar_split_separator",
+                    "menubar_enabled", "menubar_dual_open", "menubar_sync_metrics", "menubar_auto_color"):
             setattr(result, key, bool(getattr(result, key)))
         if "taskbar_dual_open" not in cfg:
             result.taskbar_dual_open = cfg.get("display_mode") == "both"
+        if "menubar_dual_open" not in cfg and cfg.get("menubar_enabled"):
+            result.menubar_dual_open = cfg.get("display_mode") == "both"
         return result
 
     def to_config(self):
@@ -213,12 +275,16 @@ class ViewOptions:
 
     def page_settings(self, surface):
         """读取指定显示面的有效翻页配置，保留未启用的独立偏好。"""
+        if surface == "menubar":
+            return self.menubar_page_mode, self.menubar_page_interval
         if surface == "float" or self.taskbar_sync_paging:
             return (self.float_page_mode if self.float_paging_enabled else "first",
                     self.float_page_interval)
         return self.taskbar_page_mode, self.taskbar_page_interval
 
     def split_settings(self, surface):
+        if surface == "menubar":
+            return False, False
         prefix = "float" if surface == "float" or self.taskbar_sync_split else "taskbar"
         return getattr(self, f"{prefix}_split_enabled"), getattr(self, f"{prefix}_split_separator")
 

@@ -19,16 +19,17 @@ from tests.support import SettingsTestCase
 class MacOSSettingsTests(SettingsTestCase):
     def test_group_titles_match_content_and_leave_space_for_frames_and_rows(self):
         with patch("sys.platform", "darwin"):
-            dialog, window = self._make_dialog()
+            dialog, window = self._make_dialog(menubar_enabled=True, menubar_sync_metrics=False)
             dialog.show()
             for mode in ("light", "dark"):
                 window.set_view_options(color_mode=mode)
                 for page, scroll in ((dialog.ui.general, dialog.ui.general_scroll),
                                      (dialog.ui.data, dialog.ui.data_scroll),
-                                     (dialog.ui.floating, dialog.ui.floating_scroll)):
+                                     (dialog.ui.floating, dialog.ui.floating_scroll),
+                                     (dialog.ui.taskbar, dialog.ui.taskbar_scroll)):
                     dialog.ui.settings_pages.setCurrentWidget(page)
                     self.qt_app.processEvents()
-                    groups = [group for group in page.findChildren(QGroupBox) if not group.isHidden()]
+                    groups = [group for group in page.findChildren(QGroupBox) if group.isVisibleTo(page)]
                     for group in groups:
                         with self.subTest(mode=mode, group=group.title()):
                             option = QStyleOptionGroupBox()

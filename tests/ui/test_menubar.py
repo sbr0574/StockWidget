@@ -1,0 +1,386 @@
+"""macOS 菜单栏行情渲染、槽位点击、右键菜单、翻页、双开与设置同步测试。"""
+
+from unittest.mock import Mock, patch
+
+from PySide6.QtCore import QPoint, QRect, Qt
+from PySide6.QtGui import QColor, QIcon
+from shiboken6 import delete
+
+from stockwidget.core.quote_presentation import BidAskCell
+from stockwidget.platform.menubar import cocoa_rect_to_qt
+from stockwidget.ui.floating.menubar import MenuBarController, menubar_message, render_menubar_slots
+from stockwidget.ui.floating.presenter import QuotePresenter
+from stockwidget.ui.floating.widget import FloatLabel
+from stockwidget.ui.menus import TrayIcon, build_quote_menu
+from stockwidget.ui.settings.dialog import SettingsDialog
+from tests.support import CODES, QtTestCase, SettingsTestCase
+
+
+def _menu_actions(menu):
+    return {action.text(): action for action in menu.actions() if not action.isSeparator()}
+
+
+class _FakeNativeHost:
+    def __init__(self, on_click, *, max_slots=4, thickness=22.0, dark=True):
+        self.on_click = on_click
+        self.max_slots = max_slots
+        self._thickness = thickness
+        self.dark = dark
+        self.frames = []
+        self.hidden = False
+        self.closed = False
+        self.activated = 0
+        self.fail_present = False
+
+    def thickness(self):
+        return self._thickness
+
+    def is_dark_menubar(self):
+        return self.dark
+
+    def active_rect(self):
+        return (1200, 0, 80, 24) if self.frames and not self.hidden else None
+
+    def activate_app(self):
+        self.activated += 1
+
+    def present(self, frames):
+        if self.fail_present:
+            raise OSError("菜单栏不可用")
+        self.hidden = False
+        self.frames = list(frames)
+
+    def hide(self):
+        self.hidden = True
+        self.frames = []
+
+    def close(self):
+        self.closed = True
+        self.hide()
+
+
+class MenuBarRenderAndControllerTests(QtTestCase):
+    def setUp(self):
+        self.enterContext(patch("sys.platform", "darwin"))
+        self.enterContext(patch.object(QuotePresenter, "refresh"))
+        self.enterContext(patch("stockwidget.ui.floating.widget.GlobalHotkeyManager"))
+        self.enterContext(patch("stockwidget.ui.floating.widget.apply_click_through"))
+        watchlist = {
+            f"sh60000{i}": {"code": f"60000{i}", "market": "sh", "name": f"标的{i}", "type": "股", "checked": True}
+            for i in range(1, 7)
+        }
+        codes = {key: {k: v for k, v in entry.items() if k != "checked"} for key, entry in watchlist.items()}
+        self.window = FloatLabel(
+            {
+                "watchlist": watchlist,
+                "menubar_enabled": True,
+                "display_mode": "menubar",
+                "menubar_sync_metrics": False,
+                "menubar_metrics": ["name", "price", "change_pct"],
+            },
+            codes,
+        )
+        self.window._clear_message()
+        self.controller = None
+
+    def tearDown(self):
+        if self.controller is not None:
+            self.controller.close()
+            delete(self.controller)
+        delete(self.window)
+        self.app.processEvents()
+
+    def _populate_quotes(self, count=6):
+        keys = list(self.window.checked_codes)[:count]
+        rows = [
+            {"名称": f"标的{i + 1}", "现价": f"{100 + i * 10:.2f}", "涨幅": f"+{i + 1}.25%"}
+            for i in range(count)
+        ]
+        roles = [{"名称": "text", "现价": "up", "涨幅": "up"} for _ in range(count)]
+        values = [{"名称": f"标的{i + 1}", "现价": 100 + i * 10, "涨幅": i + 1.25} for i in range(count)]
+        self.window.quotes._last_keys = keys
+        self.window.quotes._last_full_rows = rows
+        self.window.quotes._last_color_roles = roles
+        self.window.quotes._last_sort_values = values
+        self.window.quotes.project_rows(rows, roles, values)
+
+    def test_cocoa_rect_to_qt_handles_primary_and_secondary_screens(self):
+        self.assertEqual(cocoa_rect_to_qt(1400, 1050, 80, 30, 1080), (1400, 0, 80, 30))
+        self.assertEqual(cocoa_rect_to_qt(200, 2130, 90, 30, 1080), (200, -1080, 90, 30))
+        self.assertIsNone(cocoa_rect_to_qt(0, 0, 80, 0, 1080))
+
+    def test_startup_and_missing_metrics_render_single_message_slot(self):
+        for synced, floating, independent, expected in (
+            (True, ["price"], [], "加载中…"),
+            (False, [], ["price"], "加载中…"),
+            (True, [], ["price"], "请选择菜单栏显示指标"),
+            (False, ["price"], [], "请选择菜单栏显示指标"),
+        ):
+            with self.subTest(synced=synced, metrics=(floating, independent)):
+                win = FloatLabel(
+                    {
+                        "menubar_enabled": True,
+                        "display_mode": "menubar",
+                        "visible_metrics": floating,
+                        "name_visible": False,
+                        "menubar_metrics": independent,
+                        "menubar_sync_metrics": synced,
+                    },
+                    {},
+                )
+                try:
+                    self.assertEqual(menubar_message(win), expected)
+                    slots = render_menubar_slots(win, height_pt=22.0, dpr=2.0)
+                    self.assertEqual(len(slots), 1)
+                    self.assertEqual(slots[0][1], expected)
+                    self.assertFalse(slots[0][0].isNull())
+                finally:
+                    delete(win)
+
+    def test_renders_up_to_four_independent_slots_never_doubled_by_float_split(self):
+        self._populate_quotes(6)
+        self.window.set_view_options(float_split_enabled=True, menubar_max_items=4, menubar_lines=2)
+        slots_two_line = render_menubar_slots(self.window, height_pt=22.0, dpr=2.0)
+        self.assertEqual(len(slots_two_line), 4)
+        self.assertEqual(slots_two_line[0][1], "标的1 100.00 +1.25%")
+        self.assertEqual(slots_two_line[3][1], "标的4 130.00 +4.25%")
+        for image, _tip in slots_two_line:
+            self.assertEqual(image.height(), 44)
+            self.assertEqual(image.devicePixelRatio(), 2.0)
+
+        self.window.set_view_options(menubar_lines=1)
+        slots_one_line = render_menubar_slots(self.window, height_pt=22.0, dpr=2.0)
+        self.assertEqual(len(slots_one_line), 4)
+        self.assertNotEqual(slots_one_line[0][0], slots_two_line[0][0])
+        self.assertGreater(slots_one_line[0][0].width(), slots_two_line[0][0].width())
+
+        self.window.set_view_options(menubar_max_items=2)
+        self.assertEqual(len(render_menubar_slots(self.window, height_pt=22.0, dpr=2.0)), 2)
+
+    def test_dark_provider_color_modes_mini_chart_and_bid_ask_render(self):
+        dark_state = [True]
+        self.window.set_menubar_dark_provider(lambda: dark_state[0])
+        self.window.set_unicolor(True)
+        self.window.set_view_options(menubar_auto_color=True, menubar_color="#2266aa", menubar_opacity_pct=85)
+        self._populate_quotes(2)
+        dark_slots = render_menubar_slots(self.window, height_pt=22.0, dpr=2.0)
+        self.assertEqual(self.window.get_menubar_appearance()[1].name(), "#ffffff")
+
+        dark_state[0] = False
+        self.window._sync_colors_to_views()
+        light_slots = render_menubar_slots(self.window, height_pt=22.0, dpr=2.0)
+        self.assertEqual(self.window.get_menubar_appearance()[1].name(), "#000000")
+        self.assertNotEqual(dark_slots[0][0], light_slots[0][0])
+
+        self.window.set_view_options(menubar_auto_color=False)
+        self.assertEqual(self.window.get_menubar_appearance()[1].name(), "#2266aa")
+
+        # 迷你图与买一/卖一单元格同样可安全绘制
+        self.window.set_view_options(menubar_metrics=["name", "kline", "b1s1"], menubar_lines=2)
+        self.window.quotes.project_rows(
+            [{"名称": "茅台", "迷你图": {"k": (10, 12, 13, 9, 10)},
+              "买一/卖一": BidAskCell("10.00", "10.01", "up", "down")}],
+            [{"名称": "text", "迷你图": "up", "买一/卖一": "text"}],
+        )
+        special = render_menubar_slots(self.window, height_pt=22.0, dpr=2.0)
+        self.assertEqual(len(special), 1)
+        self.assertFalse(special[0][0].isNull())
+
+    def test_controller_lifecycle_dual_open_click_chart_and_context_menu(self):
+        self._populate_quotes(5)
+        hosts = []
+
+        def make_host(on_click, *, max_slots=4):
+            host = _FakeNativeHost(on_click, max_slots=max_slots)
+            hosts.append(host)
+            return host
+
+        with patch("stockwidget.ui.floating.menubar.is_cocoa", return_value=True), \
+                patch("stockwidget.ui.floating.menubar.NativeMenuBarHost", side_effect=make_host):
+            self.controller = MenuBarController(self.window, Mock())
+            self.controller.apply_mode()
+            self.app.processEvents()
+
+            self.assertEqual(len(hosts), 1)
+            host = hosts[0]
+            self.assertEqual(len(host.frames), 4)
+            self.assertTrue(self.window.menubar_visible)
+            self.assertFalse(self.window.isVisible())
+            self.assertTrue(self.window.timer.isActive())
+
+            # 左键点击不同槽位打开对应个股图表浮窗，再次点击同一未固定个股则收起
+            with patch.object(self.window.history, "_start"):
+                host.on_click(1, "left", (1200, 0, 80, 24))
+                self.app.processEvents()
+                self.assertTrue(self.window.history.chart_visible)
+                self.assertEqual(self.window.history.instrument["code"], "600002")
+                self.assertGreaterEqual(self.window.history.dialog.y(), 24)
+                self.assertEqual(host.activated, 1)
+
+                # 点击第 3 个槽位切换至第 3 只标的
+                host.on_click(2, "left", (1290, 0, 80, 24))
+                self.app.processEvents()
+                self.assertTrue(self.window.history.chart_visible)
+                self.assertEqual(self.window.history.instrument["code"], "600003")
+
+                # 再次点击同一未固定标的收起图表
+                host.on_click(2, "left", (1290, 0, 80, 24))
+                self.app.processEvents()
+                self.assertFalse(self.window.history.chart_visible)
+
+            # 右键点击打开菜单栏专属右键菜单
+            with patch.object(self.window, "build_context_menu", wraps=self.window.build_context_menu) as builder:
+                host.on_click(0, "right", (1110, 0, 80, 24))
+                self.app.processEvents()
+                builder.assert_called_once_with("menubar")
+                self.assertIsNotNone(self.controller._active_menu)
+                self.controller._close_context_menu()
+
+            # 双开模式同时显示浮窗与菜单栏，并同步隐藏与恢复
+            self.window.set_view_options(menubar_dual_open=True)
+            self.app.processEvents()
+            self.assertEqual(self.window.display_mode, "both")
+            self.assertTrue(self.window.isVisible())
+            self.assertTrue(self.window.menubar_visible)
+
+            self.window.hide_widget()
+            self.app.processEvents()
+            self.assertFalse(self.window.isVisible())
+            self.assertFalse(self.window.menubar_visible)
+            self.assertTrue(host.hidden)
+            self.assertFalse(self.window.timer.isActive())
+
+            self.window.toggle_win()
+            self.app.processEvents()
+            self.assertTrue(self.window.isVisible())
+            self.assertTrue(self.window.menubar_visible)
+            self.assertTrue(self.window.timer.isActive())
+
+            # 关闭菜单栏模式恢复纯浮窗
+            self.window.set_view_options(menubar_enabled=False)
+            self.app.processEvents()
+            self.assertEqual(self.window.display_mode, "float")
+            self.assertTrue(self.window.isVisible())
+            self.assertFalse(self.window.menubar_visible)
+            self.assertTrue(host.hidden)
+
+            # 失败时回退至浮窗并更新状态提示
+            host.fail_present = True
+            self.window.set_view_options(menubar_enabled=True, menubar_dual_open=False)
+            self.app.processEvents()
+            self.assertTrue(self.window.isVisible())
+            self.assertFalse(self.window.menubar_visible)
+            self.assertIn("暂用浮窗", self.window.menubar_status)
+
+    def test_auto_paging_hotkey_paging_and_menubar_context_menu_actions(self):
+        self._populate_quotes(6)
+        self.window.set_menubar_visibility_provider(lambda: True)
+        self.window.set_view_options(menubar_max_items=4, menubar_page_mode="auto", menubar_page_interval=10)
+        self.assertTrue(self.window.quotes.page_timers["menubar"].isActive())
+        self.assertEqual(self.window.menubar_model.rowCount(), 4)
+        self.assertEqual(self.window.menubar_model.index(0, 0).data(), "标的1")
+
+        self.window.step_page(1)
+        self.assertEqual(self.window.quotes.menubar_page, 1)
+        self.assertEqual(self.window.menubar_model.rowCount(), 2)
+        self.assertEqual(self.window.menubar_model.index(0, 0).data(), "标的5")
+
+        # 右键菜单项：有双行/自动配色/统一颜色/不透明度/同时显示浮窗/关闭菜单栏模式，无分栏/网格/鼠标穿透
+        menu = build_quote_menu(self.window, "menubar")
+        try:
+            items = _menu_actions(menu)
+            for label in ("显示指标", "排序", "双行显示", "自动配色", "统一颜色", "不透明度",
+                          "同时显示浮窗", "关闭菜单栏模式", "设置…", "隐藏", "退出"):
+                self.assertIn(label, items)
+            for absent in ("显示表头", "显示网格", "分栏", "鼠标穿透"):
+                self.assertNotIn(absent, items)
+
+            items["双行显示"].trigger()
+            self.assertEqual(self.window.view_options.menubar_lines, 1)
+            items["自动配色"].trigger()
+            self.assertFalse(self.window.view_options.menubar_auto_color)
+            _menu_actions(items["不透明度"].menu())["60%"].trigger()
+            self.assertEqual(self.window.view_options.menubar_opacity_pct, 60)
+            items["同时显示浮窗"].trigger()
+            self.assertTrue(self.window.view_options.menubar_dual_open)
+            items["关闭菜单栏模式"].trigger()
+            self.assertFalse(self.window.view_options.menubar_enabled)
+        finally:
+            delete(menu)
+
+        # 托盘菜单在 macOS 显示「菜单栏行情」开关
+        tray = TrayIcon(QIcon(), "Test", on_toggle=self.window.toggle_win,
+                        on_open_settings=Mock(), on_quit=Mock(), source=self.window)
+        try:
+            tray_items = _menu_actions(tray._menu)
+            self.assertIn("菜单栏行情", tray_items)
+            self.assertNotIn("任务栏行情", tray_items)
+            tray_items["菜单栏行情"].trigger()
+            self.assertTrue(self.window.view_options.menubar_enabled)
+        finally:
+            delete(tray._menu)
+            delete(tray)
+
+
+class MenuBarSettingsTests(SettingsTestCase):
+    def test_menubar_settings_controls_sync_font_limit_and_reset(self):
+        with patch("sys.platform", "darwin"):
+            dialog, window = self._make_dialog(menubar_enabled=False, menubar_font_size=12, menubar_lines=1)
+            dialog.show()
+            dialog.ui.settings_pages.setCurrentWidget(dialog.ui.taskbar)
+            self.qt_app.processEvents()
+
+            self.assertEqual(dialog.ui.settings_navigation.item(5).text(), "菜单栏")
+            self.assertEqual(dialog.ui.taskbar_title.text(), "菜单栏")
+            self.assertEqual(dialog.ui.cb_hide_tray_icon_title.text(), "隐藏程序菜单栏图标")
+            self.assertEqual(dialog.ui.cb_hotkey_taskbar.text(), "切换菜单栏行情模式")
+            self.assertFalse(dialog.ui.menubar_settings.isHidden())
+            self.assertTrue(dialog.ui.taskbar_settings.isHidden())
+            self.assertTrue(dialog.ui.menubar_settings_body.isHidden())
+
+            dialog.ui.menubar_enabled.click()
+            self.qt_app.processEvents()
+            self.assertTrue(window.view_options.menubar_enabled)
+            self.assertEqual(window.display_mode, "menubar")
+            self.assertFalse(dialog.ui.menubar_settings_body.isHidden())
+
+            # 切换单行/双行动态更新字号上限，同时保留已保存的较大偏好值
+            window.set_menubar_geometry(44, 2.0)
+            self.assertEqual(dialog.ui.menubar_font_size.maximum(), 15)
+            self.assertEqual(dialog.ui.menubar_font_size.value(), 12)
+            dialog.ui.menubar_lines.setCurrentIndex(dialog.ui.menubar_lines.findData(2))
+            self.assertEqual(window.view_options.menubar_lines, 2)
+            self.assertEqual(dialog.ui.menubar_font_size.maximum(), 10)
+            self.assertEqual(dialog.ui.menubar_font_size.value(), 10)
+            self.assertEqual(dialog.ui.menubar_font_size_label.text(), "10 pt")
+            self.assertEqual(window.current_config()["menubar_font_size"], 12)
+
+            dialog.ui.menubar_max_items.setValue(2)
+            self.assertEqual(window.view_options.menubar_max_items, 2)
+            dialog.ui.menubar_page_mode.setCurrentIndex(dialog.ui.menubar_page_mode.findData("auto"))
+            self.assertEqual(window.view_options.menubar_page_mode, "auto")
+            self.assertTrue(dialog.ui.menubar_page_interval.isEnabled())
+            dialog.ui.menubar_page_interval.setValue(12)
+            self.assertEqual(window.view_options.menubar_page_interval, 12)
+
+            dialog.ui.menubar_sync_metrics.click()
+            self.assertFalse(window.view_options.menubar_sync_metrics)
+            self.assertFalse(dialog.ui.menubar_metric_settings_body.isHidden())
+
+            dialog.ui.cb_hide_tray_icon.click()
+            self.assertTrue(window.view_options.hide_tray_icon)
+
+            # 恢复默认外观仅重置菜单栏外观项，恢复默认设置重置全部菜单栏功能项
+            window.set_view_options(menubar_opacity_pct=40, menubar_auto_color=False, menubar_color="#123456")
+            dialog.ui.btn_reset_appearance.click()
+            self.assertEqual(window.view_options.menubar_opacity_pct, 100)
+            self.assertEqual(window.view_options.menubar_font_size, 9)
+            self.assertTrue(window.view_options.menubar_auto_color)
+            self.assertEqual(window.view_options.menubar_max_items, 2)
+
+            dialog.ui.btn_reset_settings.click()
+            self.assertFalse(window.view_options.menubar_enabled)
+            self.assertEqual(window.view_options.menubar_max_items, 4)
+            self.assertEqual(window.view_options.menubar_lines, 2)
+            self.assertEqual(window.display_mode, "float")
+            self.assertEqual(dialog.ui.taskbar_scroll.horizontalScrollBar().maximum(), 0)

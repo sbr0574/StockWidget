@@ -21,7 +21,9 @@ from stockwidget.platform.capabilities import (
     click_through_supported,
     is_cocoa,
     macos_liquid_glass_supported,
+    menubar_supported,
     opacity_supported,
+    taskbar_supported,
     tray_click_toggles,
 )
 from stockwidget.ui.controls.style import accent_color, apply_popup_material, contrast_text, is_dark_theme, paint_popup_panel
@@ -44,13 +46,18 @@ def _view_toggles(menu, source, surface="float", *, include_taskbar=False):
         toggles.append((action, getter))
         return action
 
-    if include_taskbar and sys.platform == "win32":
+    if include_taskbar and taskbar_supported():
         add("任务栏行情", lambda: source.view_options.taskbar_enabled,
             lambda enabled: source.set_view_options(taskbar_enabled=enabled))
+    elif include_taskbar and menubar_supported():
+        add("菜单栏行情", lambda: source.view_options.menubar_enabled,
+            lambda enabled: source.set_view_options(menubar_enabled=enabled))
 
     def split_key():
         current = surface() if callable(surface) else surface
-        return "float_split_enabled" if current == "float" or source.view_options.taskbar_sync_split else "taskbar_split_enabled"
+        return ("float_split_enabled"
+                if current in ("float", "menubar") or source.view_options.taskbar_sync_split
+                else "taskbar_split_enabled")
 
     add("分栏", lambda: getattr(source.view_options, split_key()),
         lambda enabled: source.set_view_options(**{split_key(): enabled}))
@@ -273,7 +280,9 @@ class TrayIcon(QSystemTrayIcon):
         menu.addAction(self._locate_action)
         menu.addSeparator()
         self._toggles = _view_toggles(
-            menu, source, lambda: "taskbar" if source.display_mode == "taskbar" else "float",
+            menu, source,
+            lambda: ("menubar" if source.display_mode == "menubar"
+                     else "taskbar" if source.display_mode == "taskbar" else "float"),
             include_taskbar=True,
         )
         menu.addSeparator()
@@ -405,10 +414,17 @@ def build_quote_menu(source, surface="float"):
         act_header.toggled.connect(source.set_header_visible)
         menu.addAction(act_header)
 
-    act_grid = QAction("显示网格", menu, checkable=True)
-    act_grid.setChecked(source.grid_visible)
-    act_grid.toggled.connect(source.set_grid_visible)
-    menu.addAction(act_grid)
+    if surface != "menubar":
+        act_grid = QAction("显示网格", menu, checkable=True)
+        act_grid.setChecked(source.grid_visible)
+        act_grid.toggled.connect(source.set_grid_visible)
+        menu.addAction(act_grid)
+
+    if surface == "menubar":
+        act_two_lines = QAction("双行显示", menu, checkable=True)
+        act_two_lines.setChecked(source.view_options.menubar_lines == 2)
+        act_two_lines.toggled.connect(lambda enabled: source.set_view_options(menubar_lines=2 if enabled else 1))
+        menu.addAction(act_two_lines)
 
     act_color = QAction("统一颜色", menu, checkable=True)
     if surface == "taskbar":
@@ -416,7 +432,16 @@ def build_quote_menu(source, surface="float"):
         auto_color.setChecked(source.view_options.taskbar_auto_color)
         auto_color.toggled.connect(lambda enabled: source.set_view_options(taskbar_auto_color=enabled))
         menu.addAction(auto_color)
-    act_color.setChecked(source.get_taskbar_appearance()[3] if surface == "taskbar" else source.unicolor)
+    elif surface == "menubar":
+        auto_color = QAction("自动配色", menu, checkable=True)
+        auto_color.setChecked(source.view_options.menubar_auto_color)
+        auto_color.toggled.connect(lambda enabled: source.set_view_options(menubar_auto_color=enabled))
+        menu.addAction(auto_color)
+    act_color.setChecked(
+        source.get_menubar_appearance()[3] if surface == "menubar"
+        else source.get_taskbar_appearance()[3] if surface == "taskbar"
+        else source.unicolor
+    )
     act_color.toggled.connect(source.set_unicolor)
     menu.addAction(act_color)
 
@@ -431,11 +456,22 @@ def build_quote_menu(source, surface="float"):
 
         _add_opacity_menu(menu, source.opacity_pct, set_float_opacity,
                           blur_mode=source.view_options.float_blur_mode, blur_active=source.float_blur_active)
+        _view_toggles(menu, source, surface)
     elif surface == "taskbar":
         _add_opacity_menu(menu, source.view_options.taskbar_opacity_pct,
                           lambda percent: source.set_view_options(taskbar_opacity_pct=percent))
-
-    _view_toggles(menu, source, surface)
+        _view_toggles(menu, source, surface)
+    elif surface == "menubar":
+        _add_opacity_menu(menu, source.view_options.menubar_opacity_pct,
+                          lambda percent: source.set_view_options(menubar_opacity_pct=percent))
+        menu.addSeparator()
+        dual_action = QAction("同时显示浮窗", menu, checkable=True)
+        dual_action.setChecked(source.view_options.menubar_dual_open)
+        dual_action.toggled.connect(lambda enabled: source.set_view_options(menubar_dual_open=enabled))
+        menu.addAction(dual_action)
+        exit_menubar = QAction("关闭菜单栏模式", menu)
+        exit_menubar.triggered.connect(lambda: source.set_view_options(menubar_enabled=False))
+        menu.addAction(exit_menubar)
 
     menu.addSeparator()
     _add_settings_action(menu, source)
