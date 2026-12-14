@@ -1,5 +1,5 @@
 {
-  "last_update": "2026-12-11",
+  "last_update": "2026-12-14",
   "codes": {
     "sh600000": {
       "code": "600000",
@@ -5027,10 +5027,10 @@
       "code": "600742",
       "market": "sh",
       "type": "沪",
-      "name": "XD富维股",
+      "name": "富维股份",
       "name_en": "",
-      "py": "xdfuweigu",
-      "abbr": "xdfwg"
+      "py": "fuweigufen",
+      "abbr": "fwgf"
     },
     "sh600743": {
       "code": "600743",
@@ -5657,10 +5657,10 @@
       "code": "600827",
       "market": "sh",
       "type": "沪",
-      "name": "XD百联股",
+      "name": "百联股份",
       "name_en": "",
-      "py": "xdbailiangu",
-      "abbr": "xdblg"
+      "py": "bailiangufen",
+      "abbr": "blgf"
     },
     "sh600828": {
       "code": "600828",
@@ -6188,10 +6188,10 @@
       "code": "600901",
       "market": "sh",
       "type": "沪",
-      "name": "XD江苏金",
+      "name": "江苏金租",
       "name_en": "",
-      "py": "xdjiangsujin",
-      "abbr": "xdjsj"
+      "py": "jiangsujinzu",
+      "abbr": "jsjz"
     },
     "sh600903": {
       "code": "600903",
@@ -7214,10 +7214,10 @@
       "code": "601136",
       "market": "sh",
       "type": "沪",
-      "name": "XD首创证",
+      "name": "首创证券",
       "name_en": "",
-      "py": "xdshouchuangzheng",
-      "abbr": "xdscz"
+      "py": "shouchuangzhengquan",
+      "abbr": "sczq"
     },
     "sh601137": {
       "code": "601137",
@@ -7358,10 +7358,10 @@
       "code": "601188",
       "market": "sh",
       "type": "沪",
-      "name": "XD龙江交",
+      "name": "龙江交通",
       "name_en": "",
-      "py": "xdlongjiangjiao",
-      "abbr": "xdljj"
+      "py": "longjiangjiaotong",
+      "abbr": "ljjt"
     },
     "sh601199": {
       "code": "601199",
@@ -7574,19 +7574,19 @@
       "code": "601328",
       "market": "sh",
       "type": "沪",
-      "name": "XD交通银",
+      "name": "交通银行",
       "name_en": "",
-      "py": "xdjiaotongyin",
-      "abbr": "xdjty"
+      "py": "jiaotongyinhang",
+      "abbr": "jtyh"
     },
     "sh601330": {
       "code": "601330",
       "market": "sh",
       "type": "沪",
-      "name": "XD绿色动",
+      "name": "绿色动力",
       "name_en": "",
-      "py": "xdlvsedong",
-      "abbr": "xdlsd"
+      "py": "lvsedongli",
+      "abbr": "lsdl"
     },
     "sh601333": {
       "code": "601333",
@@ -7988,10 +7988,10 @@
       "code": "601658",
       "market": "sh",
       "type": "沪",
-      "name": "XD邮储银",
+      "name": "邮储银行",
       "name_en": "",
-      "py": "xdyouchuyin",
-      "abbr": "xdycy"
+      "py": "youchuyinhang",
+      "abbr": "ycyh"
     },
     "sh601665": {
       "code": "601665",
@@ -8564,10 +8564,10 @@
       "code": "601939",
       "market": "sh",
       "type": "沪",
-      "name": "建设银行",
+      "name": "XD建设银",
       "name_en": "",
-      "py": "jiansheyinhang",
-      "abbr": "jsyh"
+      "py": "xdjiansheyin",
+      "abbr": "xdjsy"
     },
     "sh601949": {
       "code": "601949",
@@ -8672,10 +8672,10 @@
       "code": "601988",
       "market": "sh",
       "type": "沪",
-      "name": "XD中国银",
+      "name": "中国银行",
       "name_en": "",
-      "py": "xdzhongguoyin",
-      "abbr": "xdzgy"
+      "py": "zhongguoyinhang",
+      "abbr": "zgyh"
     },
     "sh601990": {
       "code": "601990",
@@ -13658,10 +13658,10 @@
       "code": "603882",
       "market": "sh",
       "type": "沪",
-      "name": "金域医学",
+      "name": "XD金域医",
       "name_en": "",
-      "py": "jinyuyixue",
-      "abbr": "jyyx"
+      "py": "xdjinyuyi",
+      "abbr": "xdjyy"
     },
     "sh603883": {
       "code": "603883",
@@ -20642,10 +20642,10 @@
       "code": "688799",
       "market": "sh",
       "type": "科",
-      "name": "华纳药厂",
+      "name": "XD华纳药",
       "name_en": "",
-      "py": "huanayaochang",
-      "abbr": "hnyc"
+      "py": "xdhuanayao",
+      "abbr": "xdhny"
     },
     "sh688800": {
       "code": "688800",
@@ -21047,10 +21047,10 @@
       "code": "900923",
       "market": "sh",
       "type": "沪",
-      "name": "XD百联B",
+      "name": "百联B股",
       "name_en": "",
-      "py": "xdbailianb",
-      "abbr": "xdblb"
+      "py": "bailianbgu",
+      "abbr": "blbg"
     },
     "sh900924": {
       "code": "900924",

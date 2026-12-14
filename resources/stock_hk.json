@@ -1,5 +1,5 @@
 {
-  "last_update": "2026-12-11",
+  "last_update": "2026-12-14",
   "codes": {
     "hk00001": {
       "code": "00001",
@@ -1266,7 +1266,7 @@
       "market": "hk",
       "type": "港",
       "name": "IDT INT'L",
-      "name_en": "IDT INT'L-500",
+      "name_en": "IDT INT'L",
       "py": "",
       "abbr": ""
     },
@@ -4897,15 +4897,6 @@
       "py": "yazhoudianshikonggu",
       "abbr": "yzdskg"
     },
-    "hk00708": {
-      "code": "00708",
-      "market": "hk",
-      "type": "港",
-      "name": "恒大汽车",
-      "name_en": "EVERG VEHICLE",
-      "py": "hengdaqiche",
-      "abbr": "hdqc"
-    },
     "hk00709": {
       "code": "00709",
       "market": "hk",
@@ -6152,10 +6143,10 @@
       "code": "00899",
       "market": "hk",
       "type": "港",
-      "name": "中加国信",
-      "name_en": "ZHONG JIA GX",
-      "py": "zhongjiaguoxin",
-      "abbr": "zjgx"
+      "name": "友友控股",
+      "name_en": "YOU YOU HLDGS",
+      "py": "youyoukonggu",
+      "abbr": "yykg"
     },
     "hk00900": {
       "code": "00900",
@@ -18334,15 +18325,6 @@
       "py": "yingxingkonggu",
       "abbr": "yxkg"
     },
-    "hk02964": {
-      "code": "02964",
-      "market": "hk",
-      "type": "港",
-      "name": "IDT INT'L-18K",
-      "name_en": "IDT INT'L-18K",
-      "py": "",
-      "abbr": ""
-    },
     "hk02965": {
       "code": "02965",
       "market": "hk",
@@ -24804,15 +24786,6 @@
       "name_en": "ECO-TEK HLDGS",
       "py": "huankangjituan",
       "abbr": "hkjt"
-    },
-    "hk08172": {
-      "code": "08172",
-      "market": "hk",
-      "type": "港",
-      "name": "拉近网娱",
-      "name_en": "LAJIN ENT",
-      "py": "lajinwangyu",
-      "abbr": "ljwy"
     },
     "hk08173": {
       "code": "08173",

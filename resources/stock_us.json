@@ -1,5 +1,5 @@
 {
-  "last_update": "2026-12-11",
+  "last_update": "2026-12-14",
   "codes": {
     "usa": {
       "code": "a",
@@ -4318,33 +4318,6 @@
       "type": "美",
       "name": "Argent Focused Small Cap ETF",
       "name_en": "Argent Focused Small Cap ETF",
-      "py": "",
-      "abbr": ""
-    },
-    "usalis": {
-      "code": "alis",
-      "market": "us",
-      "type": "美",
-      "name": "Calisa Acquisition Corp - Ordinary shares",
-      "name_en": "Calisa Acquisition Corp - Ordinary shares",
-      "py": "",
-      "abbr": ""
-    },
-    "usalisr": {
-      "code": "alisr",
-      "market": "us",
-      "type": "美",
-      "name": "Calisa Acquisition Corp - Right",
-      "name_en": "Calisa Acquisition Corp - Right",
-      "py": "",
-      "abbr": ""
-    },
-    "usalisu": {
-      "code": "alisu",
-      "market": "us",
-      "type": "美",
-      "name": "Calisa Acquisition Corp - Units",
-      "name_en": "Calisa Acquisition Corp - Units",
       "py": "",
       "abbr": ""
     },
@@ -13285,6 +13258,15 @@
       "py": "",
       "abbr": ""
     },
+    "usbith": {
+      "code": "bith",
+      "market": "us",
+      "type": "美",
+      "name": "3x Bitcoin ETF",
+      "name_en": "3x Bitcoin ETF",
+      "py": "",
+      "abbr": ""
+    },
     "usbiti": {
       "code": "biti",
       "market": "us",
@@ -16966,15 +16948,6 @@
       "py": "",
       "abbr": ""
     },
-    "usburu": {
-      "code": "buru",
-      "market": "us",
-      "type": "美",
-      "name": "Nuburu, Inc. Common Stock",
-      "name_en": "Nuburu, Inc. Common Stock",
-      "py": "",
-      "abbr": ""
-    },
     "usbusa": {
       "code": "busa",
       "market": "us",
@@ -18358,6 +18331,15 @@
       "type": "美",
       "name": "Corgi U.S. Equities 15% Structured Buffer ETF - August Series",
       "name_en": "Corgi U.S. Equities 15% Structured Buffer ETF - August Series",
+      "py": "",
+      "abbr": ""
+    },
+    "uscav": {
+      "code": "cav",
+      "market": "us",
+      "type": "美",
+      "name": "VanEck California 0-5 Year Muni Ladder ETF",
+      "name_en": "VanEck California 0-5 Year Muni Ladder ETF",
       "py": "",
       "abbr": ""
     },
@@ -25876,6 +25858,15 @@
       "py": "liangbeizuoduohushenzhongguohulianwanggupiaoetf-direxion",
       "abbr": "lbzdhszghlwgpetf-direxion"
     },
+    "uscwem": {
+      "code": "cwem",
+      "market": "us",
+      "type": "美",
+      "name": "Causeway Emerging Markets Equity ETF",
+      "name_en": "Causeway Emerging Markets Equity ETF",
+      "py": "",
+      "abbr": ""
+    },
     "uscwen": {
       "code": "cwen",
       "market": "us",
@@ -25902,6 +25893,15 @@
       "name_en": "State Street SPDR MSCI ACWI ex-US ETF",
       "py": "spdrmsciquanqiu-chumeiguoetf",
       "abbr": "spdrmsciqq-cmgetf"
+    },
+    "uscwie": {
+      "code": "cwie",
+      "market": "us",
+      "type": "美",
+      "name": "Causeway International Equity ETF",
+      "name_en": "Causeway International Equity ETF",
+      "py": "",
+      "abbr": ""
     },
     "uscwk": {
       "code": "cwk",
@@ -28531,6 +28531,15 @@
       "py": "",
       "abbr": ""
     },
+    "usdirt": {
+      "code": "dirt",
+      "market": "us",
+      "type": "美",
+      "name": "Northern Trust Rare Earth & Critical Metals ETF",
+      "name_en": "Northern Trust Rare Earth & Critical Metals ETF",
+      "py": "",
+      "abbr": ""
+    },
     "usdis": {
       "code": "dis",
       "market": "us",
@@ -30169,15 +30178,6 @@
       "py": "",
       "abbr": ""
     },
-    "usdsx_ws": {
-      "code": "dsx_ws",
-      "market": "us",
-      "type": "美",
-      "name": "Diana Shipping inc. Warrants",
-      "name_en": "Diana Shipping inc. Warrants",
-      "py": "",
-      "abbr": ""
-    },
     "usdsy": {
       "code": "dsy",
       "market": "us",
@@ -30807,6 +30807,15 @@
       "name_en": "Dawson Geophysical Company - Common Stock",
       "py": "daosenditan",
       "abbr": "dsdt"
+    },
+    "usdwts": {
+      "code": "dwts",
+      "market": "us",
+      "type": "美",
+      "name": "Medium-Term Senior Notes, Series N, REX 3x Inverse Crude Oil No K-1 ETNs linked to the MerQube WTI Crude Futures Enhanced Index due December 7, 2046",
+      "name_en": "Medium-Term Senior Notes, Series N, REX 3x Inverse Crude Oil No K-1 ETNs linked to the MerQube WTI Crude Futures Enhanced Index due December 7, 2046",
+      "py": "",
+      "abbr": ""
     },
     "usdwtx": {
       "code": "dwtx",
@@ -34846,6 +34855,15 @@
       "type": "美",
       "name": "Grayscale Ethereum Staking ETF Shares",
       "name_en": "Grayscale Ethereum Staking ETF Shares",
+      "py": "",
+      "abbr": ""
+    },
+    "usethk": {
+      "code": "ethk",
+      "market": "us",
+      "type": "美",
+      "name": "3x Ether ETF",
+      "name_en": "3x Ether ETF",
       "py": "",
       "abbr": ""
     },
@@ -43003,15 +43021,6 @@
       "py": "",
       "abbr": ""
     },
-    "usgbhi": {
-      "code": "gbhi",
-      "market": "us",
-      "type": "美",
-      "name": "Gabelli High Income ETF",
-      "name_en": "Gabelli High Income ETF",
-      "py": "",
-      "abbr": ""
-    },
     "usgbil": {
       "code": "gbil",
       "market": "us",
@@ -44809,6 +44818,15 @@
       "type": "美",
       "name": "Nicholas Gold Income ETF",
       "name_en": "Nicholas Gold Income ETF",
+      "py": "",
+      "abbr": ""
+    },
+    "usgldu": {
+      "code": "gldu",
+      "market": "us",
+      "type": "美",
+      "name": "3x Gold ETF",
+      "name_en": "3x Gold ETF",
       "py": "",
       "abbr": ""
     },
@@ -47494,6 +47512,15 @@
       "py": "huagangyanjianzhu",
       "abbr": "hgyjz"
     },
+    "usgvai": {
+      "code": "gvai",
+      "market": "us",
+      "type": "美",
+      "name": "Goodvision AI Holding Limited - Class A Ordinary shares",
+      "name_en": "Goodvision AI Holding Limited - Class A Ordinary shares",
+      "py": "",
+      "abbr": ""
+    },
     "usgval": {
       "code": "gval",
       "market": "us",
@@ -47581,6 +47608,15 @@
       "type": "美",
       "name": "Global Water Resources, Inc. - common stock",
       "name_en": "Global Water Resources, Inc. - common stock",
+      "py": "",
+      "abbr": ""
+    },
+    "usgwtt": {
+      "code": "gwtt",
+      "market": "us",
+      "type": "美",
+      "name": "Northern Trust US Gigawatt ETF",
+      "name_en": "Northern Trust US Gigawatt ETF",
       "py": "",
       "abbr": ""
     },
@@ -49338,15 +49374,6 @@
       "name_en": "Hecla Mining Company Common Stock",
       "py": "hekelakuangye",
       "abbr": "hklky"
-    },
-    "ushl_b": {
-      "code": "hl_b",
-      "market": "us",
-      "type": "美",
-      "name": "Hecla Mining Company Preferred Stock",
-      "name_en": "Hecla Mining Company Preferred Stock",
-      "py": "",
-      "abbr": ""
     },
     "ushlal": {
       "code": "hlal",
@@ -54826,15 +54853,6 @@
       "type": "美",
       "name": "Inuvo, Inc.",
       "name_en": "Inuvo, Inc.",
-      "py": "",
-      "abbr": ""
-    },
-    "usinv": {
-      "code": "inv",
-      "market": "us",
-      "type": "美",
-      "name": "Innventure, Inc. - Common Stock",
-      "name_en": "Innventure, Inc. - Common Stock",
       "py": "",
       "abbr": ""
     },
@@ -71578,6 +71596,15 @@
       "py": "tianranyangguangchanpin",
       "abbr": "trygcp"
     },
+    "usnatx": {
+      "code": "natx",
+      "market": "us",
+      "type": "美",
+      "name": "3x Natural Gas ETF",
+      "name_en": "3x Natural Gas ETF",
+      "py": "",
+      "abbr": ""
+    },
     "usnaug": {
       "code": "naug",
       "market": "us",
@@ -76051,6 +76078,15 @@
       "py": "niuyueshibao",
       "abbr": "nysb"
     },
+    "usnyv": {
+      "code": "nyv",
+      "market": "us",
+      "type": "美",
+      "name": "VanEck New York 0-5 Year Muni Ladder ETF",
+      "name_en": "VanEck New York 0-5 Year Muni Ladder ETF",
+      "py": "",
+      "abbr": ""
+    },
     "usnyxh": {
       "code": "nyxh",
       "market": "us",
@@ -77130,6 +77166,15 @@
       "name_en": "MicroSectors Oil & Gas Exp. & Prod. 3x Leveraged ETN",
       "py": "kantanheshengchan3beizuoduo",
       "abbr": "kthsc3bzd"
+    },
+    "usoily": {
+      "code": "oily",
+      "market": "us",
+      "type": "美",
+      "name": "3x Crude Oil ETF",
+      "name_en": "3x Crude Oil ETF",
+      "py": "",
+      "abbr": ""
     },
     "usoim": {
       "code": "oim",
@@ -83782,6 +83827,15 @@
       "py": "",
       "abbr": ""
     },
+    "usprei": {
+      "code": "prei",
+      "market": "us",
+      "type": "美",
+      "name": "PGIM US Real Estate ETF",
+      "name_en": "PGIM US Real Estate ETF",
+      "py": "",
+      "abbr": ""
+    },
     "usprenw": {
       "code": "prenw",
       "market": "us",
@@ -88669,15 +88723,6 @@
       "py": "",
       "abbr": ""
     },
-    "usrefr": {
-      "code": "refr",
-      "market": "us",
-      "type": "美",
-      "name": "Research Frontiers Incorporated - Common Stock",
-      "name_en": "Research Frontiers Incorporated - Common Stock",
-      "py": "",
-      "abbr": ""
-    },
     "usreg": {
       "code": "reg",
       "market": "us",
@@ -91932,7 +91977,7 @@
       "market": "us",
       "type": "美",
       "name": "软云科技",
-      "name_en": "Ruanyun Edai Technology Inc. - Ordinary shares",
+      "name_en": "Ruanyun Edai Technology Inc. - Class A Ordinary Shares",
       "py": "ruanyunkeji",
       "abbr": "rykj"
     },
@@ -96451,6 +96496,15 @@
       "type": "美",
       "name": "NEOS Silver High Income ETF",
       "name_en": "NEOS Silver High Income ETF",
+      "py": "",
+      "abbr": ""
+    },
+    "usslvk": {
+      "code": "slvk",
+      "market": "us",
+      "type": "美",
+      "name": "3x Silver ETF",
+      "name_en": "3x Silver ETF",
       "py": "",
       "abbr": ""
     },
@@ -109801,6 +109855,15 @@
       "py": "",
       "abbr": ""
     },
+    "usuwtu": {
+      "code": "uwtu",
+      "market": "us",
+      "type": "美",
+      "name": "Medium-Term Senior Notes, Series N, REX 3x Long Crude Oil No K-1 ETNs linked to the MerQube WTI Crude Futures Enhanced Index due December 7, 2046",
+      "name_en": "Medium-Term Senior Notes, Series N, REX 3x Long Crude Oil No K-1 ETNs linked to the MerQube WTI Crude Futures Enhanced Index due December 7, 2046",
+      "py": "",
+      "abbr": ""
+    },
     "usux": {
       "code": "ux",
       "market": "us",
@@ -112858,6 +112921,15 @@
       "type": "美",
       "name": "Voya Ultra Short Income ETF",
       "name_en": "Voya Ultra Short Income ETF",
+      "py": "",
+      "abbr": ""
+    },
+    "usvusm": {
+      "code": "vusm",
+      "market": "us",
+      "type": "美",
+      "name": "Vanguard U.S. Small-Mid Cap Active ETF",
+      "name_en": "Vanguard U.S. Small-Mid Cap Active ETF",
       "py": "",
       "abbr": ""
     },

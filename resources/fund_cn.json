@@ -1,5 +1,5 @@
 {
-  "last_update": "2026-12-11",
+  "last_update": "2026-12-14",
   "codes": {
     "sh501001": {
       "code": "501001",
@@ -6166,6 +6166,15 @@
       "py": "ganggutongyiliaoetfhuitianfu",
       "abbr": "ggtyletfhtf"
     },
+    "sh526020": {
+      "code": "526020",
+      "market": "sh",
+      "type": "基",
+      "name": "港股通汽车ETF华泰柏瑞",
+      "name_en": "",
+      "py": "ganggutongqicheetfhuataibairui",
+      "abbr": "ggtqcetfhtbr"
+    },
     "sh526030": {
       "code": "526030",
       "market": "sh",
@@ -8208,6 +8217,15 @@
       "name_en": "",
       "py": "yiliaoqixieetfhuaxia",
       "abbr": "ylqxetfhx"
+    },
+    "sh562630": {
+      "code": "562630",
+      "market": "sh",
+      "type": "基",
+      "name": "通信ETF易方达",
+      "name_en": "",
+      "py": "tongxinetfyifangda",
+      "abbr": "txetfyfd"
     },
     "sh562660": {
       "code": "562660",

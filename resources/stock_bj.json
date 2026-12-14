@@ -1,5 +1,5 @@
 {
-  "last_update": "2026-12-11",
+  "last_update": "2026-12-14",
   "codes": {
     "bj920000": {
       "code": "920000",
@@ -212,10 +212,10 @@
       "code": "920026",
       "market": "bj",
       "type": "京",
-      "name": "XD卓兆点",
+      "name": "卓兆点胶",
       "name_en": "ZZT",
-      "py": "xdzhuozhaodian",
-      "abbr": "xdzzd"
+      "py": "zhuozhaodianjiao",
+      "abbr": "zzdj"
     },
     "bj920027": {
       "code": "920027",
@@ -743,10 +743,10 @@
       "code": "920113",
       "market": "bj",
       "type": "京",
-      "name": "N邦泽",
+      "name": "邦泽创科",
       "name_en": "",
-      "py": "nbangze",
-      "abbr": "nbz"
+      "py": "bangzechuangke",
+      "abbr": "bzck"
     },
     "bj920116": {
       "code": "920116",

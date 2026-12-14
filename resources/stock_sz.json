@@ -1,5 +1,5 @@
 {
-  "last_update": "2026-12-09",
+  "last_update": "2026-12-14",
   "codes": {
     "sz000001": {
       "code": "000001",
@@ -10800,15 +10800,6 @@
       "name_en": "",
       "py": "hunanbaiyin",
       "abbr": "hnby"
-    },
-    "sz002717": {
-      "code": "002717",
-      "market": "sz",
-      "type": "深",
-      "name": "*ST岭南",
-      "name_en": "",
-      "py": "*stlingnan",
-      "abbr": "*stln"
     },
     "sz002718": {
       "code": "002718",
