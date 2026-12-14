@@ -282,3 +282,17 @@ class MiniChartTests(SettingsTestCase):
             popup.move(popup.x() + 10, popup.y() + 10)
             self.app.processEvents()
             self.assertEqual(limits.call_count, 0)
+
+    def test_menubar_independent_metrics_trigger_history_reproject(self):
+        _, window = self.make_window(
+            mini_chart_type="trend",
+            menubar_enabled=True,
+            menubar_sync_metrics=False,
+            menubar_metrics=["name", "kline"],
+        )
+        window.set_metric_visible("kline", False)
+        self.assertTrue(window.history._table_needs_history_view("intraday"))
+        self.assertFalse(window.history._table_needs_history_view("daily"))
+        window.set_view_options(menubar_metrics=["name", "volume_ratio"])
+        self.assertFalse(window.history._table_needs_history_view("intraday"))
+        self.assertTrue(window.history._table_needs_history_view("daily"))

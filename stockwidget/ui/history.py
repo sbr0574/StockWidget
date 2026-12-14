@@ -20,7 +20,12 @@ from stockwidget.core.window_rules import adjacent_popup_position, best_screen
 from stockwidget.core.config_store import history_cache_dir
 from stockwidget.data.bar_cache import BarCache
 from stockwidget.data.bars import MA_PERIODS, BarResult, HistorySeries, history_day, merge_quote, mini_trend_points, quote_moving_average, quote_volume_ratio, select_bars, trading_date
-from stockwidget.platform.capabilities import is_cocoa, is_wayland
+from stockwidget.platform.capabilities import (
+    effective_blur_bg_alpha,
+    is_cocoa,
+    is_wayland,
+    macos_liquid_glass_supported,
+)
 from stockwidget.platform.hotkeys import HotkeyResult
 from stockwidget.platform.window import apply_background_blur, set_macos_cursor, set_windows_arrow_cursor
 from stockwidget.ui.controls.history_chart import MA_COLORS
@@ -97,8 +102,7 @@ class HistoryDialog(QDialog):
     gesture_finished = Signal()
 
     def __init__(self, parent):
-        flags = Qt.Tool | Qt.FramelessWindowHint | Qt.NoDropShadowWindowHint
-        super().__init__(parent, flags)
+        super().__init__(parent, Qt.Tool | Qt.FramelessWindowHint | Qt.NoDropShadowWindowHint)
         self.display_mode = "popup"
         self._restoring = False
         self._has_shown = False
@@ -119,6 +123,8 @@ class HistoryDialog(QDialog):
         self._average_enabled = True
         self._bg_blur = False
         self._bg_dark = True
+        self._bg_tint = None
+        self._blur_mode = "glass"
         self._theme_palette = None
         self._limits_bounds = None
         self._readout_layout_key = None
@@ -615,10 +621,25 @@ class HistoryDialog(QDialog):
             self.gesture_finished.emit()
         self.dismissed.emit()
 
-    def set_background_blur(self, enabled: bool, *, dark: bool = True):
+    def _corner_radius(self) -> int:
+        return 12 if (macos_liquid_glass_supported() and self._bg_blur and self._blur_mode == "glass") else 10
+
+    def _sync_native_blur(self):
+        apply_background_blur(
+            self,
+            self._bg_blur,
+            corner_radius=self._corner_radius(),
+            dark=self._bg_dark,
+            tint=self._bg_tint,
+            material=self._blur_mode,
+        )
+
+    def set_background_blur(self, enabled: bool, *, dark: bool = True, tint=None, material: str = "glass"):
         self._bg_blur = bool(enabled)
         self._bg_dark = bool(dark)
-        apply_background_blur(self, self._bg_blur, corner_radius=10, dark=self._bg_dark)
+        self._bg_tint = tint
+        self._blur_mode = material if material in ("glass", "blur") else "glass"
+        self._sync_native_blur()
         self.update()
 
     def showEvent(self, event):
@@ -626,7 +647,9 @@ class HistoryDialog(QDialog):
         self._has_shown = True
         self.layout().activate()
         self._elide_labels()
-        apply_background_blur(self, self._bg_blur, corner_radius=10, dark=self._bg_dark)
+        self._sync_native_blur()
+        if self._bg_blur and is_cocoa():
+            QTimer.singleShot(0, self, lambda: self._sync_native_blur() if self.isVisible() else None)
         QApplication.instance().installEventFilter(self)
         # Wait until the platform window is visible before grabbing the mouse.
         QTimer.singleShot(0, self, self._sync_outside_grab)
@@ -668,7 +691,7 @@ class HistoryDialog(QDialog):
         if self.extended_details.isVisible():
             self._position_extended_details()
         if self._bg_blur and is_cocoa():
-            apply_background_blur(self, True, corner_radius=10, dark=self._bg_dark)
+            self._sync_native_blur()
         if self.isVisible() and not self.isMaximized() and not self.isMinimized():
             if not self._restoring:
                 self._keep_within_screen()
@@ -721,7 +744,8 @@ class HistoryDialog(QDialog):
         if sys.platform == "win32" and self._bg_blur:
             painter.fillRect(self.rect(), self.palette().window())
         else:
-            painter.drawRoundedRect(self.rect(), 10, 10)
+            radius = self._corner_radius()
+            painter.drawRoundedRect(self.rect(), radius, radius)
 
     def _set_navigation_icons(self):
         ratio, palette = self.devicePixelRatioF(), self.palette()
@@ -1032,6 +1056,7 @@ class HistoryController(QObject):
         self._clicked_instrument = None
         self._surface = "float"
         self._taskbar_position = QPoint()
+        self._bar_anchor = QRect()
         self._restore_pinned_chart = None
         self._hiding_with_widget = False
         self._clearing_cache = False
@@ -1078,10 +1103,17 @@ class HistoryController(QObject):
                     and self.window.view_options.chart_popup_pinned and not self.chart_visible):
                 self._restore_chart(pending)
 
+    def _default_surface(self):
+        if self.window.display_mode == "menubar":
+            return "menubar"
+        if self.window.display_mode == "taskbar":
+            return "taskbar"
+        return "float"
+
     def _restore_chart(self, state: dict):
         overview = bool(state.get("overview"))
         saved = state.get("instrument")
-        self._set_anchor("taskbar" if self.window.display_mode == "taskbar" else "float", None)
+        self._set_anchor(self._default_surface(), None)
         if overview:
             target = self._resolve_saved_instrument(saved, fallback=False)
             self._open(target, overview=True)
@@ -1089,19 +1121,44 @@ class HistoryController(QObject):
             target = self._resolve_saved_instrument(saved, fallback=True)
             self._open(target, overview=False)
 
-    def open_row(self, surface, row, block=0, *, global_pos=None):
+    def open_row(self, surface, row, block=0, *, global_pos=None, anchor_rect=None):
         if not self.window.view_options.chart_enabled:
             return
         instrument = self.window.quotes.instrument_at(surface, row, block)
         if instrument is None:
             return
-        self._set_anchor(surface, global_pos)
+        self._set_anchor(surface, global_pos, anchor_rect=anchor_rect)
         self._open(instrument)
 
-    def _set_anchor(self, surface, global_pos):
+    def toggle_or_open_row(self, surface, row, block=0, *, global_pos=None, anchor_rect=None) -> bool:
+        """用于 macOS 菜单栏点击：点击不同标的切换图表，再次点击同一未固定标的则收起。"""
+        if not self.window.view_options.chart_enabled:
+            return False
+        instrument = self.window.quotes.instrument_at(surface, row, block)
+        if instrument is None:
+            return False
+        if (self.chart_visible and not self.dialog.overview_mode
+                and not self.window.view_options.chart_popup_pinned
+                and self._is_current_instrument(instrument)):
+            self.dialog.close()
+            return False
+        was_visible = self.chart_visible
+        self._set_anchor(surface, global_pos, anchor_rect=anchor_rect)
+        self._open(instrument)
+        if was_visible and not self.window.view_options.chart_popup_pinned and anchor_rect is not None:
+            self._place_floating(restore=True)
+        return True
+
+    def _set_anchor(self, surface, global_pos, *, anchor_rect=None):
         self._surface = surface
-        if surface == "taskbar":
-            self._taskbar_position = QPoint(global_pos if global_pos is not None else QCursor.pos())
+        if surface in ("taskbar", "menubar"):
+            if anchor_rect is not None and anchor_rect.isValid():
+                self._bar_anchor = QRect(anchor_rect)
+                self._taskbar_position = QPoint(anchor_rect.center())
+            else:
+                pos = QPoint(global_pos if global_pos is not None else QCursor.pos())
+                self._taskbar_position = pos
+                self._bar_anchor = QRect(pos, QSize(1, 1))
 
     @property
     def chart_visible(self) -> bool:
@@ -1134,7 +1191,7 @@ class HistoryController(QObject):
             self.dialog.raise_()
             self.dialog.activateWindow()
             return
-        self._set_anchor("taskbar" if self.window.display_mode == "taskbar" else "float", None)
+        self._set_anchor(self._default_surface(), None)
         target = self._resolve_saved_instrument(
             self.instrument or self.window.view_options.chart_last_instrument,
             fallback=True,
@@ -1153,7 +1210,7 @@ class HistoryController(QObject):
             return
         opened = self.dialog is not None and self.dialog.isVisible()
         if not opened:
-            self._set_anchor("taskbar" if self.window.display_mode == "taskbar" else "float", None)
+            self._set_anchor(self._default_surface(), None)
         self._open(self.instrument if opened else None, overview=True)
 
     def _sync_dialog_title(self):
@@ -1339,15 +1396,23 @@ class HistoryController(QObject):
                 y = max(area.top(), min(area.bottom() - self.dialog.height() + 1, saved_pos[1]))
                 self.dialog.move(x, y)
                 return
-        anchor = (self.window.position_controller.full_geometry() if self._surface == "float"
-                  else QRect(self._taskbar_position, QSize(1, 1)))
+        anchor = (
+            self.window.position_controller.full_geometry()
+            if self._surface == "float"
+            else (QRect(self._bar_anchor) if self._bar_anchor.isValid() else QRect(self._taskbar_position, QSize(1, 1)))
+        )
         bounds = best_screen(*anchor.getRect(), screens)
         if bounds and restore:
             size = options.chart_popup_size
             self.dialog.restore_size(size, QRect(*bounds))
-            self.dialog.move(*adjacent_popup_position(anchor.getRect(), bounds,
-                                                     self.dialog.width(), self.dialog.height(),
-                                                     prefer_above=self._surface == "taskbar"))
+            self.dialog.move(*adjacent_popup_position(
+                anchor.getRect(),
+                bounds,
+                self.dialog.width(),
+                self.dialog.height(),
+                prefer_above=self._surface == "taskbar",
+                prefer_below=self._surface == "menubar",
+            ))
 
     def _apply_theme(self):
         if self.dialog is None:
@@ -1358,10 +1423,13 @@ class HistoryController(QObject):
         palette = theme_palette(dark, QApplication.palette())
         colors = (QColor(self.window.fg), QColor(self.window.bg))
         blur = self.window.chart_blur_active
-        colors[1].setAlpha(round(options.chart_bg_alpha_pct * 2.55))
+        blur_mode = options.chart_blur_mode
+        raw_alpha = round(options.chart_bg_alpha_pct * 2.55)
+        tint = (colors[1].red(), colors[1].green(), colors[1].blue(), raw_alpha)
+        colors[1].setAlpha(effective_blur_bg_alpha(raw_alpha, blur, blur_mode))
         opacity = 1. if blur else options.chart_opacity_pct / 100
         theme = (palette, *colors, QColor(self.window.up_color), QColor(self.window.down_color),
-                 QColor(self.window.neutral_color), opacity, blur)
+                 QColor(self.window.neutral_color), opacity, blur, blur_mode, tint)
         if self.dialog._theme_palette == theme:
             return
         if self.dialog._theme_palette is None or self.dialog._theme_palette[:3] != theme[:3]:
@@ -1370,7 +1438,7 @@ class HistoryController(QObject):
         self.dialog._theme_palette = theme
         if not is_wayland():
             self.dialog.setWindowOpacity(opacity)
-        self.dialog.set_background_blur(blur, dark=colors[1].lightness() < 128)
+        self.dialog.set_background_blur(blur, dark=colors[1].lightness() < 128, tint=tint, material=blur_mode)
         self.dialog.chart.up_color = self.window.up_color
         self.dialog.chart.down_color = self.window.down_color
         self.dialog.chart.neutral_color = self.window.neutral_color
@@ -1684,7 +1752,11 @@ class HistoryController(QObject):
 
     def _table_needs_history_view(self, view: str) -> bool:
         options = self.window.view_options
-        surfaces = ("float", "taskbar") if options.taskbar_enabled else ("float",)
+        surfaces = ["float"]
+        if options.taskbar_enabled:
+            surfaces.append("taskbar")
+        if options.menubar_enabled:
+            surfaces.append("menubar")
         for surface in surfaces:
             metrics = self.window.get_surface_metrics(surface)
             if view == "daily":

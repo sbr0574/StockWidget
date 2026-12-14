@@ -85,7 +85,7 @@
 
 - 默认**置顶**显示；
 
-- 右键打开**快捷菜单**，可将整体不透明度快速设为 20%、40%、60%、80% 或 100%。
+- 右键打开**不透明度**子菜单，可选择 20%、40%、60%、80% 或 100%，也可在支持的系统上选择**背景模糊**。macOS 26 及以上还可选择**液态玻璃**。图表浮窗可选**同步主浮窗**，跟随主浮窗的背景样式和不透明度。
 
 - 支持**双栏**显示，支持**浮窗高度限制**和**翻页**；
 
@@ -93,9 +93,9 @@
 
 - 托盘菜单中的**显示浮窗位置**会在当前显示位置高亮行情，并暂时将其不透明度设为 100%。再次选择该项，或按下高亮的行情窗口，即可结束定位。行情隐藏时，该项不可用。
 
-- Windows 支持单击任务栏托盘图标显示 / 隐藏浮窗，也可在设置中隐藏托盘图标。
+- Windows 支持单击任务栏托盘图标显示 / 隐藏浮窗；Windows 与 macOS 均可在设置中隐藏托盘 / 菜单栏程序图标。
 
-- Windows 支持将浮窗固定在任务栏，可单独设置外观和显示指标等。
+- Windows 支持将浮窗固定在任务栏，macOS 支持菜单栏显示模式（最多并排显示 4 只个股、支持单/双行排布、左键点击查看图表、右键打开菜单），两者均可单独设置外观、显示指标和翻页方式，并支持与主浮窗同时显示。
 
     <img width="172" height="74" alt="image" src="https://github.com/user-attachments/assets/7cdc5c21-0f44-4035-a712-2df3aadb97fb" />
 
@@ -108,7 +108,7 @@
 | `Ctrl+Alt+U` | 开启 / 关闭统一颜色 |
 | `Ctrl+Alt+[` | 当前显示的行情翻到上一页 |
 | `Ctrl+Alt+]` | 当前显示的行情翻到下一页 |
-| `Ctrl+Alt+T` | 启用 / 关闭任务栏行情模式（Windows） |
+| `Ctrl+Alt+T` | 启用 / 关闭任务栏 / 菜单栏行情模式（Windows / macOS） |
 | `Ctrl+Alt+K` | 打开图表浮窗（恢复上次关闭前的个股） |
 | `Ctrl+Alt+P` | 固定 / 取消固定当前图表浮窗 |
 | `Ctrl+Alt+X` | 关闭当前图表浮窗 |
@@ -174,19 +174,19 @@ Windows 需先开启“保持在屏幕内”。Linux - Wayland 下无法可靠�
 
 前往 [Releases 下载](https://github.com/sbr0574/StockWidget/releases)，选择适合系统的发布包。请使用官方仓库发布的文件。
 
-| 平台与处理器 | 系统版本要求 | ZIP 发布包 |
+| 平台与处理器 | 系统版本要求 | 发布包 |
 | --- | --- | --- |
 | Windows，Intel / AMD 64位 | Windows 10 1809及以上，或 Windows 11 | `StockWidget-Windows-x64.zip` |
 | Windows，ARM64 | Windows 11 ARM64 | `StockWidget-Windows-arm64.zip` |
-| macOS，Intel | macOS 13 Ventura及以上 | `StockWidget-macOS-x64.zip` |
-| macOS，Apple Silicon（M系列） | macOS 13 Ventura及以上 | `StockWidget-macOS-arm64.zip` |
+| macOS，Intel | macOS 13 Ventura及以上 | `StockWidget-macOS-x64.dmg` |
+| macOS，Apple Silicon（M系列） | macOS 13 Ventura及以上 | `StockWidget-macOS-arm64.dmg` |
 | Linux，Intel / AMD 64位 | Ubuntu 22.04及以上，或提供 glibc 2.35及以上的同类发行版 | `StockWidget-Linux-x64.zip` |
 | Linux，ARM64 | Ubuntu 24.04及以上，或提供 glibc 2.39及以上的同类发行版 | `StockWidget-Linux-arm64.zip` |
 
 `x64`（也写作 `x86_64`、`amd64`）与 `arm64`（也写作 `aarch64`）是两种不同的 64 位处理器架构，请同时匹配操作系统和处理器类型。
 
 - Windows：解压后运行 `StockWidget.exe`，或在桌面和开始菜单创建快捷链接启动。
-- macOS：解压后将 `StockWidget.app` 拷贝到“应用程序”并运行。
+- macOS：双击挂载 `.dmg` 镜像，在弹出窗口中将 `StockWidget.app` 拖入 `Applications`（应用程序）文件夹完成安装，随后从“应用程序”或启动台运行。
 - Linux：解压后在该文件夹的终端运行 `./StockWidget`；两种架构同时提供同名的 `.deb`、`.rpm` 安装包，例如 `StockWidget-Linux-x64.deb`、`StockWidget-Linux-arm64.deb`。安装包会检查对应的 glibc 最低版本。
 
 **若设备未在上表中支持，可尝试下载源码使用**，需要 python 3.12 以上版本：
@@ -195,7 +195,7 @@ Windows 需先开启“保持在屏幕内”。Linux - Wayland 下无法可靠�
 
 然后编译资源文件：`pyside6-rcc resources/resources.qrc -o resources/resources_rc.py`
 
-最后直接运行 `python main.py` 或打包使用 `python package.py`
+最后直接运行 `python main.py` 或打包使用 `python package.py`（macOS 下同时在 `dist/` 生成 `StockWidget.app` 与 `StockWidget.dmg`）
 
 ### 第一次打开的安全提示
 

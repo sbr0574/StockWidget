@@ -318,6 +318,8 @@ class PositionController(QObject):
     def _apply(self, rect):
         self._applying = True
         try:
+            if self.source.minimumSize() != rect.size() or self.source.maximumSize() != rect.size():
+                self.source.setFixedSize(rect.size())
             if self.source.geometry() != rect:
                 self.source.setGeometry(rect)
             if QApplication.platformName() == "windows":

@@ -37,7 +37,7 @@ from PySide6.QtWidgets import (
 
 from stockwidget.core.watchlist import query_search_index
 from stockwidget.ui.controls.settings_widgets import FilledCheckBox
-from stockwidget.ui.controls.style import accent_rgba, theme_palette
+from stockwidget.ui.controls.style import accent_rgba, apply_popup_material, theme_palette
 
 
 ENTRY_ROLE = Qt.ItemDataRole.UserRole + 1
@@ -212,14 +212,16 @@ class SearchResultDelegate(QStyledItemDelegate):
             return
 
         label = opt.text
-        opt.text = ""
         widget = opt.widget
         style = widget.style() if widget is not None else QApplication.style()
+        text_area = style.subElementRect(QStyle.SubElement.SE_ItemViewItemText, opt, widget)
+        opt.text = ""
         style.drawControl(QStyle.ControlElement.CE_ItemViewItem, opt, painter, widget)
 
         content_rect = opt.rect.adjusted(
             self._CONTENT_MARGIN, 0, -self._CONTENT_MARGIN, 0
         )
+        left_x = text_area.left() if text_area.isValid() else content_rect.left()
         font_metrics = opt.fontMetrics
         badge_width = (
             font_metrics.horizontalAdvance(ADDED_BADGE_TEXT)
@@ -233,9 +235,9 @@ class SearchResultDelegate(QStyledItemDelegate):
             badge_height,
         )
         text_rect = QRect(
-            content_rect.left(),
+            left_x,
             content_rect.top(),
-            max(0, badge_rect.left() - self._BADGE_GAP - content_rect.left()),
+            max(0, badge_rect.left() - self._BADGE_GAP - left_x),
             content_rect.height(),
         )
 
@@ -270,7 +272,7 @@ class AddCodePanel(QFrame):
 
     def __init__(self, placeholder: str, parent=None):
         # 使用可激活的工具窗口，让 Windows 输入法获得搜索框所在窗口的焦点。
-        super().__init__(parent, Qt.WindowType.Tool | Qt.WindowType.FramelessWindowHint)
+        super().__init__(parent, Qt.Tool | Qt.FramelessWindowHint | Qt.NoDropShadowWindowHint)
         self.setObjectName("add_code_panel")
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
         self.setFrameShape(QFrame.Shape.StyledPanel)
@@ -280,6 +282,8 @@ class AddCodePanel(QFrame):
         self._existing_keys = set()
         self._page = 1
         self.current_result = None
+        self._dark = False
+        self._native_surface = False
 
         from stockwidget.ui.generated.ui_add_code_panel import Ui_AddCodePanel
         self.ui = Ui_AddCodePanel()
@@ -319,6 +323,7 @@ class AddCodePanel(QFrame):
         self.refresh_results()
 
     def set_theme(self, dark: bool):
+        self._dark = bool(dark)
         if dark:
             background = "rgb(44, 44, 46)"
             foreground = "rgb(242, 242, 247)"
@@ -374,8 +379,12 @@ class AddCodePanel(QFrame):
         """)
         # 样式刷新后同步原生搜索框，避免 Tool 窗口沿用系统的另一种颜色模式。
         self.search_input.setPalette(theme_palette(dark, QApplication.palette()))
+        if self.isVisible():
+            self._native_surface = apply_popup_material(self, self._dark, 8)
 
     def paintEvent(self, event):
+        if self._native_surface:
+            return
         # 透明工具窗口不自动填充矩形底色，只绘制一次带圆角的面板表面。
         option = QStyleOption()
         option.initFrom(self)
@@ -452,7 +461,13 @@ class AddCodePanel(QFrame):
 
     def showEvent(self, event):
         super().showEvent(event)
+        self._native_surface = apply_popup_material(self, self._dark, 8)
         QApplication.instance().installEventFilter(self)
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        if self.isVisible():
+            self._native_surface = apply_popup_material(self, self._dark, 8)
 
     def hideEvent(self, event):
         QApplication.instance().removeEventFilter(self)

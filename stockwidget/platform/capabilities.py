@@ -21,7 +21,9 @@ Linux 的关键差异在于 X11 与 Wayland：
 
 import ctypes
 import ctypes.util
+from functools import lru_cache
 import os
+import platform
 import sys
 
 
@@ -71,6 +73,49 @@ def is_cocoa() -> bool:
     from PySide6.QtWidgets import QApplication
     app = QApplication.instance()
     return app is not None and app.platformName() == "cocoa"
+
+
+def macos_major_version() -> int:
+    """返回当前 macOS 主版本号；非 macOS 或无法解析时返回 0。"""
+    if sys.platform != "darwin":
+        return 0
+    try:
+        version = platform.mac_ver()[0]
+        return int(version.split(".", 1)[0]) if version else 0
+    except (ValueError, IndexError):
+        return 0
+
+
+@lru_cache(maxsize=1)
+def _has_ns_glass_effect_view() -> bool:
+    """运行时探测 AppKit 是否提供 macOS 26+ 的 NSGlassEffectView。"""
+    if sys.platform != "darwin":
+        return False
+    try:
+        objc = ctypes.CDLL(ctypes.util.find_library("objc"))
+        ctypes.CDLL(ctypes.util.find_library("AppKit"))
+        objc.objc_getClass.argtypes = [ctypes.c_char_p]
+        objc.objc_getClass.restype = ctypes.c_void_p
+        return bool(objc.objc_getClass(b"NSGlassEffectView"))
+    except Exception:
+        return False
+
+
+def macos_liquid_glass_supported() -> bool:
+    """是否支持 macOS 26+ 原生液态玻璃（NSGlassEffectView）。"""
+    return is_cocoa() and macos_major_version() >= 26 and _has_ns_glass_effect_view()
+
+
+def effective_blur_bg_alpha(alpha: int, blur_active: bool, material: str = "glass") -> int:
+    """校准模糊开启时 Qt 顶层背景遮罩的 alpha，避免压死 macOS 原生玻璃/毛玻璃材质。"""
+    alpha = max(0, min(255, int(alpha)))
+    if not blur_active or not is_cocoa():
+        return alpha
+    if material == "menu":
+        return 0
+    if material == "glass" and macos_liquid_glass_supported():
+        return max(4, round(alpha * 0.26))
+    return max(8, round(alpha * 0.42))
 
 
 def is_windows_11() -> bool:
@@ -222,6 +267,26 @@ def default_font_family() -> str:
 def tray_click_toggles() -> bool:
     """托盘单击是否切换显示/隐藏：仅 Windows 支持；macOS/Linux 单击直接弹出菜单。"""
     return sys.platform == "win32"
+
+
+def taskbar_supported() -> bool:
+    """Windows 任务栏行情模式仅在 Windows 支持。"""
+    return sys.platform == "win32"
+
+
+def menubar_supported() -> bool:
+    """macOS 菜单栏行情模式仅在 macOS 支持。"""
+    return sys.platform == "darwin"
+
+
+def bar_mode_supported() -> bool:
+    """系统栏行情模式（Windows 任务栏 / macOS 菜单栏）是否可用。"""
+    return taskbar_supported() or menubar_supported()
+
+
+def hide_tray_icon_supported() -> bool:
+    """隐藏程序托盘/菜单栏图标在 Windows 与 macOS 支持。"""
+    return sys.platform in ("win32", "darwin")
 
 
 def unsupported_tooltip(feature: str, suggest_x11: bool = True) -> str:

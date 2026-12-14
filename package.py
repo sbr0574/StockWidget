@@ -1,14 +1,15 @@
 # -*- coding: utf-8 -*-
-"""使用 Nuitka 构建跨平台目录版（standalone / macOS .app）发布产物。
+"""使用 Nuitka 构建跨平台目录版（standalone / macOS .app 与 .dmg）发布产物。
 
 输出路径：
 - Windows：dist/StockWidget/StockWidget.exe（平铺目录）
 - Linux：  dist/StockWidget/StockWidget（平铺目录）
-- macOS：  dist/StockWidget.app（标准应用包，内部入口 Contents/MacOS/StockWidget）
+- macOS：  dist/StockWidget.app（标准应用包）与 dist/StockWidget.dmg（拖拽安装镜像）
 """
 
 from __future__ import annotations
 
+import argparse
 from importlib.util import find_spec
 import os
 from pathlib import Path
@@ -135,7 +136,25 @@ def patch_macos_info_plist(plist_path: Path, *, app_version: str, copyright_text
         plistlib.dump(info, f, sort_keys=False)
 
 
-def main() -> int:
+def copy_macos_bundle_docs(bundle_path: Path, *, root: Path = ROOT) -> None:
+    """将许可、署名与说明文档随应用包附带至 Contents/Resources，保持 DMG 根目录整洁。"""
+    resources_dir = Path(bundle_path) / "Contents" / "Resources"
+    resources_dir.mkdir(parents=True, exist_ok=True)
+    for name in ("LICENSE", "NOTICE", "README.md"):
+        src = Path(root) / name
+        if src.is_file():
+            shutil.copy2(src, resources_dir / name)
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Build standalone StockWidget release packages.")
+    parser.add_argument(
+        "--no-dmg",
+        action="store_true",
+        help="Skip creating dist/StockWidget.dmg on macOS after building the .app bundle.",
+    )
+    args = parser.parse_args(argv)
+
     if find_spec("nuitka") is None:
         raise SystemExit("找不到 Nuitka，请先执行 pip install -r requirements.txt")
     rc_file = ROOT / "resources" / "resources_rc.py"
@@ -165,10 +184,23 @@ def main() -> int:
         built_bundle = build_dir / f"{app_name}.app"
         target_bundle = dist_dir / f"{app_name}.app"
         patch_macos_info_plist(built_bundle / "Contents" / "Info.plist", app_version=app_version)
+        copy_macos_bundle_docs(built_bundle, root=ROOT)
         if target_bundle.exists():
             shutil.rmtree(target_bundle)
         os.replace(built_bundle, target_bundle)
+        subprocess.run(["codesign", "--force", "--deep", "-s", "-", str(target_bundle)], check=True)
         print(f"Packaged macOS app bundle: {target_bundle}")
+        if not args.no_dmg:
+            packager = run_path(str(ROOT / ".github" / "scripts" / "package-dmg.py"))
+            dmg_path = dist_dir / f"{app_name}.dmg"
+            icon_path = ROOT / "resources" / "icons" / "StockWidget.icns"
+            packager["build_dmg_installer"](
+                target_bundle,
+                dmg_path,
+                volume_name=app_name,
+                icon_path=icon_path if icon_path.is_file() else None,
+            )
+            print(f"Packaged macOS DMG installer: {dmg_path}")
     else:
         built_folder = build_dir / f"{app_name}.dist"
         target_folder = dist_dir / app_name

@@ -3,7 +3,8 @@
 from unittest.mock import patch
 
 from PySide6.QtCore import QPoint, Qt
-from PySide6.QtWidgets import QWidget
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QStyle, QStyleOptionSpinBox, QWidget
 from shiboken6 import delete
 
 from stockwidget.ui.history import HistoryDialog
@@ -12,6 +13,63 @@ from tests.support import SettingsTestCase
 
 
 class SettingsLayoutTests(SettingsTestCase):
+    def test_combo_popups_keep_rounded_corners_and_keyboard_selection(self):
+        dialog, window = self._make_dialog(name_length=0)
+        dialog.show()
+        ui = dialog.ui
+        with patch("stockwidget.ui.controls.style.is_cocoa", return_value=False):
+            for page, scroll, combo in ((ui.data, ui.data_scroll, ui.cmb_name_length),
+                                        (ui.floating, ui.floating_scroll, ui.cmb_font)):
+                ui.settings_pages.setCurrentWidget(page)
+                self.qt_app.processEvents()
+                scroll.ensureWidgetVisible(combo)
+                for mode in ("light", "dark"):
+                    window.set_view_options(color_mode=mode)
+                    combo.showPopup()
+                    self.qt_app.processEvents()
+                    view = combo.view()
+                    popup = view.window()
+                    self.assertTrue(popup.isVisible())
+                    self.assertTrue(popup.windowFlags() & Qt.NoDropShadowWindowHint)
+                    image = popup.grab().toImage()
+                    for x in (0, image.width() - 1):
+                        for y in (0, image.height() - 1):
+                            self.assertEqual(image.pixelColor(x, y).alpha(), 0)
+                    background = image.pixelColor(image.width() // 2, round(3 * image.devicePixelRatio()))
+                    self.assertGreater(background.alpha(), 230)
+                    self.assertEqual(background.lightness() < 128, mode == "dark")
+                    current = combo.currentIndex()
+                    QTest.keyClick(view, Qt.Key_Down)
+                    QTest.keyClick(view, Qt.Key_Escape)
+                    self.assertEqual(combo.currentIndex(), current)
+                    self.assertFalse(popup.isVisible())
+                if combo is ui.cmb_name_length:
+                    combo.showPopup()
+                    QTest.keyClick(view, Qt.Key_Down)
+                    QTest.keyClick(view, Qt.Key_Return)
+                    self.assertEqual(window.current_config()["name_length"], -1)
+
+    def test_stepper_arrows_and_color_segments_use_the_full_hit_area(self):
+        dialog, window = self._make_dialog()
+        dialog.show()
+        ui = dialog.ui
+        ui.settings_pages.setCurrentWidget(ui.data)
+        self.qt_app.processEvents()
+        spin = ui.sb_interval
+        spin.setValue(4)
+        option = QStyleOptionSpinBox()
+        spin.initStyleOption(option)
+        for part, expected in ((QStyle.SC_SpinBoxUp, 5), (QStyle.SC_SpinBoxDown, 4)):
+            button = spin.style().subControlRect(QStyle.CC_SpinBox, option, part, spin)
+            self.assertFalse(button.intersects(spin.lineEdit().geometry()))
+            QTest.mouseClick(spin, Qt.LeftButton, pos=button.center())
+            self.assertEqual(window.refresh_seconds, expected)
+        ui.settings_pages.setCurrentWidget(ui.floating)
+        self.qt_app.processEvents()
+        for choice, mode in ((ui.rb_color_dark, "dark"), (ui.rb_color_light, "light")):
+            QTest.mouseClick(choice, Qt.LeftButton, pos=QPoint(choice.width() - 4, choice.height() // 2))
+            self.assertEqual(window.view_options.color_mode, mode)
+
     def test_appearance_reset_lives_in_header_and_update_actions_live_below_about_group(self):
         dialog, window = self._make_dialog()
         dialog.show()

@@ -2,8 +2,8 @@
 
 from unittest.mock import Mock, patch
 
-from PySide6.QtCore import QPoint, Qt
-from PySide6.QtGui import QColor, QIcon, QImage, QPalette
+from PySide6.QtCore import QPoint, QRect, Qt
+from PySide6.QtGui import QColor, QCursor, QIcon, QImage, QPalette
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QStyleOptionMenuItem
 from shiboken6 import delete
@@ -140,8 +140,9 @@ class MenuBehaviorTests(PagingTestCase):
         self.assertFalse(self.win.get_taskbar_appearance()[3])
 
     def test_quote_menus_apply_and_check_opacity_for_their_own_surfaces(self):
+        self.enterContext(patch("stockwidget.ui.menus.macos_liquid_glass_supported", return_value=True))
         menu = actions(self.menu())["不透明度"].menu()
-        self.assertEqual(list(actions(menu)), ["20%", "40%", "60%", "80%", "100%", "背景模糊"])
+        self.assertEqual(list(actions(menu)), ["20%", "40%", "60%", "80%", "100%", "液态玻璃", "背景模糊"])
         self.assertFalse(any(action.isChecked() for action in menu.actions()))
         actions(menu)["40%"].trigger()
         self.assertEqual(self.win.current_config()["opacity_pct"], 40)
@@ -190,6 +191,37 @@ class MenuBehaviorTests(PagingTestCase):
             finally:
                 delete(tray._menu)
                 delete(tray)
+
+    def test_cocoa_tray_first_popup_matches_size_hint_and_second_click_closes_menu(self):
+        with patch("stockwidget.ui.menus.is_cocoa", return_value=True), \
+                patch("stockwidget.ui.menus.tray_click_toggles", return_value=False):
+            tray = TrayIcon(QIcon(), "Test", on_toggle=self.win.toggle_win,
+                            on_open_settings=Mock(), on_quit=Mock(), source=self.win)
+            try:
+                with patch.object(tray, "geometry", return_value=QRect(100, 0, 24, 24)), \
+                        patch.object(QCursor, "pos", return_value=QPoint(110, 10)):
+                    tray.activated.emit(TrayIcon.Trigger)
+                    self.assertTrue(tray._menu.isVisible())
+                    self.assertEqual(tray._menu.size(), tray._menu.sizeHint())
+                    self.assertLess(tray._menu.width(), 260)
+
+                    tray.activated.emit(TrayIcon.Trigger)
+                    self.assertFalse(tray._menu.isVisible())
+
+                    # Simulate Qt Popup dismissing on status icon press immediately before activated fires.
+                    tray.activated.emit(TrayIcon.Trigger)
+                    self.assertTrue(tray._menu.isVisible())
+                    tray._menu.close()
+                    self.assertFalse(tray._menu.isVisible())
+                    tray.activated.emit(TrayIcon.Trigger)
+                    self.assertFalse(tray._menu.isVisible())
+                    tray.activated.emit(TrayIcon.Trigger)
+                    self.assertTrue(tray._menu.isVisible())
+            finally:
+                tray._menu.close()
+                delete(tray._menu)
+                delete(tray)
+                self.app.processEvents()
 
     def test_tray_location_stops_on_pointer_press_and_keeps_the_same_drag(self):
         self.win.show()
@@ -336,6 +368,77 @@ class MenuBehaviorTests(PagingTestCase):
             delete(popup)
             delete(tray.contextMenu())
             delete(tray)
+
+    def test_failed_glass_uses_readable_rounded_menu_without_square_shadow(self):
+        with patch("stockwidget.ui.controls.style.is_cocoa", return_value=True), \
+                patch("stockwidget.ui.controls.style.apply_background_blur", return_value=False):
+            menu = self.menu()
+            menu.show()
+            self.app.processEvents()
+            self.assertTrue(menu.windowFlags() & Qt.NoDropShadowWindowHint)
+            image = menu.grab().toImage()
+            for x in (0, image.width() - 1):
+                for y in (0, image.height() - 1):
+                    self.assertEqual(image.pixelColor(x, y).alpha(), 0)
+            self.assertGreater(image.pixelColor(image.width() // 2, image.height() // 2).alpha(), 230)
+
+    def test_glass_menu_and_submenu_have_thin_edges_and_transparent_corners(self):
+        with patch("stockwidget.ui.menus.apply_popup_material", return_value=True):
+            root = self.menu()
+            for menu in (root, actions(root)["不透明度"].menu()):
+                for dark in (False, True):
+                    with self.subTest(title=menu.title(), dark=dark), patch.object(menu, "_is_dark", return_value=dark):
+                        menu.show()
+                        self.app.processEvents()
+                        image = menu.grab().toImage()
+                        menu.close()
+                        right, bottom = image.width() - 1, image.height() - 1
+                        for x in (0, right):
+                            for y in (0, bottom):
+                                self.assertEqual(image.pixelColor(x, y).alpha(), 0)
+                        for x, y in ((0, bottom // 2), (right, bottom // 2), (right // 2, 0), (right // 2, bottom)):
+                            edge = image.pixelColor(x, y)
+                            self.assertGreater(edge.alpha(), 0)
+                            self.assertLess(edge.alpha(), 100)
+                            self.assertEqual(edge.lightness(), 255 if dark else 0)
+                        self.assertEqual(image.pixelColor(right // 2, 1).alpha(), 0)
+
+    def test_cocoa_menu_always_uses_native_menu_material_without_tint_or_gray_fill(self):
+        from stockwidget.platform.capabilities import effective_blur_bg_alpha
+
+        self.win.set_view_options(float_blur_mode="blur")
+        with patch("stockwidget.platform.capabilities.is_cocoa", return_value=True):
+            self.assertEqual(effective_blur_bg_alpha(215, True, "menu"), 0)
+        with patch("stockwidget.platform.capabilities.is_cocoa", return_value=False):
+            self.assertEqual(effective_blur_bg_alpha(215, True, "menu"), 215)
+
+        with patch("stockwidget.ui.controls.style.is_cocoa", return_value=True), \
+                patch("stockwidget.ui.controls.style.apply_background_blur") as blur_call:
+            menu = self.menu("float")
+            menu.show()
+            self.app.processEvents()
+            try:
+                self.assertGreaterEqual(blur_call.call_count, 1)
+                kwargs = blur_call.call_args.kwargs
+                self.assertEqual(kwargs["material"], "menu")
+                self.assertIsNone(kwargs["tint"])
+                self.assertEqual(kwargs["corner_radius"], 12)
+                img = menu.grab().toImage()
+                # Native Regular glass renders the frosted body; Qt top layer paints transparent background.
+                self.assertEqual(img.pixelColor(img.width() // 2, 4).alpha(), 0)
+            finally:
+                menu.close()
+
+        # Non-Cocoa retains the opaque 248 rounded panel fill.
+        with patch("stockwidget.ui.controls.style.is_cocoa", return_value=False):
+            opaque_menu = self.menu("float")
+            opaque_menu.show()
+            self.app.processEvents()
+            try:
+                img = opaque_menu.grab().toImage()
+                self.assertEqual(img.pixelColor(opaque_menu.width() // 2, 4).alpha(), 248)
+            finally:
+                opaque_menu.close()
 
 
 if __name__ == "__main__":

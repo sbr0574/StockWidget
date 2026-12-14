@@ -3,7 +3,7 @@
 ################################################################################
 ## Form generated from reading UI file 'settings.ui'
 ##
-## Created by: Qt User Interface Compiler version 6.11.3
+## Created by: Qt User Interface Compiler version 6.9.3
 ##
 ## WARNING! All changes made in this file will be lost when recompiling UI file!
 ################################################################################
@@ -33,9 +33,8 @@ class Ui_SettingDialog(object):
     def setupUi(self, SettingDialog):
         if not SettingDialog.objectName():
             SettingDialog.setObjectName(u"SettingDialog")
-        SettingDialog.resize(736, 496)
+        SettingDialog.resize(784, 560)
         SettingDialog.setMinimumSize(QSize(736, 496))
-        SettingDialog.setMaximumSize(QSize(736, 496))
         SettingDialog.setSizeGripEnabled(False)
         self.settingsShellLayout = QHBoxLayout(SettingDialog)
         self.settingsShellLayout.setSpacing(0)
@@ -69,8 +68,8 @@ class Ui_SettingDialog(object):
         self.settings_navigation.setUniformItemSizes(True)
         self.settings_navigation.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.settings_navigation.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
-        self.settings_navigation.setSpacing(3)
-        self.settings_navigation.setIconSize(QSize(16, 16))
+        self.settings_navigation.setSpacing(2)
+        self.settings_navigation.setIconSize(QSize(20, 20))
 
         self.settingsSidebarLayout.addWidget(self.settings_navigation)
 
@@ -119,9 +118,6 @@ class Ui_SettingDialog(object):
         self.watchlistToolbar.setObjectName(u"watchlistToolbar")
         self.btn_add = QPushButton(self.gb_list)
         self.btn_add.setObjectName(u"btn_add")
-        icon = QIcon(QIcon.fromTheme(QIcon.ThemeIcon.ListAdd))
-        self.btn_add.setIcon(icon)
-        self.btn_add.setIconSize(QSize(12, 12))
         self.btn_add.setAutoDefault(False)
         self.btn_add.setFlat(True)
         self.btn_add.setMinimumSize(QSize(110, 28))
@@ -131,9 +127,6 @@ class Ui_SettingDialog(object):
 
         self.btn_del = QPushButton(self.gb_list)
         self.btn_del.setObjectName(u"btn_del")
-        icon1 = QIcon(QIcon.fromTheme(QIcon.ThemeIcon.ListRemove))
-        self.btn_del.setIcon(icon1)
-        self.btn_del.setIconSize(QSize(12, 12))
         self.btn_del.setAutoDefault(False)
         self.btn_del.setFlat(True)
         self.btn_del.setMinimumSize(QSize(110, 28))
@@ -143,9 +136,6 @@ class Ui_SettingDialog(object):
 
         self.btn_top = QPushButton(self.gb_list)
         self.btn_top.setObjectName(u"btn_top")
-        icon2 = QIcon(QIcon.fromTheme(QIcon.ThemeIcon.GoUp))
-        self.btn_top.setIcon(icon2)
-        self.btn_top.setIconSize(QSize(12, 12))
         self.btn_top.setAutoDefault(False)
         self.btn_top.setFlat(True)
         self.btn_top.setMinimumSize(QSize(110, 28))
@@ -182,16 +172,17 @@ class Ui_SettingDialog(object):
         self.list_codes.setDefaultDropAction(Qt.DropAction.MoveAction)
         self.list_codes.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
         self.list_codes.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
-        self.list_codes.setShowGrid(True)
+        self.list_codes.setShowGrid(False)
         self.list_codes.setRowCount(0)
         self.list_codes.setColumnCount(3)
         sizePolicy.setHeightForWidth(self.list_codes.sizePolicy().hasHeightForWidth())
         self.list_codes.setSizePolicy(sizePolicy)
         self.list_codes.setMinimumSize(QSize(0, 200))
         self.list_codes.horizontalHeader().setCascadingSectionResizes(True)
-        self.list_codes.horizontalHeader().setHighlightSections(True)
+        self.list_codes.horizontalHeader().setHighlightSections(False)
         self.list_codes.verticalHeader().setVisible(False)
         self.list_codes.verticalHeader().setCascadingSectionResizes(False)
+        self.list_codes.verticalHeader().setDefaultSectionSize(46)
 
         self.gb_listLayout.addWidget(self.list_codes)
 
@@ -607,7 +598,7 @@ class Ui_SettingDialog(object):
         self.cb_auto_start_row_layout.setSpacing(5)
         self.cb_auto_start_row_layout.setObjectName(u"cb_auto_start_row_layout")
         self.cb_auto_start_row_layout.setHorizontalSpacing(12)
-        self.cb_auto_start_row_layout.setContentsMargins(0, 0, 0, 0)
+        self.cb_auto_start_row_layout.setContentsMargins(14, 0, 14, 0)
         self.cb_auto_start_title = QLabel(self.cb_auto_start_row)
         self.cb_auto_start_title.setObjectName(u"cb_auto_start_title")
         self.cb_auto_start_title.setMinimumSize(QSize(0, 28))
@@ -1838,27 +1829,27 @@ class Ui_SettingDialog(object):
         self.color_mode_options = QWidget(self.color_mode_row)
         self.color_mode_options.setObjectName(u"color_mode_options")
         self.color_mode_options_layout = QHBoxLayout(self.color_mode_options)
-        self.color_mode_options_layout.setSpacing(14)
+        self.color_mode_options_layout.setSpacing(2)
         self.color_mode_options_layout.setObjectName(u"color_mode_options_layout")
         self.color_mode_options_layout.setContentsMargins(0, 0, 0, 0)
         self.rb_color_system = QRadioButton(self.color_mode_options)
         self.rb_color_system.setObjectName(u"rb_color_system")
-        self.rb_color_system.setMinimumSize(QSize(0, 28))
-        self.rb_color_system.setMaximumSize(QSize(16777215, 28))
+        self.rb_color_system.setMinimumSize(QSize(68, 26))
+        self.rb_color_system.setMaximumSize(QSize(16777215, 26))
 
         self.color_mode_options_layout.addWidget(self.rb_color_system)
 
         self.rb_color_light = QRadioButton(self.color_mode_options)
         self.rb_color_light.setObjectName(u"rb_color_light")
-        self.rb_color_light.setMinimumSize(QSize(0, 28))
-        self.rb_color_light.setMaximumSize(QSize(16777215, 28))
+        self.rb_color_light.setMinimumSize(QSize(68, 26))
+        self.rb_color_light.setMaximumSize(QSize(16777215, 26))
 
         self.color_mode_options_layout.addWidget(self.rb_color_light)
 
         self.rb_color_dark = QRadioButton(self.color_mode_options)
         self.rb_color_dark.setObjectName(u"rb_color_dark")
-        self.rb_color_dark.setMinimumSize(QSize(0, 28))
-        self.rb_color_dark.setMaximumSize(QSize(16777215, 28))
+        self.rb_color_dark.setMinimumSize(QSize(68, 26))
+        self.rb_color_dark.setMaximumSize(QSize(16777215, 26))
 
         self.color_mode_options_layout.addWidget(self.rb_color_dark)
 
@@ -1952,6 +1943,7 @@ class Ui_SettingDialog(object):
 
         self.cmb_font = QFontComboBox(self.gb_text)
         self.cmb_font.setObjectName(u"cmb_font")
+        self.cmb_font.setEditable(False)
         self.cmb_font.setMinimumSize(QSize(0, 28))
         self.cmb_font.setMaximumSize(QSize(16777215, 28))
 
@@ -1979,6 +1971,7 @@ class Ui_SettingDialog(object):
 
         self.label_current_font_size = QLabel(self.gb_text)
         self.label_current_font_size.setObjectName(u"label_current_font_size")
+        self.label_current_font_size.setAlignment(Qt.AlignmentFlag.AlignRight|Qt.AlignmentFlag.AlignVCenter)
         self.label_current_font_size.setMinimumSize(QSize(60, 28))
         self.label_current_font_size.setMaximumSize(QSize(60, 28))
 
@@ -2005,6 +1998,7 @@ class Ui_SettingDialog(object):
 
         self.label_current_line_interval = QLabel(self.gb_text)
         self.label_current_line_interval.setObjectName(u"label_current_line_interval")
+        self.label_current_line_interval.setAlignment(Qt.AlignmentFlag.AlignRight|Qt.AlignmentFlag.AlignVCenter)
         self.label_current_line_interval.setMinimumSize(QSize(60, 28))
         self.label_current_line_interval.setMaximumSize(QSize(60, 28))
 
@@ -2252,6 +2246,27 @@ class Ui_SettingDialog(object):
 
         self.gb_backgroundLayout.addWidget(self.cb_float_blur_row)
 
+        self.float_blur_mode_row = QWidget(self.gb_background)
+        self.float_blur_mode_row.setObjectName(u"float_blur_mode_row")
+        self.float_blur_mode_layout = QHBoxLayout(self.float_blur_mode_row)
+        self.float_blur_mode_layout.setObjectName(u"float_blur_mode_layout")
+        self.float_blur_mode_layout.setContentsMargins(0, 0, 0, 0)
+        self.float_blur_mode_title = QLabel(self.float_blur_mode_row)
+        self.float_blur_mode_title.setObjectName(u"float_blur_mode_title")
+        self.float_blur_mode_title.setProperty(u"settingTitle", True)
+
+        self.float_blur_mode_layout.addWidget(self.float_blur_mode_title)
+
+        self.cmb_float_blur_mode = QComboBox(self.float_blur_mode_row)
+        self.cmb_float_blur_mode.setObjectName(u"cmb_float_blur_mode")
+        self.cmb_float_blur_mode.setMinimumSize(QSize(110, 28))
+        self.cmb_float_blur_mode.setMaximumSize(QSize(110, 28))
+
+        self.float_blur_mode_layout.addWidget(self.cmb_float_blur_mode, 0, Qt.AlignmentFlag.AlignRight)
+
+
+        self.gb_backgroundLayout.addWidget(self.float_blur_mode_row)
+
         self.float_opacity_grid = QGridLayout()
         self.float_opacity_grid.setSpacing(10)
         self.float_opacity_grid.setObjectName(u"float_opacity_grid")
@@ -2277,6 +2292,7 @@ class Ui_SettingDialog(object):
 
         self.label_bg_alpha = QLabel(self.gb_background)
         self.label_bg_alpha.setObjectName(u"label_bg_alpha")
+        self.label_bg_alpha.setAlignment(Qt.AlignmentFlag.AlignRight|Qt.AlignmentFlag.AlignVCenter)
         self.label_bg_alpha.setMinimumSize(QSize(60, 28))
         self.label_bg_alpha.setMaximumSize(QSize(60, 28))
 
@@ -2304,6 +2320,7 @@ class Ui_SettingDialog(object):
 
         self.label_all_alpha = QLabel(self.gb_background)
         self.label_all_alpha.setObjectName(u"label_all_alpha")
+        self.label_all_alpha.setAlignment(Qt.AlignmentFlag.AlignRight|Qt.AlignmentFlag.AlignVCenter)
         self.label_all_alpha.setMinimumSize(QSize(60, 28))
         self.label_all_alpha.setMaximumSize(QSize(60, 28))
 
@@ -2378,6 +2395,27 @@ class Ui_SettingDialog(object):
 
         self.gb_backgroundLayout.addWidget(self.cb_chart_blur_row)
 
+        self.chart_blur_mode_row = QWidget(self.gb_background)
+        self.chart_blur_mode_row.setObjectName(u"chart_blur_mode_row")
+        self.chart_blur_mode_layout = QHBoxLayout(self.chart_blur_mode_row)
+        self.chart_blur_mode_layout.setObjectName(u"chart_blur_mode_layout")
+        self.chart_blur_mode_layout.setContentsMargins(0, 0, 0, 0)
+        self.chart_blur_mode_title = QLabel(self.chart_blur_mode_row)
+        self.chart_blur_mode_title.setObjectName(u"chart_blur_mode_title")
+        self.chart_blur_mode_title.setProperty(u"settingTitle", True)
+
+        self.chart_blur_mode_layout.addWidget(self.chart_blur_mode_title)
+
+        self.cmb_chart_blur_mode = QComboBox(self.chart_blur_mode_row)
+        self.cmb_chart_blur_mode.setObjectName(u"cmb_chart_blur_mode")
+        self.cmb_chart_blur_mode.setMinimumSize(QSize(110, 28))
+        self.cmb_chart_blur_mode.setMaximumSize(QSize(110, 28))
+
+        self.chart_blur_mode_layout.addWidget(self.cmb_chart_blur_mode, 0, Qt.AlignmentFlag.AlignRight)
+
+
+        self.gb_backgroundLayout.addWidget(self.chart_blur_mode_row)
+
         self.chart_opacity_grid = QGridLayout()
         self.chart_opacity_grid.setSpacing(10)
         self.chart_opacity_grid.setObjectName(u"chart_opacity_grid")
@@ -2403,6 +2441,7 @@ class Ui_SettingDialog(object):
 
         self.label_chart_bg_alpha = QLabel(self.gb_background)
         self.label_chart_bg_alpha.setObjectName(u"label_chart_bg_alpha")
+        self.label_chart_bg_alpha.setAlignment(Qt.AlignmentFlag.AlignRight|Qt.AlignmentFlag.AlignVCenter)
         self.label_chart_bg_alpha.setMinimumSize(QSize(60, 28))
         self.label_chart_bg_alpha.setMaximumSize(QSize(60, 28))
 
@@ -2430,6 +2469,7 @@ class Ui_SettingDialog(object):
 
         self.label_chart_all_alpha = QLabel(self.gb_background)
         self.label_chart_all_alpha.setObjectName(u"label_chart_all_alpha")
+        self.label_chart_all_alpha.setAlignment(Qt.AlignmentFlag.AlignRight|Qt.AlignmentFlag.AlignVCenter)
         self.label_chart_all_alpha.setMinimumSize(QSize(60, 28))
         self.label_chart_all_alpha.setMaximumSize(QSize(60, 28))
 
@@ -2456,9 +2496,9 @@ class Ui_SettingDialog(object):
         self.iconChoicesRow.setObjectName(u"iconChoicesRow")
         self.btn_icon_default = QPushButton(self.gb_icon)
         self.btn_icon_default.setObjectName(u"btn_icon_default")
-        icon3 = QIcon()
-        icon3.addFile(u":/StockWidget.ico", QSize(), QIcon.Mode.Normal, QIcon.State.Off)
-        self.btn_icon_default.setIcon(icon3)
+        icon = QIcon()
+        icon.addFile(u":/StockWidget.ico", QSize(), QIcon.Mode.Normal, QIcon.State.Off)
+        self.btn_icon_default.setIcon(icon)
         self.btn_icon_default.setIconSize(QSize(32, 32))
         self.btn_icon_default.setCheckable(True)
         self.btn_icon_default.setAutoExclusive(True)
@@ -2471,9 +2511,9 @@ class Ui_SettingDialog(object):
 
         self.btn_icon_dark = QPushButton(self.gb_icon)
         self.btn_icon_dark.setObjectName(u"btn_icon_dark")
-        icon4 = QIcon()
-        icon4.addFile(u":/DarkSW.ico", QSize(), QIcon.Mode.Normal, QIcon.State.Off)
-        self.btn_icon_dark.setIcon(icon4)
+        icon1 = QIcon()
+        icon1.addFile(u":/DarkSW.ico", QSize(), QIcon.Mode.Normal, QIcon.State.Off)
+        self.btn_icon_dark.setIcon(icon1)
         self.btn_icon_dark.setIconSize(QSize(32, 32))
         self.btn_icon_dark.setCheckable(True)
         self.btn_icon_dark.setAutoExclusive(True)
@@ -2486,9 +2526,9 @@ class Ui_SettingDialog(object):
 
         self.btn_icon_lightG = QPushButton(self.gb_icon)
         self.btn_icon_lightG.setObjectName(u"btn_icon_lightG")
-        icon5 = QIcon()
-        icon5.addFile(u":/LightGlass.ico", QSize(), QIcon.Mode.Normal, QIcon.State.Off)
-        self.btn_icon_lightG.setIcon(icon5)
+        icon2 = QIcon()
+        icon2.addFile(u":/LightGlass.ico", QSize(), QIcon.Mode.Normal, QIcon.State.Off)
+        self.btn_icon_lightG.setIcon(icon2)
         self.btn_icon_lightG.setIconSize(QSize(32, 32))
         self.btn_icon_lightG.setCheckable(True)
         self.btn_icon_lightG.setAutoExclusive(True)
@@ -2502,9 +2542,9 @@ class Ui_SettingDialog(object):
         self.btn_icon_darkG = QPushButton(self.gb_icon)
         self.btn_icon_darkG.setObjectName(u"btn_icon_darkG")
         self.btn_icon_darkG.setEnabled(True)
-        icon6 = QIcon()
-        icon6.addFile(u":/DarkGlass.ico", QSize(), QIcon.Mode.Normal, QIcon.State.Off)
-        self.btn_icon_darkG.setIcon(icon6)
+        icon3 = QIcon()
+        icon3.addFile(u":/DarkGlass.ico", QSize(), QIcon.Mode.Normal, QIcon.State.Off)
+        self.btn_icon_darkG.setIcon(icon3)
         self.btn_icon_darkG.setIconSize(QSize(32, 32))
         self.btn_icon_darkG.setCheckable(True)
         self.btn_icon_darkG.setAutoExclusive(True)
@@ -2729,6 +2769,7 @@ class Ui_SettingDialog(object):
 
         self.taskbar_opacity_pct_label = QLabel(self.taskbar_style_settings_body)
         self.taskbar_opacity_pct_label.setObjectName(u"taskbar_opacity_pct_label")
+        self.taskbar_opacity_pct_label.setAlignment(Qt.AlignmentFlag.AlignRight|Qt.AlignmentFlag.AlignVCenter)
         self.taskbar_opacity_pct_label.setMinimumSize(QSize(60, 28))
         self.taskbar_opacity_pct_label.setMaximumSize(QSize(60, 28))
 
@@ -2756,6 +2797,7 @@ class Ui_SettingDialog(object):
 
         self.taskbar_font_size_label = QLabel(self.taskbar_style_settings_body)
         self.taskbar_font_size_label.setObjectName(u"taskbar_font_size_label")
+        self.taskbar_font_size_label.setAlignment(Qt.AlignmentFlag.AlignRight|Qt.AlignmentFlag.AlignVCenter)
         self.taskbar_font_size_label.setMinimumSize(QSize(60, 28))
         self.taskbar_font_size_label.setMaximumSize(QSize(60, 28))
 
@@ -3129,7 +3171,462 @@ class Ui_SettingDialog(object):
 
         self.taskbar_settings_outer.addWidget(self.taskbar_settings_body)
 
-        self.cb_hide_tray_icon_row = QWidget(self.taskbar_settings)
+
+        self.taskbarContentLayout.addWidget(self.taskbar_settings)
+
+        self.menubar_settings = QWidget(self.taskbar_content)
+        self.menubar_settings.setObjectName(u"menubar_settings")
+        sizePolicy2.setHeightForWidth(self.menubar_settings.sizePolicy().hasHeightForWidth())
+        self.menubar_settings.setSizePolicy(sizePolicy2)
+        self.menubar_settings_outer = QVBoxLayout(self.menubar_settings)
+        self.menubar_settings_outer.setSpacing(10)
+        self.menubar_settings_outer.setObjectName(u"menubar_settings_outer")
+        self.menubar_settings_outer.setContentsMargins(0, 0, 0, 0)
+        self.menubar_enabled_row = QWidget(self.menubar_settings)
+        self.menubar_enabled_row.setObjectName(u"menubar_enabled_row")
+        sizePolicy3.setHeightForWidth(self.menubar_enabled_row.sizePolicy().hasHeightForWidth())
+        self.menubar_enabled_row.setSizePolicy(sizePolicy3)
+        self.menubar_enabled_row_layout = QGridLayout(self.menubar_enabled_row)
+        self.menubar_enabled_row_layout.setSpacing(5)
+        self.menubar_enabled_row_layout.setObjectName(u"menubar_enabled_row_layout")
+        self.menubar_enabled_row_layout.setHorizontalSpacing(12)
+        self.menubar_enabled_row_layout.setContentsMargins(0, 0, 0, 0)
+        self.menubar_enabled_title = QLabel(self.menubar_enabled_row)
+        self.menubar_enabled_title.setObjectName(u"menubar_enabled_title")
+        self.menubar_enabled_title.setMinimumSize(QSize(0, 28))
+        self.menubar_enabled_title.setMaximumSize(QSize(16777215, 28))
+        self.menubar_enabled_title.setProperty(u"settingTitle", True)
+
+        self.menubar_enabled_row_layout.addWidget(self.menubar_enabled_title, 0, 0, 1, 1)
+
+        self.menubar_enabled_description = QLabel(self.menubar_enabled_row)
+        self.menubar_enabled_description.setObjectName(u"menubar_enabled_description")
+        self.menubar_enabled_description.setWordWrap(True)
+        self.menubar_enabled_description.setProperty(u"settingDescription", True)
+        self.menubar_enabled_description.setMaximumSize(QSize(310, 16777215))
+        self.menubar_enabled_description.setAlignment(Qt.AlignmentFlag.AlignLeft|Qt.AlignmentFlag.AlignTop)
+        self.menubar_enabled_description.setMinimumSize(QSize(310, 0))
+
+        self.menubar_enabled_row_layout.addWidget(self.menubar_enabled_description, 1, 0, 1, 1)
+
+        self.menubar_enabled = ToggleSwitch(self.menubar_enabled_row)
+        self.menubar_enabled.setObjectName(u"menubar_enabled")
+        self.menubar_enabled.setMinimumSize(QSize(44, 26))
+        self.menubar_enabled.setMaximumSize(QSize(44, 26))
+
+        self.menubar_enabled_row_layout.addWidget(self.menubar_enabled, 0, 1, 1, 1, Qt.AlignmentFlag.AlignRight|Qt.AlignmentFlag.AlignVCenter)
+
+
+        self.menubar_settings_outer.addWidget(self.menubar_enabled_row)
+
+        self.menubar_settings_body = QWidget(self.menubar_settings)
+        self.menubar_settings_body.setObjectName(u"menubar_settings_body")
+        self.menubar_settings_layout = QVBoxLayout(self.menubar_settings_body)
+        self.menubar_settings_layout.setSpacing(14)
+        self.menubar_settings_layout.setObjectName(u"menubar_settings_layout")
+        self.menubar_settings_layout.setContentsMargins(0, 0, 0, 0)
+        self.menubar_dual_open_row = QWidget(self.menubar_settings_body)
+        self.menubar_dual_open_row.setObjectName(u"menubar_dual_open_row")
+        sizePolicy2.setHeightForWidth(self.menubar_dual_open_row.sizePolicy().hasHeightForWidth())
+        self.menubar_dual_open_row.setSizePolicy(sizePolicy2)
+        self.menubar_dual_open_row_layout = QGridLayout(self.menubar_dual_open_row)
+        self.menubar_dual_open_row_layout.setSpacing(5)
+        self.menubar_dual_open_row_layout.setObjectName(u"menubar_dual_open_row_layout")
+        self.menubar_dual_open_row_layout.setHorizontalSpacing(12)
+        self.menubar_dual_open_row_layout.setContentsMargins(0, 0, 0, 0)
+        self.menubar_dual_open_title = QLabel(self.menubar_dual_open_row)
+        self.menubar_dual_open_title.setObjectName(u"menubar_dual_open_title")
+        self.menubar_dual_open_title.setMinimumSize(QSize(0, 28))
+        self.menubar_dual_open_title.setMaximumSize(QSize(16777215, 28))
+        self.menubar_dual_open_title.setProperty(u"settingTitle", True)
+
+        self.menubar_dual_open_row_layout.addWidget(self.menubar_dual_open_title, 0, 0, 1, 1)
+
+        self.menubar_dual_open_description = QLabel(self.menubar_dual_open_row)
+        self.menubar_dual_open_description.setObjectName(u"menubar_dual_open_description")
+        self.menubar_dual_open_description.setWordWrap(True)
+        self.menubar_dual_open_description.setProperty(u"settingDescription", True)
+        self.menubar_dual_open_description.setMaximumSize(QSize(310, 16777215))
+        self.menubar_dual_open_description.setAlignment(Qt.AlignmentFlag.AlignLeft|Qt.AlignmentFlag.AlignTop)
+        self.menubar_dual_open_description.setMinimumSize(QSize(310, 0))
+
+        self.menubar_dual_open_row_layout.addWidget(self.menubar_dual_open_description, 1, 0, 1, 1)
+
+        self.menubar_dual_open = ToggleSwitch(self.menubar_dual_open_row)
+        self.menubar_dual_open.setObjectName(u"menubar_dual_open")
+        self.menubar_dual_open.setMinimumSize(QSize(44, 26))
+        self.menubar_dual_open.setMaximumSize(QSize(44, 26))
+
+        self.menubar_dual_open_row_layout.addWidget(self.menubar_dual_open, 0, 1, 1, 1, Qt.AlignmentFlag.AlignRight|Qt.AlignmentFlag.AlignVCenter)
+
+
+        self.menubar_settings_layout.addWidget(self.menubar_dual_open_row)
+
+        self.menubar_style_settings = QGroupBox(self.menubar_settings_body)
+        self.menubar_style_settings.setObjectName(u"menubar_style_settings")
+        self.menubar_style_settings.setFlat(False)
+        sizePolicy2.setHeightForWidth(self.menubar_style_settings.sizePolicy().hasHeightForWidth())
+        self.menubar_style_settings.setSizePolicy(sizePolicy2)
+        self.menubar_style_settings.setAlignment(Qt.AlignmentFlag.AlignLeft)
+        self.menubar_style_settings_outer = QVBoxLayout(self.menubar_style_settings)
+        self.menubar_style_settings_outer.setSpacing(10)
+        self.menubar_style_settings_outer.setObjectName(u"menubar_style_settings_outer")
+        self.menubar_style_settings_outer.setContentsMargins(10, 15, 10, 10)
+        self.menubar_style_settings_body = QWidget(self.menubar_style_settings)
+        self.menubar_style_settings_body.setObjectName(u"menubar_style_settings_body")
+        self.menubar_style_settings_layout = QVBoxLayout(self.menubar_style_settings_body)
+        self.menubar_style_settings_layout.setSpacing(10)
+        self.menubar_style_settings_layout.setObjectName(u"menubar_style_settings_layout")
+        self.menubar_style_settings_layout.setContentsMargins(0, 0, 0, 0)
+        self.menubar_max_items_row = QWidget(self.menubar_style_settings_body)
+        self.menubar_max_items_row.setObjectName(u"menubar_max_items_row")
+        sizePolicy3.setHeightForWidth(self.menubar_max_items_row.sizePolicy().hasHeightForWidth())
+        self.menubar_max_items_row.setSizePolicy(sizePolicy3)
+        self.menubar_max_items_row_layout = QGridLayout(self.menubar_max_items_row)
+        self.menubar_max_items_row_layout.setSpacing(5)
+        self.menubar_max_items_row_layout.setObjectName(u"menubar_max_items_row_layout")
+        self.menubar_max_items_row_layout.setHorizontalSpacing(12)
+        self.menubar_max_items_row_layout.setContentsMargins(0, 0, 0, 0)
+        self.menubar_max_items_title = QLabel(self.menubar_max_items_row)
+        self.menubar_max_items_title.setObjectName(u"menubar_max_items_title")
+        self.menubar_max_items_title.setMinimumSize(QSize(0, 28))
+        self.menubar_max_items_title.setMaximumSize(QSize(16777215, 28))
+        self.menubar_max_items_title.setProperty(u"settingTitle", True)
+
+        self.menubar_max_items_row_layout.addWidget(self.menubar_max_items_title, 0, 0, 1, 1)
+
+        self.menubar_max_items = QSpinBox(self.menubar_max_items_row)
+        self.menubar_max_items.setObjectName(u"menubar_max_items")
+        self.menubar_max_items.setMinimum(1)
+        self.menubar_max_items.setMaximum(4)
+        self.menubar_max_items.setValue(4)
+        self.menubar_max_items.setMinimumSize(QSize(100, 28))
+        self.menubar_max_items.setMaximumSize(QSize(100, 28))
+
+        self.menubar_max_items_row_layout.addWidget(self.menubar_max_items, 0, 1, 1, 1, Qt.AlignmentFlag.AlignRight|Qt.AlignmentFlag.AlignVCenter)
+
+
+        self.menubar_style_settings_layout.addWidget(self.menubar_max_items_row)
+
+        self.menubar_lines_row = QWidget(self.menubar_style_settings_body)
+        self.menubar_lines_row.setObjectName(u"menubar_lines_row")
+        sizePolicy3.setHeightForWidth(self.menubar_lines_row.sizePolicy().hasHeightForWidth())
+        self.menubar_lines_row.setSizePolicy(sizePolicy3)
+        self.menubar_lines_row_layout = QGridLayout(self.menubar_lines_row)
+        self.menubar_lines_row_layout.setSpacing(5)
+        self.menubar_lines_row_layout.setObjectName(u"menubar_lines_row_layout")
+        self.menubar_lines_row_layout.setHorizontalSpacing(12)
+        self.menubar_lines_row_layout.setContentsMargins(0, 0, 0, 0)
+        self.menubar_lines_title = QLabel(self.menubar_lines_row)
+        self.menubar_lines_title.setObjectName(u"menubar_lines_title")
+        self.menubar_lines_title.setMinimumSize(QSize(0, 28))
+        self.menubar_lines_title.setMaximumSize(QSize(16777215, 28))
+        self.menubar_lines_title.setProperty(u"settingTitle", True)
+
+        self.menubar_lines_row_layout.addWidget(self.menubar_lines_title, 0, 0, 1, 1)
+
+        self.menubar_lines_description = QLabel(self.menubar_lines_row)
+        self.menubar_lines_description.setObjectName(u"menubar_lines_description")
+        self.menubar_lines_description.setWordWrap(True)
+        self.menubar_lines_description.setProperty(u"settingDescription", True)
+        self.menubar_lines_description.setMaximumSize(QSize(310, 16777215))
+        self.menubar_lines_description.setAlignment(Qt.AlignmentFlag.AlignLeft|Qt.AlignmentFlag.AlignTop)
+        self.menubar_lines_description.setMinimumSize(QSize(310, 0))
+
+        self.menubar_lines_row_layout.addWidget(self.menubar_lines_description, 1, 0, 1, 1)
+
+        self.menubar_lines = QComboBox(self.menubar_lines_row)
+        self.menubar_lines.addItem("")
+        self.menubar_lines.addItem("")
+        self.menubar_lines.setObjectName(u"menubar_lines")
+        self.menubar_lines.setMinimumSize(QSize(100, 28))
+        self.menubar_lines.setMaximumSize(QSize(100, 28))
+
+        self.menubar_lines_row_layout.addWidget(self.menubar_lines, 0, 1, 1, 1, Qt.AlignmentFlag.AlignRight|Qt.AlignmentFlag.AlignVCenter)
+
+
+        self.menubar_style_settings_layout.addWidget(self.menubar_lines_row)
+
+        self.menubarStyleValuesLayout = QGridLayout()
+        self.menubarStyleValuesLayout.setSpacing(10)
+        self.menubarStyleValuesLayout.setObjectName(u"menubarStyleValuesLayout")
+        self.menubar_size_title = QLabel(self.menubar_style_settings_body)
+        self.menubar_size_title.setObjectName(u"menubar_size_title")
+        self.menubar_size_title.setMinimumSize(QSize(140, 28))
+        self.menubar_size_title.setMaximumSize(QSize(140, 28))
+        self.menubar_size_title.setProperty(u"settingTitle", True)
+
+        self.menubarStyleValuesLayout.addWidget(self.menubar_size_title, 0, 0, 1, 1)
+
+        self.menubar_font_size = QSlider(self.menubar_style_settings_body)
+        self.menubar_font_size.setObjectName(u"menubar_font_size")
+        self.menubar_font_size.setMinimum(5)
+        self.menubar_font_size.setMaximum(15)
+        self.menubar_font_size.setValue(9)
+        self.menubar_font_size.setOrientation(Qt.Orientation.Horizontal)
+        self.menubar_font_size.setMinimumSize(QSize(0, 28))
+        self.menubar_font_size.setMaximumSize(QSize(16777215, 28))
+        self.menubar_font_size.setTracking(False)
+
+        self.menubarStyleValuesLayout.addWidget(self.menubar_font_size, 0, 1, 1, 1)
+
+        self.menubar_font_size_label = QLabel(self.menubar_style_settings_body)
+        self.menubar_font_size_label.setObjectName(u"menubar_font_size_label")
+        self.menubar_font_size_label.setAlignment(Qt.AlignmentFlag.AlignRight|Qt.AlignmentFlag.AlignVCenter)
+        self.menubar_font_size_label.setMinimumSize(QSize(60, 28))
+        self.menubar_font_size_label.setMaximumSize(QSize(60, 28))
+
+        self.menubarStyleValuesLayout.addWidget(self.menubar_font_size_label, 0, 2, 1, 1)
+
+        self.menubar_opacity_title = QLabel(self.menubar_style_settings_body)
+        self.menubar_opacity_title.setObjectName(u"menubar_opacity_title")
+        self.menubar_opacity_title.setMinimumSize(QSize(100, 28))
+        self.menubar_opacity_title.setMaximumSize(QSize(100, 28))
+        self.menubar_opacity_title.setProperty(u"settingTitle", True)
+
+        self.menubarStyleValuesLayout.addWidget(self.menubar_opacity_title, 1, 0, 1, 1)
+
+        self.menubar_opacity_pct = QSlider(self.menubar_style_settings_body)
+        self.menubar_opacity_pct.setObjectName(u"menubar_opacity_pct")
+        self.menubar_opacity_pct.setMinimum(10)
+        self.menubar_opacity_pct.setMaximum(100)
+        self.menubar_opacity_pct.setOrientation(Qt.Orientation.Horizontal)
+        self.menubar_opacity_pct.setValue(100)
+        self.menubar_opacity_pct.setMinimumSize(QSize(0, 28))
+        self.menubar_opacity_pct.setMaximumSize(QSize(16777215, 28))
+        self.menubar_opacity_pct.setTracking(False)
+
+        self.menubarStyleValuesLayout.addWidget(self.menubar_opacity_pct, 1, 1, 1, 1)
+
+        self.menubar_opacity_pct_label = QLabel(self.menubar_style_settings_body)
+        self.menubar_opacity_pct_label.setObjectName(u"menubar_opacity_pct_label")
+        self.menubar_opacity_pct_label.setAlignment(Qt.AlignmentFlag.AlignRight|Qt.AlignmentFlag.AlignVCenter)
+        self.menubar_opacity_pct_label.setMinimumSize(QSize(60, 28))
+        self.menubar_opacity_pct_label.setMaximumSize(QSize(60, 28))
+
+        self.menubarStyleValuesLayout.addWidget(self.menubar_opacity_pct_label, 1, 2, 1, 1)
+
+
+        self.menubar_style_settings_layout.addLayout(self.menubarStyleValuesLayout)
+
+        self.menubar_auto_color_row = QWidget(self.menubar_style_settings_body)
+        self.menubar_auto_color_row.setObjectName(u"menubar_auto_color_row")
+        sizePolicy3.setHeightForWidth(self.menubar_auto_color_row.sizePolicy().hasHeightForWidth())
+        self.menubar_auto_color_row.setSizePolicy(sizePolicy3)
+        self.menubar_auto_color_row_layout = QGridLayout(self.menubar_auto_color_row)
+        self.menubar_auto_color_row_layout.setSpacing(5)
+        self.menubar_auto_color_row_layout.setObjectName(u"menubar_auto_color_row_layout")
+        self.menubar_auto_color_row_layout.setHorizontalSpacing(12)
+        self.menubar_auto_color_row_layout.setContentsMargins(0, 0, 0, 0)
+        self.menubar_auto_color_title = QLabel(self.menubar_auto_color_row)
+        self.menubar_auto_color_title.setObjectName(u"menubar_auto_color_title")
+        self.menubar_auto_color_title.setMinimumSize(QSize(0, 28))
+        self.menubar_auto_color_title.setMaximumSize(QSize(16777215, 28))
+        self.menubar_auto_color_title.setProperty(u"settingTitle", True)
+
+        self.menubar_auto_color_row_layout.addWidget(self.menubar_auto_color_title, 0, 0, 1, 1)
+
+        self.menubar_auto_color_description = QLabel(self.menubar_auto_color_row)
+        self.menubar_auto_color_description.setObjectName(u"menubar_auto_color_description")
+        self.menubar_auto_color_description.setWordWrap(True)
+        self.menubar_auto_color_description.setProperty(u"settingDescription", True)
+        self.menubar_auto_color_description.setMaximumSize(QSize(310, 16777215))
+        self.menubar_auto_color_description.setAlignment(Qt.AlignmentFlag.AlignLeft|Qt.AlignmentFlag.AlignTop)
+        self.menubar_auto_color_description.setMinimumSize(QSize(310, 0))
+
+        self.menubar_auto_color_row_layout.addWidget(self.menubar_auto_color_description, 1, 0, 1, 1)
+
+        self.menubar_auto_color = ToggleSwitch(self.menubar_auto_color_row)
+        self.menubar_auto_color.setObjectName(u"menubar_auto_color")
+        self.menubar_auto_color.setMinimumSize(QSize(44, 26))
+        self.menubar_auto_color.setMaximumSize(QSize(44, 26))
+        self.menubar_auto_color.setChecked(True)
+
+        self.menubar_auto_color_row_layout.addWidget(self.menubar_auto_color, 0, 1, 1, 1, Qt.AlignmentFlag.AlignRight|Qt.AlignmentFlag.AlignVCenter)
+
+
+        self.menubar_style_settings_layout.addWidget(self.menubar_auto_color_row)
+
+        self.btn_menubar_color_row = QWidget(self.menubar_style_settings_body)
+        self.btn_menubar_color_row.setObjectName(u"btn_menubar_color_row")
+        sizePolicy3.setHeightForWidth(self.btn_menubar_color_row.sizePolicy().hasHeightForWidth())
+        self.btn_menubar_color_row.setSizePolicy(sizePolicy3)
+        self.btn_menubar_color_row_layout = QGridLayout(self.btn_menubar_color_row)
+        self.btn_menubar_color_row_layout.setSpacing(5)
+        self.btn_menubar_color_row_layout.setObjectName(u"btn_menubar_color_row_layout")
+        self.btn_menubar_color_row_layout.setHorizontalSpacing(12)
+        self.btn_menubar_color_row_layout.setContentsMargins(0, 0, 0, 0)
+        self.menubar_color_caption = QLabel(self.btn_menubar_color_row)
+        self.menubar_color_caption.setObjectName(u"menubar_color_caption")
+        self.menubar_color_caption.setMinimumSize(QSize(0, 28))
+        self.menubar_color_caption.setMaximumSize(QSize(16777215, 28))
+        self.menubar_color_caption.setProperty(u"settingTitle", True)
+
+        self.btn_menubar_color_row_layout.addWidget(self.menubar_color_caption, 0, 0, 1, 1)
+
+        self.btn_menubar_color_description = QLabel(self.btn_menubar_color_row)
+        self.btn_menubar_color_description.setObjectName(u"btn_menubar_color_description")
+        self.btn_menubar_color_description.setWordWrap(True)
+        self.btn_menubar_color_description.setProperty(u"settingDescription", True)
+        self.btn_menubar_color_description.setMaximumSize(QSize(310, 16777215))
+        self.btn_menubar_color_description.setAlignment(Qt.AlignmentFlag.AlignLeft|Qt.AlignmentFlag.AlignTop)
+        self.btn_menubar_color_description.setMinimumSize(QSize(310, 0))
+
+        self.btn_menubar_color_row_layout.addWidget(self.btn_menubar_color_description, 1, 0, 1, 1)
+
+        self.btn_menubar_color = QPushButton(self.btn_menubar_color_row)
+        self.btn_menubar_color.setObjectName(u"btn_menubar_color")
+        self.btn_menubar_color.setFlat(True)
+        self.btn_menubar_color.setAutoDefault(False)
+        self.btn_menubar_color.setIconSize(QSize(12, 12))
+        self.btn_menubar_color.setMinimumSize(QSize(110, 28))
+        self.btn_menubar_color.setMaximumSize(QSize(110, 28))
+
+        self.btn_menubar_color_row_layout.addWidget(self.btn_menubar_color, 0, 1, 1, 1, Qt.AlignmentFlag.AlignRight|Qt.AlignmentFlag.AlignVCenter)
+
+
+        self.menubar_style_settings_layout.addWidget(self.btn_menubar_color_row)
+
+
+        self.menubar_style_settings_outer.addWidget(self.menubar_style_settings_body)
+
+
+        self.menubar_settings_layout.addWidget(self.menubar_style_settings)
+
+        self.menubar_metric_settings = QGroupBox(self.menubar_settings_body)
+        self.menubar_metric_settings.setObjectName(u"menubar_metric_settings")
+        self.menubar_metric_settings.setFlat(False)
+        sizePolicy2.setHeightForWidth(self.menubar_metric_settings.sizePolicy().hasHeightForWidth())
+        self.menubar_metric_settings.setSizePolicy(sizePolicy2)
+        self.menubar_metric_settings.setAlignment(Qt.AlignmentFlag.AlignLeft)
+        self.menubar_metric_settings_outer = QVBoxLayout(self.menubar_metric_settings)
+        self.menubar_metric_settings_outer.setSpacing(10)
+        self.menubar_metric_settings_outer.setObjectName(u"menubar_metric_settings_outer")
+        self.menubar_metric_settings_outer.setContentsMargins(10, 15, 10, 10)
+        self.menubar_sync_metrics_row = QWidget(self.menubar_metric_settings)
+        self.menubar_sync_metrics_row.setObjectName(u"menubar_sync_metrics_row")
+        sizePolicy3.setHeightForWidth(self.menubar_sync_metrics_row.sizePolicy().hasHeightForWidth())
+        self.menubar_sync_metrics_row.setSizePolicy(sizePolicy3)
+        self.menubar_sync_metrics_row_layout = QGridLayout(self.menubar_sync_metrics_row)
+        self.menubar_sync_metrics_row_layout.setSpacing(5)
+        self.menubar_sync_metrics_row_layout.setObjectName(u"menubar_sync_metrics_row_layout")
+        self.menubar_sync_metrics_row_layout.setHorizontalSpacing(12)
+        self.menubar_sync_metrics_row_layout.setContentsMargins(0, 0, 0, 0)
+        self.menubar_sync_metrics_title = QLabel(self.menubar_sync_metrics_row)
+        self.menubar_sync_metrics_title.setObjectName(u"menubar_sync_metrics_title")
+        self.menubar_sync_metrics_title.setMinimumSize(QSize(0, 28))
+        self.menubar_sync_metrics_title.setMaximumSize(QSize(16777215, 28))
+        self.menubar_sync_metrics_title.setProperty(u"settingTitle", True)
+
+        self.menubar_sync_metrics_row_layout.addWidget(self.menubar_sync_metrics_title, 0, 0, 1, 1)
+
+        self.menubar_sync_metrics_description = QLabel(self.menubar_sync_metrics_row)
+        self.menubar_sync_metrics_description.setObjectName(u"menubar_sync_metrics_description")
+        self.menubar_sync_metrics_description.setWordWrap(True)
+        self.menubar_sync_metrics_description.setProperty(u"settingDescription", True)
+        self.menubar_sync_metrics_description.setMaximumSize(QSize(310, 16777215))
+        self.menubar_sync_metrics_description.setAlignment(Qt.AlignmentFlag.AlignLeft|Qt.AlignmentFlag.AlignTop)
+        self.menubar_sync_metrics_description.setMinimumSize(QSize(310, 0))
+
+        self.menubar_sync_metrics_row_layout.addWidget(self.menubar_sync_metrics_description, 1, 0, 1, 1)
+
+        self.menubar_sync_metrics = ToggleSwitch(self.menubar_sync_metrics_row)
+        self.menubar_sync_metrics.setObjectName(u"menubar_sync_metrics")
+        self.menubar_sync_metrics.setMinimumSize(QSize(44, 26))
+        self.menubar_sync_metrics.setMaximumSize(QSize(44, 26))
+
+        self.menubar_sync_metrics_row_layout.addWidget(self.menubar_sync_metrics, 0, 1, 1, 1, Qt.AlignmentFlag.AlignRight|Qt.AlignmentFlag.AlignVCenter)
+
+
+        self.menubar_metric_settings_outer.addWidget(self.menubar_sync_metrics_row)
+
+        self.menubar_metric_settings_body = QWidget(self.menubar_metric_settings)
+        self.menubar_metric_settings_body.setObjectName(u"menubar_metric_settings_body")
+        self.menubar_metric_settings_layout = QVBoxLayout(self.menubar_metric_settings_body)
+        self.menubar_metric_settings_layout.setSpacing(10)
+        self.menubar_metric_settings_layout.setObjectName(u"menubar_metric_settings_layout")
+        self.menubar_metric_settings_layout.setContentsMargins(0, 0, 0, 0)
+        self.menubar_metric_pool = MetricPoolWidget(self.menubar_metric_settings_body)
+        self.menubar_metric_pool.setObjectName(u"menubar_metric_pool")
+
+        self.menubar_metric_settings_layout.addWidget(self.menubar_metric_pool)
+
+
+        self.menubar_metric_settings_outer.addWidget(self.menubar_metric_settings_body)
+
+
+        self.menubar_settings_layout.addWidget(self.menubar_metric_settings)
+
+        self.menubar_paging_settings = QGroupBox(self.menubar_settings_body)
+        self.menubar_paging_settings.setObjectName(u"menubar_paging_settings")
+        self.menubar_paging_settings.setFlat(False)
+        sizePolicy2.setHeightForWidth(self.menubar_paging_settings.sizePolicy().hasHeightForWidth())
+        self.menubar_paging_settings.setSizePolicy(sizePolicy2)
+        self.menubar_paging_settings.setAlignment(Qt.AlignmentFlag.AlignLeft)
+        self.menubar_paging_settings_outer = QVBoxLayout(self.menubar_paging_settings)
+        self.menubar_paging_settings_outer.setSpacing(10)
+        self.menubar_paging_settings_outer.setObjectName(u"menubar_paging_settings_outer")
+        self.menubar_paging_settings_outer.setContentsMargins(10, 15, 10, 10)
+        self.menubar_paging_settings_body = QWidget(self.menubar_paging_settings)
+        self.menubar_paging_settings_body.setObjectName(u"menubar_paging_settings_body")
+        self.menubar_paging_settings_layout = QVBoxLayout(self.menubar_paging_settings_body)
+        self.menubar_paging_settings_layout.setSpacing(10)
+        self.menubar_paging_settings_layout.setObjectName(u"menubar_paging_settings_layout")
+        self.menubar_paging_settings_layout.setContentsMargins(0, 0, 0, 0)
+        self.menubarPagingValuesLayout = QGridLayout()
+        self.menubarPagingValuesLayout.setSpacing(10)
+        self.menubarPagingValuesLayout.setObjectName(u"menubarPagingValuesLayout")
+        self.menubar_paging_mode_label = QLabel(self.menubar_paging_settings_body)
+        self.menubar_paging_mode_label.setObjectName(u"menubar_paging_mode_label")
+        self.menubar_paging_mode_label.setMinimumSize(QSize(100, 28))
+        self.menubar_paging_mode_label.setMaximumSize(QSize(100, 28))
+        self.menubar_paging_mode_label.setProperty(u"settingTitle", True)
+
+        self.menubarPagingValuesLayout.addWidget(self.menubar_paging_mode_label, 0, 0, 1, 1)
+
+        self.menubar_page_mode = QComboBox(self.menubar_paging_settings_body)
+        self.menubar_page_mode.addItem("")
+        self.menubar_page_mode.addItem("")
+        self.menubar_page_mode.setObjectName(u"menubar_page_mode")
+        self.menubar_page_mode.setMinimumSize(QSize(140, 28))
+        self.menubar_page_mode.setMaximumSize(QSize(140, 28))
+
+        self.menubarPagingValuesLayout.addWidget(self.menubar_page_mode, 0, 1, 1, 1, Qt.AlignmentFlag.AlignRight|Qt.AlignmentFlag.AlignVCenter)
+
+        self.menubar_paging_interval_label = QLabel(self.menubar_paging_settings_body)
+        self.menubar_paging_interval_label.setObjectName(u"menubar_paging_interval_label")
+        self.menubar_paging_interval_label.setMinimumSize(QSize(100, 28))
+        self.menubar_paging_interval_label.setMaximumSize(QSize(100, 28))
+        self.menubar_paging_interval_label.setProperty(u"settingTitle", True)
+
+        self.menubarPagingValuesLayout.addWidget(self.menubar_paging_interval_label, 1, 0, 1, 1)
+
+        self.menubar_page_interval = QSpinBox(self.menubar_paging_settings_body)
+        self.menubar_page_interval.setObjectName(u"menubar_page_interval")
+        self.menubar_page_interval.setMinimum(1)
+        self.menubar_page_interval.setMaximum(3600)
+        self.menubar_page_interval.setValue(5)
+        self.menubar_page_interval.setMinimumSize(QSize(140, 28))
+        self.menubar_page_interval.setMaximumSize(QSize(140, 28))
+
+        self.menubarPagingValuesLayout.addWidget(self.menubar_page_interval, 1, 1, 1, 1, Qt.AlignmentFlag.AlignRight|Qt.AlignmentFlag.AlignVCenter)
+
+
+        self.menubar_paging_settings_layout.addLayout(self.menubarPagingValuesLayout)
+
+
+        self.menubar_paging_settings_outer.addWidget(self.menubar_paging_settings_body)
+
+
+        self.menubar_settings_layout.addWidget(self.menubar_paging_settings)
+
+
+        self.menubar_settings_outer.addWidget(self.menubar_settings_body)
+
+
+        self.taskbarContentLayout.addWidget(self.menubar_settings)
+
+        self.cb_hide_tray_icon_row = QWidget(self.taskbar_content)
         self.cb_hide_tray_icon_row.setObjectName(u"cb_hide_tray_icon_row")
         sizePolicy3.setHeightForWidth(self.cb_hide_tray_icon_row.sizePolicy().hasHeightForWidth())
         self.cb_hide_tray_icon_row.setSizePolicy(sizePolicy3)
@@ -3164,10 +3661,7 @@ class Ui_SettingDialog(object):
         self.cb_hide_tray_icon_row_layout.addWidget(self.cb_hide_tray_icon, 0, 1, 1, 1, Qt.AlignmentFlag.AlignRight|Qt.AlignmentFlag.AlignVCenter)
 
 
-        self.taskbar_settings_outer.addWidget(self.cb_hide_tray_icon_row)
-
-
-        self.taskbarContentLayout.addWidget(self.taskbar_settings)
+        self.taskbarContentLayout.addWidget(self.cb_hide_tray_icon_row)
 
         self.taskbarBottomSpacer = QSpacerItem(0, 0, QSizePolicy.Policy.Minimum, QSizePolicy.Policy.Expanding)
 
@@ -3295,6 +3789,8 @@ class Ui_SettingDialog(object):
 
 #if QT_CONFIG(shortcut)
         self.average_period_title.setBuddy(self.cmb_average_period)
+        self.float_blur_mode_title.setBuddy(self.cmb_float_blur_mode)
+        self.chart_blur_mode_title.setBuddy(self.cmb_chart_blur_mode)
 #endif // QT_CONFIG(shortcut)
 
         self.retranslateUi(SettingDialog)
@@ -3314,19 +3810,19 @@ class Ui_SettingDialog(object):
         __sortingEnabled = self.settings_navigation.isSortingEnabled()
         self.settings_navigation.setSortingEnabled(False)
         ___qlistwidgetitem = self.settings_navigation.item(0)
-        ___qlistwidgetitem.setText(QCoreApplication.translate("SettingDialog", u"\u81ea\u9009\u5217\u8868", None))
+        ___qlistwidgetitem.setText(QCoreApplication.translate("SettingDialog", u"\u81ea\u9009\u5217\u8868", None));
         ___qlistwidgetitem1 = self.settings_navigation.item(1)
-        ___qlistwidgetitem1.setText(QCoreApplication.translate("SettingDialog", u"\u6570\u636e", None))
+        ___qlistwidgetitem1.setText(QCoreApplication.translate("SettingDialog", u"\u6570\u636e", None));
         ___qlistwidgetitem2 = self.settings_navigation.item(2)
-        ___qlistwidgetitem2.setText(QCoreApplication.translate("SettingDialog", u"\u5e38\u89c4", None))
+        ___qlistwidgetitem2.setText(QCoreApplication.translate("SettingDialog", u"\u5e38\u89c4", None));
         ___qlistwidgetitem3 = self.settings_navigation.item(3)
-        ___qlistwidgetitem3.setText(QCoreApplication.translate("SettingDialog", u"\u5feb\u6377\u952e", None))
+        ___qlistwidgetitem3.setText(QCoreApplication.translate("SettingDialog", u"\u5feb\u6377\u952e", None));
         ___qlistwidgetitem4 = self.settings_navigation.item(4)
-        ___qlistwidgetitem4.setText(QCoreApplication.translate("SettingDialog", u"\u5916\u89c2", None))
+        ___qlistwidgetitem4.setText(QCoreApplication.translate("SettingDialog", u"\u5916\u89c2", None));
         ___qlistwidgetitem5 = self.settings_navigation.item(5)
-        ___qlistwidgetitem5.setText(QCoreApplication.translate("SettingDialog", u"\u4efb\u52a1\u680f", None))
+        ___qlistwidgetitem5.setText(QCoreApplication.translate("SettingDialog", u"\u4efb\u52a1\u680f", None));
         ___qlistwidgetitem6 = self.settings_navigation.item(6)
-        ___qlistwidgetitem6.setText(QCoreApplication.translate("SettingDialog", u"\u5173\u4e8e", None))
+        ___qlistwidgetitem6.setText(QCoreApplication.translate("SettingDialog", u"\u5173\u4e8e", None));
         self.settings_navigation.setSortingEnabled(__sortingEnabled)
 
 #if QT_CONFIG(accessibility)
@@ -3614,6 +4110,7 @@ class Ui_SettingDialog(object):
 #if QT_CONFIG(accessibility)
         self.cb_float_blur.setAccessibleDescription(QCoreApplication.translate("SettingDialog", u"\u5f00\u542f\u80cc\u666f\u6a21\u7cca\u540e\uff0c\u6d6e\u7a97\u6574\u4f53\u4e0d\u900f\u660e\u5ea6\u4e0d\u53ef\u8c03\u6574\uff0c\u9f20\u6807\u7a7f\u900f\u529f\u80fd\u5c06\u88ab\u5173\u95ed\u3002", None))
 #endif // QT_CONFIG(accessibility)
+        self.float_blur_mode_title.setText(QCoreApplication.translate("SettingDialog", u"\u4e3b\u6d6e\u7a97\u80cc\u666f\u6750\u8d28", None))
         self.label_bg.setText(QCoreApplication.translate("SettingDialog", u"\u4e3b\u6d6e\u7a97\u80cc\u666f\u4e0d\u900f\u660e\u5ea6", None))
         self.label_bg_alpha.setText(QCoreApplication.translate("SettingDialog", u"100%", None))
         self.label_all.setText(QCoreApplication.translate("SettingDialog", u"\u4e3b\u6d6e\u7a97\u6574\u4f53\u4e0d\u900f\u660e\u5ea6", None))
@@ -3632,6 +4129,7 @@ class Ui_SettingDialog(object):
 #if QT_CONFIG(accessibility)
         self.cb_chart_blur.setAccessibleDescription(QCoreApplication.translate("SettingDialog", u"\u5f00\u542f\u80cc\u666f\u6a21\u7cca\u540e\uff0c\u56fe\u8868\u6d6e\u7a97\u6574\u4f53\u4e0d\u900f\u660e\u5ea6\u4e0d\u53ef\u8c03\u6574\u3002", None))
 #endif // QT_CONFIG(accessibility)
+        self.chart_blur_mode_title.setText(QCoreApplication.translate("SettingDialog", u"\u56fe\u8868\u6d6e\u7a97\u80cc\u666f\u6750\u8d28", None))
         self.label_chart_bg.setText(QCoreApplication.translate("SettingDialog", u"\u56fe\u8868\u6d6e\u7a97\u80cc\u666f\u4e0d\u900f\u660e\u5ea6", None))
         self.label_chart_bg_alpha.setText(QCoreApplication.translate("SettingDialog", u"100%", None))
         self.label_chart_all.setText(QCoreApplication.translate("SettingDialog", u"\u56fe\u8868\u6d6e\u7a97\u6574\u4f53\u4e0d\u900f\u660e\u5ea6", None))
@@ -3757,6 +4255,71 @@ class Ui_SettingDialog(object):
 #if QT_CONFIG(accessibility)
         self.taskbar_split_separator.setAccessibleDescription(QCoreApplication.translate("SettingDialog", u"\u5728\u5de6\u53f3\u4e24\u680f\u4e4b\u95f4\u663e\u793a\u5206\u9694\u7ebf\u3002", None))
 #endif // QT_CONFIG(accessibility)
+        self.menubar_enabled_title.setText(QCoreApplication.translate("SettingDialog", u"\u83dc\u5355\u680f\u884c\u60c5\u6a21\u5f0f", None))
+        self.menubar_enabled_description.setText(QCoreApplication.translate("SettingDialog", u"\u5c06\u81ea\u9009\u884c\u60c5\u5e76\u6392\u663e\u793a\u5728 macOS \u83dc\u5355\u680f\u4e2d\uff0c\u70b9\u51fb\u4e2a\u80a1\u53ef\u67e5\u770b\u56fe\u8868\uff0c\u53f3\u952e\u6253\u5f00\u83dc\u5355\u3002", None))
+        self.menubar_enabled.setText(QCoreApplication.translate("SettingDialog", u"\u83dc\u5355\u680f\u884c\u60c5\u6a21\u5f0f", None))
+#if QT_CONFIG(accessibility)
+        self.menubar_enabled.setAccessibleName(QCoreApplication.translate("SettingDialog", u"\u83dc\u5355\u680f\u884c\u60c5\u6a21\u5f0f", None))
+#endif // QT_CONFIG(accessibility)
+#if QT_CONFIG(accessibility)
+        self.menubar_enabled.setAccessibleDescription(QCoreApplication.translate("SettingDialog", u"\u5c06\u81ea\u9009\u884c\u60c5\u5e76\u6392\u663e\u793a\u5728 macOS \u83dc\u5355\u680f\u4e2d\u3002", None))
+#endif // QT_CONFIG(accessibility)
+#if QT_CONFIG(tooltip)
+        self.menubar_enabled.setToolTip(QCoreApplication.translate("SettingDialog", u"\u5f00\u542f\u540e\u7acb\u5373\u5728\u83dc\u5355\u680f\u663e\u793a\u884c\u60c5\uff1b\u5173\u95ed\u540e\u6062\u590d\u6d6e\u7a97\u3002", None))
+#endif // QT_CONFIG(tooltip)
+        self.menubar_dual_open_title.setText(QCoreApplication.translate("SettingDialog", u"\u5141\u8bb8\u6d6e\u7a97\u4e0e\u83dc\u5355\u680f\u540c\u65f6\u663e\u793a", None))
+        self.menubar_dual_open_description.setText(QCoreApplication.translate("SettingDialog", u"\u540c\u65f6\u663e\u793a\u6d6e\u7a97\u548c\u83dc\u5355\u680f\u884c\u60c5\uff0c\u4e24\u5904\u540c\u6b65\u9690\u85cf\u548c\u6062\u590d\u3002", None))
+        self.menubar_dual_open.setText(QCoreApplication.translate("SettingDialog", u"\u5141\u8bb8\u6d6e\u7a97\u4e0e\u83dc\u5355\u680f\u540c\u65f6\u663e\u793a", None))
+#if QT_CONFIG(accessibility)
+        self.menubar_dual_open.setAccessibleName(QCoreApplication.translate("SettingDialog", u"\u5141\u8bb8\u6d6e\u7a97\u4e0e\u83dc\u5355\u680f\u540c\u65f6\u663e\u793a", None))
+#endif // QT_CONFIG(accessibility)
+#if QT_CONFIG(accessibility)
+        self.menubar_dual_open.setAccessibleDescription(QCoreApplication.translate("SettingDialog", u"\u540c\u65f6\u663e\u793a\u6d6e\u7a97\u548c\u83dc\u5355\u680f\u884c\u60c5\uff0c\u4e24\u5904\u540c\u6b65\u9690\u85cf\u548c\u6062\u590d\u3002", None))
+#endif // QT_CONFIG(accessibility)
+        self.menubar_style_settings.setTitle(QCoreApplication.translate("SettingDialog", u"\u5916\u89c2", None))
+        self.menubar_max_items_title.setText(QCoreApplication.translate("SettingDialog", u"\u663e\u793a\u6570\u91cf", None))
+        self.menubar_max_items.setSuffix(QCoreApplication.translate("SettingDialog", u" \u53ea", None))
+        self.menubar_lines_title.setText(QCoreApplication.translate("SettingDialog", u"\u6587\u5b57\u6392\u5e03", None))
+        self.menubar_lines_description.setText(QCoreApplication.translate("SettingDialog", u"\u53cc\u884c\u65f6\u4e0a\u884c\u663e\u793a\u540d\u79f0\uff08\u6216\u9996\u9879\u6307\u6807\uff09\uff0c\u4e0b\u884c\u663e\u793a\u5176\u4f59\u5df2\u9009\u6307\u6807\uff1b\u5355\u884c\u65f6\u6a2a\u5411\u6392\u5217\u3002", None))
+        self.menubar_lines.setItemText(0, QCoreApplication.translate("SettingDialog", u"\u5355\u884c", None))
+        self.menubar_lines.setItemText(1, QCoreApplication.translate("SettingDialog", u"\u53cc\u884c", None))
+
+        self.menubar_size_title.setText(QCoreApplication.translate("SettingDialog", u"\u6587\u5b57\u5927\u5c0f", None))
+        self.menubar_font_size_label.setText(QCoreApplication.translate("SettingDialog", u"9 pt", None))
+        self.menubar_opacity_title.setText(QCoreApplication.translate("SettingDialog", u"\u4e0d\u900f\u660e\u5ea6", None))
+#if QT_CONFIG(tooltip)
+        self.menubar_opacity_pct.setToolTip(QCoreApplication.translate("SettingDialog", u"\u83dc\u5355\u680f\u6587\u5b57\u4e0d\u900f\u660e\u5ea6", None))
+#endif // QT_CONFIG(tooltip)
+        self.menubar_opacity_pct_label.setText(QCoreApplication.translate("SettingDialog", u"100%", None))
+        self.menubar_auto_color_title.setText(QCoreApplication.translate("SettingDialog", u"\u81ea\u52a8\u6587\u5b57\u989c\u8272", None))
+        self.menubar_auto_color_description.setText(QCoreApplication.translate("SettingDialog", u"\u8ddf\u968f\u83dc\u5355\u680f\u5916\u89c2\uff1a\u6df1\u8272\u83dc\u5355\u680f\u4f7f\u7528\u767d\u8272\uff0c\u6d45\u8272\u83dc\u5355\u680f\u4f7f\u7528\u9ed1\u8272\u3002", None))
+        self.menubar_auto_color.setText(QCoreApplication.translate("SettingDialog", u"\u81ea\u52a8\u6587\u5b57\u989c\u8272", None))
+#if QT_CONFIG(accessibility)
+        self.menubar_auto_color.setAccessibleName(QCoreApplication.translate("SettingDialog", u"\u81ea\u52a8\u6587\u5b57\u989c\u8272", None))
+#endif // QT_CONFIG(accessibility)
+#if QT_CONFIG(accessibility)
+        self.menubar_auto_color.setAccessibleDescription(QCoreApplication.translate("SettingDialog", u"\u8ddf\u968f\u83dc\u5355\u680f\u5916\u89c2\uff1a\u6df1\u8272\u83dc\u5355\u680f\u4f7f\u7528\u767d\u8272\uff0c\u6d45\u8272\u83dc\u5355\u680f\u4f7f\u7528\u9ed1\u8272\u3002", None))
+#endif // QT_CONFIG(accessibility)
+        self.menubar_color_caption.setText(QCoreApplication.translate("SettingDialog", u"\u6587\u5b57\u989c\u8272", None))
+        self.btn_menubar_color_description.setText(QCoreApplication.translate("SettingDialog", u"\u5173\u95ed\u81ea\u52a8\u6587\u5b57\u989c\u8272\u540e\uff0c\u53ef\u9009\u62e9\u83dc\u5355\u680f\u6587\u5b57\u7684\u989c\u8272\u3002", None))
+        self.btn_menubar_color.setText(QCoreApplication.translate("SettingDialog", u"FFFFFF", None))
+        self.menubar_metric_settings.setTitle(QCoreApplication.translate("SettingDialog", u"\u6307\u6807", None))
+        self.menubar_sync_metrics_title.setText(QCoreApplication.translate("SettingDialog", u"\u540c\u6b65\u6d6e\u7a97\u6307\u6807", None))
+        self.menubar_sync_metrics_description.setText(QCoreApplication.translate("SettingDialog", u"\u8ddf\u968f\u6d6e\u7a97\u9009\u62e9\u7684\u663e\u793a\u6307\u6807\u53ca\u6392\u5217\u987a\u5e8f\u3002", None))
+        self.menubar_sync_metrics.setText(QCoreApplication.translate("SettingDialog", u"\u540c\u6b65\u6d6e\u7a97\u6307\u6807", None))
+#if QT_CONFIG(accessibility)
+        self.menubar_sync_metrics.setAccessibleName(QCoreApplication.translate("SettingDialog", u"\u540c\u6b65\u6d6e\u7a97\u6307\u6807", None))
+#endif // QT_CONFIG(accessibility)
+#if QT_CONFIG(accessibility)
+        self.menubar_sync_metrics.setAccessibleDescription(QCoreApplication.translate("SettingDialog", u"\u8ddf\u968f\u6d6e\u7a97\u9009\u62e9\u7684\u663e\u793a\u6307\u6807\u53ca\u6392\u5217\u987a\u5e8f\u3002", None))
+#endif // QT_CONFIG(accessibility)
+        self.menubar_paging_settings.setTitle(QCoreApplication.translate("SettingDialog", u"\u7ffb\u9875", None))
+        self.menubar_paging_mode_label.setText(QCoreApplication.translate("SettingDialog", u"\u7ffb\u9875\u65b9\u5f0f", None))
+        self.menubar_page_mode.setItemText(0, QCoreApplication.translate("SettingDialog", u"\u53ea\u663e\u793a\u524d N \u53ea", None))
+        self.menubar_page_mode.setItemText(1, QCoreApplication.translate("SettingDialog", u"\u81ea\u52a8\u7ffb\u9875", None))
+
+        self.menubar_paging_interval_label.setText(QCoreApplication.translate("SettingDialog", u"\u81ea\u52a8\u95f4\u9694", None))
+        self.menubar_page_interval.setSuffix(QCoreApplication.translate("SettingDialog", u" \u79d2", None))
         self.cb_hide_tray_icon_title.setText(QCoreApplication.translate("SettingDialog", u"\u9690\u85cf\u6258\u76d8\u56fe\u6807", None))
         self.cb_hide_tray_icon_description.setText(QCoreApplication.translate("SettingDialog", u"\u5f00\u542f\u540e\u4e0d\u5728 Windows \u6258\u76d8\u4e2d\u663e\u793a\u672c\u7a0b\u5e8f\u56fe\u6807\u3002", None))
         self.cb_hide_tray_icon.setText(QCoreApplication.translate("SettingDialog", u"\u9690\u85cf\u6258\u76d8\u56fe\u6807", None))

@@ -8,9 +8,15 @@ import logging
 import sys
 import weakref
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QObject, Qt
 
-from stockwidget.platform.capabilities import is_cocoa, is_kde_x11, is_windows_11, is_x11
+from stockwidget.platform.capabilities import (
+    is_cocoa,
+    is_kde_x11,
+    is_windows_11,
+    is_x11,
+    macos_liquid_glass_supported,
+)
 
 
 def sync_macos_dock_icon():
@@ -29,6 +35,8 @@ def _set_macos_activation_policy(policy):
         objc = ctypes.CDLL(ctypes.util.find_library("objc"))
         objc.objc_getClass.argtypes = [ctypes.c_char_p]
         objc.objc_getClass.restype = ctypes.c_void_p
+        objc.object_getClass.argtypes = [ctypes.c_void_p]
+        objc.object_getClass.restype = ctypes.c_void_p
         objc.sel_registerName.argtypes = [ctypes.c_char_p]
         objc.sel_registerName.restype = ctypes.c_void_p
         pointer = ctypes.CFUNCTYPE(ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p)(("objc_msgSend", objc))
@@ -111,6 +119,8 @@ def _macos_cursor_bridge():
         appkit = ctypes.CDLL(ctypes.util.find_library("AppKit"))
         objc.objc_getClass.argtypes = [ctypes.c_char_p]
         objc.objc_getClass.restype = ctypes.c_void_p
+        objc.object_getClass.argtypes = [ctypes.c_void_p]
+        objc.object_getClass.restype = ctypes.c_void_p
         objc.sel_registerName.argtypes = [ctypes.c_char_p]
         objc.sel_registerName.restype = ctypes.c_void_p
         send_pointer = ctypes.CFUNCTYPE(ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p)(
@@ -280,7 +290,10 @@ class _NSRect(ctypes.Structure):
     _fields_ = [("origin", _NSPoint), ("size", _NSSize)]
 
 
+# 只保存自己持有的效果视图。Qt 重建弹出窗口后，原 NSWindow 地址可能已被复用。
 _MACOS_BLUR_VIEWS: weakref.WeakKeyDictionary = weakref.WeakKeyDictionary()
+_ACTIVE_GLASS_ASSOC_KEY = ctypes.create_string_buffer(1)
+_INSTALLED_ACTIVE_GLASS_HOOKS: dict = {}
 
 
 @lru_cache(maxsize=1)
@@ -290,20 +303,49 @@ def _macos_blur_bridge():
         appkit = ctypes.CDLL(ctypes.util.find_library("AppKit"))
         objc.objc_getClass.argtypes = [ctypes.c_char_p]
         objc.objc_getClass.restype = ctypes.c_void_p
+        objc.object_getClass.argtypes = [ctypes.c_void_p]
+        objc.object_getClass.restype = ctypes.c_void_p
         objc.sel_registerName.argtypes = [ctypes.c_char_p]
         objc.sel_registerName.restype = ctypes.c_void_p
+        objc.objc_setAssociatedObject.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_ulong]
+        objc.objc_setAssociatedObject.restype = None
+        objc.objc_getAssociatedObject.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
+        objc.objc_getAssociatedObject.restype = ctypes.c_void_p
+        objc.class_getInstanceMethod.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
+        objc.class_getInstanceMethod.restype = ctypes.c_void_p
+        objc.method_getImplementation.argtypes = [ctypes.c_void_p]
+        objc.method_getImplementation.restype = ctypes.c_void_p
+        objc.method_getTypeEncoding.argtypes = [ctypes.c_void_p]
+        objc.method_getTypeEncoding.restype = ctypes.c_char_p
+        objc.class_replaceMethod.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_char_p]
+        objc.class_replaceMethod.restype = ctypes.c_void_p
         return {
             "objc": objc,
             "appkit": appkit,
             "cls": objc.objc_getClass,
             "sel": objc.sel_registerName,
             "ptr": ctypes.CFUNCTYPE(ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p)(("objc_msgSend", objc)),
+            "ptr_str": ctypes.CFUNCTYPE(ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_char_p)(
+                ("objc_msgSend", objc)),
+            "ptr_ptr": ctypes.CFUNCTYPE(ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p)(
+                ("objc_msgSend", objc)),
+            "bool": ctypes.CFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p)(
+                ("objc_msgSend", objc)),
+            "bool_sel": ctypes.CFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p)(
+                ("objc_msgSend", objc)),
+            "color_rgba": ctypes.CFUNCTYPE(
+                ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+                ctypes.c_double, ctypes.c_double, ctypes.c_double, ctypes.c_double,
+            )(("objc_msgSend", objc)),
             "void": ctypes.CFUNCTYPE(None, ctypes.c_void_p, ctypes.c_void_p)(("objc_msgSend", objc)),
+            "ulong": ctypes.CFUNCTYPE(ctypes.c_ulong, ctypes.c_void_p, ctypes.c_void_p)(("objc_msgSend", objc)),
             "void_long": ctypes.CFUNCTYPE(None, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_long)(("objc_msgSend", objc)),
+            "void_ulong": ctypes.CFUNCTYPE(None, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_ulong)(("objc_msgSend", objc)),
             "void_bool": ctypes.CFUNCTYPE(None, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_bool)(("objc_msgSend", objc)),
             "void_double": ctypes.CFUNCTYPE(None, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_double)(("objc_msgSend", objc)),
             "void_ptr": ctypes.CFUNCTYPE(None, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p)(("objc_msgSend", objc)),
             "init_rect": ctypes.CFUNCTYPE(ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, _NSRect)(("objc_msgSend", objc)),
+            "rect": ctypes.CFUNCTYPE(_NSRect, ctypes.c_void_p, ctypes.c_void_p)(("objc_msgSend", objc)),
             "void_rect": ctypes.CFUNCTYPE(None, ctypes.c_void_p, ctypes.c_void_p, _NSRect)(("objc_msgSend", objc)),
             "add_subview": ctypes.CFUNCTYPE(
                 None, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_long, ctypes.c_void_p,
@@ -314,14 +356,108 @@ def _macos_blur_bridge():
         return None
 
 
-def _apply_blur_macos(widget, enable: bool, corner_radius: int, dark: bool) -> bool:
+def _macos_appearance(bridge, dark: bool):
+    """获取与当前深浅主题匹配的 NSAppearance 实例，避免模糊层沿用错误系统外观。"""
+    sel = bridge["sel"]
+    name = b"NSAppearanceNameDarkAqua" if dark else b"NSAppearanceNameAqua"
+    ns_string = bridge["ptr_str"](bridge["cls"](b"NSString"), sel(b"stringWithUTF8String:"), name)
+    if not ns_string:
+        return None
+    return bridge["ptr_ptr"](bridge["cls"](b"NSAppearance"), sel(b"appearanceNamed:"), ns_string)
+
+
+def _set_macos_active_glass_window(bridge, ns_window, active: bool) -> None:
+    """保持液态玻璃浮窗在失焦时仍呈活跃通透态，避免 AppKit/WindowServer 自动退化为灰雾模糊。"""
+    if not ns_window:
+        return
+    objc = bridge["objc"]
+    sel = bridge["sel"]
+    responds = sel(b"respondsToSelector:")
+    key_ptr = ctypes.c_void_p(ctypes.addressof(_ACTIVE_GLASS_ASSOC_KEY))
+    if active:
+        # 只拦截实际 Qt 浮窗类的两次外观释放。其他实例调用原实现，
+        # 不改写全局外观查询、焦点状态或系统失焦通知。
+        target_cls = objc.object_getClass(ns_window)
+        for name in (b"resignKeyAppearance", b"resignMainAppearance"):
+            key = (target_cls, name)
+            if key in _INSTALLED_ACTIVE_GLASS_HOOKS:
+                continue
+            selector = sel(name)
+            method = objc.class_getInstanceMethod(target_cls, selector)
+            if not method:
+                continue
+            signature = ctypes.CFUNCTYPE(None, ctypes.c_void_p, ctypes.c_void_p)
+            original = signature(objc.method_getImplementation(method))
+
+            @signature
+            def resign(window, command, original=original):
+                if not objc.objc_getAssociatedObject(window, key_ptr):
+                    original(window, command)
+
+            _INSTALLED_ACTIVE_GLASS_HOOKS[key] = resign
+            objc.class_replaceMethod(target_cls, selector, ctypes.cast(resign, ctypes.c_void_p),
+                                     objc.method_getTypeEncoding(method))
+        # OBJC_ASSOCIATION_ASSIGN = 0；对象释放时由 ObjC 运行时自动清除，避免指针复用误判。
+        objc.objc_setAssociatedObject(ns_window, key_ptr, key_ptr, 0)
+        acquire_key = sel(b"acquireKeyAppearance")
+        if bridge["bool_sel"](ns_window, responds, acquire_key):
+            bridge["void"](ns_window, acquire_key)
+        force_main = sel(b"_setForceMainAppearance:")
+        if bridge["bool_sel"](ns_window, responds, force_main):
+            bridge["void_bool"](ns_window, force_main, True)
+        acquire_main = sel(b"acquireMainAppearance")
+        if bridge["bool_sel"](ns_window, responds, acquire_main):
+            bridge["void"](ns_window, acquire_main)
+    else:
+        objc.objc_setAssociatedObject(ns_window, key_ptr, None, 0)
+        force_main = sel(b"_setForceMainAppearance:")
+        if bridge["bool_sel"](ns_window, responds, force_main):
+            bridge["void_bool"](ns_window, force_main, False)
+        resign_key = sel(b"resignKeyAppearance")
+        if (
+            not bridge["bool"](ns_window, sel(b"isKeyWindow"))
+            and bridge["bool_sel"](ns_window, responds, resign_key)
+        ):
+            bridge["void"](ns_window, resign_key)
+        resign_main = sel(b"resignMainAppearance")
+        if (
+            not bridge["bool"](ns_window, sel(b"isMainWindow"))
+            and bridge["bool_sel"](ns_window, responds, resign_main)
+        ):
+            bridge["void"](ns_window, resign_main)
+
+
+def _release_macos_blur_view(bridge, widget) -> None:
+    entry = _MACOS_BLUR_VIEWS.pop(widget, None)
+    if not entry:
+        return
+    effect, kind = entry
+    sel = bridge["sel"]
+    if kind == "glass":
+        _set_macos_active_glass_window(bridge, bridge["ptr"](effect, sel(b"window")), False)
+    QObject.disconnect(widget._blur_release)
+    bridge["void"](effect, sel(b"removeFromSuperview"))
+    bridge["void"](effect, sel(b"release"))
+
+
+def _apply_blur_macos(
+    widget,
+    enable: bool,
+    corner_radius: int,
+    dark: bool,
+    tint: tuple[int, int, int, int] | None = None,
+    material: str = "glass",
+) -> bool:
     bridge = _macos_blur_bridge()
     if bridge is None:
         return False
     NSVisualEffectBlendingModeBehindWindow = 0
     NSVisualEffectStateActive = 1
+    NSVisualEffectMaterialMenu = 5
     NSVisualEffectMaterialPopover = 6
     NSVisualEffectMaterialHUDWindow = 13
+    NSGlassEffectViewStyleRegular = 0
+    NSGlassEffectViewStyleClear = 1
     NSViewWidthAndHeightSizable = 18
     NSWindowBelow = -1
     try:
@@ -331,46 +467,107 @@ def _apply_blur_macos(widget, enable: bool, corner_radius: int, dark: bool) -> b
         sel = bridge["sel"]
         ns_window = bridge["ptr"](ns_view, sel(b"window"))
         superview = bridge["ptr"](ns_view, sel(b"superview"))
-        existing = _MACOS_BLUR_VIEWS.get(widget)
+        is_menu = material == "menu"
+        if ns_window:
+            # 矩形窗口阴影会露出菜单底角，也会给无模糊的浮窗勾边。
+            bridge["void_bool"](ns_window, sel(b"setHasShadow:"), enable and not is_menu)
         if not enable:
-            if existing:
-                bridge["void"](existing, sel(b"removeFromSuperview"))
-                bridge["void"](existing, sel(b"release"))
-                _MACOS_BLUR_VIEWS.pop(widget, None)
-            if ns_window:
-                bridge["void"](ns_window, sel(b"invalidateShadow"))
+            _release_macos_blur_view(bridge, widget)
             return True
         if not ns_window or not superview:
             return False
-        if existing and bridge["ptr"](existing, sel(b"superview")) != superview:
-            bridge["void"](existing, sel(b"removeFromSuperview"))
-            bridge["void"](existing, sel(b"release"))
-            _MACOS_BLUR_VIEWS.pop(widget, None)
+        want_glass = (
+            material in ("glass", "menu")
+            and macos_liquid_glass_supported()
+            and bool(bridge["cls"](b"NSGlassEffectView"))
+        )
+        want_kind = ("glass_menu" if is_menu else "glass") if want_glass else ("vibrancy_menu" if is_menu else "vibrancy")
+        existing, existing_kind = _MACOS_BLUR_VIEWS.get(widget, (None, None))
+        if existing and (
+            existing_kind != want_kind or bridge["ptr"](existing, sel(b"superview")) != superview
+        ):
+            _release_macos_blur_view(bridge, widget)
             existing = None
-        rect = _NSRect(_NSPoint(0.0, 0.0), _NSSize(float(max(1, widget.width())), float(max(1, widget.height()))))
+        rect = bridge["rect"](superview, sel(b"bounds"))
+        if rect.size.width <= 0.0 or rect.size.height <= 0.0:
+            rect = _NSRect(_NSPoint(0.0, 0.0), _NSSize(float(max(1, widget.width())), float(max(1, widget.height()))))
+        else:
+            rect.origin = _NSPoint(0.0, 0.0)
         if not existing:
-            effect_cls = bridge["cls"](b"NSVisualEffectView")
+            effect_cls = bridge["cls"](b"NSGlassEffectView" if want_glass else b"NSVisualEffectView")
             if not effect_cls:
                 return False
             effect = bridge["ptr"](effect_cls, sel(b"alloc"))
             effect = bridge["init_rect"](effect, sel(b"initWithFrame:"), rect)
             if not effect:
                 return False
-            bridge["void_long"](effect, sel(b"setBlendingMode:"), NSVisualEffectBlendingModeBehindWindow)
-            bridge["void_long"](effect, sel(b"setState:"), NSVisualEffectStateActive)
             bridge["void_long"](effect, sel(b"setAutoresizingMask:"), NSViewWidthAndHeightSizable)
-            bridge["void_bool"](effect, sel(b"setWantsLayer:"), True)
+            if not want_glass:
+                bridge["void_long"](effect, sel(b"setBlendingMode:"), NSVisualEffectBlendingModeBehindWindow)
+                bridge["void_long"](effect, sel(b"setState:"), NSVisualEffectStateActive)
+            if not want_glass or is_menu:
+                bridge["void_bool"](effect, sel(b"setWantsLayer:"), True)
+            # 置于 superview 的 QNSView 下方，既能触发硬件玻璃/模糊管线，也不拦截 Qt 拖动与缩放事件。
             bridge["add_subview"](superview, sel(b"addSubview:positioned:relativeTo:"), effect, NSWindowBelow, ns_view)
-            _MACOS_BLUR_VIEWS[widget] = effect
+            # alloc 持有的引用还需在直接销毁窗口（尤其是临时菜单）时释放。
+            widget._blur_release = widget.destroyed.connect(lambda: bridge["void"](effect, sel(b"release")))
             existing = effect
+            _MACOS_BLUR_VIEWS[widget] = (effect, want_kind)
         else:
             bridge["void_rect"](existing, sel(b"setFrame:"), rect)
-        material = NSVisualEffectMaterialHUDWindow if dark else NSVisualEffectMaterialPopover
-        bridge["void_long"](existing, sel(b"setMaterial:"), material)
-        layer = bridge["ptr"](existing, sel(b"layer"))
-        if layer:
-            bridge["void_double"](layer, sel(b"setCornerRadius:"), float(max(0, corner_radius)))
-            bridge["void_bool"](layer, sel(b"setMasksToBounds:"), True)
+        if want_glass and not is_menu:
+            _set_macos_active_glass_window(bridge, ns_window, True)
+        if bridge["bool_sel"](existing, sel(b"respondsToSelector:"), sel(b"layoutSubtreeIfNeeded")):
+            bridge["void"](existing, sel(b"layoutSubtreeIfNeeded"))
+
+        appearance = _macos_appearance(bridge, dark)
+        if appearance:
+            bridge["void_ptr"](existing, sel(b"setAppearance:"), appearance)
+
+        if want_glass:
+            responds = sel(b"respondsToSelector:")
+            set_style = sel(b"setStyle:")
+            if bridge["bool_sel"](existing, responds, set_style):
+                bridge["void_long"](
+                    existing,
+                    set_style,
+                    NSGlassEffectViewStyleRegular if is_menu else NSGlassEffectViewStyleClear,
+                )
+            set_radius = sel(b"setCornerRadius:")
+            if bridge["bool_sel"](existing, responds, set_radius):
+                bridge["void_double"](existing, set_radius, float(max(0, corner_radius)))
+            set_tint = sel(b"setTintColor:")
+            if bridge["bool_sel"](existing, responds, set_tint):
+                if tint is not None:
+                    r, g, b, a = tint
+                    tint_alpha = min(0.68, max(0.0, (a / 255.0) * 0.45))
+                    color = bridge["color_rgba"](
+                        bridge["cls"](b"NSColor"),
+                        sel(b"colorWithSRGBRed:green:blue:alpha:"),
+                        max(0.0, min(1.0, r / 255.0)),
+                        max(0.0, min(1.0, g / 255.0)),
+                        max(0.0, min(1.0, b / 255.0)),
+                        tint_alpha,
+                    )
+                    bridge["void_ptr"](existing, set_tint, color)
+                else:
+                    bridge["void_ptr"](existing, set_tint, None)
+            changed_key = sel(b"_windowChangedKeyState")
+            if bridge["bool_sel"](existing, responds, changed_key):
+                bridge["void"](existing, changed_key)
+        else:
+            effect_material = (
+                NSVisualEffectMaterialMenu
+                if is_menu
+                else (NSVisualEffectMaterialHUDWindow if dark else NSVisualEffectMaterialPopover)
+            )
+            bridge["void_long"](existing, sel(b"setMaterial:"), effect_material)
+        if not want_glass or is_menu:
+            layer = bridge["ptr"](existing, sel(b"layer"))
+            if layer:
+                bridge["void_double"](layer, sel(b"setCornerRadius:"), float(max(0, corner_radius)))
+                bridge["void_bool"](layer, sel(b"setMasksToBounds:"), True)
+
         bridge["void_bool"](ns_window, sel(b"setOpaque:"), False)
         clear = bridge["ptr"](bridge["cls"](b"NSColor"), sel(b"clearColor"))
         if clear:
@@ -424,13 +621,47 @@ def _apply_blur_kde_x11(widget, enable: bool) -> bool:
         return False
 
 
-def apply_background_blur(widget, enable: bool, *, corner_radius: int = 8, dark: bool = True) -> bool:
-    """为无边框浮窗应用或关闭系统原生背景模糊。"""
+def set_macos_window_resizable(widget, resizable: bool) -> bool:
+    """开启或清除 macOS 原生窗口的 NSWindowStyleMaskResizable，禁止用户拖拽边缘缩放内容驱动的主浮窗。"""
+    if not is_cocoa():
+        return False
+    bridge = _macos_blur_bridge()
+    if bridge is None:
+        return False
+    NSWindowStyleMaskResizable = 1 << 3
+    try:
+        ns_view = ctypes.c_void_p(int(widget.winId()))
+        if not ns_view.value:
+            return False
+        sel = bridge["sel"]
+        ns_window = bridge["ptr"](ns_view, sel(b"window"))
+        if not ns_window:
+            return False
+        mask = bridge["ulong"](ns_window, sel(b"styleMask"))
+        new_mask = (mask | NSWindowStyleMaskResizable) if resizable else (mask & ~NSWindowStyleMaskResizable)
+        if new_mask != mask:
+            bridge["void_ulong"](ns_window, sel(b"setStyleMask:"), new_mask)
+        return True
+    except Exception:
+        logging.getLogger(__name__).debug("macOS 窗口可缩放标志更新失败", exc_info=True)
+        return False
+
+
+def apply_background_blur(
+    widget,
+    enable: bool,
+    *,
+    corner_radius: int = 8,
+    dark: bool = True,
+    tint: tuple[int, int, int, int] | None = None,
+    material: str = "glass",
+) -> bool:
+    """为无边框浮窗应用或关闭系统原生背景模糊（macOS 26+ 支持切换液态玻璃与普通模糊）。"""
     enable = bool(enable)
     if sys.platform == "win32":
         return _apply_blur_windows(widget, enable, corner_radius)
     if is_cocoa():
-        return _apply_blur_macos(widget, enable, corner_radius, dark)
+        return _apply_blur_macos(widget, enable, corner_radius, dark, tint, material=material)
     if sys.platform == "linux" and is_kde_x11():
         return _apply_blur_kde_x11(widget, enable)
     return False

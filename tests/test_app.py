@@ -151,14 +151,19 @@ class AppIconTests(QtTestCase):
 
 
 class AppCodeRefreshTests(unittest.TestCase):
-    def test_tray_hide_preference_is_windows_only_and_keeps_the_saved_preference(self):
+    def test_tray_hide_preference_applies_on_windows_and_macos_and_keeps_the_saved_preference(self):
         from stockwidget.core.view_options import ViewOptions
         options = ViewOptions()
         app = SimpleNamespace(win=SimpleNamespace(view_options=options), tray=Mock(), theme=Mock())
-        for platform, hidden, visible in (("win32", False, True), ("win32", True, False),
-                                          ("darwin", True, True), ("linux", True, True)):
+        for platform, hidden, visible in (
+            ("win32", False, True),
+            ("win32", True, False),
+            ("darwin", False, True),
+            ("darwin", True, False),
+            ("linux", True, True),
+        ):
             options.hide_tray_icon = hidden
-            with patch("stockwidget.app.sys.platform", platform):
+            with patch("sys.platform", platform):
                 App._sync_application_options(app)
             app.tray.setVisible.assert_called_with(visible)
             self.assertEqual(options.hide_tray_icon, hidden)

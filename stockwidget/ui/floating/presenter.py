@@ -52,7 +52,7 @@ class QuotePresenter(QObject):
     def __init__(self, window):
         super().__init__(window)
         self.window = window
-        self.float_page = self.taskbar_page = 0
+        self.float_page = self.taskbar_page = self.menubar_page = 0
         self.sort_header = None
         self.sort_order = Qt.SortOrder.DescendingOrder
         self._ordered_rows = []
@@ -76,7 +76,7 @@ class QuotePresenter(QObject):
         self._market_breadth = None
         self._overview_quotes = {}
         self.page_timers = {}
-        for surface in ("float", "taskbar"):
+        for surface in ("float", "taskbar", "menubar"):
             timer = QTimer(self)
             timer.timeout.connect(partial(self.change_page, surface, 1, automatic=True))
             self.page_timers[surface] = timer
@@ -94,6 +94,8 @@ class QuotePresenter(QObject):
         options = self.window.view_options
         if options.taskbar_enabled and not options.taskbar_sync_metrics:
             headers.update(metric_headers(options.taskbar_metrics))
+        if options.menubar_enabled and not options.menubar_sync_metrics:
+            headers.update(metric_headers(options.menubar_metrics))
         return headers
 
     def invalidate(self, *, reset_pages=False):
@@ -103,16 +105,16 @@ class QuotePresenter(QObject):
         self._latest_quotes_by_id = {}
         self.clear_details()
         if reset_pages:
-            self.float_page = self.taskbar_page = 0
+            self.float_page = self.taskbar_page = self.menubar_page = 0
         self.window.hide_controller.cancel_countdown()
         if hasattr(self.window, "history"):
             self.window.history.invalidate_quotes()
 
     def view_options_changed(self, previous):
-        """同步设置只改变有效视图；两处的页码仍独立维护。"""
+        """同步设置只改变有效视图；各显示面的页码仍独立维护。"""
         options = self.window.view_options
-        for surface in ("float", "taskbar"):
-            limit = "float_max_rows" if surface == "float" else "taskbar_rows"
+        limit_keys = {"float": "float_max_rows", "taskbar": "taskbar_rows", "menubar": "menubar_max_items"}
+        for surface, limit in limit_keys.items():
             if (getattr(previous, limit) != getattr(options, limit)
                     or previous.page_settings(surface)[0] != options.page_settings(surface)[0]
                     or getattr(previous, f"{surface}_page_mode") != getattr(options, f"{surface}_page_mode")
@@ -125,7 +127,7 @@ class QuotePresenter(QObject):
         """两处均不再使用当前排序指标时恢复自选顺序。"""
         if self.sort_header is not None and self.sort_header not in self._available_sort_headers():
             self.sort_header = None
-            self.float_page = self.taskbar_page = 0
+            self.float_page = self.taskbar_page = self.menubar_page = 0
             self.window.table.horizontalHeader().setSortIndicatorShown(False)
         self.reproject()
 
@@ -138,14 +140,18 @@ class QuotePresenter(QObject):
         self._ordered_keys = [self._last_keys[i] if i < len(self._last_keys) else None for i in indices]
         self._project_float_page()
         self._project_taskbar_page()
+        self._project_menubar_page()
         self.sync_page_timers()
         self.window.presentation_changed.emit()
 
     def get_page(self, surface):
         options = self.window.view_options
-        limit = options.float_max_rows if surface == "float" else options.taskbar_rows
-        if surface == "float" and not options.float_paging_enabled:
-            limit = 0
+        if surface == "float":
+            limit = options.float_max_rows if options.float_paging_enabled else 0
+        elif surface == "menubar":
+            limit = options.menubar_max_items
+        else:
+            limit = options.taskbar_rows
         if options.split_settings(surface)[0]:
             limit *= 2
         mode, _interval = options.page_settings(surface)
@@ -320,12 +326,21 @@ class QuotePresenter(QObject):
         result = {}
         if not self.window.widget_visible:
             return result
-        for surface in ("float", "taskbar"):
-            if (surface == "float" and (not self.window.isVisible() or self.window.position_controller.collapsed)
-                    or surface == "taskbar" and self.window.display_mode == "float" and not self.window.taskbar_preview_active):
+        options = self.window.view_options
+        for surface in ("float", "taskbar", "menubar"):
+            if surface == "float" and (not self.window.isVisible() or self.window.position_controller.collapsed):
+                continue
+            if surface == "taskbar" and (
+                not options.taskbar_enabled
+                or (self.window.display_mode not in ("taskbar", "both") and not self.window.taskbar_preview_active)
+            ):
+                continue
+            if surface == "menubar" and (
+                not options.menubar_enabled
+                or (not self.window.menubar_visible and self.window.display_mode not in ("menubar", "both"))
+            ):
                 continue
             metrics = self.window.get_surface_metrics(surface)
-            options = self.window.view_options
             trend = view == "intraday" and options.mini_chart_type == "trend" and "kline" in metrics
             average = view == "daily" and options.average_period and "average" in metrics
             ratio = view == "daily" and "volume_ratio" in metrics
@@ -428,6 +443,20 @@ class QuotePresenter(QObject):
         self.window.taskbar_model.set_rows_headers(rows, headers, roles)
         self.window._sync_colors_to_views()
 
+    def _project_menubar_page(self):
+        page = self.get_page("menubar")
+        self.menubar_page = page.index
+        metrics = (self._effective_visible_metrics()
+                   if self.window.view_options.menubar_sync_metrics
+                   else self.window.view_options.menubar_metrics)
+        headers = metric_headers(metrics)
+        rows, roles, right_cols = project_quote_columns(
+            self._ordered_rows[page.start:page.stop], self._ordered_color_roles[page.start:page.stop], headers)
+        self._mini_cells(rows, headers, self._ordered_keys[page.start:page.stop], False)
+        self.window.menubar_model.set_align_right_cols(right_cols)
+        self.window.menubar_model.set_rows_headers(rows, headers, roles)
+        self.window._sync_colors_to_views()
+
     def change_page(self, surface, delta, *, automatic=False):
         page = self.get_page(surface)
         if not page.controls:
@@ -435,6 +464,8 @@ class QuotePresenter(QObject):
         setattr(self, f"{surface}_page", (page.index + delta) % page.count)
         if surface == "float":
             self._project_float_page()
+        elif surface == "menubar":
+            self._project_menubar_page()
         else:
             self._project_taskbar_page()
         self.window.presentation_changed.emit()
@@ -443,8 +474,12 @@ class QuotePresenter(QObject):
 
     def sync_page_timers(self):
         for surface, timer in self.page_timers.items():
-            active = (self.window.isVisible() and not self.window.position_controller.collapsed
-                      if surface == "float" else self.window.taskbar_visible)
+            if surface == "float":
+                active = self.window.isVisible() and not self.window.position_controller.collapsed
+            elif surface == "menubar":
+                active = self.window.menubar_visible
+            else:
+                active = self.window.taskbar_visible
             mode, seconds = self.window.view_options.page_settings(surface)
             interval = seconds * 1000
             if timer.interval() != interval:
@@ -467,7 +502,9 @@ class QuotePresenter(QObject):
     def refresh(self):
         """定时入口：将网络请求丢到后台线程执行，避免阻塞 UI。
         若上一轮请求尚未完成则跳过本次刷新，防止请求重叠。"""
-        if self.window.position_controller.collapsed and not (self.window.taskbar_visible or self.window.history.chart_visible):
+        if self.window.position_controller.collapsed and not (
+            self.window.taskbar_visible or self.window.menubar_visible or self.window.history.chart_visible
+        ):
             return
         checked_codes = self.window.checked_codes
         include_overview = self._needs_market_overview()
@@ -529,7 +566,9 @@ class QuotePresenter(QObject):
 
     def accept_result(self, payload):
         """主线程：处理请求结果并更新表格。payload = (ok, data, error)"""
-        if self.window.position_controller.collapsed and not (self.window.taskbar_visible or self.window.history.chart_visible):
+        if self.window.position_controller.collapsed and not (
+            self.window.taskbar_visible or self.window.menubar_visible or self.window.history.chart_visible
+        ):
             return
         ok, data, error = payload[:3]
         if len(payload) > 3 and payload[3] != self._quote_generation:
@@ -606,14 +645,14 @@ class QuotePresenter(QObject):
             return
         self.sort_header = header
         self.sort_order = order
-        self.float_page = self.taskbar_page = 0
+        self.float_page = self.taskbar_page = self.menubar_page = 0
         self.reproject()
 
     def clear_sort(self):
         if self.sort_header is None:
             return
         self.sort_header = None
-        self.float_page = self.taskbar_page = 0
+        self.float_page = self.taskbar_page = self.menubar_page = 0
         self.window.table.horizontalHeader().setSortIndicatorShown(False)
         self.reproject()
 

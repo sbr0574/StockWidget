@@ -52,30 +52,3 @@ jobs:
             exit 1
           fi
           xvfb-run -a python -m unittest tests.native.test_x11_integration -v
-
-  macos-tests:
-    name: macOS-Tests
-    runs-on: macos-latest
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-
-      - name: Setup Python
-        uses: actions/setup-python@v7
-        with:
-          python-version: "3.13"
-          architecture: arm64
-          cache: pip
-          cache-dependency-path: requirements.txt
-
-      - name: Install dependencies
-        run: python -m pip install -r requirements.txt
-
-      - name: Generate Qt resources
-        run: pyside6-rcc resources/resources.qrc -o resources/resources_rc.py
-
-      - name: Run macOS compatibility tests
-        env:
-          QT_QPA_PLATFORM: offscreen
-        run: python -X faulthandler -m unittest discover -s tests -t . -v

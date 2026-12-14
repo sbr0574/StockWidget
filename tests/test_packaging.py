@@ -3,16 +3,22 @@
 from pathlib import Path
 import plistlib
 import runpy
+import shutil
 import struct
+import subprocess
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
+
+from PySide6.QtGui import QImage
 
 import package
 
 
 ROOT = Path(__file__).resolve().parents[1]
 BUILD_CHECK = runpy.run_path(str(ROOT / ".github/scripts/verify-build.py"))
+DMG_PACKAGER = runpy.run_path(str(ROOT / ".github/scripts/package-dmg.py"))
 
 
 class BuildVerificationTests(unittest.TestCase):
@@ -149,3 +155,61 @@ Load command 3
                     with self.assertRaisesRegex(ValueError, "QtGui requires macOS 14.1.0"):
                         BUILD_CHECK["verify_macos_minimum"](self.directory, "13.0")
                 inspect.assert_called_once()
+
+    def test_macos_bundle_docs_are_copied_into_app_resources(self):
+        bundle = self.directory / "StockWidget.app"
+        package.copy_macos_bundle_docs(bundle, root=ROOT)
+        resources = bundle / "Contents" / "Resources"
+        for name in ("LICENSE", "NOTICE", "README.md"):
+            self.assertTrue((resources / name).is_file(), f"Missing bundled doc {name}")
+
+    def test_dmg_background_and_settings_configure_drag_to_applications_layout(self):
+        bg_dir = self.directory / "bg"
+        background = DMG_PACKAGER["render_dmg_background"](bg_dir)
+        bg_1x = bg_dir / "bg_1x.png"
+        bg_2x = bg_dir / "bg_2x.png"
+        self.assertTrue(bg_1x.is_file())
+        self.assertTrue(bg_2x.is_file())
+        img_1x = QImage(str(bg_1x))
+        img_2x = QImage(str(bg_2x))
+        self.assertEqual((img_1x.width(), img_1x.height()), (600, 380))
+        self.assertEqual((img_2x.width(), img_2x.height()), (1200, 760))
+        if sys.platform == "darwin" and shutil.which("tiffutil"):
+            self.assertEqual(background.name, "background.tiff")
+        else:
+            self.assertEqual(background, bg_1x)
+        self.assertTrue(background.is_file())
+
+        icon = ROOT / "resources" / "icons" / "StockWidget.icns"
+        app_bundle = self.directory / "StockWidget.app"
+        settings = DMG_PACKAGER["make_dmg_settings"](app_bundle, background, icon_path=icon)
+        self.assertEqual(settings["format"], "UDZO")
+        self.assertEqual(settings["files"], [str(app_bundle)])
+        self.assertEqual(settings["symlinks"], {"Applications": "/Applications"})
+        self.assertEqual(settings["icon_locations"]["StockWidget.app"], (165, 175))
+        self.assertEqual(settings["icon_locations"]["Applications"], (435, 175))
+        self.assertFalse(settings["show_toolbar"])
+        self.assertFalse(settings["show_sidebar"])
+        self.assertFalse(settings["show_status_bar"])
+        self.assertFalse(settings["show_pathbar"])
+        self.assertEqual(settings["icon"], str(icon))
+        self.assertNotIn("badge_icon", settings)
+
+    @unittest.skipUnless(sys.platform == "darwin", "macOS hdiutil required")
+    def test_macos_dmg_installer_builds_verifiable_udzo_image(self):
+        bundle = self.directory / "StockWidget.app"
+        (bundle / "Contents" / "MacOS").mkdir(parents=True)
+        (bundle / "Contents" / "MacOS" / "StockWidget").write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+        with (bundle / "Contents" / "Info.plist").open("wb") as f:
+            plistlib.dump({"CFBundleExecutable": "StockWidget", "CFBundleIdentifier": "com.sbr0574.StockWidget"}, f)
+        package.copy_macos_bundle_docs(bundle, root=ROOT)
+
+        dmg_path = self.directory / "StockWidget-test.dmg"
+        icon = ROOT / "resources" / "icons" / "StockWidget.icns"
+        built = DMG_PACKAGER["build_dmg_installer"](
+            bundle, dmg_path, volume_name="StockWidget", icon_path=icon
+        )
+        self.assertEqual(built, dmg_path.resolve())
+        self.assertTrue(dmg_path.is_file())
+        self.assertGreater(dmg_path.stat().st_size, 0)
+        subprocess.run(["hdiutil", "verify", str(dmg_path)], check=True, capture_output=True, text=True)

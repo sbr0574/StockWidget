@@ -62,6 +62,38 @@ class CocoaClickThroughTests(QtTestCase):
                 delete(window)
                 self.app.processEvents()
 
+    def test_floating_widget_clears_native_resizable_style_mask(self):
+        import ctypes
+        import ctypes.util
+
+        objc = ctypes.CDLL(ctypes.util.find_library("objc"))
+        objc.sel_registerName.argtypes = [ctypes.c_char_p]
+        objc.sel_registerName.restype = ctypes.c_void_p
+        send_ptr = ctypes.CFUNCTYPE(ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p)(("objc_msgSend", objc))
+        send_ulong = ctypes.CFUNCTYPE(ctypes.c_ulong, ctypes.c_void_p, ctypes.c_void_p)(("objc_msgSend", objc))
+        NSWindowStyleMaskResizable = 1 << 3
+
+        def style_mask(widget):
+            ns_win = send_ptr(int(widget.winId()), objc.sel_registerName(b"window"))
+            self.assertTrue(ns_win)
+            return send_ulong(ns_win, objc.sel_registerName(b"styleMask"))
+
+        with patch.object(QuotePresenter, "refresh"), \
+                patch("stockwidget.ui.floating.widget.GlobalHotkeyManager", return_value=Mock()):
+            window = FloatLabel({"float_bg_blur": True}, {})
+            try:
+                window.show()
+                self.app.processEvents()
+                self.assertEqual(style_mask(window) & NSWindowStyleMaskResizable, 0)
+                self.assertEqual(window.minimumSize(), window.maximumSize())
+                window.set_header_visible(True)
+                self.app.processEvents()
+                self.assertEqual(style_mask(window) & NSWindowStyleMaskResizable, 0)
+                self.assertEqual(window.minimumSize(), window.size())
+            finally:
+                delete(window)
+                self.app.processEvents()
+
 
 @unittest.skipUnless(sys.platform == "darwin" and os.environ.get("STOCKWIDGET_TEST_MACOS") == "1",
                      "Requires opt-in macOS Cocoa desktop session")
@@ -100,7 +132,7 @@ class CocoaPopupCursorTests(QtTestCase):
         ns_cursor = objc.objc_getClass(b"NSCursor")
 
         def current_hotspot():
-            cursor = send_pointer(ns_cursor, objc.sel_registerName(b"currentSystemCursor"))
+            cursor = send_pointer(ns_cursor, objc.sel_registerName(b"currentCursor"))
             point = send_point(cursor, objc.sel_registerName(b"hotSpot"))
             return point.x, point.y
 
@@ -108,7 +140,7 @@ class CocoaPopupCursorTests(QtTestCase):
             point = send_point(cursor, objc.sel_registerName(b"hotSpot"))
             return point.x, point.y
 
-        dialog = HistoryDialog(None, "popup")
+        dialog = HistoryDialog(None)
         dialog.resize(400, 300)
         try:
             dialog.show()
@@ -138,3 +170,513 @@ class CocoaPopupCursorTests(QtTestCase):
             dialog.close()
             delete(dialog)
             self.app.processEvents()
+
+
+@unittest.skipUnless(sys.platform == "darwin" and os.environ.get("STOCKWIDGET_TEST_MACOS") == "1",
+                     "Requires opt-in macOS Cocoa desktop session")
+class CocoaBackgroundBlurTests(QtTestCase):
+    @staticmethod
+    def _glass_blur_radius(bridge, effect_ptr):
+        import ctypes
+
+        objc, sel, get_long = bridge["objc"], bridge["sel"], bridge["ulong"]
+        utf8 = ctypes.CFUNCTYPE(ctypes.c_char_p, ctypes.c_void_p, ctypes.c_void_p)(("objc_msgSend", objc))
+        idx_fn = ctypes.CFUNCTYPE(ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_ulong)(
+            ("objc_msgSend", objc)
+        )
+
+        def glass_blur_radius(layer):
+            if not layer:
+                return None
+            flts = bridge["ptr"](layer, sel(b"filters"))
+            count = get_long(flts, sel(b"count")) if flts else 0
+            for i in range(count):
+                flt = idx_fn(flts, sel(b"objectAtIndex:"), i)
+                name = bridge["ptr"](flt, sel(b"name"))
+                if name and utf8(name, sel(b"UTF8String")).decode() == "glassBackground":
+                    key = bridge["ptr_str"](bridge["cls"](b"NSString"), sel(b"stringWithUTF8String:"), b"inputBlurRadius")
+                    val = bridge["ptr_ptr"](flt, sel(b"valueForKey:"), key)
+                    if val:
+                        return utf8(bridge["ptr"](val, sel(b"description")), sel(b"UTF8String")).decode()
+            subs = bridge["ptr"](layer, sel(b"sublayers"))
+            if subs:
+                for i in range(get_long(subs, sel(b"count"))):
+                    res = glass_blur_radius(idx_fn(subs, sel(b"objectAtIndex:"), i))
+                    if res is not None:
+                        return res
+            return None
+
+        return glass_blur_radius(bridge["ptr"](effect_ptr, sel(b"layer")))
+
+    def test_disabling_blur_removes_native_shadow_and_material(self):
+        from stockwidget.platform.window import _MACOS_BLUR_VIEWS, _macos_blur_bridge
+        from stockwidget.ui.history import HistoryDialog
+
+        bridge = _macos_blur_bridge()
+        sel = bridge["sel"]
+        with patch.object(QuotePresenter, "refresh"), patch("stockwidget.ui.floating.widget.GlobalHotkeyManager"):
+            window = FloatLabel({"float_bg_blur": False}, {})
+            self.addCleanup(delete, window)
+            chart = HistoryDialog(window)
+            for widget in (window, chart):
+                widget.show()
+                for enabled in (False, True, False):
+                    if widget is chart:
+                        widget.set_background_blur(enabled)
+                    else:
+                        window.set_view_options(float_bg_blur=enabled)
+                    self.app.processEvents()
+                    native = bridge["ptr"](int(widget.winId()), sel(b"window"))
+                    self.assertEqual(bridge["bool"](native, sel(b"hasShadow")), enabled)
+                    self.assertEqual(widget in _MACOS_BLUR_VIEWS, enabled)
+
+    def test_native_blur_uses_liquid_glass_on_macos_26_and_syncs_appearance_on_fallback(self):
+        import ctypes
+        import ctypes.util
+
+        from stockwidget.platform.capabilities import macos_major_version
+        from stockwidget.platform.window import _MACOS_BLUR_VIEWS, apply_background_blur
+
+        self.assertEqual(self.app.platformName(), "cocoa")
+        objc = ctypes.CDLL(ctypes.util.find_library("objc"))
+        objc.sel_registerName.argtypes = [ctypes.c_char_p]
+        objc.sel_registerName.restype = ctypes.c_void_p
+        objc.object_getClassName.argtypes = [ctypes.c_void_p]
+        objc.object_getClassName.restype = ctypes.c_char_p
+        send_ptr = ctypes.CFUNCTYPE(ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p)(("objc_msgSend", objc))
+        send_utf8 = ctypes.CFUNCTYPE(ctypes.c_char_p, ctypes.c_void_p, ctypes.c_void_p)(("objc_msgSend", objc))
+
+        def appearance_name(view_ptr):
+            appearance = send_ptr(view_ptr, objc.sel_registerName(b"appearance"))
+            self.assertTrue(appearance)
+            ns_name = send_ptr(appearance, objc.sel_registerName(b"name"))
+            return send_utf8(ns_name, objc.sel_registerName(b"UTF8String")).decode()
+
+        with patch.object(QuotePresenter, "refresh"), \
+                patch("stockwidget.ui.floating.widget.GlobalHotkeyManager", return_value=Mock()):
+            window = FloatLabel({"float_bg_blur": True}, {})
+            try:
+                window.show()
+                self.app.processEvents()
+                self.assertIn(window, _MACOS_BLUR_VIEWS)
+                effect_ptr, kind = _MACOS_BLUR_VIEWS[window]
+                if macos_major_version() >= 26:
+                    self.assertEqual(kind, "glass")
+                    self.assertIn("NSGlassEffectView", objc.object_getClassName(effect_ptr).decode())
+                self.assertEqual(appearance_name(effect_ptr), "NSAppearanceNameDarkAqua")
+
+                apply_background_blur(window, True, corner_radius=8, dark=False, tint=(240, 240, 240, 180))
+                effect_ptr, _kind = _MACOS_BLUR_VIEWS[window]
+                self.assertEqual(appearance_name(effect_ptr), "NSAppearanceNameAqua")
+
+                with patch("stockwidget.platform.window.macos_liquid_glass_supported", return_value=False):
+                    self.assertTrue(
+                        apply_background_blur(window, True, corner_radius=5, dark=True, tint=(0, 0, 0, 191))
+                    )
+                    fallback_ptr, fallback_kind = _MACOS_BLUR_VIEWS[window]
+                    self.assertEqual(fallback_kind, "vibrancy")
+                    self.assertIn("NSVisualEffectView", objc.object_getClassName(fallback_ptr).decode())
+                    self.assertEqual(appearance_name(fallback_ptr), "NSAppearanceNameDarkAqua")
+
+                self.assertTrue(apply_background_blur(window, False))
+                self.assertNotIn(window, _MACOS_BLUR_VIEWS)
+            finally:
+                delete(window)
+                self.app.processEvents()
+
+    def test_unfocused_liquid_glass_stays_active_and_material_switches_to_vibrancy(self):
+        import ctypes
+        from PySide6.QtCore import QEventLoop, QTimer
+        from stockwidget.platform.capabilities import macos_liquid_glass_supported
+        from stockwidget.platform.window import _MACOS_BLUR_VIEWS, _macos_blur_bridge
+
+        if not macos_liquid_glass_supported():
+            self.skipTest("Requires macOS 26+ NSGlassEffectView")
+
+        bridge = _macos_blur_bridge()
+        self.assertIsNotNone(bridge)
+        objc = bridge["objc"]
+        sel = bridge["sel"]
+        get_bool = ctypes.CFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p)(("objc_msgSend", objc))
+        objc.object_getClassName.argtypes = [ctypes.c_void_p]
+        objc.object_getClassName.restype = ctypes.c_char_p
+
+        def wait_ms(ms):
+            loop = QEventLoop()
+            QTimer.singleShot(ms, loop.quit)
+            loop.exec()
+
+        with patch.object(QuotePresenter, "refresh"), \
+                patch("stockwidget.ui.floating.widget.GlobalHotkeyManager", return_value=Mock()):
+            window = FloatLabel({"float_bg_blur": True, "float_blur_mode": "glass"}, {})
+            try:
+                window.show()
+                wait_ms(80)
+                ns_view = ctypes.c_void_p(int(window.winId()))
+                ns_window = bridge["ptr"](ns_view, sel(b"window"))
+                effect_ptr, kind = _MACOS_BLUR_VIEWS[window]
+                self.assertEqual(kind, "glass")
+
+                bridge["void"](ns_window, sel(b"resignKeyWindow"))
+                wait_ms(120)
+                self.assertFalse(get_bool(ns_window, sel(b"isKeyWindow")))
+                self.assertTrue(get_bool(ns_window, sel(b"_hasActiveAppearance")))
+                self.assertEqual(self._glass_blur_radius(bridge, effect_ptr), "0")
+
+                # Switching material to "blur" mounts NSVisualEffectView and restores default non-key appearance.
+                window.set_view_options(float_blur_mode="blur")
+                wait_ms(60)
+                blur_ptr, blur_kind = _MACOS_BLUR_VIEWS[window]
+                self.assertEqual(blur_kind, "vibrancy")
+                self.assertIn("NSVisualEffectView", objc.object_getClassName(blur_ptr).decode())
+                self.assertFalse(get_bool(ns_window, sel(b"_hasActiveAppearance")))
+            finally:
+                delete(window)
+                self.app.processEvents()
+
+    def test_first_open_chart_blur_matches_superview_bounds_for_smaller_and_larger_saved_sizes(self):
+        import ctypes
+        import tempfile
+
+        from stockwidget.platform.window import _MACOS_BLUR_VIEWS, _NSRect, _macos_blur_bridge
+        from tests.support import CODES
+
+        bridge = _macos_blur_bridge()
+        self.assertIsNotNone(bridge)
+        sel = bridge["sel"]
+        get_rect = ctypes.CFUNCTYPE(_NSRect, ctypes.c_void_p, ctypes.c_void_p)(("objc_msgSend", bridge["objc"]))
+
+        for saved_size in ([320, 230], [620, 430]):
+            with self.subTest(saved_size=saved_size), tempfile.TemporaryDirectory() as tmp:
+                cfg_dir = os.path.join(tmp, "StockWidget")
+                with (
+                    patch("stockwidget.core.config_store.config_paths", return_value=cfg_dir),
+                    patch.object(QuotePresenter, "refresh"),
+                    patch("stockwidget.ui.floating.widget.GlobalHotkeyManager", return_value=Mock()),
+                ):
+                    cfg = {
+                        "watchlist": {"sh600519": {"checked": True}},
+                        "chart_bg_blur": True,
+                        "chart_popup_size": list(saved_size),
+                    }
+                    window = FloatLabel(cfg, dict(CODES))
+                    try:
+                        window.show()
+                        self.app.processEvents()
+                        window.history._open(CODES["sh600519"])
+                        for _ in range(4):
+                            self.app.processEvents()
+                        dialog = window.history.dialog
+                        self.assertIsNotNone(dialog)
+                        self.assertIn(dialog, _MACOS_BLUR_VIEWS)
+                        effect_ptr = _MACOS_BLUR_VIEWS[dialog][0]
+                        ns_view = ctypes.c_void_p(int(dialog.winId()))
+                        superview = bridge["ptr"](ns_view, sel(b"superview"))
+                        eff_frame = get_rect(effect_ptr, sel(b"frame"))
+                        sv_bounds = get_rect(superview, sel(b"bounds"))
+                        self.assertAlmostEqual(eff_frame.origin.x, 0.0, places=1)
+                        self.assertAlmostEqual(eff_frame.origin.y, 0.0, places=1)
+                        self.assertAlmostEqual(eff_frame.size.width, sv_bounds.size.width, places=1)
+                        self.assertAlmostEqual(eff_frame.size.height, sv_bounds.size.height, places=1)
+                        self.assertAlmostEqual(eff_frame.size.width, float(dialog.width()), places=1)
+                        self.assertAlmostEqual(eff_frame.size.height, float(dialog.height()), places=1)
+                        dialog.close()
+                    finally:
+                        delete(window)
+                        self.app.processEvents()
+
+    def test_settings_popups_mount_clipped_menu_material_and_reopen(self):
+        from stockwidget.platform.capabilities import macos_liquid_glass_supported
+        from stockwidget.platform.window import _MACOS_BLUR_VIEWS, _macos_blur_bridge
+        from stockwidget.ui.settings.dialog import SettingsDialog
+
+        bridge = _macos_blur_bridge()
+        sel = bridge["sel"]
+        expected = "glass_menu" if macos_liquid_glass_supported() else "vibrancy_menu"
+        with patch.object(QuotePresenter, "refresh"), patch("stockwidget.ui.floating.widget.GlobalHotkeyManager"), \
+                patch.object(SettingsDialog, "_start_github_check"):
+            window = FloatLabel({"float_blur_mode": "blur"}, {})
+            self.addCleanup(delete, window)
+            dialog = SettingsDialog(window)
+            self.addCleanup(delete, dialog)
+            dialog.show()
+            ui = dialog.ui
+            for page, combo in ((ui.watchlist, None), (ui.data, ui.cmb_name_length), (ui.floating, ui.cmb_font)):
+                ui.settings_pages.setCurrentWidget(page)
+                self.app.processEvents()
+                for mode in ("dark", "light"):
+                    window.set_view_options(color_mode=mode)
+                    if combo is None:
+                        ui.btn_add.click()
+                        popup = dialog.watchlist_editor.add_code_panel
+                    else:
+                        combo.showPopup()
+                        popup = combo.view().window()
+                    self.app.processEvents()
+                    effect, kind = _MACOS_BLUR_VIEWS[popup]
+                    native = bridge["ptr"](int(popup.winId()), sel(b"window"))
+                    self.assertEqual(kind, expected)
+                    self.assertFalse(bridge["bool"](native, sel(b"hasShadow")))
+                    layer = bridge["ptr"](effect, sel(b"layer"))
+                    self.assertTrue(bridge["bool"](layer, sel(b"masksToBounds")))
+                    overlay = popup.grab().toImage()
+                    self.assertEqual(overlay.pixelColor(0, 0).alpha(), 0)
+                    self.assertEqual(overlay.pixelColor(overlay.width() // 2, 3).alpha(), 0)
+                    if combo is None:
+                        popup.hide()
+                    else:
+                        combo.hidePopup()
+
+    def test_tray_reopens_after_native_menu_window_is_destroyed(self):
+        from PySide6.QtGui import QIcon
+        from stockwidget.platform.window import _MACOS_BLUR_VIEWS, _macos_blur_bridge
+        from stockwidget.ui.menus import TrayIcon
+
+        bridge = _macos_blur_bridge()
+        window_selector = bridge["sel"](b"window")
+        with patch.object(QuotePresenter, "refresh"), patch("stockwidget.ui.floating.widget.GlobalHotkeyManager"):
+            window = FloatLabel({}, {})
+            self.addCleanup(delete, window)
+            tray = TrayIcon(QIcon(), "Test", on_toggle=window.toggle_win,
+                            on_open_settings=Mock(), on_quit=Mock(), source=window)
+            self.addCleanup(delete, tray)
+            menu = tray._menu
+            self.addCleanup(delete, menu)
+            with patch("stockwidget.platform.window._set_macos_active_glass_window") as appearance:
+                for reason in (TrayIcon.Trigger, TrayIcon.Context) * 3:
+                    tray.activated.emit(reason)
+                    self.app.processEvents()
+                    self.assertTrue(menu.isVisible())
+                    effect, kind = _MACOS_BLUR_VIEWS[menu]
+                    self.assertIn(kind, ("glass_menu", "vibrancy_menu"))
+                    native = bridge["ptr"](int(menu.winId()), window_selector)
+                    self.assertTrue(native)
+                    self.assertEqual(bridge["ptr"](effect, window_selector), native)
+                    tray.activated.emit(reason)
+                    self.assertFalse(menu.isVisible())
+                    # 保留同一个 QMenu，强制 Qt 在下次激活托盘时重建原生窗口。
+                    menu.destroy()
+                    self.app.processEvents()
+                appearance.assert_not_called()
+
+    def test_quote_menu_mounts_native_regular_glass_without_tint_on_macos_26(self):
+        import ctypes
+        from PySide6.QtCore import QPoint
+        from stockwidget.platform.capabilities import macos_liquid_glass_supported
+        from stockwidget.platform.window import _MACOS_BLUR_VIEWS, _macos_blur_bridge
+
+        if not macos_liquid_glass_supported():
+            self.skipTest("Requires macOS 26+ NSGlassEffectView")
+
+        bridge = _macos_blur_bridge()
+        self.assertIsNotNone(bridge)
+        objc = bridge["objc"]
+        sel = bridge["sel"]
+        get_double = ctypes.CFUNCTYPE(ctypes.c_double, ctypes.c_void_p, ctypes.c_void_p)(("objc_msgSend", objc))
+        objc.object_getClassName.argtypes = [ctypes.c_void_p]
+        objc.object_getClassName.restype = ctypes.c_char_p
+
+        with patch.object(QuotePresenter, "refresh"), \
+                patch("stockwidget.ui.floating.widget.GlobalHotkeyManager", return_value=Mock()):
+            window = FloatLabel({"float_bg_blur": True, "float_blur_mode": "blur"}, {})
+            menu = window.build_context_menu("float")
+            try:
+                menu.popup(QPoint(180, 180))
+                self.app.processEvents()
+                self.assertIn(menu, _MACOS_BLUR_VIEWS)
+                effect_ptr, kind = _MACOS_BLUR_VIEWS[menu]
+                ns_window = bridge["ptr"](int(menu.winId()), sel(b"window"))
+                bridge["void"](effect_ptr, sel(b"layoutSubtreeIfNeeded"))
+                if ns_window:
+                    bridge["void"](ns_window, sel(b"displayIfNeeded"))
+                self.assertEqual(kind, "glass_menu")
+                self.assertFalse(bridge["bool"](ns_window, sel(b"hasShadow")))
+                overlay = menu.grab().toImage()
+                self.assertGreater(overlay.pixelColor(overlay.width() // 2, 0).alpha(), 0)
+                self.assertEqual(overlay.pixelColor(overlay.width() // 2, 1).alpha(), 0)
+                self.assertEqual(overlay.pixelColor(0, overlay.height() - 1).alpha(), 0)
+                layer = bridge["ptr"](effect_ptr, sel(b"layer"))
+                self.assertTrue(bridge["bool"](layer, sel(b"masksToBounds")))
+                self.assertAlmostEqual(get_double(layer, sel(b"cornerRadius")), 12.0, places=1)
+                self.assertIn("NSGlassEffectView", objc.object_getClassName(effect_ptr).decode())
+                self.assertEqual(bridge["ulong"](effect_ptr, sel(b"style")), 0)
+                self.assertIsNone(bridge["ptr"](effect_ptr, sel(b"tintColor")))
+                self.assertAlmostEqual(get_double(effect_ptr, sel(b"cornerRadius")), 12.0, places=1)
+                self.assertEqual(self._glass_blur_radius(bridge, effect_ptr), "5")
+            finally:
+                menu.close()
+                delete(menu)
+                delete(window)
+                self.app.processEvents()
+
+    def test_unfocused_history_dialog_retains_skylight_active_glass_and_shadow(self):
+        import ctypes
+        import tempfile
+        from PySide6.QtCore import QEvent, QEventLoop, QTimer
+        from stockwidget.platform.capabilities import macos_liquid_glass_supported
+        from stockwidget.platform.window import _MACOS_BLUR_VIEWS, _macos_blur_bridge
+        from tests.support import CODES
+
+        if not macos_liquid_glass_supported():
+            self.skipTest("Requires macOS 26+ NSGlassEffectView")
+
+        bridge = _macos_blur_bridge()
+        self.assertIsNotNone(bridge)
+        objc = bridge["objc"]
+        sel = bridge["sel"]
+        get_bool = ctypes.CFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p)(("objc_msgSend", objc))
+        cgs_win_fn = ctypes.CFUNCTYPE(ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_uint32)(
+            ("objc_msgSend", objc)
+        )
+
+        def wait_ms(ms):
+            loop = QEventLoop()
+            QTimer.singleShot(ms, loop.quit)
+            loop.exec()
+
+        cgs_cls = bridge["cls"](b"NSCGSWindow")
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg_dir = os.path.join(tmp, "StockWidget")
+            with (
+                patch("stockwidget.core.config_store.config_paths", return_value=cfg_dir),
+                patch.object(QuotePresenter, "refresh"),
+                patch("stockwidget.ui.floating.widget.GlobalHotkeyManager", return_value=Mock()),
+            ):
+                cfg = {
+                    "watchlist": {"sh600519": {"checked": True}},
+                    "float_bg_blur": True,
+                    "float_blur_mode": "glass",
+                    "chart_bg_blur": True,
+                    "chart_blur_mode": "glass",
+                    "chart_popup_pinned": True,
+                }
+                window = FloatLabel(cfg, dict(CODES))
+                try:
+                    window.show()
+                    wait_ms(60)
+                    window.history._open(CODES["sh600519"])
+                    wait_ms(100)
+                    dialog = window.history.dialog
+                    self.assertIsNotNone(dialog)
+                    self.assertIn(dialog, _MACOS_BLUR_VIEWS)
+                    effect_ptr, kind = _MACOS_BLUR_VIEWS[dialog]
+                    ns_window = bridge["ptr"](int(dialog.winId()), sel(b"window"))
+                    self.assertEqual(kind, "glass")
+                    self.assertTrue(get_bool(ns_window, sel(b"hasShadow")))
+
+                    bridge["void"](ns_window, sel(b"becomeKeyWindow"))
+                    wait_ms(40)
+                    bridge["void"](ns_window, sel(b"resignKeyWindow"))
+                    window.activateWindow()
+                    wait_ms(120)
+
+                    self.assertFalse(get_bool(ns_window, sel(b"isKeyWindow")))
+                    self.assertTrue(get_bool(ns_window, sel(b"_hasActiveAppearance")))
+                    self.assertTrue(get_bool(ns_window, sel(b"hasKeyAppearance")))
+                    wnum = bridge["ulong"](ns_window, sel(b"windowNumber"))
+                    self.assertGreater(wnum, 0)
+                    cgs_win = cgs_win_fn(cgs_cls, sel(b"windowWithWindowID:"), wnum)
+                    self.assertTrue(cgs_win)
+                    self.assertTrue(get_bool(cgs_win, sel(b"hasKeyAppearance")))
+                    self.assertTrue(get_bool(cgs_win, sel(b"hasMainAppearance")))
+                    self.assertEqual(self._glass_blur_radius(bridge, effect_ptr), "0")
+
+                    # Switching chart material to "blur" releases active appearance in AppKit and SkyLight.
+                    window.set_view_options(chart_blur_mode="blur")
+                    wait_ms(60)
+                    self.assertFalse(get_bool(ns_window, sel(b"_hasActiveAppearance")))
+                    self.assertFalse(get_bool(cgs_win, sel(b"hasKeyAppearance")))
+
+                    # Unpinned HistoryDialog still dismisses on ApplicationDeactivate.
+                    window.set_view_options(chart_blur_mode="glass", chart_popup_pinned=False)
+                    wait_ms(40)
+                    self.assertTrue(dialog.isVisible())
+                    self.app.sendEvent(dialog, QEvent(QEvent.Type.ApplicationDeactivate))
+                    wait_ms(40)
+                    self.assertFalse(dialog.isVisible())
+                finally:
+                    delete(window)
+                    self.app.processEvents()
+
+
+@unittest.skipUnless(sys.platform == "darwin" and os.environ.get("STOCKWIDGET_TEST_MACOS") == "1",
+                     "Requires opt-in macOS Cocoa desktop session")
+class CocoaMenuBarTests(QtTestCase):
+    def test_native_menubar_presents_individual_status_items_and_handles_click(self):
+        import tempfile
+        from stockwidget.ui.floating.menubar import MenuBarController
+
+        self.assertEqual(self.app.platformName(), "cocoa")
+        watchlist = {
+            "sh600519": {"code": "600519", "market": "sh", "name": "贵州茅台", "type": "股", "checked": True},
+            "sz000001": {"code": "000001", "market": "sz", "name": "平安银行", "type": "股", "checked": True},
+            "hk00700": {"code": "00700", "market": "hk", "name": "腾讯控股", "type": "股", "checked": True},
+        }
+        codes = {key: {k: v for k, v in entry.items() if k != "checked"} for key, entry in watchlist.items()}
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg_dir = os.path.join(tmp, "StockWidget")
+            with (
+                patch("stockwidget.core.config_store.config_paths", return_value=cfg_dir),
+                patch.object(QuotePresenter, "refresh"),
+                patch("stockwidget.ui.floating.widget.GlobalHotkeyManager", return_value=Mock()),
+            ):
+                window = FloatLabel(
+                    {
+                        "watchlist": watchlist,
+                        "menubar_enabled": True,
+                        "display_mode": "menubar",
+                        "menubar_max_items": 4,
+                        "menubar_lines": 2,
+                    },
+                    codes,
+                )
+                controller = MenuBarController(window, Mock())
+                try:
+                    window._clear_message()
+                    rows = [
+                        {"名称": "贵州茅台", "现价": "1520.00", "涨幅": "+1.25%"},
+                        {"名称": "平安银行", "现价": "11.50", "涨幅": "-0.43%"},
+                        {"名称": "腾讯控股", "现价": "380.20", "涨幅": "+0.80%"},
+                    ]
+                    roles = [
+                        {"名称": "text", "现价": "up", "涨幅": "up"},
+                        {"名称": "text", "现价": "down", "涨幅": "down"},
+                        {"名称": "text", "现价": "up", "涨幅": "up"},
+                    ]
+                    window.quotes._last_keys = list(watchlist)
+                    window.quotes._last_full_rows = rows
+                    window.quotes._last_color_roles = roles
+                    window.quotes._last_sort_values = [{} for _ in rows]
+                    window.quotes.project_rows(rows, roles)
+                    controller.apply_mode()
+                    self.app.processEvents()
+
+                    self.assertTrue(window.menubar_visible)
+                    self.assertIsNotNone(controller.native)
+                    self.assertEqual(len(controller.native._items), 4)
+                    self.assertEqual(controller.native._visible_slots, [True, True, True, False])
+                    self.assertIsInstance(controller.native.is_dark_menubar(), bool)
+
+                    # 触发第 2 个状态项原生按钮点击，验证打开对应个股图表浮窗
+                    bridge = controller.native._bridge
+                    with patch.object(window.history, "_start"):
+                        bridge["void_ptr"](
+                            controller.native._buttons[1],
+                            bridge["sel"](b"performClick:"),
+                            None,
+                        )
+                        self.app.processEvents()
+                        self.assertTrue(window.history.chart_visible)
+                        self.assertEqual(window.history.instrument["code"], "000001")
+                        window.history.close_popup()
+                        self.app.processEvents()
+
+                    # 切换单行排布并关闭清理状态项
+                    window.set_view_options(menubar_lines=1)
+                    self.app.processEvents()
+                    self.assertEqual(controller.native._visible_slots, [True, True, True, False])
+                finally:
+                    controller.close()
+                    delete(controller)
+                    delete(window)
+                    self.app.processEvents()

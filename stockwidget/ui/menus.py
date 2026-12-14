@@ -8,10 +8,11 @@
 
 from functools import partial
 import sys
+import time
 
-from PySide6.QtCore import QPoint, Qt, QSignalBlocker, QUrl
-from PySide6.QtGui import QAction, QActionGroup, QColor, QCursor, QDesktopServices, QPalette
-from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon
+from PySide6.QtCore import QPoint, QPointF, QRect, QRectF, QSize, Qt, QSignalBlocker, QUrl
+from PySide6.QtGui import QAction, QActionGroup, QColor, QCursor, QDesktopServices, QPainter, QPainterPath, QPalette, QPen
+from PySide6.QtWidgets import QApplication, QMenu, QProxyStyle, QStyle, QStyleOptionMenuItem, QSystemTrayIcon
 
 from stockwidget.core.quote_presentation import METRIC_SPECS, SORTABLE_HEADERS, metric_headers
 from stockwidget.data.update_check import project_links
@@ -19,9 +20,13 @@ from stockwidget.platform.capabilities import (
     background_blur_supported,
     click_through_supported,
     is_cocoa,
+    macos_liquid_glass_supported,
+    menubar_supported,
     opacity_supported,
+    taskbar_supported,
     tray_click_toggles,
 )
+from stockwidget.ui.controls.style import accent_color, apply_popup_material, contrast_text, is_dark_theme, paint_popup_panel
 
 
 def _sync_toggles(toggles):
@@ -41,13 +46,18 @@ def _view_toggles(menu, source, surface="float", *, include_taskbar=False):
         toggles.append((action, getter))
         return action
 
-    if include_taskbar and sys.platform == "win32":
+    if include_taskbar and taskbar_supported():
         add("任务栏行情", lambda: source.view_options.taskbar_enabled,
             lambda enabled: source.set_view_options(taskbar_enabled=enabled))
+    elif include_taskbar and menubar_supported():
+        add("菜单栏行情", lambda: source.view_options.menubar_enabled,
+            lambda enabled: source.set_view_options(menubar_enabled=enabled))
 
     def split_key():
         current = surface() if callable(surface) else surface
-        return "float_split_enabled" if current == "float" or source.view_options.taskbar_sync_split else "taskbar_split_enabled"
+        return ("float_split_enabled"
+                if current in ("float", "menubar") or source.view_options.taskbar_sync_split
+                else "taskbar_split_enabled")
 
     add("分栏", lambda: getattr(source.view_options, split_key()),
         lambda enabled: source.set_view_options(**{split_key(): enabled}))
@@ -58,7 +68,183 @@ def _view_toggles(menu, source, surface="float", *, include_taskbar=False):
     return toggles
 
 
+class _QuoteMenuStyle(QProxyStyle):
+    """现代圆角菜单绘制：胶囊高亮、矢量勾号与纤细子菜单箭头，配合底层液态玻璃/毛玻璃背板。"""
+
+    _LEFT_GUTTER = 26
+    _RIGHT_GUTTER = 24
+
+    def pixelMetric(self, metric, option=None, widget=None):
+        if metric == QStyle.PixelMetric.PM_MenuPanelWidth:
+            return 5
+        if metric == QStyle.PixelMetric.PM_MenuHMargin:
+            return 5
+        if metric == QStyle.PixelMetric.PM_MenuVMargin:
+            return 5
+        if metric == QStyle.PixelMetric.PM_MenuDesktopFrameWidth:
+            return 0
+        if metric == QStyle.PixelMetric.PM_SubMenuOverlap:
+            return -4
+        return super().pixelMetric(metric, option, widget)
+
+    def sizeFromContents(self, contents_type, option, size, widget=None):
+        if contents_type == QStyle.ContentsType.CT_MenuItem and isinstance(option, QStyleOptionMenuItem):
+            if option.menuItemType == QStyleOptionMenuItem.MenuItemType.Separator:
+                return QSize(max(80, size.width()), 9)
+            text = option.text.replace("&", "")
+            text_width = option.fontMetrics.horizontalAdvance(text)
+            width = max(136, self._LEFT_GUTTER + text_width + self._RIGHT_GUTTER + 8)
+            height = max(24, option.fontMetrics.height() + 8)
+            return QSize(width, height)
+        return super().sizeFromContents(contents_type, option, size, widget)
+
+    def drawPrimitive(self, element, option, painter, widget=None):
+        if element in (QStyle.PrimitiveElement.PE_PanelMenu, QStyle.PrimitiveElement.PE_FrameMenu):
+            return
+        super().drawPrimitive(element, option, painter, widget)
+
+    def drawControl(self, element, option, painter, widget=None):
+        if element == QStyle.ControlElement.CE_MenuEmptyArea:
+            return
+        if element != QStyle.ControlElement.CE_MenuItem or not isinstance(option, QStyleOptionMenuItem):
+            return super().drawControl(element, option, painter, widget)
+
+        dark = (
+            widget._is_dark()
+            if hasattr(widget, "_is_dark")
+            else option.palette.color(QPalette.ColorRole.Window).lightness() < 128
+        )
+        painter.save()
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+
+        if option.menuItemType == QStyleOptionMenuItem.MenuItemType.Separator:
+            line_color = QColor(255, 255, 255, 30) if dark else QColor(0, 0, 0, 22)
+            y = option.rect.center().y() + 0.5
+            painter.setPen(QPen(line_color, 1.0))
+            painter.drawLine(QPointF(option.rect.left() + 11, y), QPointF(option.rect.right() - 11, y))
+            painter.restore()
+            return
+
+        enabled = bool(option.state & QStyle.StateFlag.State_Enabled)
+        selected = enabled and bool(option.state & QStyle.StateFlag.State_Selected)
+        opt_text_color = option.palette.color(QPalette.ColorRole.Text)
+        destructive = opt_text_color.red() > opt_text_color.green() + 50
+
+        if selected:
+            pill = QRectF(option.rect).adjusted(5.0, 1.0, -5.0, -1.0)
+            pill_bg = QColor("#e5484d") if destructive else accent_color()
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(pill_bg)
+            painter.drawRoundedRect(pill, 6.0, 6.0)
+            fg = contrast_text(pill_bg)
+        elif destructive:
+            fg = QColor("#ff7676" if dark else "#c5221f")
+        else:
+            fg = QColor(255, 255, 255, 236) if dark else QColor(0, 0, 0, 224)
+        if not enabled:
+            fg.setAlpha(round(fg.alpha() * 0.38))
+
+        if option.checked:
+            check_pen = QPen(fg, 1.7, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin)
+            painter.setPen(check_pen)
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            cx = option.rect.left() + 15.0
+            cy = option.rect.center().y() + 0.5
+            path = QPainterPath(QPointF(cx - 4.2, cy + 0.2))
+            path.lineTo(QPointF(cx - 1.2, cy + 3.2))
+            path.lineTo(QPointF(cx + 4.3, cy - 3.3))
+            painter.drawPath(path)
+
+        text_rect = QRect(
+            option.rect.left() + self._LEFT_GUTTER,
+            option.rect.top(),
+            max(0, option.rect.width() - self._LEFT_GUTTER - self._RIGHT_GUTTER),
+            option.rect.height(),
+        )
+        painter.setFont(option.font)
+        painter.setPen(fg)
+        painter.drawText(
+            text_rect,
+            Qt.AlignmentFlag.AlignLeft
+            | Qt.AlignmentFlag.AlignVCenter
+            | Qt.TextFlag.TextSingleLine
+            | Qt.TextFlag.TextHideMnemonic,
+            option.text,
+        )
+
+        if option.menuItemType == QStyleOptionMenuItem.MenuItemType.SubMenu:
+            chevron_color = QColor(fg)
+            if not selected:
+                chevron_color.setAlpha(round(chevron_color.alpha() * 0.68))
+            chevron_pen = QPen(
+                chevron_color, 1.5, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin
+            )
+            painter.setPen(chevron_pen)
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            ax = option.rect.right() - 14.0
+            ay = option.rect.center().y() + 0.5
+            chevron = QPainterPath(QPointF(ax - 2.0, ay - 3.6))
+            chevron.lineTo(QPointF(ax + 2.0, ay))
+            chevron.lineTo(QPointF(ax - 2.0, ay + 3.6))
+            painter.drawPath(chevron)
+
+        painter.restore()
+
+
 class _QuoteMenu(QMenu):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
+        self.setWindowFlags(self.windowFlags() | Qt.FramelessWindowHint | Qt.NoDropShadowWindowHint)
+        self._native_surface = False
+        self._menu_style = _QuoteMenuStyle()
+        self._menu_style.setParent(self)
+        self.setStyle(self._menu_style)
+
+    def add_submenu(self, title: str) -> "_QuoteMenu":
+        submenu = _QuoteMenu(title, self)
+        self.addMenu(submenu)
+        return submenu
+
+    def _is_dark(self) -> bool:
+        app = QApplication.instance()
+        theme = getattr(app, "theme", None)
+        mode = getattr(theme, "mode", "system")
+        if mode == "system":
+            parent = self.parentWidget()
+            view_options = getattr(parent, "view_options", None)
+            if view_options is not None:
+                mode = getattr(view_options, "color_mode", "system")
+        if mode == "dark":
+            return True
+        if mode == "light":
+            return False
+        return is_dark_theme()
+
+    def _sync_popup_size(self) -> None:
+        self.ensurePolished()
+        hint = self.sizeHint()
+        if hint.isValid() and self.size() != hint:
+            self.resize(hint)
+
+    def popup(self, pos, at=None):
+        self._sync_popup_size()
+        super().popup(pos, at)
+
+    def showEvent(self, event):
+        self._sync_popup_size()
+        super().showEvent(event)
+        self._native_surface = apply_popup_material(self, self._is_dark())
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        if self.isVisible():
+            self._native_surface = apply_popup_material(self, self._is_dark())
+
+    def paintEvent(self, event):
+        paint_popup_panel(self, self._is_dark(), native=self._native_surface)
+        super().paintEvent(event)
+
     def add_quit_action(self, callback):
         action = self.addAction("退出", callback)
         action.setProperty("destructive", True)
@@ -94,7 +280,9 @@ class TrayIcon(QSystemTrayIcon):
         menu.addAction(self._locate_action)
         menu.addSeparator()
         self._toggles = _view_toggles(
-            menu, source, lambda: "taskbar" if source.display_mode == "taskbar" else "float",
+            menu, source,
+            lambda: ("menubar" if source.display_mode == "menubar"
+                     else "taskbar" if source.display_mode == "taskbar" else "float"),
             include_taskbar=True,
         )
         menu.addSeparator()
@@ -107,6 +295,10 @@ class TrayIcon(QSystemTrayIcon):
         menu.addSeparator()
         menu.add_quit_action(on_quit)
         menu.aboutToShow.connect(self.sync_settings)
+        menu.aboutToHide.connect(self._on_menu_about_to_hide)
+        self._suppress_reopen_until = 0.0
+        self._closing_from_tray = False
+        self._tray_click_rect = QRect()
         # AppKit's tray NSMenu renders its own colors. Use the same Qt menu
         # on activation so its quit action can keep the application palette.
         self._cocoa_menu = is_cocoa()
@@ -130,27 +322,56 @@ class TrayIcon(QSystemTrayIcon):
             self._locate_action.setEnabled(location.locatable_surface is not None)
         _sync_toggles(self._toggles)
 
+    def _on_menu_about_to_hide(self):
+        if self._closing_from_tray or not self._cocoa_menu:
+            self._suppress_reopen_until = 0.0
+            return
+        cursor = QCursor.pos()
+        icon = self.geometry()
+        hit_icon = (
+            (icon.isValid() and icon.adjusted(-4, -4, 4, 4).contains(cursor))
+            or (self._tray_click_rect.isValid() and self._tray_click_rect.contains(cursor))
+        )
+        self._suppress_reopen_until = time.monotonic() + 0.35 if hit_icon else 0.0
+
     def _on_activated(self, reason):
-        # Windows 左键切换；macOS/Linux 单击即弹菜单，无切换逻辑
+        # Windows 左键切换；macOS/Linux 单击即弹菜单，再次点击状态栏图标收起菜单
         if tray_click_toggles() and reason in (QSystemTrayIcon.Trigger, QSystemTrayIcon.DoubleClick):
             self._on_toggle()
         elif self._cocoa_menu and reason in (QSystemTrayIcon.Trigger, QSystemTrayIcon.Context):
+            if self._menu.isVisible():
+                self._closing_from_tray = True
+                try:
+                    self._menu.close()
+                finally:
+                    self._closing_from_tray = False
+                self._suppress_reopen_until = 0.0
+                return
+            if time.monotonic() < self._suppress_reopen_until:
+                self._suppress_reopen_until = 0.0
+                return
+            self.sync_settings()
             icon = self.geometry()
-            self._menu.popup(icon.bottomLeft() + QPoint(0, 1) if icon.isValid() else QCursor.pos())
+            cursor = QCursor.pos()
+            self._tray_click_rect = (
+                icon.adjusted(-4, -4, 4, 4)
+                if icon.isValid()
+                else QRect(cursor.x() - 22, cursor.y() - 16, 44, 32)
+            )
+            self._menu.popup(icon.bottomLeft() + QPoint(0, 1) if icon.isValid() else cursor)
 
 
 def build_quote_menu(source, surface="float"):
     menu = _QuoteMenu(source)
-    sub_cols = QMenu("显示指标", menu)
+    sub_cols = menu.add_submenu("显示指标")
     metrics = source.get_surface_metrics(surface)
     for spec in METRIC_SPECS:
         action = QAction(spec.label, sub_cols, checkable=True)
         action.setChecked(spec.metric_id in metrics)
         action.toggled.connect(partial(source.set_surface_metric_visible, surface, spec.metric_id))
         sub_cols.addAction(action)
-    menu.addMenu(sub_cols)
 
-    sort_menu = QMenu("排序", menu)
+    sort_menu = menu.add_submenu("排序")
     visible_headers = metric_headers(metrics)
     sort_headers = [header for header in visible_headers if header in SORTABLE_HEADERS]
     current_sort = source.quotes.sort_header
@@ -158,7 +379,7 @@ def build_quote_menu(source, surface="float"):
         sort_headers.append(current_sort)
     for header_name in sort_headers:
         title = header_name if header_name in visible_headers else f"{header_name}（当前排序，未显示）"
-        metric_menu = QMenu(title, sort_menu)
+        metric_menu = sort_menu.add_submenu(title)
         asc = QAction("升序", metric_menu, checkable=True)
         desc = QAction("降序", metric_menu, checkable=True)
         asc.setChecked(
@@ -177,7 +398,6 @@ def build_quote_menu(source, surface="float"):
         )
         metric_menu.addAction(asc)
         metric_menu.addAction(desc)
-        sort_menu.addMenu(metric_menu)
     if sort_headers:
         sort_menu.addSeparator()
     clear_action = QAction("恢复自选顺序", sort_menu)
@@ -186,7 +406,6 @@ def build_quote_menu(source, surface="float"):
     sort_menu.addAction(clear_action)
     if not sort_headers:
         sort_menu.setEnabled(False)
-    menu.addMenu(sort_menu)
     menu.addSeparator()
 
     if surface == "float":
@@ -195,10 +414,17 @@ def build_quote_menu(source, surface="float"):
         act_header.toggled.connect(source.set_header_visible)
         menu.addAction(act_header)
 
-    act_grid = QAction("显示网格", menu, checkable=True)
-    act_grid.setChecked(source.grid_visible)
-    act_grid.toggled.connect(source.set_grid_visible)
-    menu.addAction(act_grid)
+    if surface != "menubar":
+        act_grid = QAction("显示网格", menu, checkable=True)
+        act_grid.setChecked(source.grid_visible)
+        act_grid.toggled.connect(source.set_grid_visible)
+        menu.addAction(act_grid)
+
+    if surface == "menubar":
+        act_two_lines = QAction("双行显示", menu, checkable=True)
+        act_two_lines.setChecked(source.view_options.menubar_lines == 2)
+        act_two_lines.toggled.connect(lambda enabled: source.set_view_options(menubar_lines=2 if enabled else 1))
+        menu.addAction(act_two_lines)
 
     act_color = QAction("统一颜色", menu, checkable=True)
     if surface == "taskbar":
@@ -206,26 +432,46 @@ def build_quote_menu(source, surface="float"):
         auto_color.setChecked(source.view_options.taskbar_auto_color)
         auto_color.toggled.connect(lambda enabled: source.set_view_options(taskbar_auto_color=enabled))
         menu.addAction(auto_color)
-    act_color.setChecked(source.get_taskbar_appearance()[3] if surface == "taskbar" else source.unicolor)
+    elif surface == "menubar":
+        auto_color = QAction("自动配色", menu, checkable=True)
+        auto_color.setChecked(source.view_options.menubar_auto_color)
+        auto_color.toggled.connect(lambda enabled: source.set_view_options(menubar_auto_color=enabled))
+        menu.addAction(auto_color)
+    act_color.setChecked(
+        source.get_menubar_appearance()[3] if surface == "menubar"
+        else source.get_taskbar_appearance()[3] if surface == "taskbar"
+        else source.unicolor
+    )
     act_color.toggled.connect(source.set_unicolor)
     menu.addAction(act_color)
 
     if surface == "float":
         def set_float_opacity(value):
-            if value == "blur":
-                source.set_view_options(float_bg_blur=True)
+            if value in ("glass", "blur"):
+                source.set_view_options(float_bg_blur=True, float_blur_mode=value)
             else:
                 if source.view_options.float_bg_blur:
                     source.set_view_options(float_bg_blur=False)
                 source.set_window_opacity_percent(value)
 
-        current = "blur" if getattr(source, "float_blur_active", False) else source.opacity_pct
-        _add_opacity_menu(menu, current, set_float_opacity, include_blur=True)
+        _add_opacity_menu(menu, source.opacity_pct, set_float_opacity,
+                          blur_mode=source.view_options.float_blur_mode, blur_active=source.float_blur_active)
+        _view_toggles(menu, source, surface)
     elif surface == "taskbar":
         _add_opacity_menu(menu, source.view_options.taskbar_opacity_pct,
                           lambda percent: source.set_view_options(taskbar_opacity_pct=percent))
-
-    _view_toggles(menu, source, surface)
+        _view_toggles(menu, source, surface)
+    elif surface == "menubar":
+        _add_opacity_menu(menu, source.view_options.menubar_opacity_pct,
+                          lambda percent: source.set_view_options(menubar_opacity_pct=percent))
+        menu.addSeparator()
+        dual_action = QAction("同时显示浮窗", menu, checkable=True)
+        dual_action.setChecked(source.view_options.menubar_dual_open)
+        dual_action.toggled.connect(lambda enabled: source.set_view_options(menubar_dual_open=enabled))
+        menu.addAction(dual_action)
+        exit_menubar = QAction("关闭菜单栏模式", menu)
+        exit_menubar.triggered.connect(lambda: source.set_view_options(menubar_enabled=False))
+        menu.addAction(exit_menubar)
 
     menu.addSeparator()
     _add_settings_action(menu, source)
@@ -238,7 +484,7 @@ def build_quote_menu(source, surface="float"):
 
 
 def build_history_menu(dialog):
-    menu = QMenu(dialog)
+    menu = _QuoteMenu(dialog)
     menu.setToolTipsVisible(False)
     menu.addAction("关闭图表窗口", dialog.close)
     for label, control in (
@@ -266,8 +512,12 @@ def build_history_menu(dialog):
         def set_opacity(value):
             if value is None:
                 dialog.options_changed.emit({"chart_sync_opacity": True})
-            elif value == "blur":
-                dialog.options_changed.emit({"chart_sync_opacity": False, "chart_bg_blur": True})
+            elif value in ("glass", "blur"):
+                dialog.options_changed.emit({
+                    "chart_sync_opacity": False,
+                    "chart_bg_blur": True,
+                    "chart_blur_mode": value,
+                })
             else:
                 dialog.options_changed.emit({
                     "chart_sync_opacity": False,
@@ -275,39 +525,43 @@ def build_history_menu(dialog):
                     "chart_opacity_pct": value,
                 })
 
-        current = (None if options.chart_sync_opacity else
-                   "blur" if getattr(source, "chart_blur_active", False) else
-                   options.chart_opacity_pct)
-        _add_opacity_menu(menu, current, set_opacity, can_sync=True, include_blur=True)
+        _add_opacity_menu(menu, options.chart_opacity_pct, set_opacity, sync=options.chart_sync_opacity,
+                          blur_mode=options.chart_blur_mode, blur_active=source.chart_blur_active)
     _add_settings_action(menu, source, "设置")
     menu.addAction("隐藏所有浮窗").triggered.connect(dialog.hide_quotes_requested)
     return menu
 
 
-def _add_opacity_menu(menu, current, setter, *, can_sync=False, include_blur=False):
-    submenu = menu.addMenu("不透明度")
+def _add_opacity_menu(menu, percent, setter, *, sync=None, blur_mode=None, blur_active=False):
+    """同步、固定不透明度和背景材质互斥。只有图表可同步，任务栏仅提供百分比。"""
+    submenu = menu.add_submenu("不透明度")
     group = QActionGroup(submenu)
+    group.triggered.connect(lambda action: setter(action.data()))
+    current = None if sync else (blur_mode if blur_active else percent)
     opacity_ok = opacity_supported()
-    blur_ok = include_blur and background_blur_supported()
-    presets = [(f"{percent}%", percent) for percent in (20, 40, 60, 80, 100)]
-    if can_sync:
-        presets.insert(0, ("同步主浮窗", None))
-    for label, value in presets:
+    blur_ok = blur_mode is not None and background_blur_supported()
+
+    def add(label, value, enabled):
         action = submenu.addAction(label)
+        action.setData(value)
         action.setCheckable(True)
         group.addAction(action)
         action.setChecked(current == value)
-        if value is not None:
-            action.setEnabled(opacity_ok)
-        action.triggered.connect(lambda checked=False, value=value: setter(value))
-    if include_blur:
+        action.setEnabled(enabled)
+
+    if sync is not None:
+        add("同步主浮窗", None, True)
         submenu.addSeparator()
-        blur_action = submenu.addAction("背景模糊")
-        blur_action.setCheckable(True)
-        group.addAction(blur_action)
-        blur_action.setChecked(current == "blur")
-        blur_action.setEnabled(blur_ok)
-        blur_action.triggered.connect(lambda checked=False: setter("blur"))
+    for preset in (20, 40, 60, 80, 100):
+        add(f"{preset}%", preset, opacity_ok)
+    if blur_mode is not None:
+        submenu.addSeparator()
+        if macos_liquid_glass_supported():
+            add("液态玻璃", "glass", blur_ok)
+            add("背景模糊", "blur", blur_ok)
+        else:
+            # 其他平台只有一种效果，打开模糊时保留已保存的 macOS 材质偏好。
+            add("背景模糊", blur_mode, blur_ok)
     submenu.menuAction().setEnabled(opacity_ok or blur_ok)
 
 

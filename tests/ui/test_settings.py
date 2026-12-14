@@ -98,7 +98,12 @@ class SettingsDialogTests(SettingsTestCase):
                     patch("stockwidget.platform.capabilities.session_type", return_value=session):
                 app = self._make_icon_app()
                 dialog, _ = self._make_dialog(app=app)
-                self.assertEqual(dialog.ui.settings_navigation.item(5).isHidden(), platform != "win32")
+                self.assertEqual(dialog.ui.settings_navigation.item(5).isHidden(), platform not in ("win32", "darwin"))
+                self.assertEqual(dialog.ui.settings_navigation.item(5).text(), "菜单栏" if platform == "darwin" else "任务栏")
+                self.assertEqual(dialog.ui.taskbar_settings.isHidden(), platform != "win32")
+                self.assertEqual(dialog.ui.menubar_settings.isHidden(), platform != "darwin")
+                self.assertEqual(dialog.ui.cb_hide_tray_icon_row.isHidden(), platform not in ("win32", "darwin"))
+                self.assertEqual(dialog.ui.cb_hotkey_taskbar.isHidden(), platform not in ("win32", "darwin"))
                 self.assertEqual(dialog.ui.cb_force_top_row.isHidden(), platform != "win32")
                 self.assertEqual(dialog.ui.cb_boundary_check_row.isHidden(), platform != "win32")
                 self.assertFalse(dialog.ui.gb_icon.isHidden())

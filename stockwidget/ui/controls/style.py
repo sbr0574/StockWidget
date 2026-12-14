@@ -1,11 +1,20 @@
 """系统调色板、设置页样式与颜色预览图标，供自绘控件共用。"""
 
-from PySide6.QtCore import QByteArray, QObject, QRectF, Qt
-from PySide6.QtGui import QColor, QFont, QFontInfo, QFontMetrics, QGuiApplication, QPalette, QPen, QIcon, QPainter, QPixmap
+from PySide6.QtCore import QByteArray, QEvent, QObject, QPointF, QRect, QRectF, QSize, Qt
+from PySide6.QtGui import (
+    QColor, QFont, QFontMetrics, QGuiApplication, QIcon,
+    QPainter, QPainterPath, QPalette, QPen, QPixmap,
+)
 from PySide6.QtSvg import QSvgRenderer
-from PySide6.QtWidgets import QApplication, QCheckBox, QGroupBox, QProxyStyle, QRadioButton, QStyle, QWidget
+from PySide6.QtWidgets import (
+    QAbstractSpinBox, QApplication, QCheckBox, QComboBox, QFontComboBox, QFrame,
+    QGridLayout, QGroupBox, QKeySequenceEdit, QLineEdit,
+    QProxyStyle, QPushButton, QRadioButton, QSlider, QStyle, QStyledItemDelegate, QWidget,
+)
 
-from stockwidget.ui.controls.settings_widgets import FilledCheckBox
+from stockwidget.platform.capabilities import is_cocoa, menubar_supported
+from stockwidget.platform.window import apply_background_blur
+from stockwidget.ui.controls.settings_widgets import FilledCheckBox, ToggleSwitch
 
 
 def accent_color() -> QColor:
@@ -82,13 +91,16 @@ class ApplicationTheme(QObject):
                 accent = QColor(self.custom_accent)
                 palette.setColor(QPalette.Accent, accent)
                 palette.setColor(QPalette.Highlight, accent)
-                rgb = (v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4
-                       for v in accent.getRgbF()[:3])
-                luminance = sum(v * weight for v, weight in zip(rgb, (0.2126, 0.7152, 0.0722)))
-                palette.setColor(QPalette.HighlightedText, QColor(Qt.black if luminance > 0.179 else Qt.white))
+                palette.setColor(QPalette.HighlightedText, contrast_text(accent))
             self.app.setPalette(palette)
         finally:
             self._applying = False
+
+
+def contrast_text(color: QColor) -> QColor:
+    rgb = (v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4 for v in color.getRgbF()[:3])
+    luminance = sum(v * weight for v, weight in zip(rgb, (0.2126, 0.7152, 0.0722)))
+    return QColor(Qt.black if luminance > 0.179 else Qt.white)
 
 
 def accent_rgba(alpha: float) -> str:
@@ -112,9 +124,18 @@ _SETTINGS_ICON_PATHS = (
 )
 
 
+_MENUBAR_NAV_ICON_PATH = 'M3 4h18v16H3zM3 9h18M11 6.5h2m2 0h2'
+
+
 def settings_navigation_icon(index: int, device_pixel_ratio: float = 1.0, palette=None) -> QIcon:
     """Render the sidebar's line icons with the settings text color."""
-    return _line_icon(_SETTINGS_ICON_PATHS[index], 20, device_pixel_ratio, palette)
+    path = _MENUBAR_NAV_ICON_PATH if index == 5 and menubar_supported() else _SETTINGS_ICON_PATHS[index]
+    icon = _line_icon(path, 20, device_pixel_ratio, palette)
+    selected = QPalette(palette or QApplication.palette())
+    selected.setColor(QPalette.WindowText, contrast_text(accent_color()))
+    pixmap = _line_icon(path, 20, device_pixel_ratio, selected).pixmap(QSize(20, 20), device_pixel_ratio)
+    icon.addPixmap(pixmap, QIcon.Selected)
+    return icon
 
 
 def navigation_arrow_icon(direction: int, device_pixel_ratio: float = 1.0, palette=None) -> QIcon:
@@ -200,39 +221,25 @@ def set_color_button(button, color: QColor, title: str):
     button.setIcon(color_swatch_icon(QColor(name), button.devicePixelRatioF()))
 
 
-def build_settings_stylesheet(dark: bool, *, linux_fonts: bool = False, palette: QPalette | None = None,
-                              macos_group_font: QFont | None = None) -> str:
-    """按系统深浅色生成设置窗口样式表"""
-    # 在设置窗口的样式表中直接匹配每个子控件，覆盖 Linux 桌面主题的字号。
-    # 仅对父窗口 setFont 无法覆盖子控件的样式字体；后创建的编辑器也要匹配。
-    # 保留字体家族与字重，Qt 继续按屏幕像素比缩放这些逻辑像素。
+def build_settings_stylesheet(dark: bool, *, linux_fonts: bool = False, palette: QPalette | None = None) -> str:
+    """按系统深浅色生成设置窗口样式表。"""
     font_rules = LINUX_FONT_RULES if linux_fonts else ""
-    if macos_group_font is not None:
-        # Cocoa paints native group titles using a smaller font. An explicit
-        # stylesheet font keeps the native frame while sizing title and checkbox
-        # together. Reserve the full title height above that frame.
-        font_rules += f"""
-QGroupBox {{
-    font-size: {QFontInfo(macos_group_font).pixelSize()}px;
-    margin-top: {QFontMetrics(macos_group_font).height() + 8}px;
-}}
-QGroupBox::title {{
-    subcontrol-origin: margin;
-    subcontrol-position: top left;
-    left: 10px;
-    top: 2px;
-}}
-"""
     foreground = (palette or QApplication.palette()).color(QPalette.WindowText).name()
-    sidebar_bg = "rgba(255, 255, 255, 0.04)" if dark else "rgba(0, 0, 0, 0.03)"
-    nav_hover = "rgba(255, 255, 255, 0.06)" if dark else "rgba(0, 0, 0, 0.05)"
-    nav_selected = "rgba(255, 255, 255, 0.12)" if dark else "rgba(0, 0, 0, 0.09)"
+    page_bg = "#232325" if dark else "#ffffff"
+    sidebar_bg = "#2d2d30" if dark else "#efeff1"
+    nav_hover = "rgba(255, 255, 255, 0.08)" if dark else "rgba(0, 0, 0, 0.05)"
+    nav_selected = accent_color().name()
+    selected_text = contrast_text(accent_color()).name()
     scrollbar = "rgba(255, 255, 255, 0.30)" if dark else "rgba(0, 0, 0, 0.25)"
     description = "rgba(255, 255, 255, 0.55)" if dark else "rgba(0, 0, 0, 0.52)"
     slider_track = "rgba(255, 255, 255, 0.20)" if dark else "rgba(0, 0, 0, 0.18)"
     slider_disabled = "rgba(255, 255, 255, 0.28)" if dark else "rgba(0, 0, 0, 0.24)"
+    field_bg = "rgba(255, 255, 255, 0.09)" if dark else "rgba(0, 0, 0, 0.055)"
+    field_border = "rgba(255, 255, 255, 0.05)" if dark else "transparent"
+    field_focus = accent_color().name()
+    surface_border = "rgba(255, 255, 255, 0.12)" if dark else "rgba(0, 0, 0, 0.12)"
+    list_bg = "rgba(255, 255, 255, 0.05)" if dark else "rgba(255, 255, 255, 0.88)"
     if dark:
-        header_bg, header_line = "rgba(255, 255, 255, 0.10)", "rgba(255, 255, 255, 0.30)"
         empty_hint = "rgba(255, 255, 255, 0.28)"
         selected_bg = accent_rgba(0.20)
         selected_hover_bg = accent_rgba(0.26)
@@ -243,7 +250,6 @@ QGroupBox::title {{
         color_disabled_bg = "rgba(255, 255, 255, 0.05)"
         color_disabled_text = "rgba(255, 255, 255, 0.35)"
     else:
-        header_bg, header_line = "rgba(0, 0, 0, 0.06)", "rgba(0, 0, 0, 0.20)"
         empty_hint = "rgba(0, 0, 0, 0.28)"
         selected_bg = accent_rgba(0.12)
         selected_hover_bg = accent_rgba(0.18)
@@ -318,9 +324,14 @@ QPushButton[miniChartOption="true"] {{
 
     return f"""
 {font_rules}
+QStackedWidget#settings_pages, QWidget#watchlist_content, QWidget#data_content, QWidget#general_content,
+QWidget#shortcuts_content, QWidget#floating_content, QWidget#taskbar_content, QWidget#about_content {{
+    background-color: {page_bg};
+}}
 QFrame#settings_sidebar {{
     background-color: {sidebar_bg};
     border: none;
+    border-right: 1px solid {surface_border};
 }}
 QLabel#settings_sidebar_title {{
     background: transparent;
@@ -332,11 +343,12 @@ QListWidget#settings_navigation {{
     background: transparent;
     border: none;
     outline: none;
-    font-size: 13px;
+    font-size: 14px;
+    font-weight: 500;
 }}
 QListWidget#settings_navigation::item {{
-    padding: 3px 8px;
-    border-radius: 6px;
+    padding: 6px 5px;
+    border-radius: 9px;
     color: {foreground};
 }}
 QListWidget#settings_navigation::item:hover {{
@@ -344,7 +356,26 @@ QListWidget#settings_navigation::item:hover {{
 }}
 QListWidget#settings_navigation::item:selected {{
     background-color: {nav_selected};
+    color: {selected_text};
+}}
+QWidget#color_mode_options {{
+    background: {field_bg};
+    border-radius: 7px;
+    padding: 2px;
+}}
+QFrame#settings_popup, QAbstractItemView#settings_choices {{
+    border: none;
+    background: transparent;
+    outline: none;
+}}
+QAbstractItemView#settings_choices::item {{
+    padding: 5px 8px;
+    border-radius: 6px;
     color: {foreground};
+}}
+QAbstractItemView#settings_choices::item:selected {{
+    background-color: {nav_selected};
+    color: {selected_text};
 }}
 QLabel#watchlist_title, QLabel#data_title, QLabel#general_title,
 QLabel#shortcuts_title, QLabel#floating_title, QLabel#taskbar_title, QLabel#about_title {{
@@ -364,10 +395,10 @@ QLabel[quoteCaption="true"] {{
     color: {description};
 }}
 QDialog#SettingDialog QPushButton[destructive="true"] {{
-    color: #e5484d;
+    color: {"#ff8186" if dark else "#cc3038"};
 }}
 QPushButton[destructive="true"] {{
-    background-color: rgba(220, 60, 60, 0.16);
+    background-color: rgba(220, 60, 60, 0.10);
 }}
 QPushButton[destructive="true"]:hover {{
     background-color: rgba(220, 60, 60, 0.24);
@@ -394,28 +425,68 @@ QScrollArea {{
     border: none;
     background: transparent;
 }}
-QScrollArea QScrollBar:vertical {{
+QScrollBar:vertical {{
     width: 8px;
     background: transparent;
     margin: 2px;
 }}
-QScrollArea QScrollBar::handle:vertical {{
+QScrollBar::handle:vertical {{
     background: {scrollbar};
     border-radius: 2px;
     min-height: 24px;
 }}
-QScrollArea QScrollBar::add-line:vertical, QScrollArea QScrollBar::sub-line:vertical {{
+QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {{
     height: 0px;
 }}
-QScrollArea QScrollBar::add-page:vertical, QScrollArea QScrollBar::sub-page:vertical {{
+QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical {{
     background: transparent;
 }}
-QTableWidget#list_codes QHeaderView::section {{
-    background-color: {header_bg};
+QPushButton#btn_add:enabled {{
+    background-color: {nav_selected};
+    color: {selected_text};
+}}
+QPushButton#btn_add:pressed {{
+    background-color: {accent_color().darker(112).name()};
+}}
+QTableWidget#list_codes {{
+    background: {"#303033" if dark else "#f9f9fa"};
+    border: 1px solid {surface_border};
+    border-radius: 12px;
+    padding: 4px;
+    outline: none;
+}}
+QTableWidget#list_codes QHeaderView, QTableWidget#list_codes QHeaderView::section {{
+    background: transparent;
     border: none;
-    border-bottom: 1px solid {header_line};
-    padding: 4px 8px;
+}}
+QTableWidget#list_codes QHeaderView::section {{
+    color: {description};
+    border-bottom: 1px solid {surface_border};
+    padding: 6px 7px;
     font-weight: 600;
+}}
+QListWidget#list_hide_times {{
+    background-color: {list_bg};
+    border: 1px solid {surface_border};
+    border-radius: 7px;
+    outline: none;
+}}
+QDialog#SettingDialog QLineEdit {{
+    background-color: {field_bg};
+    border: 1px solid {field_border};
+    border-radius: 6px;
+    padding: 2px 8px;
+    min-height: 22px;
+}}
+QDialog#SettingDialog QLineEdit:focus {{
+    border: 1px solid {field_focus};
+}}
+QDialog#SettingDialog QSpinBox QLineEdit,
+QDialog#SettingDialog QTimeEdit QLineEdit {{
+    background: transparent;
+    border: none;
+    padding: 0px;
+    min-height: 0px;
 }}
 QLabel#empty_watchlist_hint {{
     color: {empty_hint};
@@ -428,89 +499,337 @@ QLabel#empty_watchlist_hint {{
 """
 
 
-class _Windows11RadioStyle(QProxyStyle):
-    """Fix Qt 6.11 windows11 QStyle missing inner dot on native QRadioButton."""
+POPUP_RADIUS = 12
+
+
+def apply_popup_material(widget: QWidget, dark: bool, radius: int = POPUP_RADIUS) -> bool:
+    """弹出层始终使用菜单材质，独立于行情浮窗的透明度和玻璃偏好。"""
+    return is_cocoa() and apply_background_blur(
+        widget, True, corner_radius=radius, dark=dark, tint=None, material="menu")
+
+
+def paint_popup_panel(widget: QWidget, dark: bool, *, native: bool) -> None:
+    """沿圆角内侧绘制一个物理像素的边线，原生玻璃下不叠加底色。"""
+    border = QColor(255, 255, 255, 66) if dark else QColor(0, 0, 0, 54)
+    width = 1 / widget.devicePixelRatioF()
+    inset = width / 2
+    radius = POPUP_RADIUS - inset
+    with QPainter(widget) as painter:
+        painter.setRenderHint(QPainter.Antialiasing)
+        painter.setPen(QPen(border, width))
+        if not native:
+            painter.setBrush(QColor(32, 34, 40, 248) if dark else QColor(248, 249, 251, 248))
+        painter.drawRoundedRect(QRectF(widget.rect()).adjusted(inset, inset, -inset, -inset), radius, radius)
+
+
+def draw_checkbox_indicator(
+    painter: QPainter,
+    rect: QRect | QRectF,
+    state: Qt.CheckState,
+    *,
+    enabled: bool = True,
+    hovered: bool = False,
+    dark: bool = False,
+) -> None:
+    """绘制高 DPI 抗锯齿矢量勾选框，避免跨平台原生样式在单元格或新系统下错位。"""
+    accent = accent_color()
+    if state == Qt.CheckState.Checked:
+        fill = QColor(accent)
+        border = QColor(accent)
+    elif state == Qt.CheckState.PartiallyChecked:
+        fill = QColor(accent)
+        fill.setAlpha(148)
+        border = QColor(accent)
+    else:
+        fill = QColor(255, 255, 255, 34 if hovered else 22) if dark else QColor(0, 0, 0, 22 if hovered else 12)
+        border = QColor(255, 255, 255, 155 if hovered else 118) if dark else QColor(0, 0, 0, 140 if hovered else 102)
+    if not enabled:
+        fill.setAlpha(round(fill.alpha() * 0.45))
+        border.setAlpha(round(border.alpha() * 0.45))
+
+    indicator_rect = QRectF(rect).adjusted(0.5, 0.5, -0.5, -0.5)
+    painter.save()
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+    painter.setPen(QPen(border, 1.0))
+    painter.setBrush(fill)
+    painter.drawRoundedRect(indicator_rect, 3.5, 3.5)
+
+    if state != Qt.CheckState.Unchecked:
+        mark_color = contrast_text(accent)
+        if not enabled:
+            mark_color.setAlpha(130)
+        mark_pen = QPen(mark_color, max(1.6, indicator_rect.height() * 0.13))
+        mark_pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+        mark_pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+        painter.setPen(mark_pen)
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        left, top = indicator_rect.left(), indicator_rect.top()
+        width, height = indicator_rect.width(), indicator_rect.height()
+        if state == Qt.CheckState.Checked:
+            path = QPainterPath(QPointF(left + width * 0.22, top + height * 0.52))
+            path.lineTo(left + width * 0.43, top + height * 0.72)
+            path.lineTo(left + width * 0.80, top + height * 0.30)
+            painter.drawPath(path)
+        else:
+            painter.drawLine(
+                QPointF(left + width * 0.25, top + height * 0.50),
+                QPointF(left + width * 0.75, top + height * 0.50),
+            )
+    painter.restore()
+
+
+class _SettingsStyle(QProxyStyle):
+    """统一设置页的绘制与点击区域，键盘、编辑和数值范围仍由 Qt 控件管理。"""
+
+    def __init__(self, parent):
+        super().__init__("Fusion")
+        self.setParent(parent)
+
+    def styleHint(self, hint, option=None, widget=None, returnData=None):
+        if hint == QStyle.SH_ComboBox_Popup:
+            return 0
+        return super().styleHint(hint, option, widget, returnData)
+
+    def sizeFromContents(self, kind, option, size, widget=None):
+        if kind == QStyle.CT_ComboBox:
+            return QSize(size.width() + 42, max(28, size.height()))
+        return super().sizeFromContents(kind, option, size, widget)
+
+    def pixelMetric(self, metric, option=None, widget=None):
+        if metric in (QStyle.PM_IndicatorWidth, QStyle.PM_IndicatorHeight):
+            return 15
+        if metric == QStyle.PM_CheckBoxLabelSpacing:
+            return 7
+        return super().pixelMetric(metric, option, widget)
+
+    def subElementRect(self, element, option, widget=None):
+        if element == QStyle.SE_RadioButtonClickRect:
+            return option.rect
+        return super().subElementRect(element, option, widget)
+
+    def subControlRect(self, control, option, part, widget=None):
+        rect = option.rect
+        if control == QStyle.CC_GroupBox:
+            height = max(18, option.fontMetrics.height())
+            if part == QStyle.SC_GroupBoxFrame:
+                return rect.adjusted(0, height + 7, 0, 0)
+            if part == QStyle.SC_GroupBoxContents:
+                return rect.adjusted(4, height + 7, -4, 0)
+            if part == QStyle.SC_GroupBoxCheckBox:
+                return QRect(12, (height - 15) // 2, 15, 15)
+            if part == QStyle.SC_GroupBoxLabel:
+                left = 34 if option.subControls & QStyle.SC_GroupBoxCheckBox else 12
+                return QRect(left, 0, QFontMetrics(self._title_font(widget)).horizontalAdvance(option.text) + 4, height)
+        if control == QStyle.CC_ComboBox:
+            if part == QStyle.SC_ComboBoxEditField:
+                return rect.adjusted(10, 0, -25, 0)
+            if part == QStyle.SC_ComboBoxArrow:
+                return rect.adjusted(rect.width() - 24, 0, 0, 0)
+        if control == QStyle.CC_SpinBox:
+            if part == QStyle.SC_SpinBoxEditField:
+                return rect.adjusted(7, 2, -25, -2)
+            if part in (QStyle.SC_SpinBoxUp, QStyle.SC_SpinBoxDown):
+                half = rect.height() // 2
+                return (rect.adjusted(rect.width() - 24, 0, 0, half - rect.height())
+                        if part == QStyle.SC_SpinBoxUp else rect.adjusted(rect.width() - 24, half, 0, 0))
+        return super().subControlRect(control, option, part, widget)
 
     def drawPrimitive(self, element, option, painter, widget=None):
-        if element != QStyle.PrimitiveElement.PE_IndicatorRadioButton:
-            return super().drawPrimitive(element, option, painter, widget)
-        rect = QRectF(option.rect)
-        diameter = min(rect.width(), rect.height(), 18.0)
-        circle = QRectF(
-            rect.center().x() - diameter / 2,
-            rect.center().y() - diameter / 2,
-            diameter,
-            diameter,
-        )
-        enabled = bool(option.state & QStyle.StateFlag.State_Enabled)
-        checked = bool(option.state & QStyle.StateFlag.State_On)
-        hovered = bool(option.state & QStyle.StateFlag.State_MouseOver)
-        dark = option.palette.color(QPalette.ColorRole.Window).lightness() < 128
-
-        painter.save()
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-        if not enabled:
-            painter.setOpacity(0.45)
-        if checked:
-            painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(accent_color())
-            painter.drawEllipse(circle)
-            dot_d = diameter * (0.50 if hovered else 0.44)
-            dot = QRectF(
-                circle.center().x() - dot_d / 2,
-                circle.center().y() - dot_d / 2,
-                dot_d,
-                dot_d,
+        if element == QStyle.PE_IndicatorCheckBox:
+            draw_checkbox_indicator(
+                painter, option.rect, Qt.Checked if option.state & QStyle.State_On else Qt.Unchecked,
+                enabled=bool(option.state & QStyle.State_Enabled),
+                hovered=bool(option.state & QStyle.State_MouseOver),
+                dark=option.palette.window().color().lightness() < 128,
             )
-            painter.setBrush(option.palette.color(QPalette.ColorRole.HighlightedText))
-            painter.drawEllipse(dot)
-        else:
-            fill = QColor(255, 255, 255, 22 if hovered else 12) if dark else QColor(0, 0, 0, 14 if hovered else 6)
-            border = QColor(255, 255, 255, 165 if hovered else 125) if dark else QColor(0, 0, 0, 150 if hovered else 110)
-            painter.setBrush(fill)
-            painter.setPen(QPen(border, 1.0))
-            painter.drawEllipse(circle.adjusted(0.5, 0.5, -0.5, -0.5))
+            return
+        super().drawPrimitive(element, option, painter, widget)
+
+    def drawControl(self, element, option, painter, widget=None):
+        if element != QStyle.CE_RadioButton:
+            return super().drawControl(element, option, painter, widget)
+        # 颜色模式沿用互斥单选和方向键导航，选中项使用分段按钮样式。
+        painter.save()
+        painter.setRenderHint(QPainter.Antialiasing)
+        selected = bool(option.state & QStyle.State_On)
+        color = option.palette.windowText().color()
+        if selected or option.state & QStyle.State_MouseOver:
+            painter.setPen(Qt.NoPen)
+            painter.setBrush(accent_color() if selected else option.palette.base())
+            painter.drawRoundedRect(option.rect, 6, 6)
+        if selected:
+            color = contrast_text(accent_color())
+        painter.setPen(color)
+        painter.drawText(option.rect, Qt.AlignCenter, option.text)
+        if option.state & QStyle.State_HasFocus and option.state & QStyle.State_KeyboardFocusChange:
+            painter.drawLine(10, option.rect.bottom() - 3, option.rect.right() - 10, option.rect.bottom() - 3)
         painter.restore()
+
+    def drawComplexControl(self, control, option, painter, widget=None):
+        if control not in (QStyle.CC_GroupBox, QStyle.CC_ComboBox, QStyle.CC_SpinBox):
+            return super().drawComplexControl(control, option, painter, widget)
+        painter.save()
+        painter.setRenderHint(QPainter.Antialiasing)
+        dark = option.palette.window().color().lightness() < 128
+        if control == QStyle.CC_GroupBox:
+            self._draw_group(option, painter, widget, dark)
+        else:
+            self._draw_field(control, option, painter, widget, dark)
+        painter.restore()
+
+    @staticmethod
+    def _title_font(group):
+        font = group.font()
+        font.setPixelSize(14)
+        font.setWeight(QFont.DemiBold)
+        return font
+
+    def _draw_group(self, option, painter, group, dark):
+        frame = self.subControlRect(QStyle.CC_GroupBox, option, QStyle.SC_GroupBoxFrame, group)
+        line = QColor(255, 255, 255, 29) if dark else QColor(0, 0, 0, 22)
+        painter.setPen(QPen(line, 1))
+        painter.setBrush(QColor("#303033" if dark else "#f9f9fa"))
+        painter.drawRoundedRect(QRectF(frame).adjusted(.5, .5, -.5, -.5), 12, 12)
+        # 以实际可见的行计算分隔线，隐藏平台专属选项后不留下空行。
+        layout = group.layout()
+        previous = None
+        for i in range(layout.count()):
+            item = layout.itemAt(i)
+            if item.isEmpty():
+                continue
+            grid = item.layout()
+            rows = ([grid.cellRect(row, 0) for row in range(grid.rowCount())]
+                    if isinstance(grid, QGridLayout) else [item.geometry()])
+            for bounds in rows:
+                if bounds.isEmpty():
+                    continue
+                if previous is not None and bounds.top() > previous.bottom() + 4:
+                    y = (previous.bottom() + bounds.top()) // 2 + .5
+                    painter.drawLine(QPointF(14, y), QPointF(frame.right() - 13, y))
+                previous = bounds
+        label = self.subControlRect(QStyle.CC_GroupBox, option, QStyle.SC_GroupBoxLabel, group)
+        if group.isCheckable():
+            indicator = self.subControlRect(QStyle.CC_GroupBox, option, QStyle.SC_GroupBoxCheckBox, group)
+            draw_checkbox_indicator(painter, indicator, Qt.Checked if group.isChecked() else Qt.Unchecked,
+                                    dark=dark, enabled=group.isEnabled())
+        painter.setFont(self._title_font(group))
+        painter.setPen(QColor("#b5b5bc" if dark else "#707078"))
+        painter.drawText(label, Qt.AlignLeft | Qt.AlignVCenter, option.text)
+        if group.hasFocus():
+            painter.setPen(accent_color())
+            painter.drawLine(label.bottomLeft(), label.bottomRight())
+
+    def _draw_field(self, control, option, painter, widget, dark):
+        spin = control == QStyle.CC_SpinBox
+        focused = option.state & QStyle.State_HasFocus
+        if not option.state & QStyle.State_Enabled:
+            painter.setOpacity(.5)
+        painter.setPen(QPen(accent_color(), 1.5) if focused else Qt.NoPen)
+        fill = QColor(255, 255, 255, 24) if dark else QColor(0, 0, 0, 15)
+        if option.state & QStyle.State_MouseOver:
+            fill.setAlpha(fill.alpha() + 9)
+        painter.setBrush(fill)
+        painter.drawRoundedRect(QRectF(option.rect).adjusted(1, 1, -1, -1), 7, 7)
+        center = QRectF(option.rect).center()
+        x = option.rect.right() - 12
+        for direction, part in ((-1, QStyle.SC_SpinBoxUp), (1, QStyle.SC_SpinBoxDown)):
+            if spin and option.activeSubControls & part and option.state & QStyle.State_Sunken:
+                painter.setPen(Qt.NoPen)
+                painter.setBrush(fill)
+                painter.drawRoundedRect(self.subControlRect(control, option, part, widget), 5, 5)
+            y = center.y() + direction * (6 if spin else 3.5)
+            color = option.palette.text().color()
+            if spin:
+                step = QAbstractSpinBox.StepUpEnabled if direction < 0 else QAbstractSpinBox.StepDownEnabled
+                if not option.stepEnabled & step:
+                    color.setAlpha(80)
+            painter.setPen(QPen(color, 1.6, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+            painter.setBrush(Qt.NoBrush)
+            path = QPainterPath(QPointF(x - 3, y - direction * 1.5))
+            path.lineTo(x, y + direction * 1.5)
+            path.lineTo(x + 3, y - direction * 1.5)
+            painter.drawPath(path)
+
+
+class _FontChoiceDelegate(QStyledItemDelegate):
+    def sizeHint(self, option, index):
+        # 不让特殊字体的行距拉高整个列表。
+        return QSize(super().sizeHint(option, index).width(), 30)
+
+    def initStyleOption(self, option, index):
+        super().initStyleOption(option, index)
+        option.font.setFamily(option.text)
+
+
+class _ComboPopup(QObject):
+    """让 Qt 自带下拉窗口复用菜单材质，保留字体预览、选项模型及键盘交互。"""
+
+    def __init__(self, combo):
+        super().__init__(combo)
+        view = combo.view()
+        popup = view.window()
+        popup.setObjectName("settings_popup")
+        popup.setWindowFlags(popup.windowFlags() | Qt.FramelessWindowHint | Qt.NoDropShadowWindowHint)
+        popup.setAttribute(Qt.WA_TranslucentBackground)
+        popup.setFrameShape(QFrame.NoFrame)
+        popup.setContentsMargins(6, 6, 6, 6)
+        view.setObjectName("settings_choices")
+        view.viewport().setAutoFillBackground(False)
+        view.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        delegate = _FontChoiceDelegate if isinstance(combo, QFontComboBox) else QStyledItemDelegate
+        combo.setItemDelegate(delegate(combo))
+        self._native_surface = False
+        self._dark = False
+        popup.installEventFilter(self)
+
+    def eventFilter(self, popup, event):
+        if event.type() == QEvent.Show:
+            # Esc 取消时 Qt 仍可能保留上次浏览到的行。
+            combo = self.parent()
+            current = combo.model().index(combo.currentIndex(), combo.modelColumn(), combo.rootModelIndex())
+            combo.view().setCurrentIndex(current)
+            combo.view().scrollTo(current)
+        if event.type() == QEvent.Show or (event.type() == QEvent.Resize and popup.isVisible()):
+            self._dark = self.parent().palette().window().color().lightness() < 128
+            self._native_surface = apply_popup_material(popup, self._dark)
+        elif event.type() == QEvent.Paint:
+            paint_popup_panel(popup, self._dark, native=self._native_surface)
+            return True
+        return False
+
+
+def install_settings_controls(widget: QWidget) -> None:
+    """一次性安装设置页控件样式，切换主题时保留下拉列表和编辑器。"""
+    widget._settings_style = _SettingsStyle(widget)
+    styled = (QAbstractSpinBox, QComboBox, QGroupBox, QRadioButton, QCheckBox)
+    for control in widget.findChildren(QWidget):
+        if isinstance(control, styled) and not isinstance(control, (ToggleSwitch, FilledCheckBox)):
+            control.setStyle(widget._settings_style)
+        if isinstance(control, QAbstractSpinBox):
+            control.setAlignment(Qt.AlignCenter)
+        if isinstance(control, QComboBox):
+            control._popup_surface = _ComboPopup(control)
+        if isinstance(control, styled + (QLineEdit, QKeySequenceEdit, QPushButton, QSlider)):
+            control.setAttribute(Qt.WA_LayoutUsesWidgetRect)
+            control.setAttribute(Qt.WA_MacShowFocusRect, False)
 
 
 def apply_settings_theme(widget: QWidget, dark: bool, palette: QPalette, *,
-                         linux_fonts: bool = False, macos_groups: bool = False,
-                         extra_stylesheet: str = "") -> None:
-    """Apply shared dialog styles and palettes to native and styled controls."""
+                         linux_fonts: bool = False, extra_stylesheet: str = "") -> None:
+    """设置窗口局部使用同一套控件样式，不替换应用或桌面平台样式。"""
     widgets = (widget, *widget.findChildren(QWidget))
-    # An explicit Button brush makes Qt's Windows 11 style use the same fill
-    # for checked and unchecked choices instead of its native accent. Keep all
-    # theme colors, but leave that role to the style on radio/check controls.
-    choice_palette = QPalette(palette)
-    button_override = QPalette()
-    button_override.setColor(QPalette.Button, palette.color(QPalette.Button))
-    choice_palette.setResolveMask(palette.resolveMask() & ~button_override.resolveMask())
-    # CSS palette references need the selected palette before polish. Native
-    # controls can be reset by polish, so restore their palettes afterwards.
     for control in widgets:
-        control.setPalette(choice_palette if isinstance(control, (QRadioButton, QCheckBox)) else palette)
+        control.setPalette(palette)
         if isinstance(control, FilledCheckBox):
             control.set_theme(dark)
-    if macos_groups:
-        for group in widget.findChildren(QGroupBox):
-            # Cocoa's default layout item trims the native title margin, which
-            # would crowd adjacent groups after increasing the title font.
-            group.setAttribute(Qt.WidgetAttribute.WA_LayoutUsesWidgetRect)
-    widget.setStyleSheet(build_settings_stylesheet(dark, linux_fonts=linux_fonts, palette=palette,
-                                                   macos_group_font=widget.font() if macos_groups else None)
+    widget.setStyleSheet(build_settings_stylesheet(dark, linux_fonts=linux_fonts, palette=palette)
                         + "\n" + extra_stylesheet)
-    app_style = QApplication.style()
-    win11_radio = None
-    if app_style is not None and app_style.objectName().lower() == "windows11":
-        win11_radio = getattr(widget, "_win11_radio_style", None)
-        if win11_radio is None:
-            win11_radio = _Windows11RadioStyle()
-            win11_radio.setParent(widget)
-            widget._win11_radio_style = win11_radio
+    transparent = QPalette(palette)
+    transparent.setColor(QPalette.Base, Qt.transparent)
+    # QSS 重新 polish 会恢复原生控件的系统调色板。步进框内层编辑器不能盖住圆角底色。
     for control in widgets:
-        if win11_radio is not None and isinstance(control, QRadioButton) and control.style() is not win11_radio:
-            control.setStyle(win11_radio)
-        control.setPalette(choice_palette if isinstance(control, (QRadioButton, QCheckBox)) else palette)
+        spin = isinstance(control, QAbstractSpinBox) or isinstance(control.parentWidget(), QAbstractSpinBox)
+        control.setPalette(transparent if spin else palette)
 
 
 def apply_history_theme(widget, dark, palette, foreground=None, background=None):
