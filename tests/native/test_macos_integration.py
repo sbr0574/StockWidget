@@ -176,7 +176,7 @@ class CocoaPopupCursorTests(QtTestCase):
                      "Requires opt-in macOS Cocoa desktop session")
 class CocoaBackgroundBlurTests(QtTestCase):
     @staticmethod
-    def _glass_blur_radius(bridge, effect_ptr):
+    def _glass_blur_radius(bridge, effect_ptr, key_name: bytes = b"inputBlurRadius"):
         import ctypes
 
         objc, sel, get_long = bridge["objc"], bridge["sel"], bridge["ulong"]
@@ -185,7 +185,7 @@ class CocoaBackgroundBlurTests(QtTestCase):
             ("objc_msgSend", objc)
         )
 
-        def glass_blur_radius(layer):
+        def glass_filter_value(layer):
             if not layer:
                 return None
             flts = bridge["ptr"](layer, sel(b"filters"))
@@ -194,19 +194,19 @@ class CocoaBackgroundBlurTests(QtTestCase):
                 flt = idx_fn(flts, sel(b"objectAtIndex:"), i)
                 name = bridge["ptr"](flt, sel(b"name"))
                 if name and utf8(name, sel(b"UTF8String")).decode() == "glassBackground":
-                    key = bridge["ptr_str"](bridge["cls"](b"NSString"), sel(b"stringWithUTF8String:"), b"inputBlurRadius")
+                    key = bridge["ptr_str"](bridge["cls"](b"NSString"), sel(b"stringWithUTF8String:"), key_name)
                     val = bridge["ptr_ptr"](flt, sel(b"valueForKey:"), key)
                     if val:
                         return utf8(bridge["ptr"](val, sel(b"description")), sel(b"UTF8String")).decode()
             subs = bridge["ptr"](layer, sel(b"sublayers"))
             if subs:
                 for i in range(get_long(subs, sel(b"count"))):
-                    res = glass_blur_radius(idx_fn(subs, sel(b"objectAtIndex:"), i))
+                    res = glass_filter_value(idx_fn(subs, sel(b"objectAtIndex:"), i))
                     if res is not None:
                         return res
             return None
 
-        return glass_blur_radius(bridge["ptr"](effect_ptr, sel(b"layer")))
+        return glass_filter_value(bridge["ptr"](effect_ptr, sel(b"layer")))
 
     def test_disabling_blur_removes_native_shadow_and_material(self):
         from stockwidget.platform.window import _MACOS_BLUR_VIEWS, _macos_blur_bridge
@@ -433,7 +433,8 @@ class CocoaBackgroundBlurTests(QtTestCase):
         from stockwidget.ui.menus import TrayIcon
 
         bridge = _macos_blur_bridge()
-        window_selector = bridge["sel"](b"window")
+        sel = bridge["sel"]
+        window_selector = sel(b"window")
         with patch.object(QuotePresenter, "refresh"), patch("stockwidget.ui.floating.widget.GlobalHotkeyManager"):
             window = FloatLabel({}, {})
             self.addCleanup(delete, window)
@@ -442,28 +443,29 @@ class CocoaBackgroundBlurTests(QtTestCase):
             self.addCleanup(delete, tray)
             menu = tray._menu
             self.addCleanup(delete, menu)
-            with patch("stockwidget.platform.window._set_macos_active_glass_window") as appearance:
-                for reason in (TrayIcon.Trigger, TrayIcon.Context) * 3:
-                    tray.activated.emit(reason)
-                    self.app.processEvents()
-                    self.assertTrue(menu.isVisible())
-                    effect, kind = _MACOS_BLUR_VIEWS[menu]
-                    self.assertIn(kind, ("glass_menu", "vibrancy_menu"))
-                    native = bridge["ptr"](int(menu.winId()), window_selector)
-                    self.assertTrue(native)
-                    self.assertEqual(bridge["ptr"](effect, window_selector), native)
-                    tray.activated.emit(reason)
-                    self.assertFalse(menu.isVisible())
-                    # 保留同一个 QMenu，强制 Qt 在下次激活托盘时重建原生窗口。
-                    menu.destroy()
-                    self.app.processEvents()
-                appearance.assert_not_called()
+            for reason in (TrayIcon.Trigger, TrayIcon.Context) * 3:
+                tray.activated.emit(reason)
+                self.app.processEvents()
+                self.assertTrue(menu.isVisible())
+                effect, kind = _MACOS_BLUR_VIEWS[menu]
+                self.assertIn(kind, ("glass_menu", "vibrancy_menu"))
+                native = bridge["ptr"](int(menu.winId()), window_selector)
+                self.assertTrue(native)
+                self.assertEqual(bridge["ptr"](effect, window_selector), native)
+                if kind == "glass_menu":
+                    self.assertTrue(bridge["bool"](native, sel(b"_hasActiveAppearance")))
+                    self.assertTrue(bridge["bool"](native, sel(b"hasKeyAppearance")))
+                tray.activated.emit(reason)
+                self.assertFalse(menu.isVisible())
+                # 保留同一个 QMenu，强制 Qt 在下次激活托盘时重建原生窗口。
+                menu.destroy()
+                self.app.processEvents()
 
     def test_quote_menu_mounts_native_regular_glass_without_tint_on_macos_26(self):
         import ctypes
         from PySide6.QtCore import QPoint
         from stockwidget.platform.capabilities import macos_liquid_glass_supported
-        from stockwidget.platform.window import _MACOS_BLUR_VIEWS, _macos_blur_bridge
+        from stockwidget.platform.window import _MACOS_BLUR_VIEWS, _macos_blur_bridge, apply_background_blur
 
         if not macos_liquid_glass_supported():
             self.skipTest("Requires macOS 26+ NSGlassEffectView")
@@ -473,6 +475,10 @@ class CocoaBackgroundBlurTests(QtTestCase):
         objc = bridge["objc"]
         sel = bridge["sel"]
         get_double = ctypes.CFUNCTYPE(ctypes.c_double, ctypes.c_void_p, ctypes.c_void_p)(("objc_msgSend", objc))
+        cgs_win_fn = ctypes.CFUNCTYPE(ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_uint32)(
+            ("objc_msgSend", objc)
+        )
+        cgs_cls = bridge["cls"](b"NSCGSWindow")
         objc.object_getClassName.argtypes = [ctypes.c_void_p]
         objc.object_getClassName.restype = ctypes.c_char_p
 
@@ -491,6 +497,14 @@ class CocoaBackgroundBlurTests(QtTestCase):
                     bridge["void"](ns_window, sel(b"displayIfNeeded"))
                 self.assertEqual(kind, "glass_menu")
                 self.assertFalse(bridge["bool"](ns_window, sel(b"hasShadow")))
+                self.assertTrue(bridge["bool"](ns_window, sel(b"_hasActiveAppearance")))
+                self.assertTrue(bridge["bool"](ns_window, sel(b"hasKeyAppearance")))
+                wnum = bridge["ulong"](ns_window, sel(b"windowNumber"))
+                self.assertGreater(wnum, 0)
+                cgs_win = cgs_win_fn(cgs_cls, sel(b"windowWithWindowID:"), wnum)
+                self.assertTrue(cgs_win)
+                self.assertTrue(bridge["bool"](cgs_win, sel(b"hasKeyAppearance")))
+                self.assertTrue(bridge["bool"](cgs_win, sel(b"hasMainAppearance")))
                 overlay = menu.grab().toImage()
                 self.assertGreater(overlay.pixelColor(overlay.width() // 2, 0).alpha(), 0)
                 self.assertEqual(overlay.pixelColor(overlay.width() // 2, 1).alpha(), 0)
@@ -503,6 +517,35 @@ class CocoaBackgroundBlurTests(QtTestCase):
                 self.assertIsNone(bridge["ptr"](effect_ptr, sel(b"tintColor")))
                 self.assertAlmostEqual(get_double(effect_ptr, sel(b"cornerRadius")), 12.0, places=1)
                 self.assertEqual(self._glass_blur_radius(bridge, effect_ptr), "5")
+                self.assertEqual(self._glass_blur_radius(bridge, effect_ptr, b"inputBlurOpacity2"), "0.5")
+                self.assertEqual(self._glass_blur_radius(bridge, effect_ptr, b"inputRefractionOpacity"), "0.6")
+                self.assertEqual(self._glass_blur_radius(bridge, effect_ptr, b"inputRingShadowOpacity"), "0.06")
+
+                # 模拟失焦或弹出子菜单：活跃液态玻璃态不得退化为暗淡非活跃态。
+                bridge["void"](ns_window, sel(b"resignKeyAppearance"))
+                bridge["void"](ns_window, sel(b"resignMainAppearance"))
+                bridge["void"](effect_ptr, sel(b"_windowChangedKeyState"))
+                bridge["void"](ns_window, sel(b"displayIfNeeded"))
+                self.assertTrue(bridge["bool"](ns_window, sel(b"_hasActiveAppearance")))
+                self.assertEqual(self._glass_blur_radius(bridge, effect_ptr, b"inputRefractionOpacity"), "0.6")
+
+                submenu = next(a.menu() for a in menu.actions() if a.menu() and a.text() == "不透明度")
+                submenu.popup(QPoint(340, 220))
+                self.app.processEvents()
+                sub_effect, sub_kind = _MACOS_BLUR_VIEWS[submenu]
+                sub_window = bridge["ptr"](int(submenu.winId()), sel(b"window"))
+                bridge["void"](sub_effect, sel(b"layoutSubtreeIfNeeded"))
+                if sub_window:
+                    bridge["void"](sub_window, sel(b"displayIfNeeded"))
+                self.assertEqual(sub_kind, "glass_menu")
+                self.assertTrue(bridge["bool"](sub_window, sel(b"_hasActiveAppearance")))
+                self.assertEqual(self._glass_blur_radius(bridge, sub_effect, b"inputRefractionOpacity"), "0.6")
+                self.assertTrue(bridge["bool"](ns_window, sel(b"_hasActiveAppearance")))
+                submenu.close()
+
+                # 关闭材质时对称释放活跃外观。
+                self.assertTrue(apply_background_blur(menu, False, material="menu"))
+                self.assertFalse(bridge["bool"](ns_window, sel(b"_hasActiveAppearance")))
             finally:
                 menu.close()
                 delete(menu)

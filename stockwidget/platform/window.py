@@ -367,7 +367,7 @@ def _macos_appearance(bridge, dark: bool):
 
 
 def _set_macos_active_glass_window(bridge, ns_window, active: bool) -> None:
-    """保持液态玻璃浮窗在失焦时仍呈活跃通透态，避免 AppKit/WindowServer 自动退化为灰雾模糊。"""
+    """保持液态玻璃浮窗与弹出菜单在失焦时仍呈活跃通透态，避免 AppKit/WindowServer 自动退化为灰雾模糊。"""
     if not ns_window:
         return
     objc = bridge["objc"]
@@ -433,7 +433,7 @@ def _release_macos_blur_view(bridge, widget) -> None:
         return
     effect, kind = entry
     sel = bridge["sel"]
-    if kind == "glass":
+    if kind in ("glass", "glass_menu"):
         _set_macos_active_glass_window(bridge, bridge["ptr"](effect, sel(b"window")), False)
     QObject.disconnect(widget._blur_release)
     bridge["void"](effect, sel(b"removeFromSuperview"))
@@ -515,7 +515,7 @@ def _apply_blur_macos(
             _MACOS_BLUR_VIEWS[widget] = (effect, want_kind)
         else:
             bridge["void_rect"](existing, sel(b"setFrame:"), rect)
-        if want_glass and not is_menu:
+        if want_glass:
             _set_macos_active_glass_window(bridge, ns_window, True)
         if bridge["bool_sel"](existing, sel(b"respondsToSelector:"), sel(b"layoutSubtreeIfNeeded")):
             bridge["void"](existing, sel(b"layoutSubtreeIfNeeded"))
