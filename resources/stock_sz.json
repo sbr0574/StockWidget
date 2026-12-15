@@ -1,5 +1,5 @@
 {
-  "last_update": "2026-12-14",
+  "last_update": "2026-12-15",
   "codes": {
     "sz000001": {
       "code": "000001",
@@ -7394,10 +7394,10 @@
       "code": "002305",
       "market": "sz",
       "type": "深",
-      "name": "*ST南置",
+      "name": "ST南置",
       "name_en": "",
-      "py": "*stnanzhi",
-      "abbr": "*stnz"
+      "py": "stnanzhi",
+      "abbr": "stnz"
     },
     "sz002306": {
       "code": "002306",
@@ -26258,10 +26258,10 @@
       "code": "301661",
       "market": "sz",
       "type": "创",
-      "name": "C猎奇智能",
+      "name": "猎奇智能",
       "name_en": "",
-      "py": "clieqizhineng",
-      "abbr": "clqzn"
+      "py": "lieqizhineng",
+      "abbr": "lqzn"
     },
     "sz301662": {
       "code": "301662",

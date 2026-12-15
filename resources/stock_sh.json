@@ -1,5 +1,5 @@
 {
-  "last_update": "2026-12-14",
+  "last_update": "2026-12-15",
   "codes": {
     "sh600000": {
       "code": "600000",
@@ -1886,10 +1886,10 @@
       "code": "600282",
       "market": "sh",
       "type": "沪",
-      "name": "南钢股份",
+      "name": "XD南钢股",
       "name_en": "",
-      "py": "nanganggufen",
-      "abbr": "nggf"
+      "py": "xdnanganggu",
+      "abbr": "xdngg"
     },
     "sh600283": {
       "code": "600283",
@@ -5648,10 +5648,10 @@
       "code": "600826",
       "market": "sh",
       "type": "沪",
-      "name": "兰生股份",
+      "name": "XD兰生股",
       "name_en": "",
-      "py": "lanshenggufen",
-      "abbr": "lsgf"
+      "py": "xdlanshenggu",
+      "abbr": "xdlsg"
     },
     "sh600827": {
       "code": "600827",
@@ -8564,10 +8564,10 @@
       "code": "601939",
       "market": "sh",
       "type": "沪",
-      "name": "XD建设银",
+      "name": "建设银行",
       "name_en": "",
-      "py": "xdjiansheyin",
-      "abbr": "xdjsy"
+      "py": "jiansheyinhang",
+      "abbr": "jsyh"
     },
     "sh601949": {
       "code": "601949",
@@ -9896,10 +9896,10 @@
       "code": "603155",
       "market": "sh",
       "type": "沪",
-      "name": "新亚强",
+      "name": "XD新亚强",
       "name_en": "",
-      "py": "xinyaqiang",
-      "abbr": "xyq"
+      "py": "xdxinyaqiang",
+      "abbr": "xdxyq"
     },
     "sh603156": {
       "code": "603156",
@@ -13658,10 +13658,10 @@
       "code": "603882",
       "market": "sh",
       "type": "沪",
-      "name": "XD金域医",
+      "name": "金域医学",
       "name_en": "",
-      "py": "xdjinyuyi",
-      "abbr": "xdjyy"
+      "py": "jinyuyixue",
+      "abbr": "jyyx"
     },
     "sh603883": {
       "code": "603883",
@@ -16331,10 +16331,10 @@
       "code": "688130",
       "market": "sh",
       "type": "科",
-      "name": "晶华微",
+      "name": "*ST晶华",
       "name_en": "",
-      "py": "jinghuawei",
-      "abbr": "jhw"
+      "py": "*stjinghua",
+      "abbr": "*stjh"
     },
     "sh688131": {
       "code": "688131",
@@ -20642,10 +20642,10 @@
       "code": "688799",
       "market": "sh",
       "type": "科",
-      "name": "XD华纳药",
+      "name": "华纳药厂",
       "name_en": "",
-      "py": "xdhuanayao",
-      "abbr": "xdhny"
+      "py": "huanayaochang",
+      "abbr": "hnyc"
     },
     "sh688800": {
       "code": "688800",

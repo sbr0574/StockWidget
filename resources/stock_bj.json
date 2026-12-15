@@ -1,5 +1,5 @@
 {
-  "last_update": "2026-12-14",
+  "last_update": "2026-12-15",
   "codes": {
     "bj920000": {
       "code": "920000",
@@ -968,10 +968,10 @@
       "code": "920160",
       "market": "bj",
       "type": "京",
-      "name": "北矿检测",
+      "name": "XD北矿检",
       "name_en": "BGRIMM MTC",
-      "py": "beikuangjiance",
-      "abbr": "bkjc"
+      "py": "xdbeikuangjian",
+      "abbr": "xdbkj"
     },
     "bj920161": {
       "code": "920161",

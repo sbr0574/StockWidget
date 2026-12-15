@@ -1,5 +1,5 @@
 {
-  "last_update": "2026-12-14",
+  "last_update": "2026-12-15",
   "codes": {
     "sh501001": {
       "code": "501001",
@@ -6795,6 +6795,15 @@
       "name_en": "",
       "py": "shipinetfqianhaikaiyuan",
       "abbr": "spetfqhky"
+    },
+    "sh560430": {
+      "code": "560430",
+      "market": "sh",
+      "type": "基",
+      "name": "A500ETF中银证券",
+      "name_en": "",
+      "py": "a500etfzhongyinzhengquan",
+      "abbr": "a500etfzyzq"
     },
     "sh560450": {
       "code": "560450",

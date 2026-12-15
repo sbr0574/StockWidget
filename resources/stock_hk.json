@@ -1,5 +1,5 @@
 {
-  "last_update": "2026-12-14",
+  "last_update": "2026-12-15",
   "codes": {
     "hk00001": {
       "code": "00001",
@@ -15913,6 +15913,15 @@
       "py": "lingxiongkeji",
       "abbr": "lxkj"
     },
+    "hk02437": {
+      "code": "02437",
+      "market": "hk",
+      "type": "港",
+      "name": "坦博尔",
+      "name_en": "TANBOER",
+      "py": "tanboer",
+      "abbr": "tbe"
+    },
     "hk02438": {
       "code": "02438",
       "market": "hk",
@@ -18306,6 +18315,15 @@
       "name_en": "ZIJIN MINING",
       "py": "zijinkuangye",
       "abbr": "zjky"
+    },
+    "hk02931": {
+      "code": "02931",
+      "market": "hk",
+      "type": "港",
+      "name": "中国智能健康",
+      "name_en": "CHINAHEALTHWISE",
+      "py": "zhongguozhinengjiankang",
+      "abbr": "zgznjk"
     },
     "hk02959": {
       "code": "02959",
@@ -26487,6 +26505,15 @@
       "name_en": "REACH NEW H RTS",
       "py": "xindakongguguquan",
       "abbr": "xdkggq"
+    },
+    "hk08589": {
+      "code": "08589",
+      "market": "hk",
+      "type": "港",
+      "name": "嘉鼎国际集团股权",
+      "name_en": "JIADING INT RTS",
+      "py": "jiadingguojijituanguquan",
+      "abbr": "jdgjjtgq"
     },
     "hk08601": {
       "code": "08601",

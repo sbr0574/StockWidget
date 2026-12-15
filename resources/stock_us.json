@@ -1,5 +1,5 @@
 {
-  "last_update": "2026-12-14",
+  "last_update": "2026-12-15",
   "codes": {
     "usa": {
       "code": "a",
@@ -421,6 +421,15 @@
       "type": "美",
       "name": "Aardvark Therapeutics, Inc. - Common Stock",
       "name_en": "Aardvark Therapeutics, Inc. - Common Stock",
+      "py": "",
+      "abbr": ""
+    },
+    "usaase": {
+      "code": "aase",
+      "market": "us",
+      "type": "美",
+      "name": "Agassi Sports Entertainment Corp. - Common stock",
+      "name_en": "Agassi Sports Entertainment Corp. - Common stock",
       "py": "",
       "abbr": ""
     },
@@ -9253,6 +9262,15 @@
       "py": "",
       "abbr": ""
     },
+    "usavrx": {
+      "code": "avrx",
+      "market": "us",
+      "type": "美",
+      "name": "Avere Therapeutics, Inc. - Common Stock",
+      "name_en": "Avere Therapeutics, Inc. - Common Stock",
+      "py": "",
+      "abbr": ""
+    },
     "usavry": {
       "code": "avry",
       "market": "us",
@@ -10962,15 +10980,6 @@
       "name_en": "Best Buy Co., Inc. Common Stock",
       "py": "baisimai",
       "abbr": "bsm"
-    },
-    "usbbyy": {
-      "code": "bbyy",
-      "market": "us",
-      "type": "美",
-      "name": "GraniteShares YieldBOOST BABA ETF",
-      "name_en": "GraniteShares YieldBOOST BABA ETF",
-      "py": "",
-      "abbr": ""
     },
     "usbc": {
       "code": "bc",
@@ -16117,6 +16126,15 @@
       "type": "美",
       "name": "Brandes U.S. Small-Mid Cap Value ETF",
       "name_en": "Brandes U.S. Small-Mid Cap Value ETF",
+      "py": "",
+      "abbr": ""
+    },
+    "usbsml": {
+      "code": "bsml",
+      "market": "us",
+      "type": "美",
+      "name": "BNY Mellon Small Cap ETF",
+      "name_en": "BNY Mellon Small Cap ETF",
       "py": "",
       "abbr": ""
     },
@@ -25963,15 +25981,6 @@
       "type": "美",
       "name": "Tradr 2X Long CRWV Daily ETF",
       "name_en": "Tradr 2X Long CRWV Daily ETF",
-      "py": "",
-      "abbr": ""
-    },
-    "uscwy": {
-      "code": "cwy",
-      "market": "us",
-      "type": "美",
-      "name": "GraniteShares YieldBOOST CRWV ETF",
-      "name_en": "GraniteShares YieldBOOST CRWV ETF",
       "py": "",
       "abbr": ""
     },
@@ -36703,12 +36712,30 @@
       "py": "",
       "abbr": ""
     },
+    "usfbll": {
+      "code": "fbll",
+      "market": "us",
+      "type": "美",
+      "name": "Football Manager SPAC Inc. - Class A ordinary shares",
+      "name_en": "Football Manager SPAC Inc. - Class A ordinary shares",
+      "py": "",
+      "abbr": ""
+    },
     "usfbllu": {
       "code": "fbllu",
       "market": "us",
       "type": "美",
       "name": "Football Manager SPAC Inc. - Units",
       "name_en": "Football Manager SPAC Inc. - Units",
+      "py": "",
+      "abbr": ""
+    },
+    "usfbllw": {
+      "code": "fbllw",
+      "market": "us",
+      "type": "美",
+      "name": "Football Manager SPAC Inc. - Warrants",
+      "name_en": "Football Manager SPAC Inc. - Warrants",
       "py": "",
       "abbr": ""
     },
@@ -36835,15 +36862,6 @@
       "type": "美",
       "name": "Falcon's Beyond Global, Inc. - Warrants",
       "name_en": "Falcon's Beyond Global, Inc. - Warrants",
-      "py": "",
-      "abbr": ""
-    },
-    "usfbyy": {
-      "code": "fbyy",
-      "market": "us",
-      "type": "美",
-      "name": "GraniteShares YieldBOOST META ETF",
-      "name_en": "GraniteShares YieldBOOST META ETF",
       "py": "",
       "abbr": ""
     },
@@ -38773,15 +38791,6 @@
       "py": "",
       "abbr": ""
     },
-    "usfiny": {
-      "code": "finy",
-      "market": "us",
-      "type": "美",
-      "name": "GraniteShares YieldBOOST Financials ETF",
-      "name_en": "GraniteShares YieldBOOST Financials ETF",
-      "py": "",
-      "abbr": ""
-    },
     "usfip": {
       "code": "fip",
       "market": "us",
@@ -38995,15 +39004,6 @@
       "type": "美",
       "name": "Leverage Shares 2X Long FIX Daily ETF",
       "name_en": "Leverage Shares 2X Long FIX Daily ETF",
-      "py": "",
-      "abbr": ""
-    },
-    "usfiyy": {
-      "code": "fiyy",
-      "market": "us",
-      "type": "美",
-      "name": "GraniteShares YieldBOOST 20Y Treasuries ETF",
-      "name_en": "GraniteShares YieldBOOST 20Y Treasuries ETF",
       "py": "",
       "abbr": ""
     },
@@ -40084,6 +40084,15 @@
       "type": "美",
       "name": "Farmers National Banc Corp. - Common Stock",
       "name_en": "Farmers National Banc Corp. - Common Stock",
+      "py": "",
+      "abbr": ""
+    },
+    "usfmnd": {
+      "code": "fmnd",
+      "market": "us",
+      "type": "美",
+      "name": "Formind Group Inc. - Class A Ordinary Shares",
+      "name_en": "Formind Group Inc. - Class A Ordinary Shares",
       "py": "",
       "abbr": ""
     },
@@ -49555,15 +49564,6 @@
       "py": "hamonihuangjin",
       "abbr": "hmnhj"
     },
-    "ushmyy": {
-      "code": "hmyy",
-      "market": "us",
-      "type": "美",
-      "name": "GraniteShares YieldBoost HIMS ETF",
-      "name_en": "GraniteShares YieldBoost HIMS ETF",
-      "py": "",
-      "abbr": ""
-    },
     "ushndl": {
       "code": "hndl",
       "market": "us",
@@ -50020,15 +50020,6 @@
       "type": "美",
       "name": "Raub Brock Dividend Growth ETF",
       "name_en": "Raub Brock Dividend Growth ETF",
-      "py": "",
-      "abbr": ""
-    },
-    "ushqgo": {
-      "code": "hqgo",
-      "market": "us",
-      "type": "美",
-      "name": "Hartford US Quality Growth ETF",
-      "name_en": "Hartford US Quality Growth ETF",
       "py": "",
       "abbr": ""
     },
@@ -70399,15 +70390,6 @@
       "py": "",
       "abbr": ""
     },
-    "usmtyy": {
-      "code": "mtyy",
-      "market": "us",
-      "type": "美",
-      "name": "GraniteShares YieldBOOST MSTR ETF",
-      "name_en": "GraniteShares YieldBOOST MSTR ETF",
-      "py": "",
-      "abbr": ""
-    },
     "usmtz": {
       "code": "mtz",
       "market": "us",
@@ -75958,15 +75940,6 @@
       "type": "美",
       "name": "Nextpower Inc. - Common Stock",
       "name_en": "Nextpower Inc. - Common Stock",
-      "py": "",
-      "abbr": ""
-    },
-    "usnxtc": {
-      "code": "nxtc",
-      "market": "us",
-      "type": "美",
-      "name": "NextCure, Inc. - Common Stock",
-      "name_en": "NextCure, Inc. - Common Stock",
       "py": "",
       "abbr": ""
     },
@@ -91972,15 +91945,6 @@
       "py": "",
       "abbr": ""
     },
-    "usryet": {
-      "code": "ryet",
-      "market": "us",
-      "type": "美",
-      "name": "软云科技",
-      "name_en": "Ruanyun Edai Technology Inc. - Class A Ordinary Shares",
-      "py": "ruanyunkeji",
-      "abbr": "rykj"
-    },
     "usryld": {
       "code": "ryld",
       "market": "us",
@@ -102745,15 +102709,6 @@
       "py": "",
       "abbr": ""
     },
-    "ustecy": {
-      "code": "tecy",
-      "market": "us",
-      "type": "美",
-      "name": "GraniteShares YieldBOOST Technology ETF",
-      "name_en": "GraniteShares YieldBOOST Technology ETF",
-      "py": "",
-      "abbr": ""
-    },
     "ustei": {
       "code": "tei",
       "market": "us",
@@ -104635,15 +104590,6 @@
       "py": "",
       "abbr": ""
     },
-    "ustmsww": {
-      "code": "tmsww",
-      "market": "us",
-      "type": "美",
-      "name": "Teamshares Inc. - Warrants",
-      "name_en": "Teamshares Inc. - Warrants",
-      "py": "",
-      "abbr": ""
-    },
     "ustmts": {
       "code": "tmts",
       "market": "us",
@@ -104722,15 +104668,6 @@
       "type": "美",
       "name": "Thrivent Mid Cap Value ETF",
       "name_en": "Thrivent Mid Cap Value ETF",
-      "py": "",
-      "abbr": ""
-    },
-    "ustmyy": {
-      "code": "tmyy",
-      "market": "us",
-      "type": "美",
-      "name": "GraniteShares YieldBOOST TSM ETF",
-      "name_en": "GraniteShares YieldBOOST TSM ETF",
       "py": "",
       "abbr": ""
     },
@@ -116056,15 +115993,6 @@
       "py": "",
       "abbr": ""
     },
-    "usxey": {
-      "code": "xey",
-      "market": "us",
-      "type": "美",
-      "name": "GraniteShares YieldBOOST Ether ETF",
-      "name_en": "GraniteShares YieldBOOST Ether ETF",
-      "py": "",
-      "abbr": ""
-    },
     "usxfeb": {
       "code": "xfeb",
       "market": "us",
@@ -118117,30 +118045,12 @@
       "py": "",
       "abbr": ""
     },
-    "usybst": {
-      "code": "ybst",
-      "market": "us",
-      "type": "美",
-      "name": "GraniteShares YieldBoost Single Stock Universe ETF",
-      "name_en": "GraniteShares YieldBoost Single Stock Universe ETF",
-      "py": "",
-      "abbr": ""
-    },
     "usybtc": {
       "code": "ybtc",
       "market": "us",
       "type": "美",
       "name": "Roundhill Bitcoin Covered Call Strategy ETF",
       "name_en": "Roundhill Bitcoin Covered Call Strategy ETF",
-      "py": "",
-      "abbr": ""
-    },
-    "usybty": {
-      "code": "ybty",
-      "market": "us",
-      "type": "美",
-      "name": "GraniteShares YieldBoost TopYielders ETF",
-      "name_en": "GraniteShares YieldBoost TopYielders ETF",
       "py": "",
       "abbr": ""
     },
