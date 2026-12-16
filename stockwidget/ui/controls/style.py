@@ -12,7 +12,7 @@ from PySide6.QtWidgets import (
     QProxyStyle, QPushButton, QRadioButton, QSlider, QStyle, QStyledItemDelegate, QWidget,
 )
 
-from stockwidget.platform.capabilities import is_cocoa, menubar_supported
+from stockwidget.platform.capabilities import is_cocoa, macos_liquid_glass_supported, menubar_supported
 from stockwidget.platform.window import apply_background_blur
 from stockwidget.ui.controls.settings_widgets import FilledCheckBox, ToggleSwitch
 
@@ -509,7 +509,9 @@ def apply_popup_material(widget: QWidget, dark: bool, radius: int = POPUP_RADIUS
 
 
 def paint_popup_panel(widget: QWidget, dark: bool, *, native: bool) -> None:
-    """沿圆角内侧绘制一个物理像素的边线，原生玻璃下不叠加底色。"""
+    """macOS 26+ 原生液态玻璃自带边缘反射高光；旧系统毛玻璃绘圆角细边，非原生时补不透明底色。"""
+    if native and macos_liquid_glass_supported():
+        return
     border = QColor(255, 255, 255, 66) if dark else QColor(0, 0, 0, 54)
     width = 1 / widget.devicePixelRatioF()
     inset = width / 2

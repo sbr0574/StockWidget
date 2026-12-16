@@ -8,7 +8,7 @@ import logging
 import sys
 import weakref
 
-from PySide6.QtCore import QObject, Qt
+from PySide6.QtCore import QEvent, QObject, Qt
 
 from stockwidget.platform.capabilities import (
     is_cocoa,
@@ -292,8 +292,11 @@ class _NSRect(ctypes.Structure):
 
 # 只保存自己持有的效果视图。Qt 重建弹出窗口后，原 NSWindow 地址可能已被复用。
 _MACOS_BLUR_VIEWS: weakref.WeakKeyDictionary = weakref.WeakKeyDictionary()
+_MACOS_GLASS_BACKDROPS: weakref.WeakKeyDictionary = weakref.WeakKeyDictionary()
 _ACTIVE_GLASS_ASSOC_KEY = ctypes.create_string_buffer(1)
 _INSTALLED_ACTIVE_GLASS_HOOKS: dict = {}
+# 为液态玻璃弹出面板预留外圈透明画布，避免窗口矩形裁掉边缘反射高光与柔和圆角阴影。
+_GLASS_MENU_SHADOW_PADDING = 36.0
 
 
 @lru_cache(maxsize=1)
@@ -319,11 +322,23 @@ def _macos_blur_bridge():
         objc.method_getTypeEncoding.restype = ctypes.c_char_p
         objc.class_replaceMethod.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_char_p]
         objc.class_replaceMethod.restype = ctypes.c_void_p
+        objc.objc_allocateClassPair.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_size_t]
+        objc.objc_allocateClassPair.restype = ctypes.c_void_p
+        objc.objc_registerClassPair.argtypes = [ctypes.c_void_p]
+        objc.objc_registerClassPair.restype = None
+        backdrop_cls = objc.objc_getClass(b"StockWidgetGlassBackdropWindow")
+        if not backdrop_cls:
+            ns_window_cls = objc.objc_getClass(b"NSWindow")
+            if ns_window_cls:
+                backdrop_cls = objc.objc_allocateClassPair(ns_window_cls, b"StockWidgetGlassBackdropWindow", 0)
+                if backdrop_cls:
+                    objc.objc_registerClassPair(backdrop_cls)
         return {
             "objc": objc,
             "appkit": appkit,
             "cls": objc.objc_getClass,
             "sel": objc.sel_registerName,
+            "backdrop_cls": backdrop_cls or objc.objc_getClass(b"NSWindow"),
             "ptr": ctypes.CFUNCTYPE(ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p)(("objc_msgSend", objc)),
             "ptr_str": ctypes.CFUNCTYPE(ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_char_p)(
                 ("objc_msgSend", objc)),
@@ -338,6 +353,7 @@ def _macos_blur_bridge():
                 ctypes.c_double, ctypes.c_double, ctypes.c_double, ctypes.c_double,
             )(("objc_msgSend", objc)),
             "void": ctypes.CFUNCTYPE(None, ctypes.c_void_p, ctypes.c_void_p)(("objc_msgSend", objc)),
+            "long": ctypes.CFUNCTYPE(ctypes.c_long, ctypes.c_void_p, ctypes.c_void_p)(("objc_msgSend", objc)),
             "ulong": ctypes.CFUNCTYPE(ctypes.c_ulong, ctypes.c_void_p, ctypes.c_void_p)(("objc_msgSend", objc)),
             "void_long": ctypes.CFUNCTYPE(None, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_long)(("objc_msgSend", objc)),
             "void_ulong": ctypes.CFUNCTYPE(None, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_ulong)(("objc_msgSend", objc)),
@@ -345,10 +361,23 @@ def _macos_blur_bridge():
             "void_double": ctypes.CFUNCTYPE(None, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_double)(("objc_msgSend", objc)),
             "void_ptr": ctypes.CFUNCTYPE(None, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p)(("objc_msgSend", objc)),
             "init_rect": ctypes.CFUNCTYPE(ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, _NSRect)(("objc_msgSend", objc)),
+            "init_window": ctypes.CFUNCTYPE(
+                ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, _NSRect,
+                ctypes.c_ulong, ctypes.c_ulong, ctypes.c_bool,
+            )(("objc_msgSend", objc)),
             "rect": ctypes.CFUNCTYPE(_NSRect, ctypes.c_void_p, ctypes.c_void_p)(("objc_msgSend", objc)),
             "void_rect": ctypes.CFUNCTYPE(None, ctypes.c_void_p, ctypes.c_void_p, _NSRect)(("objc_msgSend", objc)),
+            "set_frame_display": ctypes.CFUNCTYPE(
+                None, ctypes.c_void_p, ctypes.c_void_p, _NSRect, ctypes.c_bool,
+            )(("objc_msgSend", objc)),
             "add_subview": ctypes.CFUNCTYPE(
                 None, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_long, ctypes.c_void_p,
+            )(("objc_msgSend", objc)),
+            "add_child_window": ctypes.CFUNCTYPE(
+                None, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_long,
+            )(("objc_msgSend", objc)),
+            "order_window": ctypes.CFUNCTYPE(
+                None, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_long, ctypes.c_long,
             )(("objc_msgSend", objc)),
         }
     except Exception:
@@ -427,15 +456,93 @@ def _set_macos_active_glass_window(bridge, ns_window, active: bool) -> None:
             bridge["void"](ns_window, resign_main)
 
 
+class _MacosGlassBackdropFilter(QObject):
+    """保持液态玻璃伴随子窗口与 Qt 弹出窗口的几何、显隐同步。"""
+
+    def __init__(self, widget, bridge, glass_win, effect, padding: float):
+        super().__init__(widget)
+        self._bridge = bridge
+        self._glass_win = glass_win
+        self._effect = effect
+        self._padding = float(padding)
+
+    def eventFilter(self, watched, event):
+        etype = event.type()
+        if etype in (QEvent.Type.Hide, QEvent.Type.Close):
+            _detach_macos_glass_backdrop(self._bridge, self._glass_win)
+        elif etype in (QEvent.Type.Move, QEvent.Type.Resize) and watched.isVisible():
+            win_id = int(watched.internalWinId() or 0)
+            if win_id:
+                sel = self._bridge["sel"]
+                ns_window = self._bridge["ptr"](ctypes.c_void_p(win_id), sel(b"window"))
+                if ns_window:
+                    _sync_macos_glass_backdrop(
+                        self._bridge, ns_window, self._glass_win, self._effect, self._padding
+                    )
+        return False
+
+
+def _detach_macos_glass_backdrop(bridge, glass_win) -> None:
+    if not glass_win:
+        return
+    sel = bridge["sel"]
+    parent = bridge["ptr"](glass_win, sel(b"parentWindow"))
+    if parent:
+        bridge["void_ptr"](parent, sel(b"removeChildWindow:"), glass_win)
+    bridge["void_ptr"](glass_win, sel(b"orderOut:"), None)
+
+
+def _sync_macos_glass_backdrop(bridge, ns_window, glass_win, effect, padding: float) -> None:
+    NSWindowBelow = -1
+    sel = bridge["sel"]
+    wframe = bridge["rect"](ns_window, sel(b"frame"))
+    if wframe.size.width <= 0.0 or wframe.size.height <= 0.0:
+        return
+    cframe = _NSRect(
+        _NSPoint(wframe.origin.x - padding, wframe.origin.y - padding),
+        _NSSize(wframe.size.width + 2.0 * padding, wframe.size.height + 2.0 * padding),
+    )
+    bridge["set_frame_display"](glass_win, sel(b"setFrame:display:"), cframe, False)
+    bridge["void_rect"](
+        effect,
+        sel(b"setFrame:"),
+        _NSRect(_NSPoint(padding, padding), wframe.size),
+    )
+    bridge["void_long"](glass_win, sel(b"setLevel:"), bridge["long"](ns_window, sel(b"level")))
+    bridge["void_ulong"](
+        glass_win,
+        sel(b"setCollectionBehavior:"),
+        bridge["ulong"](ns_window, sel(b"collectionBehavior")),
+    )
+    current_parent = bridge["ptr"](glass_win, sel(b"parentWindow"))
+    if current_parent != ns_window:
+        if current_parent:
+            bridge["void_ptr"](current_parent, sel(b"removeChildWindow:"), glass_win)
+        bridge["add_child_window"](ns_window, sel(b"addChildWindow:ordered:"), glass_win, NSWindowBelow)
+    wnum = bridge["long"](ns_window, sel(b"windowNumber"))
+    if wnum > 0:
+        bridge["order_window"](glass_win, sel(b"orderWindow:relativeTo:"), NSWindowBelow, wnum)
+
+
 def _release_macos_blur_view(bridge, widget) -> None:
     entry = _MACOS_BLUR_VIEWS.pop(widget, None)
-    if not entry:
+    backdrop = _MACOS_GLASS_BACKDROPS.pop(widget, None)
+    if not entry and not backdrop:
+        return
+    if hasattr(widget, "_blur_release"):
+        QObject.disconnect(widget._blur_release)
+        delattr(widget, "_blur_release")
+    if backdrop is not None:
+        glass_win, event_filter, teardown = backdrop
+        if event_filter is not None:
+            widget.removeEventFilter(event_filter)
+            event_filter.deleteLater()
+        teardown()
         return
     effect, kind = entry
     sel = bridge["sel"]
     if kind in ("glass", "glass_menu"):
         _set_macos_active_glass_window(bridge, bridge["ptr"](effect, sel(b"window")), False)
-    QObject.disconnect(widget._blur_release)
     bridge["void"](effect, sel(b"removeFromSuperview"))
     bridge["void"](effect, sel(b"release"))
 
@@ -460,6 +567,7 @@ def _apply_blur_macos(
     NSGlassEffectViewStyleClear = 1
     NSViewWidthAndHeightSizable = 18
     NSWindowBelow = -1
+    NSBackingStoreBuffered = 2
     try:
         ns_view = ctypes.c_void_p(int(widget.winId()))
         if not ns_view.value:
@@ -482,41 +590,121 @@ def _apply_blur_macos(
             and bool(bridge["cls"](b"NSGlassEffectView"))
         )
         want_kind = ("glass_menu" if is_menu else "glass") if want_glass else ("vibrancy_menu" if is_menu else "vibrancy")
+        use_backdrop_window = want_kind == "glass_menu"
         existing, existing_kind = _MACOS_BLUR_VIEWS.get(widget, (None, None))
+        backdrop_entry = _MACOS_GLASS_BACKDROPS.get(widget)
         if existing and (
-            existing_kind != want_kind or bridge["ptr"](existing, sel(b"superview")) != superview
+            existing_kind != want_kind
+            or (not use_backdrop_window and bridge["ptr"](existing, sel(b"superview")) != superview)
+            or (use_backdrop_window and backdrop_entry is None)
         ):
             _release_macos_blur_view(bridge, widget)
             existing = None
-        rect = bridge["rect"](superview, sel(b"bounds"))
-        if rect.size.width <= 0.0 or rect.size.height <= 0.0:
-            rect = _NSRect(_NSPoint(0.0, 0.0), _NSSize(float(max(1, widget.width())), float(max(1, widget.height()))))
+            backdrop_entry = None
+
+        if use_backdrop_window:
+            pad = _GLASS_MENU_SHADOW_PADDING
+            if not existing:
+                wframe = bridge["rect"](ns_window, sel(b"frame"))
+                if wframe.size.width <= 0.0 or wframe.size.height <= 0.0:
+                    wframe = _NSRect(
+                        _NSPoint(0.0, 0.0),
+                        _NSSize(float(max(1, widget.width())), float(max(1, widget.height()))),
+                    )
+                cframe = _NSRect(
+                    _NSPoint(wframe.origin.x - pad, wframe.origin.y - pad),
+                    _NSSize(wframe.size.width + 2.0 * pad, wframe.size.height + 2.0 * pad),
+                )
+                glass_win = bridge["ptr"](bridge["backdrop_cls"], sel(b"alloc"))
+                glass_win = bridge["init_window"](
+                    glass_win,
+                    sel(b"initWithContentRect:styleMask:backing:defer:"),
+                    cframe,
+                    0,
+                    NSBackingStoreBuffered,
+                    False,
+                )
+                if not glass_win:
+                    return False
+                bridge["void_bool"](glass_win, sel(b"setOpaque:"), False)
+                clear = bridge["ptr"](bridge["cls"](b"NSColor"), sel(b"clearColor"))
+                if clear:
+                    bridge["void_ptr"](glass_win, sel(b"setBackgroundColor:"), clear)
+                bridge["void_bool"](glass_win, sel(b"setHasShadow:"), False)
+                bridge["void_bool"](glass_win, sel(b"setIgnoresMouseEvents:"), True)
+                bridge["void_bool"](glass_win, sel(b"setReleasedWhenClosed:"), False)
+
+                effect = bridge["ptr"](bridge["cls"](b"NSGlassEffectView"), sel(b"alloc"))
+                effect = bridge["init_rect"](
+                    effect, sel(b"initWithFrame:"), _NSRect(_NSPoint(pad, pad), wframe.size)
+                )
+                if not effect:
+                    bridge["void"](glass_win, sel(b"close"))
+                    bridge["void"](glass_win, sel(b"release"))
+                    return False
+                content_view = bridge["ptr"](glass_win, sel(b"contentView"))
+                if not content_view:
+                    bridge["void"](effect, sel(b"release"))
+                    bridge["void"](glass_win, sel(b"close"))
+                    bridge["void"](glass_win, sel(b"release"))
+                    return False
+                bridge["void_ptr"](content_view, sel(b"addSubview:"), effect)
+
+                released = [False]
+
+                def _teardown(*_args, gw=glass_win, ef=effect, flag=released):
+                    if flag[0]:
+                        return
+                    flag[0] = True
+                    _detach_macos_glass_backdrop(bridge, gw)
+                    _set_macos_active_glass_window(bridge, gw, False)
+                    bridge["void"](ef, sel(b"removeFromSuperview"))
+                    bridge["void"](gw, sel(b"close"))
+                    bridge["void"](ef, sel(b"release"))
+                    bridge["void"](gw, sel(b"release"))
+
+                event_filter = _MacosGlassBackdropFilter(widget, bridge, glass_win, effect, pad)
+                widget.installEventFilter(event_filter)
+                widget._blur_release = widget.destroyed.connect(_teardown)
+                _MACOS_GLASS_BACKDROPS[widget] = (glass_win, event_filter, _teardown)
+                _MACOS_BLUR_VIEWS[widget] = (effect, want_kind)
+                existing = effect
+            else:
+                glass_win = backdrop_entry[0]
+            _set_macos_active_glass_window(bridge, glass_win, True)
+            _sync_macos_glass_backdrop(bridge, ns_window, glass_win, existing, pad)
+            active_target_window = glass_win
         else:
-            rect.origin = _NSPoint(0.0, 0.0)
-        if not existing:
-            effect_cls = bridge["cls"](b"NSGlassEffectView" if want_glass else b"NSVisualEffectView")
-            if not effect_cls:
-                return False
-            effect = bridge["ptr"](effect_cls, sel(b"alloc"))
-            effect = bridge["init_rect"](effect, sel(b"initWithFrame:"), rect)
-            if not effect:
-                return False
-            bridge["void_long"](effect, sel(b"setAutoresizingMask:"), NSViewWidthAndHeightSizable)
-            if not want_glass:
-                bridge["void_long"](effect, sel(b"setBlendingMode:"), NSVisualEffectBlendingModeBehindWindow)
-                bridge["void_long"](effect, sel(b"setState:"), NSVisualEffectStateActive)
-            if not want_glass or is_menu:
-                bridge["void_bool"](effect, sel(b"setWantsLayer:"), True)
-            # 置于 superview 的 QNSView 下方，既能触发硬件玻璃/模糊管线，也不拦截 Qt 拖动与缩放事件。
-            bridge["add_subview"](superview, sel(b"addSubview:positioned:relativeTo:"), effect, NSWindowBelow, ns_view)
-            # alloc 持有的引用还需在直接销毁窗口（尤其是临时菜单）时释放。
-            widget._blur_release = widget.destroyed.connect(lambda: bridge["void"](effect, sel(b"release")))
-            existing = effect
-            _MACOS_BLUR_VIEWS[widget] = (effect, want_kind)
-        else:
-            bridge["void_rect"](existing, sel(b"setFrame:"), rect)
-        if want_glass:
-            _set_macos_active_glass_window(bridge, ns_window, True)
+            rect = bridge["rect"](superview, sel(b"bounds"))
+            if rect.size.width <= 0.0 or rect.size.height <= 0.0:
+                rect = _NSRect(_NSPoint(0.0, 0.0), _NSSize(float(max(1, widget.width())), float(max(1, widget.height()))))
+            else:
+                rect.origin = _NSPoint(0.0, 0.0)
+            if not existing:
+                effect_cls = bridge["cls"](b"NSGlassEffectView" if want_glass else b"NSVisualEffectView")
+                if not effect_cls:
+                    return False
+                effect = bridge["ptr"](effect_cls, sel(b"alloc"))
+                effect = bridge["init_rect"](effect, sel(b"initWithFrame:"), rect)
+                if not effect:
+                    return False
+                bridge["void_long"](effect, sel(b"setAutoresizingMask:"), NSViewWidthAndHeightSizable)
+                if not want_glass:
+                    bridge["void_long"](effect, sel(b"setBlendingMode:"), NSVisualEffectBlendingModeBehindWindow)
+                    bridge["void_long"](effect, sel(b"setState:"), NSVisualEffectStateActive)
+                    bridge["void_bool"](effect, sel(b"setWantsLayer:"), True)
+                # 置于 superview 的 QNSView 下方，既能触发硬件玻璃/模糊管线，也不拦截 Qt 拖动与缩放事件。
+                bridge["add_subview"](superview, sel(b"addSubview:positioned:relativeTo:"), effect, NSWindowBelow, ns_view)
+                # alloc 持有的引用还需在直接销毁窗口（尤其是临时菜单）时释放。
+                widget._blur_release = widget.destroyed.connect(lambda: bridge["void"](effect, sel(b"release")))
+                existing = effect
+                _MACOS_BLUR_VIEWS[widget] = (effect, want_kind)
+            else:
+                bridge["void_rect"](existing, sel(b"setFrame:"), rect)
+            if want_glass:
+                _set_macos_active_glass_window(bridge, ns_window, True)
+            active_target_window = ns_window
+
         if bridge["bool_sel"](existing, sel(b"respondsToSelector:"), sel(b"layoutSubtreeIfNeeded")):
             bridge["void"](existing, sel(b"layoutSubtreeIfNeeded"))
 
@@ -555,6 +743,10 @@ def _apply_blur_macos(
             changed_key = sel(b"_windowChangedKeyState")
             if bridge["bool_sel"](existing, responds, changed_key):
                 bridge["void"](existing, changed_key)
+            if bridge["bool_sel"](existing, responds, sel(b"layoutSubtreeIfNeeded")):
+                bridge["void"](existing, sel(b"layoutSubtreeIfNeeded"))
+            if use_backdrop_window:
+                bridge["void"](active_target_window, sel(b"displayIfNeeded"))
         else:
             effect_material = (
                 NSVisualEffectMaterialMenu
@@ -562,7 +754,6 @@ def _apply_blur_macos(
                 else (NSVisualEffectMaterialHUDWindow if dark else NSVisualEffectMaterialPopover)
             )
             bridge["void_long"](existing, sel(b"setMaterial:"), effect_material)
-        if not want_glass or is_menu:
             layer = bridge["ptr"](existing, sel(b"layer"))
             if layer:
                 bridge["void_double"](layer, sel(b"setCornerRadius:"), float(max(0, corner_radius)))

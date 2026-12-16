@@ -383,7 +383,8 @@ class MenuBehaviorTests(PagingTestCase):
             self.assertGreater(image.pixelColor(image.width() // 2, image.height() // 2).alpha(), 230)
 
     def test_glass_menu_and_submenu_have_thin_edges_and_transparent_corners(self):
-        with patch("stockwidget.ui.menus.apply_popup_material", return_value=True):
+        with patch("stockwidget.ui.menus.apply_popup_material", return_value=True), \
+                patch("stockwidget.ui.controls.style.macos_liquid_glass_supported", return_value=False):
             root = self.menu()
             for menu in (root, actions(root)["不透明度"].menu()):
                 for dark in (False, True):
@@ -402,6 +403,18 @@ class MenuBehaviorTests(PagingTestCase):
                             self.assertLess(edge.alpha(), 100)
                             self.assertEqual(edge.lightness(), 255 if dark else 0)
                         self.assertEqual(image.pixelColor(right // 2, 1).alpha(), 0)
+
+        # macOS 26+ 原生液态玻璃自带边缘高光，Qt 层不绘制平面细边。
+        with patch("stockwidget.ui.menus.apply_popup_material", return_value=True), \
+                patch("stockwidget.ui.controls.style.macos_liquid_glass_supported", return_value=True):
+            menu = self.menu()
+            menu.show()
+            self.app.processEvents()
+            image = menu.grab().toImage()
+            menu.close()
+            right, bottom = image.width() - 1, image.height() - 1
+            for x, y in ((0, bottom // 2), (right, bottom // 2), (right // 2, 0), (right // 2, bottom)):
+                self.assertEqual(image.pixelColor(x, y).alpha(), 0)
 
     def test_cocoa_menu_always_uses_native_menu_material_without_tint_or_gray_fill(self):
         from stockwidget.platform.capabilities import effective_blur_bg_alpha
