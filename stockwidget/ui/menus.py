@@ -212,9 +212,12 @@ class _QuoteMenu(QMenu):
         mode = getattr(theme, "mode", "system")
         if mode == "system":
             parent = self.parentWidget()
-            view_options = getattr(parent, "view_options", None)
-            if view_options is not None:
-                mode = getattr(view_options, "color_mode", "system")
+            while parent is not None:
+                view_options = getattr(parent, "view_options", None)
+                if view_options is not None:
+                    mode = getattr(view_options, "color_mode", "system")
+                    break
+                parent = parent.parentWidget()
         if mode == "dark":
             return True
         if mode == "light":
@@ -422,7 +425,9 @@ def build_quote_menu(source, surface="float"):
 
     if surface == "menubar":
         act_two_lines = QAction("双行显示", menu, checkable=True)
-        act_two_lines.setChecked(source.view_options.menubar_lines == 2)
+        synced = source.view_options.menubar_sync_metrics
+        act_two_lines.setChecked(source.view_options.effective_menubar_lines == 2)
+        act_two_lines.setEnabled(not synced)
         act_two_lines.toggled.connect(lambda enabled: source.set_view_options(menubar_lines=2 if enabled else 1))
         menu.addAction(act_two_lines)
 

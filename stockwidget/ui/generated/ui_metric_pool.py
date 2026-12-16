@@ -3,7 +3,7 @@
 ################################################################################
 ## Form generated from reading UI file 'metric_pool.ui'
 ##
-## Created by: Qt User Interface Compiler version 6.11.3
+## Created by: Qt User Interface Compiler version 6.9.3
 ##
 ## WARNING! All changes made in this file will be lost when recompiling UI file!
 ################################################################################
@@ -15,8 +15,8 @@ from PySide6.QtGui import (QBrush, QColor, QConicalGradient, QCursor,
     QFont, QFontDatabase, QGradient, QIcon,
     QImage, QKeySequence, QLinearGradient, QPainter,
     QPalette, QPixmap, QRadialGradient, QTransform)
-from PySide6.QtWidgets import (QApplication, QLabel, QListView, QListWidgetItem,
-    QSizePolicy, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QApplication, QFrame, QLabel, QListView,
+    QListWidgetItem, QSizePolicy, QVBoxLayout, QWidget)
 
 from stockwidget.ui.controls.metrics import (MetricCatalogWidget, MetricListWidget)
 
@@ -75,7 +75,14 @@ class Ui_MetricPool(object):
 
         self.metricPoolLayout.addWidget(self.displayed_description)
 
-        self.metric_displayed_pool = MetricListWidget(metric_pool)
+        self.metric_displayed_container = QFrame(metric_pool)
+        self.metric_displayed_container.setObjectName(u"metric_displayed_container")
+        self.metric_displayed_container.setFrameShape(QFrame.Shape.NoFrame)
+        self.metricDisplayedContainerLayout = QVBoxLayout(self.metric_displayed_container)
+        self.metricDisplayedContainerLayout.setSpacing(0)
+        self.metricDisplayedContainerLayout.setObjectName(u"metricDisplayedContainerLayout")
+        self.metricDisplayedContainerLayout.setContentsMargins(0, 0, 0, 0)
+        self.metric_displayed_pool = MetricListWidget(self.metric_displayed_container)
         self.metric_displayed_pool.setObjectName(u"metric_displayed_pool")
         self.metric_displayed_pool.setMinimumSize(QSize(0, 56))
         self.metric_displayed_pool.setMaximumSize(QSize(16777215, 56))
@@ -83,7 +90,28 @@ class Ui_MetricPool(object):
         self.metric_displayed_pool.setWrapping(True)
         self.metric_displayed_pool.setSpacing(2)
 
-        self.metricPoolLayout.addWidget(self.metric_displayed_pool)
+        self.metricDisplayedContainerLayout.addWidget(self.metric_displayed_pool)
+
+        self.metric_rows_divider = QFrame(self.metric_displayed_container)
+        self.metric_rows_divider.setObjectName(u"metric_rows_divider")
+        self.metric_rows_divider.setMinimumSize(QSize(0, 1))
+        self.metric_rows_divider.setMaximumSize(QSize(16777215, 1))
+        self.metric_rows_divider.setFrameShape(QFrame.Shape.HLine)
+
+        self.metricDisplayedContainerLayout.addWidget(self.metric_rows_divider)
+
+        self.metric_displayed_bottom_pool = MetricListWidget(self.metric_displayed_container)
+        self.metric_displayed_bottom_pool.setObjectName(u"metric_displayed_bottom_pool")
+        self.metric_displayed_bottom_pool.setMinimumSize(QSize(0, 40))
+        self.metric_displayed_bottom_pool.setMaximumSize(QSize(16777215, 40))
+        self.metric_displayed_bottom_pool.setFlow(QListView.Flow.LeftToRight)
+        self.metric_displayed_bottom_pool.setWrapping(True)
+        self.metric_displayed_bottom_pool.setSpacing(2)
+
+        self.metricDisplayedContainerLayout.addWidget(self.metric_displayed_bottom_pool)
+
+
+        self.metricPoolLayout.addWidget(self.metric_displayed_container)
 
 
         self.retranslateUi(metric_pool)
@@ -98,5 +126,6 @@ class Ui_MetricPool(object):
         self.displayed_label.setText(QCoreApplication.translate("MetricPool", u"\u5df2\u663e\u793a\u6307\u6807", None))
         self.displayed_description.setText(QCoreApplication.translate("MetricPool", u"\u62d6\u52a8\u6307\u6807\u5757\u6392\u5e8f\uff0c\u53cc\u51fb\u6216\u62d6\u56de\u4e0a\u65b9\u4ee5\u53d6\u6d88\u663e\u793a\u3002", None))
         self.metric_displayed_pool.setProperty(u"emptyText", QCoreApplication.translate("MetricPool", u"\u62d6\u5165\u8981\u663e\u793a\u7684\u6307\u6807", None))
+        self.metric_displayed_bottom_pool.setProperty(u"emptyText", QCoreApplication.translate("MetricPool", u"\u7b2c\u4e8c\u884c\uff08\u62d6\u5165\u6307\u6807\uff09", None))
         pass
     # retranslateUi

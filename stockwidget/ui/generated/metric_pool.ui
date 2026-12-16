@@ -147,31 +147,102 @@
     </widget>
    </item>
    <item>
-    <widget class="MetricListWidget" name="metric_displayed_pool">
-     <property name="minimumSize">
-      <size>
-       <width>0</width>
-       <height>56</height>
-      </size>
+    <widget class="QFrame" name="metric_displayed_container">
+     <property name="frameShape">
+      <enum>QFrame::Shape::NoFrame</enum>
      </property>
-     <property name="maximumSize">
-      <size>
-       <width>16777215</width>
-       <height>56</height>
-      </size>
-     </property>
-     <property name="emptyText" stdset="0">
-      <string>拖入要显示的指标</string>
-     </property>
-     <property name="flow">
-      <enum>QListView::Flow::LeftToRight</enum>
-     </property>
-     <property name="wrapping">
-      <bool>true</bool>
-     </property>
-     <property name="spacing">
-      <number>2</number>
-     </property>
+     <layout class="QVBoxLayout" name="metricDisplayedContainerLayout">
+      <property name="leftMargin">
+       <number>0</number>
+      </property>
+      <property name="topMargin">
+       <number>0</number>
+      </property>
+      <property name="rightMargin">
+       <number>0</number>
+      </property>
+      <property name="bottomMargin">
+       <number>0</number>
+      </property>
+      <property name="spacing">
+       <number>0</number>
+      </property>
+      <item>
+       <widget class="MetricListWidget" name="metric_displayed_pool">
+        <property name="minimumSize">
+         <size>
+          <width>0</width>
+          <height>56</height>
+         </size>
+        </property>
+        <property name="maximumSize">
+         <size>
+          <width>16777215</width>
+          <height>56</height>
+         </size>
+        </property>
+        <property name="emptyText" stdset="0">
+         <string>拖入要显示的指标</string>
+        </property>
+        <property name="flow">
+         <enum>QListView::Flow::LeftToRight</enum>
+        </property>
+        <property name="wrapping">
+         <bool>true</bool>
+        </property>
+        <property name="spacing">
+         <number>2</number>
+        </property>
+       </widget>
+      </item>
+      <item>
+       <widget class="QFrame" name="metric_rows_divider">
+        <property name="minimumSize">
+         <size>
+          <width>0</width>
+          <height>1</height>
+         </size>
+        </property>
+        <property name="maximumSize">
+         <size>
+          <width>16777215</width>
+          <height>1</height>
+         </size>
+        </property>
+        <property name="frameShape">
+         <enum>QFrame::Shape::HLine</enum>
+        </property>
+       </widget>
+      </item>
+      <item>
+       <widget class="MetricListWidget" name="metric_displayed_bottom_pool">
+        <property name="minimumSize">
+         <size>
+          <width>0</width>
+          <height>40</height>
+         </size>
+        </property>
+        <property name="maximumSize">
+         <size>
+          <width>16777215</width>
+          <height>40</height>
+         </size>
+        </property>
+        <property name="emptyText" stdset="0">
+         <string>第二行（拖入指标）</string>
+        </property>
+        <property name="flow">
+         <enum>QListView::Flow::LeftToRight</enum>
+        </property>
+        <property name="wrapping">
+         <bool>true</bool>
+        </property>
+        <property name="spacing">
+         <number>2</number>
+        </property>
+       </widget>
+      </item>
+     </layout>
     </widget>
    </item>
   </layout>

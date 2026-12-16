@@ -88,6 +88,26 @@ def menubar_split_metrics(headers, lines):
     return [top_index], [index for index in range(count) if index != top_index]
 
 
+def split_menubar_metric_ids(metric_ids) -> tuple[list[str], list[str]]:
+    """将单行指标 ID 列表拆分为默认双行布局（名称或首项在上行，其余在下行）。"""
+    metrics = normalize_visible_metrics(metric_ids)
+    if not metrics:
+        return [], []
+    if len(metrics) == 1:
+        return list(metrics), []
+    if "name" in metrics:
+        return ["name"], [metric for metric in metrics if metric != "name"]
+    return [metrics[0]], list(metrics[1:])
+
+
+def normalize_menubar_metric_rows(top_metrics, bottom_metrics) -> tuple[list[str], list[str]]:
+    """规范化菜单栏上下两行指标，确保合法且不重复出现在两行中。"""
+    top = normalize_visible_metrics(top_metrics)
+    seen = set(top)
+    bottom = [metric for metric in normalize_visible_metrics(bottom_metrics) if metric not in seen]
+    return top, bottom
+
+
 @dataclass
 class ViewOptions:
     mini_chart_type: str = "kline"
@@ -141,10 +161,14 @@ class ViewOptions:
     menubar_enabled: bool = False
     menubar_dual_open: bool = False
     menubar_max_items: int = MAX_MENUBAR_ITEMS
-    menubar_lines: int = 2
+    menubar_lines: int = 1
     menubar_page_mode: str = "first"
     menubar_page_interval: int = 5
     menubar_metrics: list[str] = field(default_factory=lambda: list(DEFAULT_VISIBLE_METRICS))
+    menubar_top_metrics: list[str] = field(default_factory=lambda: ["name"])
+    menubar_bottom_metrics: list[str] = field(
+        default_factory=lambda: [metric for metric in DEFAULT_VISIBLE_METRICS if metric != "name"]
+    )
     menubar_sync_metrics: bool = True
     menubar_color: str = "#FFFFFF"
     menubar_auto_color: bool = True
@@ -231,6 +255,20 @@ class ViewOptions:
         if "menubar_metrics" not in cfg and metrics is not None:
             result.menubar_metrics = metrics
         result.menubar_metrics = normalize_visible_metrics(result.menubar_metrics)
+        has_row_keys = "menubar_top_metrics" in cfg or "menubar_bottom_metrics" in cfg
+        if has_row_keys:
+            top, bottom = normalize_menubar_metric_rows(
+                cfg.get("menubar_top_metrics", []),
+                cfg.get("menubar_bottom_metrics", []),
+            )
+            result.menubar_top_metrics = top
+            result.menubar_bottom_metrics = bottom
+            if "menubar_metrics" not in cfg:
+                result.menubar_metrics = top + bottom
+        else:
+            result.menubar_top_metrics, result.menubar_bottom_metrics = split_menubar_metric_ids(
+                result.menubar_metrics
+            )
         if "float_paging_enabled" not in cfg:
             result.float_paging_enabled = bounded_int(cfg.get("float_max_rows", 0), 0, 0, 20) > 0
         if "taskbar_enabled" not in cfg:
@@ -240,7 +278,7 @@ class ViewOptions:
         if "taskbar_sync_metrics" not in cfg:
             result.taskbar_sync_metrics = "taskbar_metrics" not in cfg
         if "menubar_sync_metrics" not in cfg:
-            result.menubar_sync_metrics = "menubar_metrics" not in cfg
+            result.menubar_sync_metrics = "menubar_metrics" not in cfg and not has_row_keys
         legacy_appearance = "taskbar_sync_font" in cfg or "taskbar_sync_color" in cfg
         legacy_sync = cfg.get("taskbar_sync_appearance", legacy_appearance
                               and cfg.get("taskbar_sync_font", True) and cfg.get("taskbar_sync_color", True))
@@ -272,6 +310,19 @@ class ViewOptions:
 
     def to_config(self):
         return asdict(self)
+
+    @property
+    def effective_menubar_lines(self) -> int:
+        """同步浮窗指标时固定单行；关闭同步后遵循单/双行设置。"""
+        return 1 if self.menubar_sync_metrics else self.menubar_lines
+
+    def menubar_metric_rows(self, float_metrics) -> tuple[list[str], list[str]]:
+        """返回菜单栏实际渲染使用的 (top_metrics, bottom_metrics)。"""
+        if self.menubar_sync_metrics:
+            return normalize_visible_metrics(float_metrics), []
+        if self.menubar_lines < 2:
+            return list(self.menubar_metrics), []
+        return list(self.menubar_top_metrics), list(self.menubar_bottom_metrics)
 
     def page_settings(self, surface):
         """读取指定显示面的有效翻页配置，保留未启用的独立偏好。"""

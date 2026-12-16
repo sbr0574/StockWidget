@@ -767,9 +767,11 @@ class SettingsDialog(QDialog):
         return None
 
     def _metric_lists(self):
-        return (self.metric_pool.available_pool, self.metric_pool.displayed_pool,
-                self.taskbar_settings.metric_pool.available_pool, self.taskbar_settings.metric_pool.displayed_pool,
-                self.menubar_settings.metric_pool.available_pool, self.menubar_settings.metric_pool.displayed_pool)
+        return (
+            *self.metric_pool.metric_lists(),
+            *self.taskbar_settings.metric_pool.metric_lists(),
+            *self.menubar_settings.metric_pool.metric_lists(),
+        )
 
     def _clear_metric_selections(self, keep=None):
         for pool in self._metric_lists():

@@ -507,15 +507,24 @@ class PageMathTests(unittest.TestCase):
         self.assertFalse(defaults.menubar_enabled)
         self.assertFalse(defaults.menubar_dual_open)
         self.assertEqual(defaults.menubar_max_items, 4)
-        self.assertEqual(defaults.menubar_lines, 2)
+        self.assertEqual(defaults.menubar_lines, 1)
+        self.assertEqual(defaults.effective_menubar_lines, 1)
         self.assertEqual(defaults.menubar_page_mode, "first")
         self.assertEqual(defaults.menubar_page_interval, 5)
         self.assertTrue(defaults.menubar_sync_metrics)
+        self.assertEqual(defaults.menubar_top_metrics, ["name"])
+        self.assertEqual(defaults.menubar_bottom_metrics, ["price", "change_pct"])
         self.assertTrue(defaults.menubar_auto_color)
         self.assertEqual(defaults.menubar_opacity_pct, 100)
         self.assertEqual(defaults.menubar_font_size, 9)
         self.assertEqual(defaults.split_settings("menubar"), (False, False))
         self.assertEqual(defaults.page_settings("menubar"), ("first", 5))
+
+        # 同步浮窗指标开启时固定单行，不随 menubar_lines 变为双行
+        synced_two = ViewOptions.from_config({"menubar_sync_metrics": True, "menubar_lines": 2})
+        self.assertEqual(synced_two.menubar_lines, 2)
+        self.assertEqual(synced_two.effective_menubar_lines, 1)
+        self.assertEqual(synced_two.menubar_metric_rows(["name", "price"]), (["name", "price"], []))
 
         clamped = ViewOptions.from_config({
             "menubar_enabled": True,
@@ -530,14 +539,33 @@ class PageMathTests(unittest.TestCase):
         })
         self.assertEqual(clamped.menubar_max_items, 4)
         self.assertEqual(clamped.menubar_lines, 2)
+        self.assertEqual(clamped.effective_menubar_lines, 2)
         self.assertEqual(clamped.menubar_page_mode, "first")
         self.assertEqual(clamped.menubar_page_interval, 1)
         self.assertEqual(clamped.menubar_font_size, 15)
         self.assertEqual(clamped.menubar_opacity_pct, 10)
         self.assertEqual(clamped.menubar_metrics, ["price", "change_pct"])
+        # 旧配置不含上下行字段时自动迁移拆分
+        self.assertEqual(clamped.menubar_top_metrics, ["price"])
+        self.assertEqual(clamped.menubar_bottom_metrics, ["change_pct"])
         self.assertFalse(clamped.menubar_sync_metrics)
         self.assertEqual(clamped.split_settings("menubar"), (False, False))
         self.assertEqual(ViewOptions.from_config(clamped.to_config()), clamped)
+
+        # 自定义双行指标去重并保持独立两行顺序
+        custom_rows = ViewOptions.from_config({
+            "menubar_lines": 2,
+            "menubar_top_metrics": ["name", "price"],
+            "menubar_bottom_metrics": ["price", "change_pct", "volume"],
+        })
+        self.assertFalse(custom_rows.menubar_sync_metrics)
+        self.assertEqual(custom_rows.menubar_top_metrics, ["name", "price"])
+        self.assertEqual(custom_rows.menubar_bottom_metrics, ["change_pct", "volume"])
+        self.assertEqual(custom_rows.menubar_metrics, ["name", "price", "change_pct", "volume"])
+        self.assertEqual(
+            custom_rows.menubar_metric_rows(["name"]),
+            (["name", "price"], ["change_pct", "volume"]),
+        )
 
         self.assertEqual(menubar_font_point_limit(44, 2.0, 2), 10)
         self.assertEqual(menubar_font_point_limit(22, 1.0, 2), 10)

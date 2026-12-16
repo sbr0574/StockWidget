@@ -14,7 +14,10 @@ from stockwidget.ui.controls.style import accent_color, accent_rgba, theme_palet
 
 _METRIC_MIME_TYPE = "application/x-stockwidget-metric"
 _POOL_DISPLAYED = "displayed"
+_POOL_TOP = "displayed_top"
+_POOL_BOTTOM = "displayed_bottom"
 _POOL_AVAILABLE = "available"
+_DISPLAYED_POOLS = frozenset((_POOL_DISPLAYED, _POOL_TOP, _POOL_BOTTOM))
 
 
 class MetricListWidget(QListWidget):
@@ -54,6 +57,7 @@ class MetricListWidget(QListWidget):
         # 拖拽时目标插入位置指示（None 表示未在拖拽中）
         self._drop_indicator_index = None
         self._drop_color = accent_color()
+        self._transparent_bg = False
         self.set_theme(False)
 
     def set_metric_ids(self, metric_ids: list[str]):
@@ -100,7 +104,8 @@ class MetricListWidget(QListWidget):
         self._drop_color = accent_color()
         disabled_chip = "rgba(255, 255, 255, 0.04)" if dark else "rgba(0, 0, 0, 0.03)"
         disabled_text = "#A8ABB1" if dark else "#888888"
-        if self.fixed_catalog:
+        pad = "padding: 2px 3px;" if self._transparent_bg else ""
+        if self.fixed_catalog or self._transparent_bg:
             pool_bg = "transparent"
         self.setStyleSheet(f"""
             QListWidget {{
@@ -109,6 +114,7 @@ class MetricListWidget(QListWidget):
                 border: none;
                 border-radius: 8px;
                 outline: none;
+                {pad}
             }}
             QListWidget::item {{
                 color: {foreground};
@@ -227,7 +233,7 @@ class MetricListWidget(QListWidget):
     def _accepts_drag(self, event):
         source = event.source()
         return event.mimeData().hasFormat(_METRIC_MIME_TYPE) and (not self.fixed_catalog or
-            isinstance(source, MetricListWidget) and source.pool_name == _POOL_DISPLAYED)
+            isinstance(source, MetricListWidget) and source.pool_name in _DISPLAYED_POOLS)
 
     def dragLeaveEvent(self, event):
         self._drop_indicator_index = None
@@ -325,7 +331,17 @@ class MetricListWidget(QListWidget):
     def _paint_drop_indicator(self):
         """拖拽过程中在目标插入位置绘制竖向圆角指示条。"""
         insert_at = self._drop_indicator_index
-        if insert_at is None or self.count() == 0:
+        if insert_at is None:
+            return
+        painter = QPainter(self.viewport())
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(self._drop_color)
+        if self.count() == 0:
+            height = min(22, max(12, self.viewport().height() - 10))
+            top = (self.viewport().height() - height) / 2
+            painter.drawRoundedRect(QRectF(8, top, 3, height), 1.5, 1.5)
+            painter.end()
             return
         if insert_at < self.count():
             rect = self.visualRect(self.model().index(insert_at, 0))
@@ -333,10 +349,6 @@ class MetricListWidget(QListWidget):
         else:
             rect = self.visualRect(self.model().index(self.count() - 1, 0))
             x = rect.right() + 2
-        painter = QPainter(self.viewport())
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(self._drop_color)
         painter.drawRoundedRect(QRectF(x, rect.top(), 3, rect.height()), 1.5, 1.5)
         painter.end()
 
@@ -353,13 +365,21 @@ class MetricCatalogWidget(MetricListWidget):
 
 
 class MetricPoolWidget(QWidget):
-    """固定目录在上，可排序的已显示指标池在下，输出显示顺序。"""
+    """固定目录在上，可排序的已显示指标池在下，支持单行与上下两行两种排布。"""
 
     visible_metrics_changed = Signal(list)
+    metric_rows_changed = Signal(list, list)
+
+    _SINGLE_DESC = "拖动指标块排序，双击或拖回上方以取消显示。"
+    _TWO_ROW_DESC = "拖动指标块到上行或下行并排序，双击或拖回上方以取消显示。"
 
     def __init__(self, parent=None):
         super().__init__(parent)
         self._visible_metrics: list[str] = []
+        self._top_metrics: list[str] = []
+        self._bottom_metrics: list[str] = []
+        self._two_row_mode = False
+        self._dark = False
 
         # Import after MetricListWidget is defined: the generated form promotes
         # that class while MetricPoolWidget itself is promoted in settings.ui.
@@ -368,33 +388,113 @@ class MetricPoolWidget(QWidget):
         self.ui.setupUi(self)
         self.available_label = self.ui.available_label
         self.displayed_label = self.ui.displayed_label
+        self.displayed_description = self.ui.displayed_description
         self.available_pool = self.ui.metric_available_pool
+        self.displayed_container = self.ui.metric_displayed_container
         self.displayed_pool = self.ui.metric_displayed_pool
-        for pool, name in ((self.available_pool, _POOL_AVAILABLE),
-                           (self.displayed_pool, _POOL_DISPLAYED)):
-            pool.pool_name = name
-            pool.empty_text = pool.property("emptyText")
+        self.rows_divider = self.ui.metric_rows_divider
+        self.displayed_bottom_pool = self.ui.metric_displayed_bottom_pool
+        self._single_empty_text = self.displayed_pool.property("emptyText") or "拖入要显示的指标"
+        self.available_pool.pool_name = _POOL_AVAILABLE
+        self.available_pool.empty_text = self.available_pool.property("emptyText")
+        self.displayed_pool.pool_name = _POOL_DISPLAYED
+        self.displayed_pool.empty_text = self._single_empty_text
+        self.displayed_bottom_pool.pool_name = _POOL_BOTTOM
+        self.displayed_bottom_pool.empty_text = self.displayed_bottom_pool.property("emptyText") or "第二行（拖入指标）"
 
-        for pool in (self.available_pool, self.displayed_pool):
+        for pool in self.metric_lists():
             pool.drop_requested.connect(
-                lambda source, metric_id, index, target=pool.pool_name:
-                self.move_metric(source, target, metric_id, index)
+                lambda source, metric_id, index, target_pool=pool:
+                self.move_metric(source, target_pool.pool_name, metric_id, index)
             )
             pool.metric_activated.connect(self._toggle_metric)
 
         self.available_pool.set_metric_ids([spec.metric_id for spec in METRIC_SPECS])
+        self._apply_row_mode_layout()
         self._rebuild_pools()
+
+    def metric_lists(self) -> tuple[MetricListWidget, ...]:
+        return (self.available_pool, self.displayed_pool, self.displayed_bottom_pool)
+
+    @property
+    def two_row_mode(self) -> bool:
+        return self._two_row_mode
 
     @property
     def visible_metrics(self) -> list[str]:
+        if self._two_row_mode:
+            return list(self._top_metrics) + list(self._bottom_metrics)
         return list(self._visible_metrics)
+
+    @property
+    def metric_rows(self) -> tuple[list[str], list[str]]:
+        return list(self._top_metrics), list(self._bottom_metrics)
+
+    def set_two_row_mode(self, enabled: bool):
+        enabled = bool(enabled)
+        if self._two_row_mode == enabled:
+            return
+        self._two_row_mode = enabled
+        self._apply_row_mode_layout()
+        self._apply_container_theme()
+        self._rebuild_pools()
+
+    def _apply_row_mode_layout(self):
+        two_row = self._two_row_mode
+        self.rows_divider.setVisible(two_row)
+        self.displayed_bottom_pool.setVisible(two_row)
+        self.displayed_description.setText(self._TWO_ROW_DESC if two_row else self._SINGLE_DESC)
+        if two_row:
+            self.displayed_pool.pool_name = _POOL_TOP
+            self.displayed_pool.empty_text = "第一行（拖入指标）"
+            self.displayed_pool.setFixedHeight(34)
+            self.displayed_bottom_pool.setFixedHeight(34)
+            self.displayed_pool._transparent_bg = True
+            self.displayed_bottom_pool._transparent_bg = True
+        else:
+            self.displayed_pool.pool_name = _POOL_DISPLAYED
+            self.displayed_pool.empty_text = self._single_empty_text
+            self.displayed_pool.setFixedHeight(56)
+            self.displayed_pool._transparent_bg = False
+            self.displayed_bottom_pool._transparent_bg = False
+
+    def _apply_container_theme(self):
+        if self._two_row_mode:
+            pool_bg = "rgba(255, 255, 255, 0.06)" if self._dark else "rgba(0, 0, 0, 0.05)"
+            divider = "rgba(255, 255, 255, 0.16)" if self._dark else "rgba(0, 0, 0, 0.14)"
+            self.displayed_container.setStyleSheet(
+                f"QFrame#metric_displayed_container {{ background-color: {pool_bg}; border-radius: 8px; }}"
+            )
+            self.rows_divider.setStyleSheet(
+                f"QFrame#metric_rows_divider {{ background-color: {divider}; border: none; margin: 0 8px; }}"
+            )
+        else:
+            self.displayed_container.setStyleSheet(
+                "QFrame#metric_displayed_container { background: transparent; }"
+            )
+            self.rows_divider.setStyleSheet("")
+        for pool in self.metric_lists():
+            pool.set_theme(self._dark)
 
     def set_visible_metrics(self, metric_ids):
         normalized = normalize_visible_metrics(metric_ids)
         if normalized == self._visible_metrics:
             return
         self._visible_metrics = normalized
-        self._rebuild_pools()
+        if not self._two_row_mode:
+            self._rebuild_pools()
+
+    def set_metric_rows(self, top_metrics, bottom_metrics):
+        top = normalize_visible_metrics(top_metrics)
+        seen = set(top)
+        bottom = [metric for metric in normalize_visible_metrics(bottom_metrics) if metric not in seen]
+        if top == self._top_metrics and bottom == self._bottom_metrics:
+            return
+        self._top_metrics = top
+        self._bottom_metrics = bottom
+        self._visible_metrics = top + bottom
+        if self._two_row_mode:
+            self._rebuild_pools()
 
     def move_metric(
         self,
@@ -407,6 +507,9 @@ class MetricPoolWidget(QWidget):
         if metric_id not in METRIC_BY_ID:
             return
         if source_pool == target_pool == _POOL_AVAILABLE:
+            return
+        if self._two_row_mode:
+            self._move_metric_two_row(source_pool, target_pool, metric_id, insert_at)
             return
         if source_pool == _POOL_AVAILABLE and metric_id in self._visible_metrics:
             return
@@ -433,21 +536,67 @@ class MetricPoolWidget(QWidget):
         self.clear_selections()
         self.visible_metrics_changed.emit(list(self._visible_metrics))
 
+    def _move_metric_two_row(
+        self,
+        source_pool: str,
+        target_pool: str,
+        metric_id: str,
+        insert_at: int,
+    ):
+        all_displayed = set(self._top_metrics) | set(self._bottom_metrics)
+        if source_pool == _POOL_AVAILABLE and metric_id in all_displayed:
+            return
+
+        top = list(self._top_metrics)
+        bottom = list(self._bottom_metrics)
+        source_index = None
+        if metric_id in top:
+            source_index = top.index(metric_id)
+            top.pop(source_index)
+        elif metric_id in bottom:
+            source_index = bottom.index(metric_id)
+            bottom.pop(source_index)
+
+        if target_pool == _POOL_TOP:
+            if source_pool == _POOL_TOP and source_index is not None and source_index < insert_at:
+                insert_at -= 1
+            insert_at = max(0, min(int(insert_at), len(top)))
+            top.insert(insert_at, metric_id)
+        elif target_pool == _POOL_BOTTOM:
+            if source_pool == _POOL_BOTTOM and source_index is not None and source_index < insert_at:
+                insert_at -= 1
+            insert_at = max(0, min(int(insert_at), len(bottom)))
+            bottom.insert(insert_at, metric_id)
+        elif target_pool != _POOL_AVAILABLE:
+            return
+
+        if top == self._top_metrics and bottom == self._bottom_metrics:
+            return
+        self._top_metrics = top
+        self._bottom_metrics = bottom
+        self._visible_metrics = top + bottom
+        self._rebuild_pools()
+        self.clear_selections()
+        self.metric_rows_changed.emit(list(self._top_metrics), list(self._bottom_metrics))
+        self.visible_metrics_changed.emit(list(self._visible_metrics))
+
     def clear_selections(self):
-        for pool in (self.available_pool, self.displayed_pool):
+        for pool in self.metric_lists():
             pool.clearSelection()
             pool.setCurrentItem(None)
             pool.clearFocus()
 
     def set_theme(self, dark: bool):
-        for pool in (self.available_pool, self.displayed_pool):
-            pool.set_theme(dark)
+        self._dark = bool(dark)
+        self._apply_container_theme()
 
     def _toggle_metric(self, source_pool: str, metric_id: str):
-        if source_pool == _POOL_DISPLAYED:
-            self.move_metric(
-                _POOL_DISPLAYED, _POOL_AVAILABLE, metric_id, 0
-            )
+        if source_pool in _DISPLAYED_POOLS:
+            self.move_metric(source_pool, _POOL_AVAILABLE, metric_id, 0)
+        elif self._two_row_mode:
+            target = _POOL_BOTTOM if self._top_metrics else _POOL_TOP
+            count = len(self._bottom_metrics) if target == _POOL_BOTTOM else len(self._top_metrics)
+            self.move_metric(_POOL_AVAILABLE, target, metric_id, count)
         else:
             self.move_metric(
                 _POOL_AVAILABLE,
@@ -457,8 +606,14 @@ class MetricPoolWidget(QWidget):
             )
 
     def _rebuild_pools(self):
-        visible = set(self._visible_metrics)
-        self.displayed_pool.set_metric_ids(self._visible_metrics)
+        if self._two_row_mode:
+            visible = set(self._top_metrics) | set(self._bottom_metrics)
+            self.displayed_pool.set_metric_ids(self._top_metrics)
+            self.displayed_bottom_pool.set_metric_ids(self._bottom_metrics)
+        else:
+            visible = set(self._visible_metrics)
+            self.displayed_pool.set_metric_ids(self._visible_metrics)
+            self.displayed_bottom_pool.set_metric_ids([])
         for row in range(self.available_pool.count()):
             item = self.available_pool.item(row)
             selected = item.data(Qt.ItemDataRole.UserRole) in visible

@@ -8788,112 +8788,6 @@
                         </widget>
                        </item>
                        <item>
-                        <widget class="QWidget" name="menubar_lines_row">
-                         <property name="sizePolicy">
-                          <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
-                           <horstretch>0</horstretch>
-                           <verstretch>0</verstretch>
-                          </sizepolicy>
-                         </property>
-                         <layout class="QGridLayout" name="menubar_lines_row_layout">
-                          <property name="leftMargin">
-                           <number>0</number>
-                          </property>
-                          <property name="topMargin">
-                           <number>0</number>
-                          </property>
-                          <property name="rightMargin">
-                           <number>0</number>
-                          </property>
-                          <property name="bottomMargin">
-                           <number>0</number>
-                          </property>
-                          <property name="spacing">
-                           <number>5</number>
-                          </property>
-                          <property name="horizontalSpacing">
-                           <number>12</number>
-                          </property>
-                          <item row="0" column="0">
-                           <widget class="QLabel" name="menubar_lines_title">
-                            <property name="text">
-                             <string>文字排布</string>
-                            </property>
-                            <property name="minimumSize">
-                             <size>
-                              <width>0</width>
-                              <height>28</height>
-                             </size>
-                            </property>
-                            <property name="maximumSize">
-                             <size>
-                              <width>16777215</width>
-                              <height>28</height>
-                             </size>
-                            </property>
-                            <property name="settingTitle" stdset="0">
-                             <bool>true</bool>
-                            </property>
-                           </widget>
-                          </item>
-                          <item row="1" column="0">
-                           <widget class="QLabel" name="menubar_lines_description">
-                            <property name="text">
-                             <string>双行时上行显示名称（或首项指标），下行显示其余已选指标；单行时横向排列。</string>
-                            </property>
-                            <property name="wordWrap">
-                             <bool>true</bool>
-                            </property>
-                            <property name="settingDescription" stdset="0">
-                             <bool>true</bool>
-                            </property>
-                            <property name="maximumSize">
-                             <size>
-                              <width>310</width>
-                              <height>16777215</height>
-                             </size>
-                            </property>
-                            <property name="alignment">
-                             <set>Qt::AlignmentFlag::AlignLeft|Qt::AlignmentFlag::AlignTop</set>
-                            </property>
-                            <property name="minimumSize">
-                             <size>
-                              <width>310</width>
-                              <height>0</height>
-                             </size>
-                            </property>
-                           </widget>
-                          </item>
-                          <item row="0" column="1" alignment="Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignVCenter">
-                           <widget class="QComboBox" name="menubar_lines">
-                            <property name="minimumSize">
-                             <size>
-                              <width>100</width>
-                              <height>28</height>
-                             </size>
-                            </property>
-                            <property name="maximumSize">
-                             <size>
-                              <width>100</width>
-                              <height>28</height>
-                             </size>
-                            </property>
-                            <item>
-                             <property name="text">
-                              <string>单行</string>
-                             </property>
-                            </item>
-                            <item>
-                             <property name="text">
-                              <string>双行</string>
-                             </property>
-                            </item>
-                           </widget>
-                          </item>
-                         </layout>
-                        </widget>
-                       </item>
-                       <item>
                         <layout class="QGridLayout" name="menubarStyleValuesLayout">
                          <property name="spacing">
                           <number>10</number>
@@ -9363,7 +9257,7 @@
                        <item row="1" column="0">
                         <widget class="QLabel" name="menubar_sync_metrics_description">
                          <property name="text">
-                          <string>跟随浮窗选择的显示指标及排列顺序。</string>
+                          <string>跟随浮窗选择的显示指标及排列顺序，并以单行显示。</string>
                          </property>
                          <property name="wordWrap">
                           <bool>true</bool>
@@ -9409,7 +9303,7 @@
                           <string>同步浮窗指标</string>
                          </property>
                          <property name="accessibleDescription">
-                          <string>跟随浮窗选择的显示指标及排列顺序。</string>
+                          <string>跟随浮窗选择的显示指标及排列顺序，并以单行显示。</string>
                          </property>
                         </widget>
                        </item>
@@ -9434,6 +9328,111 @@
                        <property name="spacing">
                         <number>10</number>
                        </property>
+                       <item>
+                        <widget class="QWidget" name="menubar_two_lines_row">
+                         <property name="sizePolicy">
+                          <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
+                           <horstretch>0</horstretch>
+                           <verstretch>0</verstretch>
+                          </sizepolicy>
+                         </property>
+                         <layout class="QGridLayout" name="menubar_two_lines_row_layout">
+                          <property name="leftMargin">
+                           <number>0</number>
+                          </property>
+                          <property name="topMargin">
+                           <number>0</number>
+                          </property>
+                          <property name="rightMargin">
+                           <number>0</number>
+                          </property>
+                          <property name="bottomMargin">
+                           <number>0</number>
+                          </property>
+                          <property name="spacing">
+                           <number>5</number>
+                          </property>
+                          <property name="horizontalSpacing">
+                           <number>12</number>
+                          </property>
+                          <item row="0" column="0">
+                           <widget class="QLabel" name="menubar_two_lines_title">
+                            <property name="text">
+                             <string>双行显示</string>
+                            </property>
+                            <property name="minimumSize">
+                             <size>
+                              <width>0</width>
+                              <height>28</height>
+                             </size>
+                            </property>
+                            <property name="maximumSize">
+                             <size>
+                              <width>16777215</width>
+                              <height>28</height>
+                             </size>
+                            </property>
+                            <property name="settingTitle" stdset="0">
+                             <bool>true</bool>
+                            </property>
+                           </widget>
+                          </item>
+                          <item row="1" column="0">
+                           <widget class="QLabel" name="menubar_two_lines_description">
+                            <property name="text">
+                             <string>开启后菜单栏按上下两行显示，可将下方已显示指标拖动到任意行。</string>
+                            </property>
+                            <property name="wordWrap">
+                             <bool>true</bool>
+                            </property>
+                            <property name="settingDescription" stdset="0">
+                             <bool>true</bool>
+                            </property>
+                            <property name="maximumSize">
+                             <size>
+                              <width>310</width>
+                              <height>16777215</height>
+                             </size>
+                            </property>
+                            <property name="alignment">
+                             <set>Qt::AlignmentFlag::AlignLeft|Qt::AlignmentFlag::AlignTop</set>
+                            </property>
+                            <property name="minimumSize">
+                             <size>
+                              <width>310</width>
+                              <height>0</height>
+                             </size>
+                            </property>
+                           </widget>
+                          </item>
+                          <item row="0" column="1" alignment="Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignVCenter">
+                           <widget class="ToggleSwitch" name="menubar_two_lines">
+                            <property name="minimumSize">
+                             <size>
+                              <width>44</width>
+                              <height>26</height>
+                             </size>
+                            </property>
+                            <property name="maximumSize">
+                             <size>
+                              <width>44</width>
+                              <height>26</height>
+                             </size>
+                            </property>
+                            <property name="text">
+                             <string>双行显示</string>
+                            </property>
+                            <property name="accessibleName">
+                             <string>双行显示</string>
+                            </property>
+                            <property name="accessibleDescription">
+                             <string>开启后菜单栏按上下两行显示，可将下方已显示指标拖动到任意行。</string>
+                            </property>
+                           </widget>
+                          </item>
+                         </layout>
+                        </widget>
+                       </item>
                        <item>
                         <widget class="MetricPoolWidget" name="menubar_metric_pool">
                         </widget>

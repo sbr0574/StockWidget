@@ -14,7 +14,8 @@ from stockwidget.core.quote_presentation import (
 )
 from stockwidget.core.view_options import (
     APPEARANCE_OPTION_KEYS, CHART_SHORTCUT_DEFAULTS, MAX_FONT_PT, MIN_BG_ALPHA_PCT, MIN_FONT_PT, MIN_OPACITY_PCT,
-    ViewOptions, bounded_int, menubar_font_point_limit, taskbar_font_point_limit,
+    ViewOptions, bounded_int, menubar_font_point_limit, normalize_menubar_metric_rows,
+    split_menubar_metric_ids, taskbar_font_point_limit,
 )
 from stockwidget.core.watchlist import normalize_watchlist
 from stockwidget.core.window_rules import normalize_hide_times
@@ -692,7 +693,7 @@ class FloatLabel(DragBehaviorMixin, QWidget):
     def menubar_font_size_limit(self):
         scale = max(1.0, float(self.devicePixelRatioF()))
         height, dpr = self._menubar_geometry or (round(22 * scale), scale)
-        return menubar_font_point_limit(height, dpr, self.view_options.menubar_lines)
+        return menubar_font_point_limit(height, dpr, self.view_options.effective_menubar_lines)
 
     def _sync_taskbar_theme(self, *_args):
         if self.view_options.taskbar_auto_color or self.view_options.menubar_auto_color:
@@ -706,7 +707,36 @@ class FloatLabel(DragBehaviorMixin, QWidget):
     def set_view_options(self, **changes):
         previous = self.view_options
         old = previous.to_config()
-        options = ViewOptions.from_config({**old, **{key: value for key, value in changes.items() if key in old}})
+        merged = {**old, **{key: value for key, value in changes.items() if key in old}}
+        if "menubar_top_metrics" in changes or "menubar_bottom_metrics" in changes:
+            top, bottom = normalize_menubar_metric_rows(
+                merged.get("menubar_top_metrics", []),
+                merged.get("menubar_bottom_metrics", []),
+            )
+            merged["menubar_top_metrics"] = top
+            merged["menubar_bottom_metrics"] = bottom
+            if "menubar_metrics" not in changes:
+                merged["menubar_metrics"] = top + bottom
+        elif "menubar_metrics" in changes:
+            new_metrics = normalize_visible_metrics(merged.get("menubar_metrics", []))
+            prev_top = set(previous.menubar_top_metrics)
+            prev_bottom = set(previous.menubar_bottom_metrics)
+            top = [metric for metric in new_metrics if metric in prev_top]
+            bottom = [metric for metric in new_metrics if metric in prev_bottom]
+            added = [metric for metric in new_metrics if metric not in prev_top and metric not in prev_bottom]
+            if added:
+                if top:
+                    bottom.extend(added)
+                elif prev_bottom:
+                    bottom.extend(added)
+                else:
+                    top.extend(added)
+            if not prev_top and not prev_bottom and new_metrics:
+                top, bottom = split_menubar_metric_ids(new_metrics)
+            merged["menubar_metrics"] = new_metrics
+            merged["menubar_top_metrics"] = top
+            merged["menubar_bottom_metrics"] = bottom
+        options = ViewOptions.from_config(merged)
         self._sync_chart_opacity(options)
         if options.to_config() == old:
             return
@@ -1233,11 +1263,15 @@ class FloatLabel(DragBehaviorMixin, QWidget):
     def build_context_menu(self, surface="float"):
         return build_quote_menu(self, surface)
 
+    def get_menubar_metric_rows(self) -> tuple[list[str], list[str]]:
+        return self.view_options.menubar_metric_rows(self.visible_metrics)
+
     def get_surface_metrics(self, surface):
         if surface == "float":
             return list(self.visible_metrics)
         if surface == "menubar":
-            return list(self.visible_metrics if self.view_options.menubar_sync_metrics else self.view_options.menubar_metrics)
+            top, bottom = self.get_menubar_metric_rows()
+            return top + bottom
         if self.view_options.taskbar_sync_metrics:
             return list(self.visible_metrics)
         return list(self.view_options.taskbar_metrics)
@@ -1249,6 +1283,18 @@ class FloatLabel(DragBehaviorMixin, QWidget):
         if surface == "menubar":
             if self.view_options.menubar_sync_metrics:
                 self.set_metric_visible(metric_id, visible)
+            elif self.view_options.menubar_lines == 2:
+                top = list(self.view_options.menubar_top_metrics)
+                bottom = list(self.view_options.menubar_bottom_metrics)
+                if visible:
+                    if metric_id not in top and metric_id not in bottom:
+                        (bottom if top else top).append(metric_id)
+                else:
+                    if metric_id in top:
+                        top.remove(metric_id)
+                    if metric_id in bottom:
+                        bottom.remove(metric_id)
+                self.set_view_options(menubar_top_metrics=top, menubar_bottom_metrics=bottom)
             else:
                 metrics = list(self.view_options.menubar_metrics)
                 if visible and metric_id not in metrics:

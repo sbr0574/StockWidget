@@ -7,11 +7,10 @@ from PySide6.QtCore import QObject, QPoint, QRect, Qt, QTimer
 from PySide6.QtGui import QColor, QCursor, QFont, QFontMetrics, QGuiApplication, QImage, QPainter
 from PySide6.QtWidgets import QApplication
 
-from stockwidget.core.quote_presentation import BidAskCell, MiniChartCell
+from stockwidget.core.quote_presentation import BidAskCell, MiniChartCell, metric_headers
 from stockwidget.core.view_options import (
     MAX_MENUBAR_ITEMS,
     menubar_font_pixels,
-    menubar_split_metrics,
 )
 from stockwidget.platform.capabilities import is_cocoa, menubar_supported
 from stockwidget.platform.menubar import NativeMenuBarHost
@@ -155,8 +154,15 @@ def render_menubar_slots(source, height_pt: float = 22.0, dpr: float = 2.0, *,
     if rows <= 0 or cols <= 0:
         return []
 
-    headers = [str(model.headerData(c, Qt.Horizontal) or "") for c in range(cols)]
-    top_cols, bottom_cols = menubar_split_metrics(headers, options.menubar_lines)
+    if options.effective_menubar_lines == 2:
+        top_metrics, bottom_metrics = source.get_menubar_metric_rows()
+        header_to_col = {str(model.headerData(c, Qt.Horizontal) or ""): c for c in range(cols)}
+        top_cols = [header_to_col[header] for header in metric_headers(top_metrics) if header in header_to_col]
+        bottom_cols = [header_to_col[header] for header in metric_headers(bottom_metrics) if header in header_to_col]
+        if not top_cols and bottom_cols:
+            top_cols, bottom_cols = bottom_cols, []
+    else:
+        top_cols, bottom_cols = list(range(cols)), []
     two_line = bool(bottom_cols)
     effective_lines = 2 if two_line else 1
     px_size = menubar_font_pixels(height_px, dpr, effective_lines, appearance_font.pointSizeF())

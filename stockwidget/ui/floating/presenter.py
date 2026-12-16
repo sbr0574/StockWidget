@@ -96,7 +96,7 @@ class QuotePresenter(QObject):
         if options.taskbar_enabled and not options.taskbar_sync_metrics:
             headers.update(metric_headers(options.taskbar_metrics))
         if options.menubar_enabled and not options.menubar_sync_metrics:
-            headers.update(metric_headers(options.menubar_metrics))
+            headers.update(metric_headers(self.window.get_surface_metrics("menubar")))
         return headers
 
     def invalidate(self, *, reset_pages=False):
@@ -501,7 +501,7 @@ class QuotePresenter(QObject):
         self.menubar_page = page.index
         metrics = (self._effective_visible_metrics()
                    if self.window.view_options.menubar_sync_metrics
-                   else self.window.view_options.menubar_metrics)
+                   else self.window.get_surface_metrics("menubar"))
         headers = metric_headers(metrics)
         rows, roles, right_cols = project_quote_columns(
             self._ordered_rows[page.start:page.stop], self._ordered_color_roles[page.start:page.stop], headers)

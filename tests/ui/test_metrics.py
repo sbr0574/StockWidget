@@ -156,6 +156,54 @@ class MetricPoolWidgetTests(QtTestCase):
         pool.close()
         pool.deleteLater()
 
+    def test_two_row_mode_drags_across_rows_reorders_and_restores_single_row(self):
+        self.pool.resize(480, 260)
+        self.pool.show()
+        self.qt_app.processEvents()
+        self.assertTrue(self.pool.rows_divider.isHidden())
+        self.assertTrue(self.pool.displayed_bottom_pool.isHidden())
+        self.assertEqual(self.pool.displayed_pool.height(), 56)
+
+        row_changes = []
+        self.pool.metric_rows_changed.connect(lambda top, bottom: row_changes.append((top, bottom)))
+        self.pool.set_two_row_mode(True)
+        self.pool.set_metric_rows(["name"], ["price", "change_pct"])
+        self.qt_app.processEvents()
+        self.assertFalse(self.pool.rows_divider.isHidden())
+        self.assertFalse(self.pool.displayed_bottom_pool.isHidden())
+        self.assertEqual(self.pool.displayed_pool.pool_name, "displayed_top")
+        self.assertEqual(self.pool.displayed_bottom_pool.pool_name, "displayed_bottom")
+
+        # 跨行拖动：将下行“现价”拖到上行末尾
+        self.pool.move_metric("displayed_bottom", "displayed_top", "price", 1)
+        self.assertEqual(self.pool.metric_rows, (["name", "price"], ["change_pct"]))
+        self.assertEqual(row_changes[-1], (["name", "price"], ["change_pct"]))
+
+        # 从可用目录拖到下行首部
+        self.pool.move_metric("available", "displayed_bottom", "volume", 0)
+        self.assertEqual(self.pool.metric_rows, (["name", "price"], ["volume", "change_pct"]))
+
+        # 上行内部重排
+        self.pool.move_metric("displayed_top", "displayed_top", "price", 0)
+        self.assertEqual(self.pool.metric_rows, (["price", "name"], ["volume", "change_pct"]))
+
+        # 拖回目录移除，且目录重新启用该指标
+        self.pool.move_metric("displayed_top", "available", "name", 0)
+        self.assertEqual(self.pool.metric_rows, (["price"], ["volume", "change_pct"]))
+        name_item = next(
+            self.pool.available_pool.item(i)
+            for i in range(self.pool.available_pool.count())
+            if self.pool.available_pool.item(i).data(Qt.UserRole) == "name"
+        )
+        self.assertTrue(name_item.flags() & Qt.ItemIsDragEnabled)
+
+        # 切回单行模式隐藏横线与第二行
+        self.pool.set_two_row_mode(False)
+        self.qt_app.processEvents()
+        self.assertTrue(self.pool.rows_divider.isHidden())
+        self.assertTrue(self.pool.displayed_bottom_pool.isHidden())
+        self.assertEqual(self.pool.displayed_pool.height(), 56)
+
 
 class FloatLabelMetricLayoutTests(QtTestCase):
 
