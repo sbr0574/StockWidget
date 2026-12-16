@@ -646,7 +646,12 @@ class CocoaBackgroundBlurTests(QtTestCase):
                      "Requires opt-in macOS Cocoa desktop session")
 class CocoaMenuBarTests(QtTestCase):
     def test_native_menubar_presents_individual_status_items_and_handles_click(self):
+        import ctypes
         import tempfile
+        from PySide6.QtCore import QEventLoop, QTimer
+        from PySide6.QtGui import QIcon, QPixmap
+        from PySide6.QtWidgets import QSystemTrayIcon
+        from stockwidget.platform.menubar import _SLOT_AUTOSAVE_PREFIX, _ns_string
         from stockwidget.ui.floating.menubar import MenuBarController
 
         self.assertEqual(self.app.platformName(), "cocoa")
@@ -656,6 +661,12 @@ class CocoaMenuBarTests(QtTestCase):
             "hk00700": {"code": "00700", "market": "hk", "name": "腾讯控股", "type": "股", "checked": True},
         }
         codes = {key: {k: v for k, v in entry.items() if k != "checked"} for key, entry in watchlist.items()}
+
+        def wait_ms(ms):
+            loop = QEventLoop()
+            QTimer.singleShot(ms, loop.quit)
+            loop.exec()
+
         with tempfile.TemporaryDirectory() as tmp:
             cfg_dir = os.path.join(tmp, "StockWidget")
             with (
@@ -674,6 +685,7 @@ class CocoaMenuBarTests(QtTestCase):
                     codes,
                 )
                 controller = MenuBarController(window, Mock())
+                tray = None
                 try:
                     window._clear_message()
                     rows = [
@@ -700,12 +712,36 @@ class CocoaMenuBarTests(QtTestCase):
                     self.assertEqual(controller.native._visible_slots, [True, True, True, False])
                     self.assertIsInstance(controller.native.is_dark_menubar(), bool)
 
-                    # 触发第 2 个状态项原生按钮点击，验证打开对应个股图表浮窗
                     bridge = controller.native._bridge
+                    sel = bridge["sel"]
+                    # 每个菜单栏槽位都必须有独立 autosaveName，不得污染未命名的 Item-0（Qt 托盘图标）。
+                    for slot, item in enumerate(controller.native._items):
+                        ns_name = bridge["ptr"](item, sel(b"autosaveName"))
+                        self.assertTrue(ns_name)
+                        raw_name = bridge["utf8"](ns_name, sel(b"UTF8String"))
+                        self.assertEqual(raw_name.decode("utf-8"), f"{_SLOT_AUTOSAVE_PREFIX}{slot}")
+
+                    defaults = bridge["ptr"](bridge["cls"](b"NSUserDefaults"), sel(b"standardUserDefaults"))
+                    obj_for_key = ctypes.CFUNCTYPE(
+                        ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p
+                    )(("objc_msgSend", bridge["objc"]))
+                    for key in ("NSStatusItem VisibleCC Item-0", "NSStatusItem Visible Item-0"):
+                        self.assertIsNone(obj_for_key(defaults, sel(b"objectForKey:"), _ns_string(bridge, key)))
+
+                    # 隐藏第 4 个空槽位后，新创建的 Qt 托盘图标仍必须在系统菜单栏中可见。
+                    pm = QPixmap(16, 16)
+                    pm.fill()
+                    tray = QSystemTrayIcon(QIcon(pm))
+                    tray.setVisible(True)
+                    wait_ms(80)
+                    self.assertGreater(tray.geometry().height(), 0)
+                    tray.setVisible(False)
+
+                    # 触发第 2 个状态项原生按钮点击，验证打开对应个股图表浮窗
                     with patch.object(window.history, "_start"):
                         bridge["void_ptr"](
                             controller.native._buttons[1],
-                            bridge["sel"](b"performClick:"),
+                            sel(b"performClick:"),
                             None,
                         )
                         self.app.processEvents()
@@ -719,7 +755,27 @@ class CocoaMenuBarTests(QtTestCase):
                     self.app.processEvents()
                     self.assertEqual(controller.native._visible_slots, [True, True, True, False])
                 finally:
+                    if tray is not None:
+                        tray.setVisible(False)
+                        delete(tray)
+                    native_bridge = controller.native._bridge if controller.native is not None else None
                     controller.close()
+                    if native_bridge is not None:
+                        sel = native_bridge["sel"]
+                        defaults = native_bridge["ptr"](
+                            native_bridge["cls"](b"NSUserDefaults"), sel(b"standardUserDefaults")
+                        )
+                        for slot in range(4):
+                            for prefix in (
+                                "NSStatusItem VisibleCC ",
+                                "NSStatusItem Visible ",
+                                "NSStatusItem Preferred Position ",
+                            ):
+                                native_bridge["void_ptr"](
+                                    defaults,
+                                    sel(b"removeObjectForKey:"),
+                                    _ns_string(native_bridge, f"{prefix}{_SLOT_AUTOSAVE_PREFIX}{slot}"),
+                                )
                     delete(controller)
                     delete(window)
                     self.app.processEvents()

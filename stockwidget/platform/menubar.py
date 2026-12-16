@@ -26,6 +26,7 @@ _NS_EVENT_MODIFIER_CONTROL = 1 << 18
 # kCGBitmapByteOrder32Little (2 << 12) | kCGImageAlphaPremultipliedFirst (2)
 # 与小端平台上的 QImage.Format_ARGB32_Premultiplied 内存布局完全一致。
 _CG_BITMAP_BGRA_PREMULTIPLIED = 0x2002
+_SLOT_AUTOSAVE_PREFIX = "StockWidget.MenuBar.Slot"
 
 _TARGET_HOSTS: dict[int, weakref.ReferenceType] = {}
 
@@ -230,6 +231,7 @@ class NativeMenuBarHost:
         set_target_sel = sel(b"setTarget:")
         set_action_sel = sel(b"setAction:")
         send_on_sel = sel(b"sendActionOn:")
+        set_autosave_sel = sel(b"setAutosaveName:")
         set_visible_sel = sel(b"setVisible:")
 
         items = [0] * self.max_slots
@@ -241,6 +243,13 @@ class NativeMenuBarHost:
                 if not item:
                     raise OSError("无法创建菜单栏状态项")
                 bridge["ptr"](item, retain_sel)
+                # 必须在 setVisible(False) 之前指定独立 autosaveName，避免 AppKit
+                # 将未命名槽位归为 Item-0 并持久化隐藏状态，导致 Qt 托盘图标下次启动不可见。
+                bridge["void_ptr"](
+                    item,
+                    set_autosave_sel,
+                    _ns_string(bridge, f"{_SLOT_AUTOSAVE_PREFIX}{slot}"),
+                )
                 items[slot] = int(item)
                 button = bridge["ptr"](item, button_sel)
                 if not button:
