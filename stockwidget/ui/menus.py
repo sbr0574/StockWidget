@@ -10,9 +10,10 @@ from functools import partial
 import sys
 import time
 
-from PySide6.QtCore import QPoint, QPointF, QRect, QRectF, QSize, Qt, QSignalBlocker, QUrl
+from PySide6.QtCore import QPoint, QPointF, QRect, QRectF, QSize, Qt, QSignalBlocker, QTimer, QUrl
 from PySide6.QtGui import QAction, QActionGroup, QColor, QCursor, QDesktopServices, QPainter, QPainterPath, QPalette, QPen
 from PySide6.QtWidgets import QApplication, QMenu, QProxyStyle, QStyle, QStyleOptionMenuItem, QSystemTrayIcon
+from shiboken6 import isValid
 
 from stockwidget.core.quote_presentation import METRIC_SPECS, SORTABLE_HEADERS, metric_headers
 from stockwidget.data.update_check import project_links
@@ -26,6 +27,7 @@ from stockwidget.platform.capabilities import (
     taskbar_supported,
     tray_click_toggles,
 )
+from stockwidget.platform.macos_menu import macos_native_menu_supported, popup_native_menu
 from stockwidget.ui.controls.style import accent_color, apply_popup_material, contrast_text, is_dark_theme, paint_popup_panel
 
 
@@ -197,6 +199,11 @@ class _QuoteMenu(QMenu):
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
         self.setWindowFlags(self.windowFlags() | Qt.FramelessWindowHint | Qt.NoDropShadowWindowHint)
         self._native_surface = False
+        self._native_session = None
+        self._native_pending_pos = None
+        self._native_open = False
+        self._native_closing = False
+        self._theme_source = None
         self._menu_style = _QuoteMenuStyle()
         self._menu_style.setParent(self)
         self.setStyle(self._menu_style)
@@ -206,10 +213,14 @@ class _QuoteMenu(QMenu):
         self.addMenu(submenu)
         return submenu
 
-    def _is_dark(self) -> bool:
+    def _color_mode(self) -> str:
         app = QApplication.instance()
         theme = getattr(app, "theme", None)
         mode = getattr(theme, "mode", "system")
+        if mode == "system" and self._theme_source is not None:
+            view_options = getattr(self._theme_source, "view_options", None)
+            if view_options is not None:
+                mode = getattr(view_options, "color_mode", "system")
         if mode == "system":
             parent = self.parentWidget()
             while parent is not None:
@@ -218,11 +229,80 @@ class _QuoteMenu(QMenu):
                     mode = getattr(view_options, "color_mode", "system")
                     break
                 parent = parent.parentWidget()
+        return mode if mode in ("dark", "light") else "system"
+
+    def _is_dark(self) -> bool:
+        mode = self._color_mode()
         if mode == "dark":
             return True
         if mode == "light":
             return False
         return is_dark_theme()
+
+    def _use_native_macos_menu(self) -> bool:
+        return is_cocoa() and macos_native_menu_supported()
+
+    def _set_native_session(self, session) -> None:
+        self._native_session = session
+
+    @property
+    def was_closed_programmatically(self) -> bool:
+        return self._native_closing
+
+    def isVisible(self) -> bool:
+        return self._native_open or self._native_pending_pos is not None or super().isVisible()
+
+    def close(self) -> bool:
+        if self._native_session is not None:
+            self._native_closing = True
+            self._native_session.cancel()
+            return True
+        if self._native_pending_pos is not None:
+            self._native_pending_pos = None
+            self._native_closing = True
+            try:
+                self.aboutToHide.emit()
+            finally:
+                self._native_closing = False
+            return True
+        return super().close()
+
+    def _run_native_macos_menu(self, pos: QPoint):
+        self._native_open = True
+        self._native_closing = False
+        self.aboutToShow.emit()
+        selected_action = None
+        handled = False
+        try:
+            handled, selected_action = popup_native_menu(
+                self,
+                pos,
+                color_mode=self._color_mode(),
+                on_session=self._set_native_session,
+            )
+        finally:
+            self._native_session = None
+            self._native_open = False
+        if not handled:
+            self._native_closing = False
+            return False, None
+        try:
+            self.aboutToHide.emit()
+        finally:
+            self._native_closing = False
+        if selected_action is not None and isValid(selected_action):
+            selected_action.trigger()
+        return True, selected_action
+
+    def _run_pending_native_popup(self) -> None:
+        pos = self._native_pending_pos
+        if pos is None:
+            return
+        self._native_pending_pos = None
+        handled, _selected = self._run_native_macos_menu(pos)
+        if not handled:
+            self._sync_popup_size()
+            super().popup(pos, None)
 
     def _sync_popup_size(self) -> None:
         self.ensurePolished()
@@ -230,7 +310,28 @@ class _QuoteMenu(QMenu):
         if hint.isValid() and self.size() != hint:
             self.resize(hint)
 
+    def exec(self, *args, **kwargs):
+        if self._use_native_macos_menu():
+            if args and isinstance(args[0], QPoint):
+                pos = QPoint(args[0])
+            elif isinstance(kwargs.get("pos"), QPoint):
+                pos = QPoint(kwargs["pos"])
+            else:
+                pos = QCursor.pos()
+            handled, selected = self._run_native_macos_menu(pos)
+            if handled:
+                return selected
+        return super().exec(*args, **kwargs)
+
     def popup(self, pos, at=None):
+        if self._use_native_macos_menu():
+            if self._native_open:
+                return
+            already_pending = self._native_pending_pos is not None
+            self._native_pending_pos = QPoint(pos)
+            if not already_pending:
+                QTimer.singleShot(0, self, self._run_pending_native_popup)
+            return
         self._sync_popup_size()
         super().popup(pos, at)
 
@@ -276,6 +377,7 @@ class TrayIcon(QSystemTrayIcon):
         self.setToolTip(app_name)
 
         self._menu = menu = _QuoteMenu()
+        menu._theme_source = source
         self._visibility_action = QAction("显示行情", self, triggered=self._on_toggle)
         menu.addAction(self._visibility_action)
         self._locate_action = QAction("显示浮窗位置", self, checkable=True)
@@ -302,8 +404,8 @@ class TrayIcon(QSystemTrayIcon):
         self._suppress_reopen_until = 0.0
         self._closing_from_tray = False
         self._tray_click_rect = QRect()
-        # AppKit's tray NSMenu renders its own colors. Use the same Qt menu
-        # on activation so its quit action can keep the application palette.
+        # macOS 上保持由激活回调统一弹出 _QuoteMenu（映射为原生 NSMenu），
+        # 以保留动态红色“退出”项及跟随应用 color_mode 的深浅外观。
         self._cocoa_menu = is_cocoa()
         if not self._cocoa_menu:
             self.setContextMenu(menu)
@@ -326,7 +428,11 @@ class TrayIcon(QSystemTrayIcon):
         _sync_toggles(self._toggles)
 
     def _on_menu_about_to_hide(self):
-        if self._closing_from_tray or not self._cocoa_menu:
+        if (
+            self._closing_from_tray
+            or getattr(self._menu, "was_closed_programmatically", False)
+            or not self._cocoa_menu
+        ):
             self._suppress_reopen_until = 0.0
             return
         cursor = QCursor.pos()

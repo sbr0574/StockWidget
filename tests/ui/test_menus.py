@@ -453,6 +453,90 @@ class MenuBehaviorTests(PagingTestCase):
             finally:
                 opaque_menu.close()
 
+    def test_macos_menu_helpers_strip_mnemonics_and_convert_coordinates(self):
+        from stockwidget.platform.macos_menu import qt_point_to_cocoa, strip_qt_mnemonic
+
+        self.assertEqual(strip_qt_mnemonic("&设置…"), "设置…")
+        self.assertEqual(strip_qt_mnemonic("A && B"), "A & B")
+        self.assertEqual(strip_qt_mnemonic("&A&&&B"), "A&B")
+        self.assertEqual(strip_qt_mnemonic("退出"), "退出")
+        self.assertEqual(qt_point_to_cocoa(300, 220, 1080), (300.0, 860.0))
+        self.assertEqual(qt_point_to_cocoa(200, -1056, 1080), (200.0, 2136.0))
+        self.assertEqual(qt_point_to_cocoa(50, 1280, 1080), (50.0, -200.0))
+
+    def test_cocoa_quote_menu_delegates_exec_popup_close_and_fallback_to_native_nsmenu(self):
+        self.win.set_view_options(color_mode="light")
+        self.win.set_header_visible(False)
+
+        with patch("stockwidget.ui.menus.is_cocoa", return_value=True), \
+                patch("stockwidget.ui.menus.macos_native_menu_supported", return_value=True):
+            menu = self.menu("float")
+            events = []
+            menu.aboutToShow.connect(lambda: events.append("show"))
+            menu.aboutToHide.connect(lambda: events.append("hide"))
+            header_action = actions(menu)["显示表头"]
+            header_action.toggled.connect(lambda checked: events.append(("header", checked)))
+
+            captured = {}
+            fake_session = Mock()
+
+            def fake_popup(qmenu, pos, *, color_mode="system", on_session=None):
+                captured["qmenu"] = qmenu
+                captured["pos"] = QPoint(pos)
+                captured["color_mode"] = color_mode
+                if on_session:
+                    on_session(fake_session)
+                self.assertTrue(qmenu.isVisible())
+                qmenu.close()
+                fake_session.cancel.assert_called_once_with()
+                if on_session:
+                    on_session(None)
+                return True, header_action
+
+            with patch("stockwidget.ui.menus.popup_native_menu", side_effect=fake_popup):
+                result = menu.exec(QPoint(120, 240))
+
+            self.assertIs(result, header_action)
+            self.assertEqual(captured["pos"], QPoint(120, 240))
+            self.assertEqual(captured["color_mode"], "light")
+            self.assertFalse(menu.isVisible())
+            self.assertTrue(self.win.header_visible)
+            # Matches Qt QMenu ordering: aboutToShow -> aboutToHide -> action trigger.
+            self.assertEqual(events, ["show", "hide", ("header", True)])
+
+            # popup() defers execution via QTimer.singleShot(0); close() while pending cancels cleanly.
+            pending_menu = self.menu("float")
+            pending_hides = []
+            pending_menu.aboutToHide.connect(lambda: pending_hides.append(True))
+            with patch("stockwidget.ui.menus.popup_native_menu") as mocked_popup:
+                pending_menu.popup(QPoint(80, 30))
+                self.assertTrue(pending_menu.isVisible())
+                pending_menu.close()
+                self.assertFalse(pending_menu.isVisible())
+                self.assertEqual(pending_hides, [True])
+                self.app.processEvents()
+                mocked_popup.assert_not_called()
+
+            # TrayIcon._menu inherits color_mode from source even without app.theme.
+            self.win.set_view_options(color_mode="dark")
+            tray = TrayIcon(QIcon(), "Test", on_toggle=self.win.toggle_win,
+                            on_open_settings=Mock(), on_quit=Mock(), source=self.win)
+            try:
+                self.assertEqual(tray._menu._color_mode(), "dark")
+                self.win.set_view_options(color_mode="system")
+                self.assertEqual(tray._menu._color_mode(), "system")
+            finally:
+                delete(tray._menu)
+                delete(tray)
+
+            # Fallback to Qt popup if popup_native_menu reports unavailable.
+            fallback_menu = self.menu("float")
+            with patch("stockwidget.ui.menus.popup_native_menu", return_value=(False, None)):
+                fallback_menu.popup(QPoint(50, 50))
+                self.app.processEvents()
+                self.assertTrue(fallback_menu.isVisible())
+                fallback_menu.close()
+
 
 if __name__ == "__main__":
     import unittest

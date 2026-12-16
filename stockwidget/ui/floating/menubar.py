@@ -424,7 +424,7 @@ class MenuBarController(QObject):
     def _on_menu_about_to_hide(self, menu):
         if self._active_menu is menu:
             self._active_menu = None
-        if not self._closing_menu:
+        if not self._closing_menu and not getattr(menu, "was_closed_programmatically", False):
             hit_slot = self._last_menu_anchor.isValid() and self._last_menu_anchor.adjusted(-4, -4, 4, 4).contains(
                 QCursor.pos()
             )

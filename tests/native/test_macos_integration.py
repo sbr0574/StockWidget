@@ -440,14 +440,17 @@ class CocoaBackgroundBlurTests(QtTestCase):
                     if kind == "glass_menu":
                         self.assertIsNone(bridge["ptr"](glass_win, sel(b"parentWindow")))
 
-    def test_tray_reopens_after_native_menu_window_is_destroyed(self):
+    def test_tray_repeatedly_opens_and_cancels_native_nsmenu(self):
+        from PySide6.QtCore import QEventLoop, QTimer
         from PySide6.QtGui import QIcon
-        from stockwidget.platform.window import _MACOS_BLUR_VIEWS, _macos_blur_bridge
+        from stockwidget.platform.macos_menu import NativeMacMenu
         from stockwidget.ui.menus import TrayIcon
 
-        bridge = _macos_blur_bridge()
-        sel = bridge["sel"]
-        window_selector = sel(b"window")
+        def wait_ms(ms):
+            loop = QEventLoop()
+            QTimer.singleShot(ms, loop.quit)
+            loop.exec()
+
         with patch.object(QuotePresenter, "refresh"), patch("stockwidget.ui.floating.widget.GlobalHotkeyManager"):
             window = FloatLabel({}, {})
             self.addCleanup(delete, window)
@@ -456,185 +459,193 @@ class CocoaBackgroundBlurTests(QtTestCase):
             self.addCleanup(delete, tray)
             menu = tray._menu
             self.addCleanup(delete, menu)
-            for reason in (TrayIcon.Trigger, TrayIcon.Context) * 3:
-                tray.activated.emit(reason)
-                self.app.processEvents()
-                self.assertTrue(menu.isVisible())
-                effect, kind = _MACOS_BLUR_VIEWS[menu]
-                self.assertIn(kind, ("glass_menu", "vibrancy_menu"))
-                native = bridge["ptr"](int(menu.winId()), window_selector)
-                self.assertTrue(native)
-                effect_window = bridge["ptr"](effect, window_selector)
-                if kind == "glass_menu":
-                    self.assertNotEqual(effect_window, native)
-                    self.assertEqual(bridge["ptr"](effect_window, sel(b"parentWindow")), native)
-                    self.assertTrue(bridge["bool"](effect_window, sel(b"_hasActiveAppearance")))
-                    self.assertTrue(bridge["bool"](effect_window, sel(b"hasKeyAppearance")))
-                else:
-                    self.assertEqual(effect_window, native)
-                tray.activated.emit(reason)
-                self.assertFalse(menu.isVisible())
-                if kind == "glass_menu":
-                    self.assertIsNone(bridge["ptr"](effect_window, sel(b"parentWindow")))
-                # 保留同一个 QMenu，强制 Qt 在下次激活托盘时重建原生窗口。
-                menu.destroy()
-                self.app.processEvents()
 
-    def test_quote_menu_mounts_native_regular_glass_without_tint_on_macos_26(self):
-        import ctypes
-        from PySide6.QtCore import QPoint
-        from stockwidget.platform.capabilities import macos_liquid_glass_supported
-        from stockwidget.platform.window import (
-            _GLASS_MENU_SHADOW_PADDING,
-            _MACOS_BLUR_VIEWS,
-            _MACOS_GLASS_BACKDROPS,
-            _NSRect,
-            _macos_blur_bridge,
-            apply_background_blur,
-        )
+            for mode, reason in (("dark", TrayIcon.Trigger), ("light", TrayIcon.Context), ("system", TrayIcon.Trigger)):
+                window.set_view_options(color_mode=mode)
+                seen = []
+                hidden = []
+                conn = menu.aboutToHide.connect(lambda: hidden.append(True))
+                try:
+                    def _inspect_and_close(expected_mode=mode):
+                        session = menu._native_session
+                        seen.append((
+                            menu.isVisible(),
+                            isinstance(session, NativeMacMenu),
+                            bool(session and session.ns_menu),
+                            session.color_mode if session else None,
+                        ))
+                        menu.close()
 
-        if not macos_liquid_glass_supported():
-            self.skipTest("Requires macOS 26+ NSGlassEffectView")
+                    QTimer.singleShot(120, _inspect_and_close)
+                    tray.activated.emit(reason)
+                    wait_ms(260)
+                    self.assertEqual(seen, [(True, True, True, mode)])
+                    self.assertEqual(hidden, [True])
+                    self.assertFalse(menu.isVisible())
+                    self.assertIsNone(menu._native_session)
+                finally:
+                    menu.aboutToHide.disconnect(conn)
 
-        bridge = _macos_blur_bridge()
+    def test_quote_and_history_menus_build_and_run_native_nsmenu(self):
+        from PySide6.QtCore import QEventLoop, QPoint, QTimer, Qt
+        from PySide6.QtGui import QContextMenuEvent
+        from stockwidget.platform.macos_menu import NativeMacMenu, _macos_menu_bridge
+        from stockwidget.ui.history import HistoryDialog
+
+        bridge = _macos_menu_bridge()
         self.assertIsNotNone(bridge)
-        objc = bridge["objc"]
         sel = bridge["sel"]
-        get_double = ctypes.CFUNCTYPE(ctypes.c_double, ctypes.c_void_p, ctypes.c_void_p)(("objc_msgSend", objc))
-        get_rect = ctypes.CFUNCTYPE(_NSRect, ctypes.c_void_p, ctypes.c_void_p)(("objc_msgSend", objc))
-        cgs_win_fn = ctypes.CFUNCTYPE(ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_uint32)(
-            ("objc_msgSend", objc)
-        )
-        cgs_cls = bridge["cls"](b"NSCGSWindow")
-        objc.object_getClassName.argtypes = [ctypes.c_void_p]
-        objc.object_getClassName.restype = ctypes.c_char_p
+
+        def wait_ms(ms):
+            loop = QEventLoop()
+            QTimer.singleShot(ms, loop.quit)
+            loop.exec()
+
+        def ns_str_text(ns_obj):
+            if not ns_obj:
+                return ""
+            raw = bridge["utf8"](ns_obj, sel(b"UTF8String"))
+            return raw.decode("utf-8") if raw else ""
+
+        def menu_items_by_title(ns_menu):
+            count = bridge["long"](ns_menu, sel(b"numberOfItems"))
+            items = {}
+            for idx in range(count):
+                item = bridge["ptr_long"](ns_menu, sel(b"itemAtIndex:"), idx)
+                if bridge["bool"](item, sel(b"isSeparatorItem")):
+                    continue
+                title = ns_str_text(bridge["ptr"](item, sel(b"title")))
+                items[title] = (idx, item)
+            return items
 
         with patch.object(QuotePresenter, "refresh"), \
                 patch("stockwidget.ui.floating.widget.GlobalHotkeyManager", return_value=Mock()):
-            window = FloatLabel({"float_bg_blur": True, "float_blur_mode": "blur"}, {})
+            quit_cb = Mock()
+            window = FloatLabel(
+                {
+                    "visible_metrics": ["name", "price", "change_pct"],
+                    "float_bg_blur": True,
+                    "float_blur_mode": "blur",
+                    "color_mode": "dark",
+                    "unicolor": True,
+                    "chart_popup_pinned": False,
+                },
+                {},
+            )
+            window._quit_cb = quit_cb
+            window.quotes.set_sort("现价", Qt.SortOrder.DescendingOrder)
+            self.addCleanup(delete, window)
+
             menu = window.build_context_menu("float")
+            session = NativeMacMenu(menu, color_mode="dark")
             try:
-                menu.popup(QPoint(180, 180))
-                self.app.processEvents()
-                self.assertIn(menu, _MACOS_BLUR_VIEWS)
-                self.assertIn(menu, _MACOS_GLASS_BACKDROPS)
-                effect_ptr, kind = _MACOS_BLUR_VIEWS[menu]
-                ns_window = bridge["ptr"](int(menu.winId()), sel(b"window"))
-                glass_win = bridge["ptr"](effect_ptr, sel(b"window"))
-                bridge["void"](effect_ptr, sel(b"layoutSubtreeIfNeeded"))
-                bridge["void"](glass_win, sel(b"displayIfNeeded"))
-                self.assertEqual(kind, "glass_menu")
-                self.assertEqual(bridge["ptr"](glass_win, sel(b"parentWindow")), ns_window)
-                self.assertTrue(bridge["bool"](glass_win, sel(b"ignoresMouseEvents")))
-                self.assertFalse(bridge["bool"](ns_window, sel(b"hasShadow")))
-                self.assertFalse(bridge["bool"](glass_win, sel(b"hasShadow")))
-                self.assertTrue(bridge["bool"](glass_win, sel(b"_hasActiveAppearance")))
-                self.assertTrue(bridge["bool"](glass_win, sel(b"hasKeyAppearance")))
+                root = session.ns_menu
+                self.assertTrue(root)
+                self.assertFalse(bridge["bool"](root, sel(b"autoenablesItems")))
+                root_items = menu_items_by_title(root)
+                for title in ("显示指标", "排序", "显示表头", "统一颜色", "不透明度", "设置…", "隐藏", "退出"):
+                    self.assertIn(title, root_items)
 
-                # 伴随玻璃窗口四周预留透明边距且不裁剪图层，完整呈现边缘反射高光与柔和圆角阴影。
-                menu_frame = get_rect(ns_window, sel(b"frame"))
-                glass_frame = get_rect(glass_win, sel(b"frame"))
-                eff_frame = get_rect(effect_ptr, sel(b"frame"))
-                pad = _GLASS_MENU_SHADOW_PADDING
-                self.assertAlmostEqual(glass_frame.origin.x, menu_frame.origin.x - pad, places=1)
-                self.assertAlmostEqual(glass_frame.origin.y, menu_frame.origin.y - pad, places=1)
-                self.assertAlmostEqual(glass_frame.size.width, menu_frame.size.width + 2 * pad, places=1)
-                self.assertAlmostEqual(glass_frame.size.height, menu_frame.size.height + 2 * pad, places=1)
-                self.assertAlmostEqual(eff_frame.origin.x, pad, places=1)
-                self.assertAlmostEqual(eff_frame.origin.y, pad, places=1)
-                self.assertAlmostEqual(eff_frame.size.width, menu_frame.size.width, places=1)
-                self.assertAlmostEqual(eff_frame.size.height, menu_frame.size.height, places=1)
+                # Checked & disabled states are preserved faithfully.
+                self.assertEqual(bridge["long"](root_items["统一颜色"][1], sel(b"state")), 1)
+                self.assertEqual(bridge["long"](root_items["显示表头"][1], sel(b"state")), 0)
+                self.assertFalse(bridge["bool"](root_items["设置…"][1], sel(b"isEnabled")))
 
-                wnum = bridge["ulong"](glass_win, sel(b"windowNumber"))
-                self.assertGreater(wnum, 0)
-                cgs_win = cgs_win_fn(cgs_cls, sel(b"windowWithWindowID:"), wnum)
-                self.assertTrue(cgs_win)
-                self.assertTrue(bridge["bool"](cgs_win, sel(b"hasKeyAppearance")))
-                self.assertTrue(bridge["bool"](cgs_win, sel(b"hasMainAppearance")))
-                overlay = menu.grab().toImage()
-                # 原生液态玻璃模式下 Qt 层不覆盖 1px 平面边框，保留原生边缘高光。
-                self.assertEqual(overlay.pixelColor(overlay.width() // 2, 0).alpha(), 0)
-                self.assertEqual(overlay.pixelColor(overlay.width() // 2, 1).alpha(), 0)
-                self.assertEqual(overlay.pixelColor(0, overlay.height() - 1).alpha(), 0)
-                layer = bridge["ptr"](effect_ptr, sel(b"layer"))
-                self.assertFalse(bridge["bool"](layer, sel(b"masksToBounds")))
-                self.assertIn("NSGlassEffectView", objc.object_getClassName(effect_ptr).decode())
-                self.assertEqual(bridge["ulong"](effect_ptr, sel(b"style")), 0)
-                self.assertIsNone(bridge["ptr"](effect_ptr, sel(b"tintColor")))
-                self.assertAlmostEqual(get_double(effect_ptr, sel(b"cornerRadius")), 12.0, places=1)
-                self.assertEqual(self._glass_blur_radius(bridge, effect_ptr), "5")
-                self.assertEqual(self._glass_blur_radius(bridge, effect_ptr, b"inputBlurOpacity2"), "0.5")
-                self.assertEqual(self._glass_blur_radius(bridge, effect_ptr, b"inputRefractionOpacity"), "0.6")
-                self.assertEqual(self._glass_blur_radius(bridge, effect_ptr, b"inputRingShadowOpacity"), "0.06")
+                # Destructive "退出" uses NSAttributedString with foreground color.
+                quit_idx, quit_item = root_items["退出"]
+                attr_title = bridge["ptr"](quit_item, sel(b"attributedTitle"))
+                self.assertTrue(attr_title)
+                self.assertEqual(ns_str_text(bridge["ptr"](attr_title, sel(b"string"))), "退出")
 
-                # 模拟失焦或弹出子菜单：活跃液态玻璃态不得退化为暗淡非活跃态。
-                bridge["void"](glass_win, sel(b"resignKeyAppearance"))
-                bridge["void"](glass_win, sel(b"resignMainAppearance"))
-                bridge["void"](effect_ptr, sel(b"_windowChangedKeyState"))
-                bridge["void"](glass_win, sel(b"displayIfNeeded"))
-                self.assertTrue(bridge["bool"](glass_win, sel(b"_hasActiveAppearance")))
-                self.assertEqual(self._glass_blur_radius(bridge, effect_ptr, b"inputRefractionOpacity"), "0.6")
+                # 3-level nested submenu: 排序 -> 现价 -> 升序 / 降序.
+                sort_sub = bridge["ptr"](root_items["排序"][1], sel(b"submenu"))
+                self.assertTrue(sort_sub)
+                self.assertFalse(bridge["bool"](sort_sub, sel(b"autoenablesItems")))
+                sort_items = menu_items_by_title(sort_sub)
+                price_sub = bridge["ptr"](sort_items["现价"][1], sel(b"submenu"))
+                self.assertTrue(price_sub)
+                price_items = menu_items_by_title(price_sub)
+                self.assertEqual(bridge["long"](price_items["降序"][1], sel(b"state")), 1)
+                self.assertEqual(bridge["long"](price_items["升序"][1], sel(b"state")), 0)
 
-                submenu = next(a.menu() for a in menu.actions() if a.menu() and a.text() == "不透明度")
-                submenu.popup(QPoint(340, 220))
-                self.app.processEvents()
-                sub_effect, sub_kind = _MACOS_BLUR_VIEWS[submenu]
-                sub_window = bridge["ptr"](int(submenu.winId()), sel(b"window"))
-                sub_glass_win = bridge["ptr"](sub_effect, sel(b"window"))
-                bridge["void"](sub_effect, sel(b"layoutSubtreeIfNeeded"))
-                bridge["void"](sub_glass_win, sel(b"displayIfNeeded"))
-                self.assertEqual(sub_kind, "glass_menu")
-                self.assertEqual(bridge["ptr"](sub_glass_win, sel(b"parentWindow")), sub_window)
-                sub_menu_frame = get_rect(sub_window, sel(b"frame"))
-                sub_glass_frame = get_rect(sub_glass_win, sel(b"frame"))
-                self.assertAlmostEqual(sub_glass_frame.origin.x, sub_menu_frame.origin.x - pad, places=1)
-                self.assertAlmostEqual(sub_glass_frame.origin.y, sub_menu_frame.origin.y - pad, places=1)
-                self.assertAlmostEqual(sub_glass_frame.size.width, sub_menu_frame.size.width + 2 * pad, places=1)
-                self.assertAlmostEqual(sub_glass_frame.size.height, sub_menu_frame.size.height + 2 * pad, places=1)
-                self.assertTrue(bridge["bool"](sub_glass_win, sel(b"_hasActiveAppearance")))
-                self.assertEqual(self._glass_blur_radius(bridge, sub_effect, b"inputRefractionOpacity"), "0.6")
-                self.assertTrue(bridge["bool"](glass_win, sel(b"_hasActiveAppearance")))
-                submenu.close()
-                self.app.processEvents()
-                self.assertIsNone(bridge["ptr"](sub_glass_win, sel(b"parentWindow")))
+                # Triggering a nested item dispatches to its QAction.
+                bridge["void_long"](price_sub, sel(b"performActionForItemAtIndex:"), price_items["升序"][0])
+                self.assertIsNotNone(session.selected_action)
+                session.selected_action.trigger()
+                self.assertEqual(window.quotes.sort_order, Qt.SortOrder.AscendingOrder)
 
-                # 验证 QMenu.exec() 路径（如主浮窗右键菜单）：伴随玻璃窗口在 ns_window 真正定位后精确对齐，不得停留在屏幕左上角。
-                from PySide6.QtCore import QTimer
+                # Triggering an opacity QActionGroup item updates window opacity.
+                opacity_sub = bridge["ptr"](root_items["不透明度"][1], sel(b"submenu"))
+                self.assertTrue(opacity_sub)
+                opacity_items = menu_items_by_title(opacity_sub)
+                self.assertEqual(bridge["long"](opacity_items["背景模糊"][1], sel(b"state")), 1)
+                bridge["void_long"](opacity_sub, sel(b"performActionForItemAtIndex:"), opacity_items["60%"][0])
+                self.assertIsNotNone(session.selected_action)
+                session.selected_action.trigger()
+                self.assertEqual(window.opacity_pct, 60)
+                self.assertFalse(window.view_options.float_bg_blur)
 
-                exec_menu = window.build_context_menu("float")
-                exec_checked = []
-                try:
-                    def _verify_exec():
-                        eff_p, _k = _MACOS_BLUR_VIEWS[exec_menu]
-                        e_win = bridge["ptr"](int(exec_menu.winId()), sel(b"window"))
-                        e_glass = bridge["ptr"](eff_p, sel(b"window"))
-                        e_mf = get_rect(e_win, sel(b"frame"))
-                        e_gf = get_rect(e_glass, sel(b"frame"))
-                        exec_checked.append((
-                            bridge["ptr"](e_glass, sel(b"parentWindow")) == e_win,
-                            bridge["bool"](e_glass, sel(b"isVisible")),
-                            round(e_gf.origin.x - (e_mf.origin.x - pad), 1),
-                            round(e_gf.origin.y - (e_mf.origin.y - pad), 1),
-                            round(e_gf.size.width - (e_mf.size.width + 2 * pad), 1),
-                            round(e_gf.size.height - (e_mf.size.height + 2 * pad), 1),
-                        ))
-                        exec_menu.close()
-
-                    QTimer.singleShot(80, _verify_exec)
-                    exec_menu.exec(QPoint(460, 320))
-                    self.assertEqual(exec_checked, [(True, True, 0.0, 0.0, 0.0, 0.0)])
-                finally:
-                    exec_menu.close()
-                    delete(exec_menu)
-
-                # 关闭材质时对称销毁伴随玻璃窗口并清理缓存。
-                self.assertTrue(apply_background_blur(menu, False, material="menu"))
-                self.assertNotIn(menu, _MACOS_BLUR_VIEWS)
-                self.assertNotIn(menu, _MACOS_GLASS_BACKDROPS)
+                # Triggering "退出" invokes quit callback.
+                bridge["void_long"](root, sel(b"performActionForItemAtIndex:"), quit_idx)
+                self.assertIsNotNone(session.selected_action)
+                session.selected_action.trigger()
+                quit_cb.assert_called_once_with()
             finally:
-                menu.close()
+                session.close()
                 delete(menu)
-                delete(window)
+
+            # Live Cocoa exec() path (FloatLabel right-click) cancels cleanly via menu.close().
+            exec_menu = window.build_context_menu("float")
+            exec_seen = []
+            try:
+                def _verify_exec():
+                    exec_seen.append((
+                        exec_menu.isVisible(),
+                        isinstance(exec_menu._native_session, NativeMacMenu),
+                    ))
+                    exec_menu.close()
+
+                QTimer.singleShot(120, _verify_exec)
+                exec_menu.exec(QPoint(360, 260))
+                self.assertEqual(exec_seen, [(True, True)])
+                self.assertFalse(exec_menu.isVisible())
+                self.assertIsNone(exec_menu._native_session)
+            finally:
+                delete(exec_menu)
+
+            # Live Cocoa popup() path on unpinned HistoryDialog keeps chart visible during and after menu.
+            dialog = HistoryDialog(window)
+            dialog.resize(380, 260)
+            dialog.move(280, 220)
+            try:
+                dialog.show()
+                wait_ms(80)
+                history_seen = []
+
+                def _verify_history_menu():
+                    ctx = dialog._context_menu
+                    history_seen.append((
+                        dialog.isVisible(),
+                        ctx is not None and ctx.isVisible(),
+                        ctx is not None and isinstance(ctx._native_session, NativeMacMenu),
+                    ))
+                    if ctx is not None:
+                        ctx.close()
+
+                QTimer.singleShot(140, _verify_history_menu)
+                ev = QContextMenuEvent(
+                    QContextMenuEvent.Mouse,
+                    QPoint(100, 100),
+                    dialog.mapToGlobal(QPoint(100, 100)),
+                )
+                dialog.contextMenuEvent(ev)
+                wait_ms(280)
+                self.assertEqual(history_seen, [(True, True, True)])
+                self.assertTrue(dialog.isVisible())
+                self.assertIsNone(dialog._context_menu)
+            finally:
+                dialog.close()
+                delete(dialog)
                 self.app.processEvents()
 
     def test_unfocused_history_dialog_retains_skylight_active_glass_and_shadow(self):
