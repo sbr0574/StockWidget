@@ -3,7 +3,7 @@
 ################################################################################
 ## Form generated from reading UI file 'history.ui'
 ##
-## Created by: Qt User Interface Compiler version 6.11.3
+## Created by: Qt User Interface Compiler version 6.9.3
 ##
 ## WARNING! All changes made in this file will be lost when recompiling UI file!
 ################################################################################
@@ -21,7 +21,7 @@ from PySide6.QtWidgets import (QApplication, QDialog, QHBoxLayout, QLabel,
 
 from stockwidget.ui.controls.history_chart import HistoryChart
 from stockwidget.ui.controls.history_details import (HistoryQuoteHeader, MarketOverviewWidget, OrderBookWidget)
-from stockwidget.ui.controls.settings_widgets import FilledCheckBox
+from stockwidget.ui.controls.settings_widgets import MaToggleButton
 
 class Ui_HistoryDialog(object):
     def setupUi(self, HistoryDialog):
@@ -189,28 +189,38 @@ class Ui_HistoryDialog(object):
         self.ma_layout.setSpacing(2)
         self.ma_layout.setObjectName(u"ma_layout")
         self.ma_layout.setContentsMargins(0, 0, 0, 0)
-        self.cb_ma5 = FilledCheckBox(self.ma_row)
+        self.cb_ma5 = MaToggleButton(self.ma_row)
         self.cb_ma5.setObjectName(u"cb_ma5")
+        self.cb_ma5.setCheckable(True)
+        self.cb_ma5.setAutoDefault(False)
 
         self.ma_layout.addWidget(self.cb_ma5)
 
-        self.cb_ma10 = FilledCheckBox(self.ma_row)
+        self.cb_ma10 = MaToggleButton(self.ma_row)
         self.cb_ma10.setObjectName(u"cb_ma10")
+        self.cb_ma10.setCheckable(True)
+        self.cb_ma10.setAutoDefault(False)
 
         self.ma_layout.addWidget(self.cb_ma10)
 
-        self.cb_ma20 = FilledCheckBox(self.ma_row)
+        self.cb_ma20 = MaToggleButton(self.ma_row)
         self.cb_ma20.setObjectName(u"cb_ma20")
+        self.cb_ma20.setCheckable(True)
+        self.cb_ma20.setAutoDefault(False)
 
         self.ma_layout.addWidget(self.cb_ma20)
 
-        self.cb_ma30 = FilledCheckBox(self.ma_row)
+        self.cb_ma30 = MaToggleButton(self.ma_row)
         self.cb_ma30.setObjectName(u"cb_ma30")
+        self.cb_ma30.setCheckable(True)
+        self.cb_ma30.setAutoDefault(False)
 
         self.ma_layout.addWidget(self.cb_ma30)
 
-        self.cb_ma60 = FilledCheckBox(self.ma_row)
+        self.cb_ma60 = MaToggleButton(self.ma_row)
         self.cb_ma60.setObjectName(u"cb_ma60")
+        self.cb_ma60.setCheckable(True)
+        self.cb_ma60.setAutoDefault(False)
 
         self.ma_layout.addWidget(self.cb_ma60)
 

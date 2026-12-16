@@ -124,7 +124,9 @@ class HistoryDetailsTests(HistoryTestCase):
                              (2, height // 2), (width - 3, height // 2)):
                     self.assertEqual(image.pixelColor(x, y).alpha(), window.bg.alpha())
             for period, color in zip((5, 10, 20, 30, 60), MA_COLORS):
-                self.assertEqual(getattr(popup.ui, f"cb_ma{period}").palette().windowText().color(), QColor(color))
+                control = getattr(popup.ui, f"cb_ma{period}")
+                self.assertEqual(control.palette().buttonText().color(), window.fg)
+                self.assertEqual(control.subtext_color(), QColor(color))
 
     def test_intraday_scale_uses_session_extremes_and_readout_uses_direction_colors(self):
         chart = HistoryChart()
@@ -1124,16 +1126,19 @@ class HistoryDetailsTests(HistoryTestCase):
         expected_ma = popup.chart.ma_values()
         for period, color in zip((5, 10, 20, 30, 60), MA_COLORS):
             control = getattr(popup.ui, f"cb_ma{period}")
+            self.assertTrue(control.isCheckable())
             self.assertEqual(control.subtext(), expected_ma[period])
-            self.assertEqual(control.palette().windowText().color(), QColor(color))
-        # Clicking the MA value area below the label toggles the checkbox as one unit.
+            self.assertEqual(control.palette().buttonText().color(), popup.palette().buttonText().color())
+            self.assertEqual(control.subtext_color(), QColor(color))
+        # Clicking the MA value area below the label toggles the button as one unit.
         cb_ma60 = popup.ui.cb_ma60
         self.assertTrue(cb_ma60.isChecked())
         QTest.mouseClick(cb_ma60, Qt.LeftButton, pos=cb_ma60._subtext_rect().center())
         self.assertFalse(cb_ma60.isChecked())
         self.assertNotIn(60, popup.chart.periods)
         self.assertEqual(cb_ma60.subtext(), expected_ma[60])
-        self.assertEqual(cb_ma60.palette().windowText().color(), QColor(MA_COLORS[4]))
+        self.assertEqual(cb_ma60.palette().buttonText().color(), popup.palette().buttonText().color())
+        self.assertEqual(cb_ma60.subtext_color(), QColor(MA_COLORS[4]))
         popup.ui.cb_ma60.setChecked(False)
         popup.set_average_enabled(False)
         self.assertTrue(popup.ui.ma_row.isHidden())
@@ -1143,7 +1148,8 @@ class HistoryDetailsTests(HistoryTestCase):
         self.assertTrue(popup.ui.ma_row.isVisible())
         for period, color in zip((5, 10, 20, 30, 60), MA_COLORS):
             control = getattr(popup.ui, f"cb_ma{period}")
-            self.assertEqual(control.palette().windowText().color(), QColor(color))
+            self.assertEqual(control.palette().buttonText().color(), popup.palette().buttonText().color())
+            self.assertEqual(control.subtext_color(), QColor(color))
             self.assertEqual(control.subtext(), expected_ma[period])
         popup.volume_button.setChecked(False)
         self.assertFalse(window.current_config()["chart_volume_enabled"])

@@ -234,6 +234,130 @@ class FilledCheckBox(QCheckBox):
             )
 
 
+class MaToggleButton(QPushButton):
+    """日 K 均线双行切换按钮：复用图表按钮样式，标题用普通前景色，下方数值保留均线色。"""
+
+    _HORIZONTAL_PADDING = 6
+    _VERTICAL_PADDING = 3
+    _SUBTEXT_GAP = 1
+
+    def __init__(self, text="", parent=None):
+        if isinstance(text, QWidget):
+            parent, text = text, ""
+        super().__init__(text, parent)
+        self.setCheckable(True)
+        self.setAutoDefault(False)
+        self._subtext = "—"
+        self._subtext_color = QColor()
+
+    def subtext(self) -> str:
+        return self._subtext
+
+    def set_subtext(self, text: str | None):
+        value = "—" if text is None else str(text)
+        if self._subtext == value:
+            return
+        self._subtext = value
+        self.update()
+
+    def subtext_color(self) -> QColor:
+        return QColor(self._subtext_color)
+
+    def set_subtext_color(self, color: QColor | str):
+        parsed = QColor(color)
+        if self._subtext_color != parsed:
+            self._subtext_color = parsed
+            self.update()
+
+    def _subtext_font(self) -> QFont:
+        font = QFont(self.font())
+        pixel_size = QFontInfo(font).pixelSize()
+        if pixel_size > 0:
+            font.setPixelSize(max(9, pixel_size - 1))
+        elif font.pointSizeF() > 0:
+            font.setPointSizeF(max(7.5, font.pointSizeF() - 0.75))
+        return font
+
+    def _title_height(self) -> int:
+        return self.fontMetrics().height()
+
+    def sizeHint(self):
+        title_w = self.fontMetrics().horizontalAdvance(self.text())
+        sub_metrics = QFontMetrics(self._subtext_font())
+        sample_w = sub_metrics.horizontalAdvance("999.99")
+        width = max(44, max(title_w, sample_w) + 2 * self._HORIZONTAL_PADDING)
+        height = (
+            2 * self._VERTICAL_PADDING
+            + self._title_height()
+            + self._SUBTEXT_GAP
+            + sub_metrics.height()
+        )
+        return QSize(width, height)
+
+    def minimumSizeHint(self):
+        return self.sizeHint()
+
+    def _title_rect(self) -> QRect:
+        return QRect(
+            self._HORIZONTAL_PADDING,
+            self._VERTICAL_PADDING,
+            max(0, self.width() - 2 * self._HORIZONTAL_PADDING),
+            self._title_height(),
+        )
+
+    def _subtext_rect(self) -> QRect:
+        top = self._VERTICAL_PADDING + self._title_height() + self._SUBTEXT_GAP
+        return QRect(
+            self._HORIZONTAL_PADDING,
+            top,
+            max(0, self.width() - 2 * self._HORIZONTAL_PADDING),
+            max(0, self.height() - self._VERTICAL_PADDING - top),
+        )
+
+    def paintEvent(self, event):
+        option = QStyleOptionButton()
+        self.initStyleOption(option)
+        option.text = ""
+        option.icon = QIcon()
+
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        self.style().drawControl(QStyle.ControlElement.CE_PushButtonBevel, option, painter, self)
+
+        title_color = option.palette.color(QPalette.ColorRole.ButtonText)
+        if not self.isEnabled():
+            title_color.setAlpha(round(title_color.alpha() * 0.45))
+        painter.setFont(self.font())
+        painter.setPen(title_color)
+        painter.drawText(
+            self._title_rect(),
+            Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignVCenter | Qt.TextFlag.TextSingleLine,
+            self.text(),
+        )
+
+        sub_rect = self._subtext_rect()
+        sub_font = self._subtext_font()
+        sub_metrics = QFontMetrics(sub_font)
+        text_width = sub_metrics.horizontalAdvance(self._subtext)
+        if sub_rect.width() > 4 and text_width > sub_rect.width():
+            scale = sub_rect.width() / text_width
+            sub_px = QFontInfo(sub_font).pixelSize()
+            if sub_px > 0:
+                sub_font.setPixelSize(max(7, int(sub_px * scale)))
+            elif sub_font.pointSizeF() > 0:
+                sub_font.setPointSizeF(max(6.0, sub_font.pointSizeF() * scale))
+        sub_color = QColor(self._subtext_color) if self._subtext_color.isValid() else QColor(title_color)
+        if not self.isEnabled():
+            sub_color.setAlpha(round(sub_color.alpha() * 0.45))
+        painter.setFont(sub_font)
+        painter.setPen(sub_color)
+        painter.drawText(
+            sub_rect,
+            Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignVCenter | Qt.TextFlag.TextSingleLine,
+            self._subtext,
+        )
+
+
 class _HideTimeDelegate(QStyledItemDelegate):
     def sizeHint(self, option, index):
         return QSize(160, 26)

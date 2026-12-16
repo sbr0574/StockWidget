@@ -399,9 +399,7 @@ class HistoryDialog(QDialog):
             control = getattr(self.ui, f"cb_ma{period}")
             with QSignalBlocker(control):
                 control.setChecked(period in options.chart_ma_periods)
-            palette = QPalette(self.palette())
-            palette.setColor(QPalette.WindowText, QColor(color))
-            control.setPalette(palette)
+            control.set_subtext_color(color)
         self._average_enabled = bool(options.chart_average_enabled)
         self.ui.ma_row.setVisible(not self._overview_mode and self.view == "daily" and options.chart_average_enabled)
         book_changed = self._book_enabled != bool(options.chart_order_book_enabled)

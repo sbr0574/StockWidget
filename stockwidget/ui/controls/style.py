@@ -837,8 +837,6 @@ def apply_settings_theme(widget: QWidget, dark: bool, palette: QPalette, *,
 def apply_history_theme(widget, dark, palette, foreground=None, background=None):
     floating = foreground is not None
     palette = QPalette(palette)
-    ma_colors = [(control, control.palette().windowText().color())
-                 for control in widget.ui.ma_row.findChildren(QCheckBox)]
     if floating:
         for role in (QPalette.WindowText, QPalette.Text, QPalette.ButtonText, QPalette.HighlightedText, QPalette.Mid):
             palette.setColor(role, foreground)
@@ -855,7 +853,3 @@ def apply_history_theme(widget, dark, palette, foreground=None, background=None)
             palette.setColor(role, QColor(color))
     extra = "QPushButton:disabled { color: palette(button-text); }" if floating else ""
     apply_settings_theme(widget, dark, palette, extra_stylesheet=extra)
-    for control, color in ma_colors:
-        control_palette = QPalette(control.palette())
-        control_palette.setColor(QPalette.WindowText, color)
-        control.setPalette(control_palette)

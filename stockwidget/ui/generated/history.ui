@@ -467,37 +467,67 @@
            <number>2</number>
           </property>
           <item>
-           <widget class="FilledCheckBox" name="cb_ma5">
+           <widget class="MaToggleButton" name="cb_ma5">
             <property name="text">
              <string>MA5</string>
             </property>
+            <property name="checkable">
+             <bool>true</bool>
+            </property>
+            <property name="autoDefault">
+             <bool>false</bool>
+            </property>
            </widget>
           </item>
           <item>
-           <widget class="FilledCheckBox" name="cb_ma10">
+           <widget class="MaToggleButton" name="cb_ma10">
             <property name="text">
              <string>MA10</string>
             </property>
+            <property name="checkable">
+             <bool>true</bool>
+            </property>
+            <property name="autoDefault">
+             <bool>false</bool>
+            </property>
            </widget>
           </item>
           <item>
-           <widget class="FilledCheckBox" name="cb_ma20">
+           <widget class="MaToggleButton" name="cb_ma20">
             <property name="text">
              <string>MA20</string>
             </property>
-           </widget>
-          </item>
-          <item>
-           <widget class="FilledCheckBox" name="cb_ma30">
-            <property name="text">
-             <string>MA30</string>
+            <property name="checkable">
+             <bool>true</bool>
+            </property>
+            <property name="autoDefault">
+             <bool>false</bool>
             </property>
            </widget>
           </item>
           <item>
-           <widget class="FilledCheckBox" name="cb_ma60">
+           <widget class="MaToggleButton" name="cb_ma30">
+            <property name="text">
+             <string>MA30</string>
+            </property>
+            <property name="checkable">
+             <bool>true</bool>
+            </property>
+            <property name="autoDefault">
+             <bool>false</bool>
+            </property>
+           </widget>
+          </item>
+          <item>
+           <widget class="MaToggleButton" name="cb_ma60">
             <property name="text">
              <string>MA60</string>
+            </property>
+            <property name="checkable">
+             <bool>true</bool>
+            </property>
+            <property name="autoDefault">
+             <bool>false</bool>
             </property>
            </widget>
           </item>
@@ -596,8 +626,8 @@
    <header>stockwidget.ui.controls.history_chart</header>
   </customwidget>
   <customwidget>
-   <class>FilledCheckBox</class>
-   <extends>QCheckBox</extends>
+   <class>MaToggleButton</class>
+   <extends>QPushButton</extends>
    <header>stockwidget.ui.controls.settings_widgets</header>
   </customwidget>
  </customwidgets>
