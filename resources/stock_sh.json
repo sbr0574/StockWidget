@@ -1,5 +1,5 @@
 {
-  "last_update": "2026-12-15",
+  "last_update": "2026-12-16",
   "codes": {
     "sh600000": {
       "code": "600000",
@@ -1886,10 +1886,10 @@
       "code": "600282",
       "market": "sh",
       "type": "沪",
-      "name": "XD南钢股",
+      "name": "南钢股份",
       "name_en": "",
-      "py": "xdnanganggu",
-      "abbr": "xdngg"
+      "py": "nanganggufen",
+      "abbr": "nggf"
     },
     "sh600283": {
       "code": "600283",
@@ -5648,10 +5648,10 @@
       "code": "600826",
       "market": "sh",
       "type": "沪",
-      "name": "XD兰生股",
+      "name": "兰生股份",
       "name_en": "",
-      "py": "xdlanshenggu",
-      "abbr": "xdlsg"
+      "py": "lanshenggufen",
+      "abbr": "lsgf"
     },
     "sh600827": {
       "code": "600827",
@@ -6107,10 +6107,10 @@
       "code": "600887",
       "market": "sh",
       "type": "沪",
-      "name": "伊利股份",
+      "name": "XD伊利股",
       "name_en": "",
-      "py": "yiligufen",
-      "abbr": "ylgf"
+      "py": "xdyiligu",
+      "abbr": "xdylg"
     },
     "sh600888": {
       "code": "600888",
@@ -6431,10 +6431,10 @@
       "code": "600961",
       "market": "sh",
       "type": "沪",
-      "name": "株冶集团",
+      "name": "XD株冶集",
       "name_en": "",
-      "py": "zhuyejituan",
-      "abbr": "zyjt"
+      "py": "xdzhuyeji",
+      "abbr": "xdzyj"
     },
     "sh600962": {
       "code": "600962",
@@ -8186,10 +8186,10 @@
       "code": "601788",
       "market": "sh",
       "type": "沪",
-      "name": "光大证券",
+      "name": "XD光大证",
       "name_en": "",
-      "py": "guangdazhengquan",
-      "abbr": "gdzq"
+      "py": "xdguangdazheng",
+      "abbr": "xdgdz"
     },
     "sh601789": {
       "code": "601789",
@@ -9896,10 +9896,10 @@
       "code": "603155",
       "market": "sh",
       "type": "沪",
-      "name": "XD新亚强",
+      "name": "新亚强",
       "name_en": "",
-      "py": "xdxinyaqiang",
-      "abbr": "xdxyq"
+      "py": "xinyaqiang",
+      "abbr": "xyq"
     },
     "sh603156": {
       "code": "603156",
@@ -17780,10 +17780,10 @@
       "code": "688318",
       "market": "sh",
       "type": "科",
-      "name": "财富趋势",
+      "name": "XD财富趋",
       "name_en": "",
-      "py": "caifuqushi",
-      "abbr": "cfqs"
+      "py": "xdcaifuqu",
+      "abbr": "xdcfq"
     },
     "sh688319": {
       "code": "688319",

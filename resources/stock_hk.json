@@ -1,5 +1,5 @@
 {
-  "last_update": "2026-12-15",
+  "last_update": "2026-12-16",
   "codes": {
     "hk00001": {
       "code": "00001",
@@ -5856,7 +5856,7 @@
       "market": "hk",
       "type": "港",
       "name": "精优药业",
-      "name_en": "EXTRAWELL PHAR",
+      "name_en": "EXTRAWELL P-NEW",
       "py": "jingyouyaoye",
       "abbr": "jyyy"
     },
@@ -8367,7 +8367,7 @@
       "market": "hk",
       "type": "港",
       "name": "乐动机器人",
-      "name_en": "LDROBOT-100",
+      "name_en": "LDROBOT",
       "py": "ledongjiqiren",
       "abbr": "ldjqr"
     },
@@ -18343,15 +18343,6 @@
       "py": "yingxingkonggu",
       "abbr": "yxkg"
     },
-    "hk02965": {
-      "code": "02965",
-      "market": "hk",
-      "type": "港",
-      "name": "乐动机器人-二百",
-      "name_en": "LDROBOT-200",
-      "py": "ledongjiqiren-erbai",
-      "abbr": "ldjqr-eb"
-    },
     "hk02966": {
       "code": "02966",
       "market": "hk",
@@ -18411,7 +18402,7 @@
       "market": "hk",
       "type": "港",
       "name": "精优药业",
-      "name_en": "EXTRAWELL PHAR",
+      "name_en": "EXTRAWELL P-OLD",
       "py": "jingyouyaoye",
       "abbr": "jyyy"
     },
@@ -18450,6 +18441,15 @@
       "name_en": "DOBOT-200",
       "py": "yuejiang(erbai)",
       "abbr": "yj(eb)"
+    },
+    "hk02988": {
+      "code": "02988",
+      "market": "hk",
+      "type": "港",
+      "name": "米兰站",
+      "name_en": "MILAN STATION",
+      "py": "milanzhan",
+      "abbr": "mlz"
     },
     "hk03001": {
       "code": "03001",
@@ -22510,15 +22510,6 @@
       "py": "feitianyundong",
       "abbr": "ftyd"
     },
-    "hk06611": {
-      "code": "06611",
-      "market": "hk",
-      "type": "港",
-      "name": "三巽集团",
-      "name_en": "SANXUN GROUP",
-      "py": "sanxunjituan",
-      "abbr": "sxjt"
-    },
     "hk06613": {
       "code": "06613",
       "market": "hk",
@@ -23877,6 +23868,15 @@
       "name_en": "XINDE SEMI",
       "py": "xindebandaoti",
       "abbr": "xdbdt"
+    },
+    "hk07682": {
+      "code": "07682",
+      "market": "hk",
+      "type": "港",
+      "name": "保济元和TCM",
+      "name_en": "JPJ TCM",
+      "py": "baojiyuanhetcm",
+      "abbr": "bjyhtcm"
     },
     "hk07687": {
       "code": "07687",
@@ -26514,6 +26514,15 @@
       "name_en": "JIADING INT RTS",
       "py": "jiadingguojijituanguquan",
       "abbr": "jdgjjtgq"
+    },
+    "hk08590": {
+      "code": "08590",
+      "market": "hk",
+      "type": "港",
+      "name": "舍图控股",
+      "name_en": "SATU HOLDINGS",
+      "py": "shetukonggu",
+      "abbr": "stkg"
     },
     "hk08601": {
       "code": "08601",

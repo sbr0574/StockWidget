@@ -1,5 +1,5 @@
 {
-  "last_update": "2026-12-15",
+  "last_update": "2026-12-16",
   "codes": {
     "usa": {
       "code": "a",
@@ -7115,8 +7115,8 @@
       "code": "arkb",
       "market": "us",
       "type": "美",
-      "name": "ARK 21Shares Bitcoin ETF",
-      "name_en": "ARK 21Shares Bitcoin ETF",
+      "name": "21shares Bitcoin ETF",
+      "name_en": "21shares Bitcoin ETF",
       "py": "",
       "abbr": ""
     },
@@ -12949,6 +12949,15 @@
       "type": "美",
       "name": "Tribeca Strategic Acquisition Corp. - Unit",
       "name_en": "Tribeca Strategic Acquisition Corp. - Unit",
+      "py": "",
+      "abbr": ""
+    },
+    "usbieq": {
+      "code": "bieq",
+      "market": "us",
+      "type": "美",
+      "name": "BNY Mellon Active International Equity ETF",
+      "name_en": "BNY Mellon Active International Equity ETF",
       "py": "",
       "abbr": ""
     },
@@ -29836,15 +29845,6 @@
       "py": "",
       "abbr": ""
     },
-    "usdrma": {
-      "code": "drma",
-      "market": "us",
-      "type": "美",
-      "name": "Dermata Therapeutics, Inc. - Common Stock",
-      "name_en": "Dermata Therapeutics, Inc. - Common Stock",
-      "py": "",
-      "abbr": ""
-    },
     "usdrmp": {
       "code": "drmp",
       "market": "us",
@@ -42076,15 +42076,6 @@
       "py": "fule",
       "abbr": "fl"
     },
-    "usfulc": {
-      "code": "fulc",
-      "market": "us",
-      "type": "美",
-      "name": "Fulcrum Therapeutics, Inc. - Common Stock",
-      "name_en": "Fulcrum Therapeutics, Inc. - Common Stock",
-      "py": "",
-      "abbr": ""
-    },
     "usfult": {
       "code": "fult",
       "market": "us",
@@ -42937,6 +42928,15 @@
       "type": "美",
       "name": "Corgi Natural Gas Power & Turbines ETF",
       "name_en": "Corgi Natural Gas Power & Turbines ETF",
+      "py": "",
+      "abbr": ""
+    },
+    "usgatr": {
+      "code": "gatr",
+      "market": "us",
+      "type": "美",
+      "name": "Gator Capital Long/Short ETF",
+      "name_en": "Gator Capital Long/Short ETF",
       "py": "",
       "abbr": ""
     },
@@ -57043,33 +57043,6 @@
       "py": "",
       "abbr": ""
     },
-    "usjacs": {
-      "code": "jacs",
-      "market": "us",
-      "type": "美",
-      "name": "Jackson Acquisition Company II Class A Ordinary Shares",
-      "name_en": "Jackson Acquisition Company II Class A Ordinary Shares",
-      "py": "",
-      "abbr": ""
-    },
-    "usjacs_u": {
-      "code": "jacs_u",
-      "market": "us",
-      "type": "美",
-      "name": "Jackson Acquisition Company II Units, each consisting of one Class A ordinary share and one right to acquire one-tenth (1/10) of one Class A ordinary share",
-      "name_en": "Jackson Acquisition Company II Units, each consisting of one Class A ordinary share and one right to acquire one-tenth (1/10) of one Class A ordinary share",
-      "py": "",
-      "abbr": ""
-    },
-    "usjacsr": {
-      "code": "jacsr",
-      "market": "us",
-      "type": "美",
-      "name": "Jackson Acquisition Company II Rights, each right to acquire one-tenth (1/10) of one Class A ordinary share",
-      "name_en": "Jackson Acquisition Company II Rights, each right to acquire one-tenth (1/10) of one Class A ordinary share",
-      "py": "",
-      "abbr": ""
-    },
     "usjadb": {
       "code": "jadb",
       "market": "us",
@@ -57267,6 +57240,15 @@
       "name_en": "Jazz Pharmaceuticals plc - Ordinary Shares",
       "py": "jueshizhiyao",
       "abbr": "jszy"
+    },
+    "usjbai": {
+      "code": "jbai",
+      "market": "us",
+      "type": "美",
+      "name": "Bitwise Janus Henderson AI Infrastructure Credit ETF",
+      "name_en": "Bitwise Janus Henderson AI Infrastructure Credit ETF",
+      "py": "",
+      "abbr": ""
     },
     "usjbbb": {
       "code": "jbbb",
@@ -59722,15 +59704,6 @@
       "type": "美",
       "name": "KeyCorp Common Stock",
       "name_en": "KeyCorp Common Stock",
-      "py": "",
-      "abbr": ""
-    },
-    "uskey_i": {
-      "code": "key_i",
-      "market": "us",
-      "type": "美",
-      "name": "KeyCorp Depositary Shares Each Representing a 1/40th Ownership Interest in a Share of Fixed-to-Floating Rate Perpetual Non-Cumulative Preferred Stock, Series E",
-      "name_en": "KeyCorp Depositary Shares Each Representing a 1/40th Ownership Interest in a Share of Fixed-to-Floating Rate Perpetual Non-Cumulative Preferred Stock, Series E",
       "py": "",
       "abbr": ""
     },
@@ -65935,15 +65908,6 @@
       "py": "",
       "abbr": ""
     },
-    "usmchu": {
-      "code": "mchu",
-      "market": "us",
-      "type": "美",
-      "name": "Tradr 2X Long MCHP Daily ETF",
-      "name_en": "Tradr 2X Long MCHP Daily ETF",
-      "py": "",
-      "abbr": ""
-    },
     "usmchx": {
       "code": "mchx",
       "market": "us",
@@ -69118,15 +69082,6 @@
       "type": "美",
       "name": "Everspin Technologies, Inc. - Common Stock",
       "name_en": "Everspin Technologies, Inc. - Common Stock",
-      "py": "",
-      "abbr": ""
-    },
-    "usmrax": {
-      "code": "mrax",
-      "market": "us",
-      "type": "美",
-      "name": "Tradr 2X Long MRAM Daily ETF",
-      "name_en": "Tradr 2X Long MRAM Daily ETF",
       "py": "",
       "abbr": ""
     },
@@ -76993,15 +76948,6 @@
       "type": "美",
       "name": "ALPS O'Shares Global Internet Giants ETF",
       "name_en": "ALPS O'Shares Global Internet Giants ETF",
-      "py": "",
-      "abbr": ""
-    },
-    "usogn": {
-      "code": "ogn",
-      "market": "us",
-      "type": "美",
-      "name": "Organon & Co. Common Stock",
-      "name_en": "Organon & Co. Common Stock",
       "py": "",
       "abbr": ""
     },
@@ -96436,6 +96382,15 @@
       "py": "",
       "abbr": ""
     },
+    "usslte": {
+      "code": "slte",
+      "market": "us",
+      "type": "美",
+      "name": "Slate Medicines, Inc. - Common Stock",
+      "name_en": "Slate Medicines, Inc. - Common Stock",
+      "py": "",
+      "abbr": ""
+    },
     "usslty": {
       "code": "slty",
       "market": "us",
@@ -97576,15 +97531,6 @@
       "type": "美",
       "name": "MRP SynthEquity Nasdaq 100 ETF",
       "name_en": "MRP SynthEquity Nasdaq 100 ETF",
-      "py": "",
-      "abbr": ""
-    },
-    "ussnus_h": {
-      "code": "snus_h",
-      "market": "us",
-      "type": "美",
-      "name": "Santander Holdings USA, Inc. Depositary Shares, Each Representing a 1/1,000th Interest in a Share of Fixed-Rate Reset Non-Cumulative Perpetual Preferred Stock, Series H",
-      "name_en": "Santander Holdings USA, Inc. Depositary Shares, Each Representing a 1/1,000th Interest in a Share of Fixed-Rate Reset Non-Cumulative Perpetual Preferred Stock, Series H",
       "py": "",
       "abbr": ""
     },
@@ -99964,15 +99910,6 @@
       "py": "sitairuiyiliao",
       "abbr": "stryl"
     },
-    "usstem": {
-      "code": "stem",
-      "market": "us",
-      "type": "美",
-      "name": "Stem, Inc. Class A Common Stock",
-      "name_en": "Stem, Inc. Class A Common Stock",
-      "py": "",
-      "abbr": ""
-    },
     "ussten": {
       "code": "sten",
       "market": "us",
@@ -101498,8 +101435,8 @@
       "code": "tack",
       "market": "us",
       "type": "美",
-      "name": "Fairlead Tactical Sector ETF",
-      "name_en": "Fairlead Tactical Sector ETF",
+      "name": "Amplify Fairlead Tactical Sector ETF",
+      "name_en": "Amplify Fairlead Tactical Sector ETF",
       "py": "",
       "abbr": ""
     },
@@ -108388,15 +108325,6 @@
       "py": "liandian",
       "abbr": "ld"
     },
-    "usumcu": {
-      "code": "umcu",
-      "market": "us",
-      "type": "美",
-      "name": "Tradr 2X Long UMC Daily ETF",
-      "name_en": "Tradr 2X Long UMC Daily ETF",
-      "py": "",
-      "abbr": ""
-    },
     "usumcx": {
       "code": "umcx",
       "market": "us",
@@ -111601,15 +111529,6 @@
       "py": "",
       "abbr": ""
     },
-    "usvmax": {
-      "code": "vmax",
-      "market": "us",
-      "type": "美",
-      "name": "Hartford US Value ETF",
-      "name_en": "Hartford US Value ETF",
-      "py": "",
-      "abbr": ""
-    },
     "usvmbs": {
       "code": "vmbs",
       "market": "us",
@@ -114067,15 +113986,6 @@
       "py": "",
       "abbr": ""
     },
-    "uswhfcl": {
-      "code": "whfcl",
-      "market": "us",
-      "type": "美",
-      "name": "WhiteHorse Finance, Inc. - 7.875% Notes due 2028",
-      "name_en": "WhiteHorse Finance, Inc. - 7.875% Notes due 2028",
-      "py": "",
-      "abbr": ""
-    },
     "uswhg": {
       "code": "whg",
       "market": "us",
@@ -114559,6 +114469,15 @@
       "type": "美",
       "name": "Western New England Bancorp, Inc. - Common Stock",
       "name_en": "Western New England Bancorp, Inc. - Common Stock",
+      "py": "",
+      "abbr": ""
+    },
+    "uswntn": {
+      "code": "wntn",
+      "market": "us",
+      "type": "美",
+      "name": "Winton Managed Futures ETF",
+      "name_en": "Winton Managed Futures ETF",
       "py": "",
       "abbr": ""
     },
