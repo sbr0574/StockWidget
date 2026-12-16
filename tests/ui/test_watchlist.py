@@ -783,10 +783,32 @@ class WatchlistDialogTests(SettingsTestCase):
         self.qt_app.processEvents()
         shares_editor = table.indexWidget(table.model().index(0, COL_HOLDING))
         self.assertIsNotNone(shares_editor)
+        # 就地编辑时，代理须跳过底层文字绘制且编辑器居中留在行内，不与旧文字或选中框重叠
+        from PySide6.QtWidgets import QStyleOptionViewItem
+        from stockwidget.ui.watchlist.editor import _WatchlistDelegate
+
+        opt = QStyleOptionViewItem()
+        opt.widget = table
+        self.assertTrue(_WatchlistDelegate._is_editing_index(opt, table.model().index(0, COL_HOLDING)))
+        cell_rect = table.visualRect(table.model().index(0, COL_HOLDING))
+        self.assertGreater(shares_editor.geometry().top(), cell_rect.top() + 2)
+        self.assertLess(shares_editor.geometry().bottom(), cell_rect.bottom() - 2)
         QTest.keyClicks(shares_editor, "250.5")
         QTest.keyClick(shares_editor, Qt.Key_Return)
         self.qt_app.processEvents()
         self.assertEqual(window.watchlist["sh600519"]["shares"], 250.5)
+
+        # 证券列就地编辑同样跳过底层双行名称/代码绘制并居中留在行内
+        table.editItem(table.item(0, COL_SECURITY))
+        self.qt_app.processEvents()
+        sec_editor = table.indexWidget(table.model().index(0, COL_SECURITY))
+        self.assertIsNotNone(sec_editor)
+        self.assertTrue(_WatchlistDelegate._is_editing_index(opt, table.model().index(0, COL_SECURITY)))
+        sec_rect = table.visualRect(table.model().index(0, COL_SECURITY))
+        self.assertGreater(sec_editor.geometry().top(), sec_rect.top() + 2)
+        self.assertLess(sec_editor.geometry().bottom(), sec_rect.bottom() - 2)
+        QTest.keyClick(sec_editor, Qt.Key_Escape)
+        self.qt_app.processEvents()
 
     def test_holdings_columns_two_line_values_current_price_rule_and_currency_summary(self):
         codes = {

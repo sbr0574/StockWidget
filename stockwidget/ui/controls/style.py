@@ -491,6 +491,10 @@ QDialog#SettingDialog QLineEdit {{
 QDialog#SettingDialog QLineEdit:focus {{
     border: 1px solid {field_focus};
 }}
+QDialog#SettingDialog QTableWidget#list_codes QLineEdit {{
+    background-color: {"#3a3a3e" if dark else "#ffffff"};
+    padding: 2px 6px;
+}}
 QDialog#SettingDialog QSpinBox QLineEdit,
 QDialog#SettingDialog QTimeEdit QLineEdit {{
     background: transparent;

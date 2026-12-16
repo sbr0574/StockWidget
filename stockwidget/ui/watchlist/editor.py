@@ -125,9 +125,23 @@ class _WatchlistDelegate(QStyledItemDelegate):
             painter.drawLine(10, option.rect.bottom(), int(row.right()) - 10, option.rect.bottom())
         painter.restore()
 
+    @staticmethod
+    def _is_editing_index(option, index) -> bool:
+        if option.state & QStyle.State_Editing:
+            return True
+        table = option.widget
+        if table is None:
+            return False
+        if table.indexWidget(index) is not None:
+            return True
+        return (
+            table.state() == QAbstractItemView.State.EditingState
+            and table.currentIndex() == index
+        )
+
     def paint(self, painter, option, index):
         self._draw_row(painter, option, index)
-        if option.state & QStyle.State_Editing:
+        if self._is_editing_index(option, index):
             return
         painter.save()
         text = index.data() or ""
@@ -163,7 +177,7 @@ class _TwoLineMetricDelegate(_WatchlistDelegate):
 
     def paint(self, painter, option, index):
         self._draw_row(painter, option, index)
-        if option.state & QStyle.State_Editing:
+        if self._is_editing_index(option, index):
             return
         payload = index.data(self.DISPLAY_ROLE)
         if isinstance(payload, tuple) and len(payload) == 4:
@@ -208,7 +222,7 @@ class _TwoLineMetricDelegate(_WatchlistDelegate):
 
     def updateEditorGeometry(self, editor, option, index):
         rect = option.rect.adjusted(3, 0, -4, 0)
-        height = min(28, max(22, rect.height() - 10))
+        height = min(30, max(24, rect.height() - 10))
         top = rect.top() + (rect.height() - height) // 2
         editor.setGeometry(QRect(rect.left(), top, rect.width(), height))
 
@@ -243,7 +257,7 @@ class CodeCompleterDelegate(_WatchlistDelegate):
 
     def paint(self, painter, option, index):
         self._draw_row(painter, option, index)
-        if option.state & QStyle.State_Editing:
+        if self._is_editing_index(option, index):
             return
         name, details = index.data(self.DETAILS_ROLE) or ("", "")
         rect = option.rect.adjusted(6, 0, -6, 0)
@@ -285,6 +299,12 @@ class CodeCompleterDelegate(_WatchlistDelegate):
         completer.setWidget(editor)
         editor._code_completer = completer
         return editor
+
+    def updateEditorGeometry(self, editor, option, index):
+        rect = option.rect.adjusted(4, 0, -4, 0)
+        height = min(30, max(24, rect.height() - 10))
+        top = rect.top() + (rect.height() - height) // 2
+        editor.setGeometry(QRect(rect.left(), top, rect.width(), height))
 
     def setEditorData(self, editor, index):
         if editor.property("_code_editor_initialized"):
