@@ -720,7 +720,7 @@ class WatchlistEditor(QObject):
 
                 cost_text = "—" if holding.cost is None else f"{holding.cost:g}"
                 cost_role = "" if holding.cost is not None else "muted"
-                if holding.has_holding:
+                if holding.has_position_info:
                     price_text = (
                         f"{holding.current_price:.{holding.precision}f}"
                         if holding.current_price is not None
@@ -732,14 +732,13 @@ class WatchlistEditor(QObject):
                         (cost_text, price_text, cost_role, price_role),
                     )
                 else:
-                    # 仅在持仓不为 0 时在成本价下方显示现价
                     cost_item.setData(
                         _TwoLineMetricDelegate.DISPLAY_ROLE,
                         (cost_text, "", cost_role, ""),
                     )
 
-                if holding.has_holding and holding.cost is not None:
-                    if holding.total_pnl is not None:
+                if holding.cost is not None:
+                    if holding.has_holding and holding.total_pnl is not None:
                         role = holding.total_pnl_role
                         total_item.setData(
                             _TwoLineMetricDelegate.DISPLAY_ROLE,
@@ -750,13 +749,19 @@ class WatchlistEditor(QObject):
                                 role,
                             ),
                         )
+                    elif not holding.has_holding and holding.total_pnl_pct is not None:
+                        role = holding.total_pnl_role
+                        total_item.setData(
+                            _TwoLineMetricDelegate.DISPLAY_ROLE,
+                            ("—", format_pnl_percent(holding.total_pnl_pct), "muted", role),
+                        )
                     else:
                         total_item.setData(_TwoLineMetricDelegate.DISPLAY_ROLE, ("—", "—", "muted", "muted"))
                 else:
                     total_item.setData(_TwoLineMetricDelegate.DISPLAY_ROLE, ("—", "", "muted", ""))
 
-                if holding.has_holding:
-                    if holding.daily_pnl is not None:
+                if holding.has_position_info:
+                    if holding.has_holding and holding.daily_pnl is not None:
                         role = holding.daily_pnl_role
                         daily_item.setData(
                             _TwoLineMetricDelegate.DISPLAY_ROLE,
@@ -766,6 +771,12 @@ class WatchlistEditor(QObject):
                                 role,
                                 role,
                             ),
+                        )
+                    elif not holding.has_holding and holding.daily_pnl_pct is not None:
+                        role = holding.daily_pnl_role
+                        daily_item.setData(
+                            _TwoLineMetricDelegate.DISPLAY_ROLE,
+                            ("—", format_pnl_percent(holding.daily_pnl_pct), "muted", role),
                         )
                     else:
                         daily_item.setData(_TwoLineMetricDelegate.DISPLAY_ROLE, ("—", "—", "muted", "muted"))

@@ -370,12 +370,16 @@ class WatchlistRowHolding:
         return self.shares is not None and self.shares > 0
 
     @property
+    def has_position_info(self) -> bool:
+        return self.has_holding or self.cost is not None
+
+    @property
     def total_pnl_role(self) -> str:
-        return _pnl_role(self.total_pnl)
+        return _pnl_role(self.total_pnl if self.total_pnl is not None else self.total_pnl_pct)
 
     @property
     def daily_pnl_role(self) -> str:
-        return _pnl_role(self.daily_pnl)
+        return _pnl_role(self.daily_pnl if self.daily_pnl is not None else self.daily_pnl_pct)
 
 
 @dataclass(frozen=True, slots=True)
@@ -457,6 +461,10 @@ def compute_watchlist_holdings(
                     bucket["daily_pnl"] += daily_pnl
                     bucket["prev_basis"] += prev_basis
                     bucket["has_daily_pnl"] = True
+        elif cost is not None and current_price is not None:
+            total_pnl_pct = (current_price / cost - 1.0) * 100.0
+            if prev_close is not None:
+                daily_pnl_pct = (current_price / prev_close - 1.0) * 100.0
 
         preliminary.append((
             key, currency, shares, cost, current_price, market_value,

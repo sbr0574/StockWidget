@@ -412,6 +412,22 @@ class FloatLabel(DragBehaviorMixin, QWidget):
         }
 
     @property
+    def watchlist_tracked_codes(self) -> dict:
+        return {
+            c: dict(e)
+            for c, e in self.watchlist.items()
+            if (e.get("shares") or 0) > 0 or (e.get("cost") or 0) > 0
+        }
+
+    @property
+    def watchlist_unchecked_tracked_codes(self) -> dict:
+        return {
+            c: dict(e)
+            for c, e in self.watchlist.items()
+            if not e.get("checked") and ((e.get("shares") or 0) > 0 or (e.get("cost") or 0) > 0)
+        }
+
+    @property
     def watchlist_page_visible(self) -> bool:
         return self._watchlist_page_visible
 
@@ -1101,7 +1117,7 @@ class FloatLabel(DragBehaviorMixin, QWidget):
 
     def sync_refresh_timer(self):
         float_visible = self.isVisible() and not self.position_controller.collapsed
-        watchlist_polling = self._watchlist_page_visible and bool(self.held_codes)
+        watchlist_polling = self._watchlist_page_visible and bool(self.watchlist_tracked_codes)
         if float_visible or self.taskbar_visible or self.menubar_visible or self.history.chart_visible or watchlist_polling:
             if not self.timer.isActive():
                 self.timer.start()

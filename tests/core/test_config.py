@@ -661,3 +661,30 @@ class PageMathTests(unittest.TestCase):
         self.assertAlmostEqual(hkd.total_pnl, 4000.0)
         self.assertEqual(usd.label, "美元")
         self.assertAlmostEqual(usd.total_pnl, 250.0)
+
+        # 仅填成本或仅填持仓数量时，也能算出所有可计算的派生值
+        partial = normalize_watchlist({
+            "sh600519": {"checked": True, "cost": 100.0, "shares": None},
+            "sh501001": {"checked": True, "cost": None, "shares": 1000},
+        }, codes)
+        partial_rows, partial_summaries = compute_watchlist_holdings(partial, {
+            "sh600519": {"current_price": 120.0, "prev_close": 110.0},
+            "sh501001": {"current_price": 1.5, "prev_close": 1.4},
+        })
+        self.assertTrue(partial_rows["sh600519"].has_position_info)
+        self.assertIsNone(partial_rows["sh600519"].market_value)
+        self.assertIsNone(partial_rows["sh600519"].total_pnl)
+        self.assertAlmostEqual(partial_rows["sh600519"].total_pnl_pct, 20.0)
+        self.assertEqual(partial_rows["sh600519"].total_pnl_role, "up")
+        self.assertAlmostEqual(partial_rows["sh600519"].daily_pnl_pct, (120.0 / 110.0 - 1.0) * 100.0)
+        self.assertEqual(partial_rows["sh600519"].daily_pnl_role, "up")
+
+        self.assertTrue(partial_rows["sh501001"].has_holding)
+        self.assertAlmostEqual(partial_rows["sh501001"].market_value, 1500.0)
+        self.assertIsNone(partial_rows["sh501001"].total_pnl)
+        self.assertIsNone(partial_rows["sh501001"].total_pnl_pct)
+        self.assertAlmostEqual(partial_rows["sh501001"].daily_pnl, 100.0)
+        self.assertAlmostEqual(partial_rows["sh501001"].weight_pct, 100.0)
+        self.assertEqual(len(partial_summaries), 1)
+        self.assertEqual(partial_summaries[0].holding_count, 1)
+        self.assertAlmostEqual(partial_summaries[0].market_value, 1500.0)

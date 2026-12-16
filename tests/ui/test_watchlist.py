@@ -820,6 +820,7 @@ class WatchlistDialogTests(SettingsTestCase):
         watchlist = {
             "sh600519": {"checked": True, "cost": 100.0, "shares": 100},
             "sz000001": {"checked": True, "cost": 12.0, "shares": None},
+            "sh501001": {"checked": True, "cost": None, "shares": 1000},
             "hk00700": {"checked": True, "cost": 300.0, "shares": 10},
             "gb_aapl": {"checked": False, "cost": 200.0, "shares": 2.5},
         }
@@ -835,30 +836,38 @@ class WatchlistDialogTests(SettingsTestCase):
         dialog.watchlist_editor.set_quotes({
             "sh600519": {"current_price": 120.0, "prev_close": 110.0},
             "sz000001": {"current_price": 15.0, "prev_close": 14.0},
+            "sh501001": {"current_price": 3.0, "prev_close": 2.5},
             "hk00700": {"current_price": 280.0, "prev_close": 290.0},
             "gb_aapl": {"current_price": 220.0, "prev_close": 200.0},
         })
         self.qt_app.processEvents()
 
-        # 持仓 > 0：成本下方显示现价，显示市值/累计盈亏/当日盈亏/人民币持仓占比
+        # 持仓 > 0 且有成本：成本下方显示现价，显示市值/累计盈亏/当日盈亏/人民币持仓占比（12,000 / 15,000 = 80%）
         role = _TwoLineMetricDelegate.DISPLAY_ROLE
         self.assertEqual(table.item(0, COL_HOLDING).data(role)[:2], ("100", "12,000.00"))
         self.assertEqual(table.item(0, COL_COST_PRICE).data(role)[:2], ("100", "120.00"))
         self.assertEqual(table.item(0, COL_TOTAL_PNL).data(role), ("+2,000.00", "+20.00%", "up", "up"))
         self.assertEqual(table.item(0, COL_DAILY_PNL).data(role), ("+1,000.00", "+9.09%", "up", "up"))
-        self.assertEqual(table.item(0, COL_WEIGHT).data(role)[0], "100.00%")
+        self.assertEqual(table.item(0, COL_WEIGHT).data(role)[0], "80.00%")
 
-        # 无持仓（shares=None/0）：成本下方不显示现价
+        # 仅有成本（shares=None）：显示成本/现价、累计盈亏百分比与今日涨跌幅
         self.assertEqual(table.item(1, COL_HOLDING).data(role)[:2], ("—", ""))
-        self.assertEqual(table.item(1, COL_COST_PRICE).data(role)[:2], ("12", ""))
-        self.assertEqual(table.item(1, COL_TOTAL_PNL).data(role)[:2], ("—", ""))
-        self.assertEqual(table.item(1, COL_DAILY_PNL).data(role)[:2], ("—", ""))
+        self.assertEqual(table.item(1, COL_COST_PRICE).data(role)[:2], ("12", "15.00"))
+        self.assertEqual(table.item(1, COL_TOTAL_PNL).data(role), ("—", "+25.00%", "muted", "up"))
+        self.assertEqual(table.item(1, COL_DAILY_PNL).data(role), ("—", "+7.14%", "muted", "up"))
         self.assertEqual(table.item(1, COL_WEIGHT).data(role)[0], "—")
 
+        # 仅有持仓数量（cost=None）：显示持仓/市值、—/现价、今日盈亏及人民币持仓占比（3,000 / 15,000 = 20%）
+        self.assertEqual(table.item(2, COL_HOLDING).data(role)[:2], ("1,000", "3,000.00"))
+        self.assertEqual(table.item(2, COL_COST_PRICE).data(role)[:2], ("—", "3.000"))
+        self.assertEqual(table.item(2, COL_TOTAL_PNL).data(role)[:2], ("—", ""))
+        self.assertEqual(table.item(2, COL_DAILY_PNL).data(role), ("+500.00", "+20.00%", "up", "up"))
+        self.assertEqual(table.item(2, COL_WEIGHT).data(role)[0], "20.00%")
+
         # 港股与美股不计入人民币持仓占比，底部汇总按币种分别展示
-        self.assertEqual(table.item(2, COL_WEIGHT).data(role)[0], "—")
-        self.assertEqual(table.item(3, COL_COST_PRICE).data(role)[:2], ("200", "220.000"))
         self.assertEqual(table.item(3, COL_WEIGHT).data(role)[0], "—")
+        self.assertEqual(table.item(4, COL_COST_PRICE).data(role)[:2], ("200", "220.000"))
+        self.assertEqual(table.item(4, COL_WEIGHT).data(role)[0], "—")
         summary = dialog.ui.watchlist_summary_label.text()
         self.assertIn("人民币", summary)
         self.assertIn("港币", summary)
@@ -867,12 +876,19 @@ class WatchlistDialogTests(SettingsTestCase):
         self.assertIn("-200.00", summary)
         self.assertIn("+50.00", summary)
 
-        # 清零持仓后，现价立即隐藏且盈亏归空
+        # 清零持仓且清空成本后，现价隐藏且盈亏与占比全部归空
         table.item(0, COL_HOLDING).setText("0")
         self.qt_app.processEvents()
         self.assertIsNone(window.watchlist["sh600519"]["shares"])
-        self.assertEqual(table.item(0, COL_COST_PRICE).data(role)[:2], ("100", ""))
+        # 仍保留成本 100 时继续显示现价与盈亏百分比
+        self.assertEqual(table.item(0, COL_COST_PRICE).data(role)[:2], ("100", "120.00"))
+        self.assertEqual(table.item(0, COL_TOTAL_PNL).data(role), ("—", "+20.00%", "muted", "up"))
         self.assertEqual(table.item(0, COL_WEIGHT).data(role)[0], "—")
+        table.item(0, COL_COST_PRICE).setText("")
+        self.qt_app.processEvents()
+        self.assertEqual(table.item(0, COL_COST_PRICE).data(role)[:2], ("—", ""))
+        self.assertEqual(table.item(0, COL_TOTAL_PNL).data(role)[:2], ("—", ""))
+        self.assertEqual(table.item(0, COL_DAILY_PNL).data(role)[:2], ("—", ""))
 
     def test_unchecked_held_stocks_piggyback_on_float_and_poll_when_hidden(self):
         codes = {
@@ -883,6 +899,7 @@ class WatchlistDialogTests(SettingsTestCase):
             "sh600519": {"checked": True, "cost": 100.0, "shares": 10},
             "sz000001": {"checked": False, "cost": 10.0, "shares": 100},
             "sh501001": {"checked": False, "cost": 1.0, "shares": None},
+            "sh000001": {"checked": False, "cost": None, "shares": None},
         }
         dialog, window = self._make_dialog(watchlist, codes=codes)
         window.show()
@@ -919,9 +936,9 @@ class WatchlistDialogTests(SettingsTestCase):
             extra_refresh.assert_not_called()
         self.assertTrue(window.watchlist_page_visible)
 
-        # 3. 跟随主浮窗下一次定时刷新，同一请求合并拉取未勾选持仓股，且不拉取无持仓未勾选股
+        # 3. 跟随主浮窗下一次定时刷新，同一请求合并拉取未勾选的持仓/设成本股，不拉取既无持仓又无成本的未勾选股
         run_sync_refresh()
-        self.assertEqual(requested[-1], {"sh600519", "sz000001"})
+        self.assertEqual(requested[-1], {"sh600519", "sz000001", "sh501001"})
 
         # 4. 收到合并数据后，未勾选持仓股更新自选列表但绝不泄露到主浮窗
         quote_a = {
@@ -964,7 +981,7 @@ class WatchlistDialogTests(SettingsTestCase):
             auto_poll.assert_called_once()
 
         run_sync_refresh()
-        self.assertEqual(requested[-1], {"sh600519", "sz000001"})
+        self.assertEqual(requested[-1], {"sh600519", "sz000001", "sh501001"})
         window.quotes.accept_result((True, {"sh600519": quote_a, "sz000001": quote_b}, None,
                                      window.quotes._quote_generation))
         self.qt_app.processEvents()

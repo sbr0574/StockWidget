@@ -226,7 +226,7 @@ class QuotePresenter(QObject):
             self._overview_quotes.clear()
 
     def _needs_watchlist_polling(self) -> bool:
-        return bool(self.window.watchlist_page_visible and self.window.held_codes)
+        return bool(self.window.watchlist_page_visible and self.window.watchlist_tracked_codes)
 
     def _surface_active(self) -> bool:
         return bool(
@@ -561,7 +561,7 @@ class QuotePresenter(QObject):
         ):
             return
         if watchlist_only:
-            request_codes = dict(self.window.held_codes)
+            request_codes = dict(self.window.watchlist_tracked_codes)
             if not request_codes:
                 return
             if self._refresh_thread is not None and self._refresh_thread.is_alive():
@@ -575,8 +575,10 @@ class QuotePresenter(QObject):
             return
         checked_codes = self.window.checked_codes
         include_overview = self._needs_market_overview()
-        held_unchecked = self.window.held_unchecked_codes if self.window.watchlist_page_visible else {}
-        if not checked_codes and not include_overview and not held_unchecked:
+        tracked_unchecked = (
+            self.window.watchlist_unchecked_tracked_codes if self.window.watchlist_page_visible else {}
+        )
+        if not checked_codes and not include_overview and not tracked_unchecked:
             self.accept_result((True, {}, None))
             return
         if self._refresh_thread is not None and self._refresh_thread.is_alive():
@@ -585,8 +587,8 @@ class QuotePresenter(QObject):
         request_codes = {}
         if include_overview:
             request_codes.update(MARKET_OVERVIEW_QUOTES)
-        if held_unchecked:
-            request_codes.update(held_unchecked)
+        if tracked_unchecked:
+            request_codes.update(tracked_unchecked)
         request_codes.update(checked_codes)
         self._refresh_thread = threading.Thread(
             target=self._fetch_worker,
@@ -648,13 +650,15 @@ class QuotePresenter(QObject):
             return
         if watchlist_only:
             if ok and isinstance(data, dict):
-                self._merge_watchlist_quotes(data, self.window.held_codes)
+                self._merge_watchlist_quotes(data, self.window.watchlist_tracked_codes)
                 self.quotes_updated.emit()
             return
         raw_data = data if ok and isinstance(data, dict) else {}
         raw_breadth = raw_data.get(MARKET_BREADTH_KEY)
         raw_overview = {code: raw_data[code] for code in MARKET_OVERVIEW_QUOTES if code in raw_data}
-        held_unchecked = self.window.held_unchecked_codes if self.window.watchlist_page_visible else {}
+        tracked_unchecked = (
+            self.window.watchlist_unchecked_tracked_codes if self.window.watchlist_page_visible else {}
+        )
         checked_codes = self.window.checked_codes
         if not checked_codes:
             ok, data = True, {}
@@ -683,7 +687,7 @@ class QuotePresenter(QObject):
         self._latest_quotes = {code: dict(data.get(code, previous.get(code)))
                                for code in checked_codes if code in data or code in previous}
         self._rebuild_quote_index()
-        self._merge_watchlist_quotes(raw_data, held_unchecked)
+        self._merge_watchlist_quotes(raw_data, tracked_unchecked)
 
         if not self._needs_market_breadth():
             self._market_breadth = None
