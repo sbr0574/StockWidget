@@ -1,4 +1,6 @@
-"""自选表格、编辑代理与列表控制器；统一处理编辑、搜索、拖放和配置提交。"""
+"""自选表格、编辑代理与列表控制器；统一处理编辑、持仓统计、搜索、拖放和配置提交。"""
+
+from html import escape
 
 from PySide6.QtCore import (
     Qt,
@@ -13,7 +15,7 @@ from PySide6.QtCore import (
     Signal,
 )
 from PySide6.QtGui import (
-    QCursor, QDrag, QFont, QFontMetrics, QGuiApplication, QPainter, QPalette, QPen,
+    QColor, QCursor, QDrag, QFont, QFontMetrics, QGuiApplication, QPainter, QPalette, QPen,
     QStandardItem, QStandardItemModel,
 )
 from PySide6.QtWidgets import (
@@ -30,7 +32,17 @@ from PySide6.QtWidgets import (
 )
 from shiboken6 import isValid
 
-from stockwidget.core.watchlist import build_search_index, search_suggestions, parse_positive_cost
+from stockwidget.core.watchlist import (
+    build_search_index,
+    compute_watchlist_holdings,
+    format_money,
+    format_pnl_percent,
+    format_shares,
+    parse_holding_shares,
+    parse_positive_cost,
+    search_suggestions,
+)
+from stockwidget.ui.controls.quote_view import DEFAULT_DOWN_COLOR, DEFAULT_UP_COLOR
 from stockwidget.ui.controls.style import accent_color, draw_checkbox_indicator
 from stockwidget.ui.watchlist.add_panel import (
     ADDED_ROLE,
@@ -38,6 +50,14 @@ from stockwidget.ui.watchlist.add_panel import (
     AddCodePanel,
     entry_display_text,
 )
+
+COL_CHECK = 0
+COL_SECURITY = 1
+COL_HOLDING = 2
+COL_COST_PRICE = 3
+COL_TOTAL_PNL = 4
+COL_DAILY_PNL = 5
+COL_WEIGHT = 6
 
 
 class WatchlistTable(QTableWidget):
@@ -79,15 +99,16 @@ class CodeSearchEditor(QLineEdit):
 
 
 class _WatchlistDelegate(QStyledItemDelegate):
-    """三列共用一个圆角行背景。各单元格只绘制自己覆盖的部分。"""
+    """所有列共用一个圆角行背景。各单元格只绘制自己覆盖的部分。"""
 
     @staticmethod
     def _draw_row(painter, option, index):
         table = option.widget
         selected = table.selectionModel().isRowSelected(index.row(), index.parent())
+        last_col = max(0, table.columnCount() - 1)
         row = QRectF(option.rect)
         row.setLeft(table.columnViewportPosition(0) + 1)
-        row.setRight(table.columnViewportPosition(2) + table.columnWidth(2) - 1)
+        row.setRight(table.columnViewportPosition(last_col) + table.columnWidth(last_col) - 1)
         painter.save()
         painter.setClipRect(option.rect, Qt.IntersectClip)
         if selected:
@@ -115,6 +136,102 @@ class _WatchlistDelegate(QStyledItemDelegate):
         painter.drawText(rect, Qt.AlignRight | Qt.AlignVCenter, option.fontMetrics.elidedText(
             text or "—", Qt.ElideRight, rect.width()))
         painter.restore()
+
+
+class _TwoLineMetricDelegate(_WatchlistDelegate):
+    """自选列表右侧双行数值列代理（支持持仓与成本就地编辑）。"""
+
+    DISPLAY_ROLE = Qt.UserRole + 2
+
+    def __init__(self, owner, *, field: str = ""):
+        super().__init__(owner)
+        self.owner = owner
+        self.field = field
+
+    def _color_for_role(self, role: str, option) -> QColor:
+        if role == "up":
+            return QColor(self.owner._up_color)
+        if role == "down":
+            return QColor(self.owner._down_color)
+        if role == "muted":
+            return option.palette.placeholderText().color()
+        if role == "secondary":
+            color = option.palette.text().color()
+            color.setAlpha(165)
+            return color
+        return option.palette.text().color()
+
+    def paint(self, painter, option, index):
+        self._draw_row(painter, option, index)
+        if option.state & QStyle.State_Editing:
+            return
+        payload = index.data(self.DISPLAY_ROLE)
+        if isinstance(payload, tuple) and len(payload) == 4:
+            top, bottom, top_role, bottom_role = payload
+        else:
+            raw = str(index.data() or "")
+            top, bottom, top_role, bottom_role = (raw or "—", "", "" if raw else "muted", "")
+        rect = option.rect.adjusted(4, 0, -8, 0)
+        painter.save()
+        font = QFont(option.font)
+        font.setPixelSize(13)
+        font.setWeight(QFont.Medium if top != "—" else QFont.Normal)
+        painter.setFont(font)
+        painter.setPen(self._color_for_role(top_role, option))
+        top_rect = rect.adjusted(0, 0, 0, -16) if bottom else rect
+        painter.drawText(
+            top_rect,
+            Qt.AlignRight | Qt.AlignVCenter,
+            QFontMetrics(font).elidedText(top, Qt.ElideRight, top_rect.width()),
+        )
+        if bottom:
+            font.setPixelSize(11)
+            font.setWeight(QFont.Normal)
+            painter.setFont(font)
+            painter.setPen(self._color_for_role(bottom_role, option))
+            bottom_rect = rect.adjusted(0, 18, 0, 0)
+            painter.drawText(
+                bottom_rect,
+                Qt.AlignRight | Qt.AlignVCenter,
+                QFontMetrics(font).elidedText(bottom, Qt.ElideRight, bottom_rect.width()),
+            )
+        painter.restore()
+
+    def createEditor(self, parent, option, index):
+        editor = QLineEdit(parent)
+        editor.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+        if self.field == "shares":
+            editor.setPlaceholderText("持仓")
+        elif self.field == "cost":
+            editor.setPlaceholderText("成本")
+        return editor
+
+    def updateEditorGeometry(self, editor, option, index):
+        rect = option.rect.adjusted(3, 0, -4, 0)
+        height = min(28, max(22, rect.height() - 10))
+        top = rect.top() + (rect.height() - height) // 2
+        editor.setGeometry(QRect(rect.left(), top, rect.width(), height))
+
+    def setEditorData(self, editor, index):
+        editor.setText(str(index.data(Qt.EditRole) or ""))
+        editor.selectAll()
+
+    def setModelData(self, editor, model, index):
+        if self.field == "shares":
+            parsed = parse_holding_shares(editor.text())
+            text = format_shares(parsed, editable=True)
+            with QSignalBlocker(self.owner.list_codes):
+                model.setData(index, parsed, Qt.UserRole)
+            model.setData(index, text, Qt.EditRole)
+            return
+        if self.field == "cost":
+            parsed = parse_positive_cost(editor.text())
+            text = "" if parsed is None else f"{parsed:g}"
+            with QSignalBlocker(self.owner.list_codes):
+                model.setData(index, parsed, Qt.UserRole)
+            model.setData(index, text, Qt.EditRole)
+            return
+        super().setModelData(editor, model, index)
 
 
 class CodeCompleterDelegate(_WatchlistDelegate):
@@ -234,14 +351,20 @@ class WatchlistEditor(QObject):
     # Python 对象保留插入顺序；Qt 的 QVariantMap 会按键排序。
     watchlist_changed = Signal(object)
 
-    def __init__(self, table, add_button, delete_button, top_button, watchlist, codes, parent):
+    def __init__(self, table, add_button, delete_button, top_button, watchlist, codes, parent,
+                 summary_label=None):
         super().__init__(table)
         self.list_codes = table
         self._viewport = table.viewport()
         self.btn_add = add_button
         self.btn_del = delete_button
         self.btn_top = top_button
+        self.summary_label = summary_label
         self._codes = codes
+        self._quotes = {}
+        self._up_color = QColor(DEFAULT_UP_COLOR)
+        self._down_color = QColor(DEFAULT_DOWN_COLOR)
+        self._dark = False
         self._search_index_source = None
         self._search_index_size = -1
         self._search_index = ()
@@ -261,11 +384,41 @@ class WatchlistEditor(QObject):
         self._update_watchlist_action_buttons()
 
     def set_theme(self, dark: bool):
+        self._dark = bool(dark)
         # QTableView 在代理绘制前会先铺一层矩形选中底色。
         palette = self.list_codes.palette()
         palette.setColor(QPalette.Highlight, Qt.transparent)
         self.list_codes.setPalette(palette)
         self.add_code_panel.set_theme(dark)
+        self._refresh_holdings_display()
+
+    def set_colors(self, *, up_color=None, down_color=None):
+        changed = False
+        if up_color is not None:
+            color = QColor(up_color)
+            if color.isValid() and color != self._up_color:
+                self._up_color = color
+                changed = True
+        if down_color is not None:
+            color = QColor(down_color)
+            if color.isValid() and color != self._down_color:
+                self._down_color = color
+                changed = True
+        if changed and self.is_active():
+            self._refresh_holdings_display()
+
+    def set_quotes(self, quotes: dict | None, *, up_color=None, down_color=None):
+        if up_color is not None and QColor(up_color).isValid():
+            self._up_color = QColor(up_color)
+        if down_color is not None and QColor(down_color).isValid():
+            self._down_color = QColor(down_color)
+        self._quotes = {
+            str(key).strip().lower(): dict(value)
+            for key, value in (quotes or {}).items()
+            if isinstance(value, dict)
+        }
+        if self.is_active():
+            self._refresh_holdings_display()
 
     def is_active(self):
         return isValid(self.list_codes) and isValid(self._viewport)
@@ -296,15 +449,27 @@ class WatchlistEditor(QObject):
         return super().eventFilter(obj, ev)
 
     def _init_code_table(self, watchlist):
-        self.list_codes.setHorizontalHeaderLabels(["显示", "证券", "成本"])
-        self.list_codes.horizontalHeaderItem(1).setTextAlignment(Qt.AlignLeft | Qt.AlignVCenter)
-        self.list_codes.horizontalHeaderItem(2).setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
+        self.list_codes.setColumnCount(7)
+        self.list_codes.setHorizontalHeaderLabels([
+            "显示", "证券", "持仓/市值", "成本/现价", "持仓盈亏", "今日盈亏", "持仓占比",
+        ])
+        self.list_codes.horizontalHeaderItem(COL_CHECK).setTextAlignment(Qt.AlignCenter)
+        self.list_codes.horizontalHeaderItem(COL_SECURITY).setTextAlignment(Qt.AlignLeft | Qt.AlignVCenter)
+        for col in (COL_HOLDING, COL_COST_PRICE, COL_TOTAL_PNL, COL_DAILY_PNL, COL_WEIGHT):
+            self.list_codes.horizontalHeaderItem(col).setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
         header = self.list_codes.horizontalHeader()
-        header.setSectionResizeMode(0, QHeaderView.Fixed)
-        header.resizeSection(0, 56)
-        header.setSectionResizeMode(1, QHeaderView.Stretch)
-        header.setSectionResizeMode(2, QHeaderView.Fixed)
-        header.resizeSection(2, 110)
+        header.setSectionResizeMode(COL_CHECK, QHeaderView.Fixed)
+        header.resizeSection(COL_CHECK, 46)
+        header.setSectionResizeMode(COL_SECURITY, QHeaderView.Stretch)
+        for col, width in (
+            (COL_HOLDING, 96),
+            (COL_COST_PRICE, 86),
+            (COL_TOTAL_PNL, 94),
+            (COL_DAILY_PNL, 88),
+            (COL_WEIGHT, 70),
+        ):
+            header.setSectionResizeMode(col, QHeaderView.Fixed)
+            header.resizeSection(col, width)
         # 单击不进入编辑，便于整行拖动排序
         self.list_codes.setEditTriggers(
             QAbstractItemView.EditTrigger.DoubleClicked
@@ -312,9 +477,12 @@ class WatchlistEditor(QObject):
             | QAbstractItemView.EditTrigger.EditKeyPressed
         )
         self.list_codes.setDropIndicatorShown(True)
-        self.list_codes.setItemDelegateForColumn(0, CenteredCheckBoxDelegate(self))
-        self.list_codes.setItemDelegateForColumn(1, CodeCompleterDelegate(self))
-        self.list_codes.setItemDelegateForColumn(2, _WatchlistDelegate(self))
+        self.list_codes.setItemDelegateForColumn(COL_CHECK, CenteredCheckBoxDelegate(self))
+        self.list_codes.setItemDelegateForColumn(COL_SECURITY, CodeCompleterDelegate(self))
+        self.list_codes.setItemDelegateForColumn(COL_HOLDING, _TwoLineMetricDelegate(self, field="shares"))
+        self.list_codes.setItemDelegateForColumn(COL_COST_PRICE, _TwoLineMetricDelegate(self, field="cost"))
+        for col in (COL_TOTAL_PNL, COL_DAILY_PNL, COL_WEIGHT):
+            self.list_codes.setItemDelegateForColumn(col, _TwoLineMetricDelegate(self))
 
         self.empty_watchlist_hint = QLabel(
             "双击空白处添加条目", self._viewport
@@ -332,8 +500,10 @@ class WatchlistEditor(QObject):
         for code, entry in watchlist.items():
             checked = bool(entry.get("checked", True))
             cost = entry.get("cost")
-            self._append_code_row(code, entry.get("name", ""), checked, cost)
+            shares = entry.get("shares")
+            self._append_code_row(code, entry.get("name", ""), checked, cost, shares)
         self._refresh_empty_watchlist_hint()
+        self._refresh_holdings_display()
         # 打开面板时不预选任何条目
         self.list_codes.setCurrentCell(-1, -1)
         self._viewport.installEventFilter(self)
@@ -379,17 +549,17 @@ class WatchlistEditor(QObject):
         ev.accept()
         self._on_codes_changed(None)
 
-    def _append_code_row(self, code: str = "", name: str = "", checked: bool = False, cost=None):
+    def _append_code_row(self, code: str = "", name: str = "", checked: bool = False, cost=None, shares=None):
         self._insert_code_row(
-            self.list_codes.rowCount(), code, name, checked, cost
+            self.list_codes.rowCount(), code, name, checked, cost, shares
         )
 
     def _insert_code_row(self, row: int, code: str = "", name: str = "",
-                         checked: bool = False, cost=None):
+                         checked: bool = False, cost=None, shares=None):
         with QSignalBlocker(self.list_codes):
             row = max(0, min(int(row), self.list_codes.rowCount()))
             self.list_codes.insertRow(row)
-            self._set_code_row(row, code, code, name, checked, cost)
+            self._set_code_row(row, code, code, name, checked, cost, shares)
 
     def _ensure_search_index(self):
         """代码表对象变化时重建索引；普通查询复用已规范化记录。"""
@@ -416,46 +586,238 @@ class WatchlistEditor(QObject):
         return suggestions[0] if suggestions else None
 
     def _set_code_row(self, row: int, value_key: str, display_code: str = "", name: str = "",
-                      checked: bool = False, cost=None):
+                      checked: bool = False, cost=None, shares=None):
         with QSignalBlocker(self.list_codes):
             value_key = str(value_key or "").strip().lower()
             display_code = str(display_code or "").strip()
             cost = parse_positive_cost(cost)
+            shares = parse_holding_shares(shares)
             entry = dict(self._entry_for_text(value_key) or self._entry_for_text(display_code) or {})
             entry["code"] = entry.get("code") or display_code or value_key
             entry["name"] = str(name or "").strip() or entry.get("name", "")
+            is_index = entry.get("type") == "指"
 
-            check_item = self.list_codes.item(row, 0)
+            check_item = self.list_codes.item(row, COL_CHECK)
             if check_item is None:
                 check_item = QTableWidgetItem("")
                 check_item.setFlags(Qt.ItemIsUserCheckable | Qt.ItemIsEnabled | Qt.ItemIsDragEnabled)
-                self.list_codes.setItem(row, 0, check_item)
+                self.list_codes.setItem(row, COL_CHECK, check_item)
             check_item.setCheckState(Qt.Checked if checked else Qt.Unchecked)
 
-            code_item = self.list_codes.item(row, 1)
+            code_item = self.list_codes.item(row, COL_SECURITY)
             if code_item is None:
                 code_item = QTableWidgetItem("")
                 code_item.setFlags(Qt.ItemIsSelectable | Qt.ItemIsEditable | Qt.ItemIsEnabled | Qt.ItemIsDragEnabled)
-                self.list_codes.setItem(row, 1, code_item)
+                self.list_codes.setItem(row, COL_SECURITY, code_item)
             code_item.setText(entry_display_text(entry))
             code_item.setData(Qt.UserRole, value_key)
             details = "  ·  ".join(str(part) for part in (entry.get("type"), entry["code"]) if part)
             code_item.setData(CodeCompleterDelegate.DETAILS_ROLE, (entry["name"], details))
             code_item.setToolTip(code_item.text())
 
-            cost_item = self.list_codes.item(row, 2)
+            readonly_flags = Qt.ItemIsSelectable | Qt.ItemIsEnabled | Qt.ItemIsDragEnabled
+            editable_flags = readonly_flags | Qt.ItemIsEditable
+
+            shares_item = self.list_codes.item(row, COL_HOLDING)
+            if shares_item is None:
+                shares_item = QTableWidgetItem("")
+                self.list_codes.setItem(row, COL_HOLDING, shares_item)
+            if is_index:
+                # 指数不允许设置持仓
+                shares_item.setFlags(readonly_flags)
+                shares_item.setText("")
+                shares_item.setData(Qt.UserRole, None)
+                shares_item.setToolTip("指数不支持设置持仓")
+            else:
+                shares_item.setFlags(editable_flags)
+                shares_item.setText(format_shares(shares, editable=True))
+                shares_item.setData(Qt.UserRole, shares)
+                shares_item.setToolTip("双击修改持仓数量（0 或留空为无持仓）")
+
+            cost_item = self.list_codes.item(row, COL_COST_PRICE)
             if cost_item is None:
                 cost_item = QTableWidgetItem("")
-                self.list_codes.setItem(row, 2, cost_item)
-            if entry.get("type") == "指":
+                self.list_codes.setItem(row, COL_COST_PRICE, cost_item)
+            if is_index:
                 # 指数不允许设置成本
-                cost_item.setFlags(Qt.ItemIsSelectable | Qt.ItemIsEnabled | Qt.ItemIsDragEnabled)
+                cost_item.setFlags(readonly_flags)
                 cost_item.setText("")
                 cost_item.setData(Qt.UserRole, None)
+                cost_item.setToolTip("指数不支持设置成本")
             else:
-                cost_item.setFlags(Qt.ItemIsSelectable | Qt.ItemIsEditable | Qt.ItemIsEnabled | Qt.ItemIsDragEnabled)
+                cost_item.setFlags(editable_flags)
                 cost_item.setText("" if cost is None else f"{cost:g}")
                 cost_item.setData(Qt.UserRole, cost)
+                cost_item.setToolTip("双击修改成本价")
+
+            for col in (COL_TOTAL_PNL, COL_DAILY_PNL, COL_WEIGHT):
+                metric_item = self.list_codes.item(row, col)
+                if metric_item is None:
+                    metric_item = QTableWidgetItem("")
+                    self.list_codes.setItem(row, col, metric_item)
+                metric_item.setFlags(readonly_flags)
+                metric_item.setText("")
+
+    def _refresh_holdings_display(self, watchlist=None):
+        if not self.is_active():
+            return
+        if watchlist is None:
+            watchlist = self._collect_watchlist_from_list()
+        holdings, summaries = compute_watchlist_holdings(watchlist, self._quotes)
+        with QSignalBlocker(self.list_codes):
+            for row in range(self.list_codes.rowCount()):
+                code_item = self.list_codes.item(row, COL_SECURITY)
+                key = str(code_item.data(Qt.UserRole) or "").strip().lower() if code_item else ""
+                holding = holdings.get(key)
+
+                shares_item = self.list_codes.item(row, COL_HOLDING)
+                cost_item = self.list_codes.item(row, COL_COST_PRICE)
+                total_item = self.list_codes.item(row, COL_TOTAL_PNL)
+                daily_item = self.list_codes.item(row, COL_DAILY_PNL)
+                weight_item = self.list_codes.item(row, COL_WEIGHT)
+                if not all((shares_item, cost_item, total_item, daily_item, weight_item)):
+                    continue
+
+                if holding is None:
+                    empty = ("—", "", "muted", "")
+                    for item in (shares_item, cost_item, total_item, daily_item, weight_item):
+                        item.setData(_TwoLineMetricDelegate.DISPLAY_ROLE, empty)
+                    continue
+
+                if holding.has_holding:
+                    mv_text = format_money(holding.market_value)
+                    shares_item.setData(
+                        _TwoLineMetricDelegate.DISPLAY_ROLE,
+                        (
+                            format_shares(holding.shares),
+                            mv_text,
+                            "",
+                            "secondary" if holding.market_value is not None else "muted",
+                        ),
+                    )
+                else:
+                    shares_item.setData(_TwoLineMetricDelegate.DISPLAY_ROLE, ("—", "", "muted", ""))
+
+                cost_text = "—" if holding.cost is None else f"{holding.cost:g}"
+                cost_role = "" if holding.cost is not None else "muted"
+                if holding.has_holding:
+                    price_text = (
+                        f"{holding.current_price:.{holding.precision}f}"
+                        if holding.current_price is not None
+                        else "—"
+                    )
+                    price_role = "secondary" if holding.current_price is not None else "muted"
+                    cost_item.setData(
+                        _TwoLineMetricDelegate.DISPLAY_ROLE,
+                        (cost_text, price_text, cost_role, price_role),
+                    )
+                else:
+                    # 仅在持仓不为 0 时在成本价下方显示现价
+                    cost_item.setData(
+                        _TwoLineMetricDelegate.DISPLAY_ROLE,
+                        (cost_text, "", cost_role, ""),
+                    )
+
+                if holding.has_holding and holding.cost is not None:
+                    if holding.total_pnl is not None:
+                        role = holding.total_pnl_role
+                        total_item.setData(
+                            _TwoLineMetricDelegate.DISPLAY_ROLE,
+                            (
+                                format_money(holding.total_pnl, signed=True),
+                                format_pnl_percent(holding.total_pnl_pct),
+                                role,
+                                role,
+                            ),
+                        )
+                    else:
+                        total_item.setData(_TwoLineMetricDelegate.DISPLAY_ROLE, ("—", "—", "muted", "muted"))
+                else:
+                    total_item.setData(_TwoLineMetricDelegate.DISPLAY_ROLE, ("—", "", "muted", ""))
+
+                if holding.has_holding:
+                    if holding.daily_pnl is not None:
+                        role = holding.daily_pnl_role
+                        daily_item.setData(
+                            _TwoLineMetricDelegate.DISPLAY_ROLE,
+                            (
+                                format_money(holding.daily_pnl, signed=True),
+                                format_pnl_percent(holding.daily_pnl_pct),
+                                role,
+                                role,
+                            ),
+                        )
+                    else:
+                        daily_item.setData(_TwoLineMetricDelegate.DISPLAY_ROLE, ("—", "—", "muted", "muted"))
+                else:
+                    daily_item.setData(_TwoLineMetricDelegate.DISPLAY_ROLE, ("—", "", "muted", ""))
+
+                if holding.weight_pct is not None:
+                    weight_item.setData(
+                        _TwoLineMetricDelegate.DISPLAY_ROLE,
+                        (f"{holding.weight_pct:.2f}%", "", "", ""),
+                    )
+                    weight_item.setToolTip("占全部人民币持仓市值的比例")
+                else:
+                    weight_item.setData(_TwoLineMetricDelegate.DISPLAY_ROLE, ("—", "", "muted", ""))
+                    weight_item.setToolTip(
+                        "仅统计人民币市场持仓占比"
+                        if holding.has_holding and holding.currency != "CNY"
+                        else ""
+                    )
+
+        self._update_summary_label(summaries)
+        self._viewport.update()
+
+    def _update_summary_label(self, summaries):
+        if self.summary_label is None or not isValid(self.summary_label):
+            return
+        muted = "rgba(255, 255, 255, 0.55)" if self._dark else "rgba(0, 0, 0, 0.52)"
+        up_hex = self._up_color.name(QColor.HexRgb)
+        down_hex = self._down_color.name(QColor.HexRgb)
+
+        def styled_pnl(amount, pct, role):
+            if amount is None:
+                return f'<span style="color:{muted};">—</span>'
+            text = format_money(amount, signed=True)
+            if pct is not None:
+                text = f"{text} ({format_pnl_percent(pct)})"
+            if role == "up":
+                return f'<span style="color:{up_hex}; font-weight:600;">{escape(text)}</span>'
+            if role == "down":
+                return f'<span style="color:{down_hex}; font-weight:600;">{escape(text)}</span>'
+            return f'<span style="font-weight:600;">{escape(text)}</span>'
+
+        if not summaries:
+            self.summary_label.setText(
+                f'<span style="color:{muted};">持仓汇总：暂无持仓（双击“持仓/市值”列可设置持仓数量）</span>'
+            )
+            return
+
+        rows_html = []
+        for idx, summary in enumerate(summaries):
+            mv_text = escape(format_money(summary.market_value))
+            row_pad = "padding-top: 3px;" if idx > 0 else ""
+            rows_html.append(
+                f'<tr>'
+                f'<td style="{row_pad} padding-right: 12px; white-space: nowrap;">'
+                f'<b>{escape(summary.label)}</b>'
+                f'<span style="color:{muted};">（{summary.holding_count}只）</span>'
+                f'</td>'
+                f'<td style="{row_pad} padding-right: 16px; white-space: nowrap;">'
+                f'<span style="color:{muted};">总市值 </span><b>{mv_text}</b>'
+                f'</td>'
+                f'<td style="{row_pad} padding-right: 16px; white-space: nowrap;">'
+                f'<span style="color:{muted};">持仓盈亏 </span>'
+                f'{styled_pnl(summary.total_pnl, summary.total_pnl_pct, summary.total_pnl_role)}'
+                f'</td>'
+                f'<td style="{row_pad} white-space: nowrap;">'
+                f'<span style="color:{muted};">今日盈亏 </span>'
+                f'{styled_pnl(summary.daily_pnl, summary.daily_pnl_pct, summary.daily_pnl_role)}'
+                f'</td>'
+                f'</tr>'
+            )
+        self.summary_label.setText(f'<table cellspacing="0" cellpadding="0">{"".join(rows_html)}</table>')
 
     def _cleanup_code_rows(self):
         with QSignalBlocker(self.list_codes):
@@ -484,9 +846,10 @@ class WatchlistEditor(QObject):
         """从表格行收集自选列表及其显式 code/market 元数据。"""
         watchlist = {}
         for row in range(self.list_codes.rowCount()):
-            check_item = self.list_codes.item(row, 0)
-            code_item = self.list_codes.item(row, 1)
-            cost_item = self.list_codes.item(row, 2)
+            check_item = self.list_codes.item(row, COL_CHECK)
+            code_item = self.list_codes.item(row, COL_SECURITY)
+            shares_item = self.list_codes.item(row, COL_HOLDING)
+            cost_item = self.list_codes.item(row, COL_COST_PRICE)
             if code_item is None:
                 continue
 
@@ -501,6 +864,7 @@ class WatchlistEditor(QObject):
             entry = {
                 "checked": False,
                 "cost": None,
+                "shares": None,
                 "name": "",
                 "type": type_,
                 "code": str(resolved.get("code", "") or "") if resolved else "",
@@ -508,9 +872,18 @@ class WatchlistEditor(QObject):
             }
             if check_item is not None and check_item.checkState() == Qt.Checked:
                 entry["checked"] = True
-            # 指数不允许设置成本
-            if type_ != "指" and cost_item is not None:
-                entry["cost"] = parse_positive_cost(cost_item.text())
+            # 指数不允许设置持仓与成本
+            if type_ != "指":
+                if shares_item is not None:
+                    shares = parse_holding_shares(shares_item.text())
+                    if shares is not None and shares.is_integer():
+                        shares = int(shares)
+                    entry["shares"] = shares
+                if cost_item is not None:
+                    cost = parse_positive_cost(cost_item.text())
+                    if cost is not None and cost.is_integer():
+                        cost = int(cost)
+                    entry["cost"] = cost
             if resolved:
                 entry["name"] = str(resolved.get("name", "") or "")
             watchlist[value] = entry
@@ -522,6 +895,7 @@ class WatchlistEditor(QObject):
         self._cleanup_code_rows()
         watchlist = self._collect_watchlist_from_list()
         self.watchlist_changed.emit(watchlist)
+        self._refresh_holdings_display(watchlist)
         self._refresh_empty_watchlist_hint()
         if self.add_code_panel.isVisible():
             self.add_code_panel.set_context(
@@ -727,7 +1101,9 @@ class WatchlistEditor(QObject):
         row = int(row) if row is not None else -1
         if row < 0:
             return
-        cost_item = self.list_codes.item(row, 2)
+        shares_item = self.list_codes.item(row, COL_HOLDING)
+        cost_item = self.list_codes.item(row, COL_COST_PRICE)
+        shares = parse_holding_shares(shares_item.text()) if shares_item is not None else None
         cost = parse_positive_cost(cost_item.text()) if cost_item is not None else None
         entry = editor.property("_selected_entry")
         text = str(editor.text() or "").strip()
@@ -738,7 +1114,7 @@ class WatchlistEditor(QObject):
         entry_key = str(entry.get("key", "") or "").casefold() if entry else ""
         if entry and entry_key and entry_key not in existing_keys:
             self._set_code_row(
-                row, entry["key"], entry["code"], entry["name"], True, cost
+                row, entry["key"], entry["code"], entry["name"], True, cost, shares
             )
         else:
             # 无效或重复输入均恢复旧行；新增空行则直接移除。
@@ -747,12 +1123,14 @@ class WatchlistEditor(QObject):
 
     def _remember_editor_value(self, editor: QLineEdit, index):
         row = index.row()
-        code_item = self.list_codes.item(row, 1)
-        cost_item = self.list_codes.item(row, 2)
-        check_item = self.list_codes.item(row, 0)
+        code_item = self.list_codes.item(row, COL_SECURITY)
+        shares_item = self.list_codes.item(row, COL_HOLDING)
+        cost_item = self.list_codes.item(row, COL_COST_PRICE)
+        check_item = self.list_codes.item(row, COL_CHECK)
         previous = {
             "key": str(code_item.data(Qt.UserRole) or "") if code_item else "",
             "code": str(code_item.text() or "") if code_item else "",
+            "shares": parse_holding_shares(shares_item.text()) if shares_item else None,
             "cost": parse_positive_cost(cost_item.text()) if cost_item else None,
             "checked": check_item.checkState() == Qt.Checked if check_item else True,
         }
@@ -768,6 +1146,14 @@ class WatchlistEditor(QObject):
 
     def _restore_or_remove_row(self, row: int, previous):
         if isinstance(previous, dict) and (previous["key"] or previous["code"]):
-            self._set_code_row(row, previous["key"], previous["code"], "", previous["checked"], previous.get("cost"))
+            self._set_code_row(
+                row,
+                previous["key"],
+                previous["code"],
+                "",
+                previous["checked"],
+                previous.get("cost"),
+                previous.get("shares"),
+            )
         elif 0 <= row < self.list_codes.rowCount():
             self.list_codes.removeRow(row)

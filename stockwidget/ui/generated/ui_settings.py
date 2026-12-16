@@ -33,8 +33,8 @@ class Ui_SettingDialog(object):
     def setupUi(self, SettingDialog):
         if not SettingDialog.objectName():
             SettingDialog.setObjectName(u"SettingDialog")
-        SettingDialog.resize(784, 560)
-        SettingDialog.setMinimumSize(QSize(736, 496))
+        SettingDialog.resize(880, 580)
+        SettingDialog.setMinimumSize(QSize(840, 500))
         SettingDialog.setSizeGripEnabled(False)
         self.settingsShellLayout = QHBoxLayout(SettingDialog)
         self.settingsShellLayout.setSpacing(0)
@@ -161,8 +161,8 @@ class Ui_SettingDialog(object):
         self.gb_listLayout.addLayout(self.watchlistToolbar)
 
         self.list_codes = WatchlistTable(self.gb_list)
-        if (self.list_codes.columnCount() < 3):
-            self.list_codes.setColumnCount(3)
+        if (self.list_codes.columnCount() < 7):
+            self.list_codes.setColumnCount(7)
         self.list_codes.setObjectName(u"list_codes")
         self.list_codes.setAcceptDrops(True)
         self.list_codes.setEditTriggers(QAbstractItemView.EditTrigger.AnyKeyPressed|QAbstractItemView.EditTrigger.DoubleClicked|QAbstractItemView.EditTrigger.EditKeyPressed|QAbstractItemView.EditTrigger.SelectedClicked)
@@ -174,7 +174,7 @@ class Ui_SettingDialog(object):
         self.list_codes.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.list_codes.setShowGrid(False)
         self.list_codes.setRowCount(0)
-        self.list_codes.setColumnCount(3)
+        self.list_codes.setColumnCount(7)
         sizePolicy.setHeightForWidth(self.list_codes.sizePolicy().hasHeightForWidth())
         self.list_codes.setSizePolicy(sizePolicy)
         self.list_codes.setMinimumSize(QSize(0, 200))
@@ -185,6 +185,24 @@ class Ui_SettingDialog(object):
         self.list_codes.verticalHeader().setDefaultSectionSize(46)
 
         self.gb_listLayout.addWidget(self.list_codes)
+
+        self.watchlist_summary_bar = QFrame(self.gb_list)
+        self.watchlist_summary_bar.setObjectName(u"watchlist_summary_bar")
+        self.watchlist_summary_bar.setFrameShape(QFrame.Shape.NoFrame)
+        self.watchlistSummaryLayout = QVBoxLayout(self.watchlist_summary_bar)
+        self.watchlistSummaryLayout.setSpacing(0)
+        self.watchlistSummaryLayout.setObjectName(u"watchlistSummaryLayout")
+        self.watchlistSummaryLayout.setContentsMargins(12, 8, 12, 8)
+        self.watchlist_summary_label = QLabel(self.watchlist_summary_bar)
+        self.watchlist_summary_label.setObjectName(u"watchlist_summary_label")
+        self.watchlist_summary_label.setWordWrap(True)
+        self.watchlist_summary_label.setTextFormat(Qt.TextFormat.RichText)
+        self.watchlist_summary_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+
+        self.watchlistSummaryLayout.addWidget(self.watchlist_summary_label)
+
+
+        self.gb_listLayout.addWidget(self.watchlist_summary_bar)
 
 
         self.watchlistContentLayout.addWidget(self.gb_list)
@@ -3837,8 +3855,9 @@ class Ui_SettingDialog(object):
         self.btn_top.setText(QCoreApplication.translate("SettingDialog", u"\u7f6e\u9876", None))
         self.btn_clear_watchlist.setText(QCoreApplication.translate("SettingDialog", u"\u6e05\u7a7a\u81ea\u9009\u5217\u8868", None))
 #if QT_CONFIG(tooltip)
-        self.btn_clear_watchlist.setToolTip(QCoreApplication.translate("SettingDialog", u"\u6e05\u9664\u6240\u6709\u81ea\u9009\u6761\u76ee\u53ca\u6210\u672c", None))
+        self.btn_clear_watchlist.setToolTip(QCoreApplication.translate("SettingDialog", u"\u6e05\u9664\u6240\u6709\u81ea\u9009\u6761\u76ee\u3001\u6301\u4ed3\u53ca\u6210\u672c", None))
 #endif // QT_CONFIG(tooltip)
+        self.watchlist_summary_label.setText(QCoreApplication.translate("SettingDialog", u"\u6682\u65e0\u6301\u4ed3", None))
         self.data_title.setText(QCoreApplication.translate("SettingDialog", u"\u6570\u636e", None))
 #if QT_CONFIG(accessibility)
         self.data_title.setAccessibleName(QCoreApplication.translate("SettingDialog", u"\u6570\u636e\u8bbe\u7f6e", None))

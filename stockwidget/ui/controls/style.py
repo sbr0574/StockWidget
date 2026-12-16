@@ -462,8 +462,18 @@ QTableWidget#list_codes QHeaderView, QTableWidget#list_codes QHeaderView::sectio
 QTableWidget#list_codes QHeaderView::section {{
     color: {description};
     border-bottom: 1px solid {surface_border};
-    padding: 6px 7px;
+    padding: 6px 6px;
     font-weight: 600;
+}}
+QFrame#watchlist_summary_bar {{
+    background: {"#303033" if dark else "#f9f9fa"};
+    border: 1px solid {surface_border};
+    border-radius: 10px;
+}}
+QLabel#watchlist_summary_label {{
+    background: transparent;
+    color: {foreground};
+    font-size: 12px;
 }}
 QListWidget#list_hide_times {{
     background-color: {list_bg};

@@ -75,6 +75,7 @@ class QuotePresenter(QObject):
         self._fundamentals = {}
         self._market_breadth = None
         self._overview_quotes = {}
+        self._watchlist_quotes = {}
         self.page_timers = {}
         for surface in ("float", "taskbar", "menubar"):
             timer = QTimer(self)
@@ -103,6 +104,7 @@ class QuotePresenter(QObject):
         self._quote_generation += 1
         self._latest_quotes = {}
         self._latest_quotes_by_id = {}
+        self._watchlist_quotes.clear()
         self.clear_details()
         if reset_pages:
             self.float_page = self.taskbar_page = self.menubar_page = 0
@@ -222,6 +224,57 @@ class QuotePresenter(QObject):
     def sync_market_overview(self, active: bool):
         if not active:
             self._overview_quotes.clear()
+
+    def _needs_watchlist_polling(self) -> bool:
+        return bool(self.window.watchlist_page_visible and self.window.held_codes)
+
+    def _surface_active(self) -> bool:
+        return bool(
+            (self.window.isVisible() and not self.window.position_controller.collapsed)
+            or self.window.taskbar_visible
+            or self.window.menubar_visible
+            or self.window.history.chart_visible
+        )
+
+    def _watchlist_only_polling(self) -> bool:
+        return (
+            self._needs_watchlist_polling()
+            and not self._surface_active()
+            and (not self.window.widget_visible or self.window.position_controller.collapsed)
+        )
+
+    def sync_watchlist_page(self, active: bool):
+        if not active:
+            self._watchlist_quotes.clear()
+
+    def watchlist_quotes(self) -> dict:
+        """返回自选列表可用的行情快照（含当前浮窗行情与自选页打开期间拉取的持仓行情）。"""
+        merged = {code: dict(quote) for code, quote in self._watchlist_quotes.items()}
+        for code, quote in self._latest_quotes.items():
+            old = merged.get(code)
+            old_time = quote_timestamp(old) if old is not None else None
+            new_time = quote_timestamp(quote)
+            if old is None or old_time is None or (new_time is not None and new_time >= old_time):
+                merged[code] = dict(quote)
+        return merged
+
+    def _merge_watchlist_quotes(self, raw_data: dict, allowed_keys) -> None:
+        if not self.window.watchlist_page_visible:
+            self._watchlist_quotes.clear()
+            return
+        allowed = set(allowed_keys)
+        updated = {code: dict(quote) for code, quote in self._watchlist_quotes.items() if code in allowed}
+        for code in allowed:
+            quote = raw_data.get(code)
+            if not isinstance(quote, dict):
+                continue
+            old = updated.get(code)
+            old_time = quote_timestamp(old) if old is not None else None
+            new_time = quote_timestamp(quote)
+            if old_time is not None and (new_time is None or new_time < old_time):
+                continue
+            updated[code] = dict(quote)
+        self._watchlist_quotes = updated
 
     def market_overview_quotes(self) -> dict:
         """Return latest accepted quotes for the overview indices without leaking them into watchlist."""
@@ -502,20 +555,39 @@ class QuotePresenter(QObject):
     def refresh(self):
         """定时入口：将网络请求丢到后台线程执行，避免阻塞 UI。
         若上一轮请求尚未完成则跳过本次刷新，防止请求重叠。"""
-        if self.window.position_controller.collapsed and not (
+        watchlist_only = self._watchlist_only_polling()
+        if not watchlist_only and self.window.position_controller.collapsed and not (
             self.window.taskbar_visible or self.window.menubar_visible or self.window.history.chart_visible
         ):
             return
+        if watchlist_only:
+            request_codes = dict(self.window.held_codes)
+            if not request_codes:
+                return
+            if self._refresh_thread is not None and self._refresh_thread.is_alive():
+                return
+            self._refresh_thread = threading.Thread(
+                target=self._fetch_worker,
+                args=(request_codes, self._quote_generation, False),
+                daemon=True,
+            )
+            self._refresh_thread.start()
+            return
         checked_codes = self.window.checked_codes
         include_overview = self._needs_market_overview()
-        if not checked_codes and not include_overview:
+        held_unchecked = self.window.held_unchecked_codes if self.window.watchlist_page_visible else {}
+        if not checked_codes and not include_overview and not held_unchecked:
             self.accept_result((True, {}, None))
             return
         if self._refresh_thread is not None and self._refresh_thread.is_alive():
             return
         include_breadth = self._needs_market_breadth()
-        request_codes = ({**MARKET_OVERVIEW_QUOTES, **checked_codes}
-                         if include_overview else checked_codes)
+        request_codes = {}
+        if include_overview:
+            request_codes.update(MARKET_OVERVIEW_QUOTES)
+        if held_unchecked:
+            request_codes.update(held_unchecked)
+        request_codes.update(checked_codes)
         self._refresh_thread = threading.Thread(
             target=self._fetch_worker,
             args=(request_codes, self._quote_generation, include_breadth),
@@ -566,24 +638,29 @@ class QuotePresenter(QObject):
 
     def accept_result(self, payload):
         """主线程：处理请求结果并更新表格。payload = (ok, data, error)"""
-        if self.window.position_controller.collapsed and not (
+        watchlist_only = self._watchlist_only_polling()
+        if not watchlist_only and self.window.position_controller.collapsed and not (
             self.window.taskbar_visible or self.window.menubar_visible or self.window.history.chart_visible
         ):
             return
         ok, data, error = payload[:3]
         if len(payload) > 3 and payload[3] != self._quote_generation:
             return
-        raw_breadth = data.get(MARKET_BREADTH_KEY) if ok and isinstance(data, dict) else None
-        raw_overview = (
-            {code: data[code] for code in MARKET_OVERVIEW_QUOTES if code in data}
-            if ok and isinstance(data, dict) else {}
-        )
+        if watchlist_only:
+            if ok and isinstance(data, dict):
+                self._merge_watchlist_quotes(data, self.window.held_codes)
+                self.quotes_updated.emit()
+            return
+        raw_data = data if ok and isinstance(data, dict) else {}
+        raw_breadth = raw_data.get(MARKET_BREADTH_KEY)
+        raw_overview = {code: raw_data[code] for code in MARKET_OVERVIEW_QUOTES if code in raw_data}
+        held_unchecked = self.window.held_unchecked_codes if self.window.watchlist_page_visible else {}
         checked_codes = self.window.checked_codes
         if not checked_codes:
             ok, data = True, {}
         elif ok:
             # 请求期间可能删除、取消勾选或调整顺序，以当前自选列表为准。
-            data = {code: data[code] for code in checked_codes if code in data}
+            data = {code: raw_data[code] for code in checked_codes if code in raw_data}
         if not ok:
             self.window.hide_controller.cancel_countdown()
             self.window._show_message(error or "请求失败", is_error=True)
@@ -606,6 +683,7 @@ class QuotePresenter(QObject):
         self._latest_quotes = {code: dict(data.get(code, previous.get(code)))
                                for code in checked_codes if code in data or code in previous}
         self._rebuild_quote_index()
+        self._merge_watchlist_quotes(raw_data, held_unchecked)
 
         if not self._needs_market_breadth():
             self._market_breadth = None

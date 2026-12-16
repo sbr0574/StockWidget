@@ -21,6 +21,7 @@ from PySide6.QtWidgets import (
     QScrollArea,
     QSlider,
 )
+from shiboken6 import isValid
 
 from stockwidget.constants import APP_VERSION
 from stockwidget.core.view_options import BLUR_MODES, CHART_SHORTCUT_DEFAULTS
@@ -121,15 +122,24 @@ class SettingsDialog(QDialog):
         self.watchlist_editor = WatchlistEditor(
             self.ui.list_codes, self.ui.btn_add, self.ui.btn_del, self.ui.btn_top,
             self.win.watchlist, self.win.codes_list, self,
+            summary_label=self.ui.watchlist_summary_label,
         )
         self.watchlist_editor.watchlist_changed.connect(self.win.set_watchlist)
+        self.win.quotes.quotes_updated.connect(self._sync_watchlist_quotes)
+        self.win.configuration_changed.connect(self._sync_watchlist_colors)
         self._connect_controls()
         self._setup_icon_choices()
         self._load_settings()
         self.ui.settings_navigation.currentRowChanged.connect(self._on_settings_page_changed)
+        self.ui.settings_pages.currentChanged.connect(self._on_settings_page_changed)
         self.ui.settings_navigation.setCurrentRow(0)
         install_settings_controls(self)
         self._apply_theme_stylesheet()
+        self._sync_watchlist_quotes()
+        win = self.win
+        self.destroyed.connect(
+            lambda *_args, target=win: target.set_watchlist_page_visible(False) if isValid(target) else None
+        )
         QGuiApplication.styleHints().colorSchemeChanged.connect(self._apply_theme_stylesheet)
         QApplication.instance().paletteChanged.connect(self._apply_theme_stylesheet)
         self.github_check_finished.connect(self._on_github_check_finished)
@@ -244,6 +254,34 @@ class SettingsDialog(QDialog):
         self.watchlist_editor.add_code_panel.hide()
         self._clear_watchlist_selection()
         self._clear_metric_selections()
+        self._sync_watchlist_page_visibility()
+
+    def _sync_watchlist_quotes(self):
+        if not isValid(self) or not isValid(self.win) or not self.watchlist_editor.is_active():
+            return
+        self.watchlist_editor.set_quotes(
+            self.win.quotes.watchlist_quotes(),
+            up_color=self.win.up_color,
+            down_color=self.win.down_color,
+        )
+
+    def _sync_watchlist_colors(self):
+        if not isValid(self) or not isValid(self.win) or not self.watchlist_editor.is_active():
+            return
+        self.watchlist_editor.set_colors(
+            up_color=self.win.up_color,
+            down_color=self.win.down_color,
+        )
+
+    def _sync_watchlist_page_visibility(self, visible: bool | None = None):
+        if not isValid(self) or not isValid(self.win):
+            return
+        if visible is None:
+            visible = self.isVisible() and self.ui.settings_pages.currentWidget() is self.ui.watchlist
+        was_visible = self.win.watchlist_page_visible
+        self.win.set_watchlist_page_visible(visible)
+        if visible and not was_visible:
+            self._sync_watchlist_quotes()
 
     def _refresh_color_buttons(self):
         """用无描边圆形图标展示当前配色。"""
@@ -1073,11 +1111,14 @@ class SettingsDialog(QDialog):
     def showEvent(self, event):
         super().showEvent(event)
         sync_macos_dock_icon()
+        self._sync_watchlist_page_visibility(self.ui.settings_pages.currentWidget() is self.ui.watchlist)
 
     def hideEvent(self, event):
         super().hideEvent(event)
         sync_macos_dock_icon()
+        self._sync_watchlist_page_visibility(False)
 
     def closeEvent(self, event):
+        self._sync_watchlist_page_visibility(False)
         self.watchlist_editor.close()
         super().closeEvent(event)

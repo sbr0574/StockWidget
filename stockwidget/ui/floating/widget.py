@@ -119,6 +119,7 @@ class FloatLabel(DragBehaviorMixin, QWidget):
         self._taskbar_geometry = None
         self._menubar_geometry = None
         self.widget_visible = True
+        self._watchlist_page_visible = False
         self.has_update = False
         self.taskbar_preview_active = False
         self._updating_topmost = False
@@ -396,6 +397,30 @@ class FloatLabel(DragBehaviorMixin, QWidget):
     @property
     def checked_codes(self) -> dict:
         return {c: dict(e) for c, e in self.watchlist.items() if e.get("checked")}
+
+    @property
+    def held_codes(self) -> dict:
+        return {c: dict(e) for c, e in self.watchlist.items() if (e.get("shares") or 0) > 0}
+
+    @property
+    def held_unchecked_codes(self) -> dict:
+        return {
+            c: dict(e)
+            for c, e in self.watchlist.items()
+            if not e.get("checked") and (e.get("shares") or 0) > 0
+        }
+
+    @property
+    def watchlist_page_visible(self) -> bool:
+        return self._watchlist_page_visible
+
+    def set_watchlist_page_visible(self, visible: bool):
+        visible = bool(visible)
+        if self._watchlist_page_visible == visible:
+            return
+        self._watchlist_page_visible = visible
+        self.quotes.sync_watchlist_page(visible)
+        self.sync_refresh_timer()
 
     # 与 App 连接
     def set_open_settings_callback(self, fn):
@@ -739,11 +764,19 @@ class FloatLabel(DragBehaviorMixin, QWidget):
 
     # ----- 应用设置 -----
     def set_watchlist(self, watchlist: dict):
-        """整体替换自选列表（key -> {code, market, checked, cost, name, type}）。"""
+        """整体替换自选列表（key -> {code, market, checked, cost, shares, name, type}）。"""
         self.watchlist = normalize_watchlist(watchlist, self.codes_list)
         self.quotes.invalidate(reset_pages=True)
         self._notify_change()
-        self.quotes.refresh()
+        was_active = self.timer.isActive()
+        self.sync_refresh_timer()
+        if self.widget_visible:
+            if was_active or not self.timer.isActive():
+                self.quotes.refresh()
+        elif was_active and self.timer.isActive():
+            self.quotes.refresh()
+        elif not self.checked_codes and not self.timer.isActive():
+            self.quotes.accept_result((True, {}, None))
 
     def set_codes_list(self, codes_list: dict):
         """替换代码表，并用新代码表补齐自选项元数据。"""
@@ -1038,7 +1071,8 @@ class FloatLabel(DragBehaviorMixin, QWidget):
 
     def sync_refresh_timer(self):
         float_visible = self.isVisible() and not self.position_controller.collapsed
-        if float_visible or self.taskbar_visible or self.menubar_visible or self.history.chart_visible:
+        watchlist_polling = self._watchlist_page_visible and bool(self.held_codes)
+        if float_visible or self.taskbar_visible or self.menubar_visible or self.history.chart_visible or watchlist_polling:
             if not self.timer.isActive():
                 self.timer.start()
                 self.quotes.refresh()

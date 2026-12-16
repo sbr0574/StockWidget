@@ -14,6 +14,8 @@ from shiboken6 import delete, isValid
 
 from stockwidget.core.watchlist import build_search_index
 from stockwidget.ui.floating.presenter import QuotePresenter
+
+_REAL_PRESENTER_REFRESH = QuotePresenter.refresh
 from stockwidget.ui.watchlist.add_panel import (
     AddCodePanel,
     ENTRY_ROLE,
@@ -22,10 +24,18 @@ from stockwidget.ui.watchlist.add_panel import (
     RESULT_ROW_HEIGHT,
 )
 from stockwidget.ui.watchlist.editor import (
+    COL_CHECK,
+    COL_COST_PRICE,
+    COL_DAILY_PNL,
+    COL_HOLDING,
+    COL_SECURITY,
+    COL_TOTAL_PNL,
+    COL_WEIGHT,
     WatchlistEditor,
     WatchlistTable,
     CodeSearchEditor,
     SEARCH_PLACEHOLDER,
+    _TwoLineMetricDelegate,
 )
 
 from tests.support import CODES, QtTestCase, SettingsTestCase
@@ -168,7 +178,7 @@ class WatchlistEditorTests(QtTestCase):
                 self.assertEqual(received[-1], original)
                 self.assertEqual(table.state(), QAbstractItemView.NoState)
 
-        table.item(0, 2).setText("30")
+        table.item(0, COL_COST_PRICE).setText("30")
         self.assertEqual(list(received[-1]), expected)
         self.assertEqual(received[-1][expected[0]]["cost"], 30)
         self.assertEqual(set(received[-1]), set(original))
@@ -710,7 +720,7 @@ class WatchlistDialogTests(SettingsTestCase):
             dialog.watchlist_editor.list_codes.item(0, 1).data(Qt.ItemDataRole.UserRole),
             "sh600519",
         )
-        self.assertEqual(dialog.watchlist_editor.list_codes.item(0, 2).text(), "123")
+        self.assertEqual(dialog.watchlist_editor.list_codes.item(0, COL_COST_PRICE).text(), "123")
 
     def test_popup_uses_table_width_and_expands_for_long_result(self):
         codes = {**CODES, "longname": {**CODES["longname"], "name": "特别长证券名称" * 12}}
@@ -752,19 +762,196 @@ class WatchlistDialogTests(SettingsTestCase):
                 cell = table.visualRect(table.model().index(row, column))
                 return rendered.pixelColor(round((cell.x() + 10) * scale), round((cell.top() + 6) * scale))
 
-            self.assertEqual(sample(0, 0), sample(1, 0))
-            self.assertEqual(sample(1, 0), sample(2, 0))
+            for column in range(1, table.columnCount()):
+                self.assertEqual(sample(0, 0), sample(column, 0))
             self.assertNotEqual(sample(0, 0), sample(0, 1))
-        self.assertFalse(table.item(1, 2).flags() & Qt.ItemIsEditable)
-        table.editItem(table.item(0, 2))
+        self.assertFalse(table.item(1, COL_HOLDING).flags() & Qt.ItemIsEditable)
+        self.assertFalse(table.item(1, COL_COST_PRICE).flags() & Qt.ItemIsEditable)
+        for ro_col in (COL_TOTAL_PNL, COL_DAILY_PNL, COL_WEIGHT):
+            self.assertFalse(table.item(0, ro_col).flags() & Qt.ItemIsEditable)
+        table.editItem(table.item(0, COL_COST_PRICE))
         self.qt_app.processEvents()
-        editor = table.indexWidget(table.model().index(0, 2))
+        editor = table.indexWidget(table.model().index(0, COL_COST_PRICE))
         self.assertIsNotNone(editor)
         editor.selectAll()
         QTest.keyClicks(editor, "12.5")
         QTest.keyClick(editor, Qt.Key_Return)
         self.qt_app.processEvents()
         self.assertEqual(window.watchlist["sh600519"]["cost"], 12.5)
+
+        table.editItem(table.item(0, COL_HOLDING))
+        self.qt_app.processEvents()
+        shares_editor = table.indexWidget(table.model().index(0, COL_HOLDING))
+        self.assertIsNotNone(shares_editor)
+        QTest.keyClicks(shares_editor, "250.5")
+        QTest.keyClick(shares_editor, Qt.Key_Return)
+        self.qt_app.processEvents()
+        self.assertEqual(window.watchlist["sh600519"]["shares"], 250.5)
+
+    def test_holdings_columns_two_line_values_current_price_rule_and_currency_summary(self):
+        codes = {
+            **CODES,
+            "sz000001": {"code": "000001", "market": "sz", "name": "平安银行", "type": "深"},
+            "hk00700": {"code": "00700", "market": "hk", "name": "腾讯控股", "type": "港"},
+            "gb_aapl": {"code": "aapl", "market": "us", "name": "苹果", "type": "美"},
+        }
+        watchlist = {
+            "sh600519": {"checked": True, "cost": 100.0, "shares": 100},
+            "sz000001": {"checked": True, "cost": 12.0, "shares": None},
+            "hk00700": {"checked": True, "cost": 300.0, "shares": 10},
+            "gb_aapl": {"checked": False, "cost": 200.0, "shares": 2.5},
+        }
+        dialog, window = self._make_dialog(watchlist, codes=codes)
+        dialog.show()
+        self.qt_app.processEvents()
+        table = dialog.ui.list_codes
+        headers = [table.horizontalHeaderItem(c).text() for c in range(table.columnCount())]
+        self.assertEqual(headers, ["显示", "证券", "持仓/市值", "成本/现价", "持仓盈亏", "今日盈亏", "持仓占比"])
+        self.assertEqual(dialog.ui.watchlist_scroll.horizontalScrollBar().maximum(), 0)
+        self.assertEqual(table.horizontalScrollBar().maximum(), 0)
+
+        dialog.watchlist_editor.set_quotes({
+            "sh600519": {"current_price": 120.0, "prev_close": 110.0},
+            "sz000001": {"current_price": 15.0, "prev_close": 14.0},
+            "hk00700": {"current_price": 280.0, "prev_close": 290.0},
+            "gb_aapl": {"current_price": 220.0, "prev_close": 200.0},
+        })
+        self.qt_app.processEvents()
+
+        # 持仓 > 0：成本下方显示现价，显示市值/累计盈亏/当日盈亏/人民币持仓占比
+        role = _TwoLineMetricDelegate.DISPLAY_ROLE
+        self.assertEqual(table.item(0, COL_HOLDING).data(role)[:2], ("100", "12,000.00"))
+        self.assertEqual(table.item(0, COL_COST_PRICE).data(role)[:2], ("100", "120.00"))
+        self.assertEqual(table.item(0, COL_TOTAL_PNL).data(role), ("+2,000.00", "+20.00%", "up", "up"))
+        self.assertEqual(table.item(0, COL_DAILY_PNL).data(role), ("+1,000.00", "+9.09%", "up", "up"))
+        self.assertEqual(table.item(0, COL_WEIGHT).data(role)[0], "100.00%")
+
+        # 无持仓（shares=None/0）：成本下方不显示现价
+        self.assertEqual(table.item(1, COL_HOLDING).data(role)[:2], ("—", ""))
+        self.assertEqual(table.item(1, COL_COST_PRICE).data(role)[:2], ("12", ""))
+        self.assertEqual(table.item(1, COL_TOTAL_PNL).data(role)[:2], ("—", ""))
+        self.assertEqual(table.item(1, COL_DAILY_PNL).data(role)[:2], ("—", ""))
+        self.assertEqual(table.item(1, COL_WEIGHT).data(role)[0], "—")
+
+        # 港股与美股不计入人民币持仓占比，底部汇总按币种分别展示
+        self.assertEqual(table.item(2, COL_WEIGHT).data(role)[0], "—")
+        self.assertEqual(table.item(3, COL_COST_PRICE).data(role)[:2], ("200", "220.000"))
+        self.assertEqual(table.item(3, COL_WEIGHT).data(role)[0], "—")
+        summary = dialog.ui.watchlist_summary_label.text()
+        self.assertIn("人民币", summary)
+        self.assertIn("港币", summary)
+        self.assertIn("美元", summary)
+        self.assertIn("+2,000.00", summary)
+        self.assertIn("-200.00", summary)
+        self.assertIn("+50.00", summary)
+
+        # 清零持仓后，现价立即隐藏且盈亏归空
+        table.item(0, COL_HOLDING).setText("0")
+        self.qt_app.processEvents()
+        self.assertIsNone(window.watchlist["sh600519"]["shares"])
+        self.assertEqual(table.item(0, COL_COST_PRICE).data(role)[:2], ("100", ""))
+        self.assertEqual(table.item(0, COL_WEIGHT).data(role)[0], "—")
+
+    def test_unchecked_held_stocks_piggyback_on_float_and_poll_when_hidden(self):
+        codes = {
+            **CODES,
+            "sz000001": {"code": "000001", "market": "sz", "name": "平安银行", "type": "深"},
+        }
+        watchlist = {
+            "sh600519": {"checked": True, "cost": 100.0, "shares": 10},
+            "sz000001": {"checked": False, "cost": 10.0, "shares": 100},
+            "sh501001": {"checked": False, "cost": 1.0, "shares": None},
+        }
+        dialog, window = self._make_dialog(watchlist, codes=codes)
+        window.show()
+        self.qt_app.processEvents()
+        self.assertTrue(window.timer.isActive())
+
+        requested = []
+
+        def fake_fetch(req_codes, **_kwargs):
+            requested.append(set(req_codes))
+            return True, {}, None
+
+        def run_sync_refresh():
+            def start_thread(target, args=(), daemon=True):
+                thread = Mock()
+                thread.is_alive.return_value = False
+                thread.start.side_effect = lambda: target(*args)
+                return thread
+
+            with (
+                patch("stockwidget.ui.floating.presenter.fetch_quote_result", side_effect=fake_fetch),
+                patch("stockwidget.ui.floating.presenter.threading.Thread", side_effect=start_thread),
+            ):
+                _REAL_PRESENTER_REFRESH(window.quotes)
+
+        # 1. 设置未打开时，不拉取未勾选的持仓股（不提前拉取）
+        run_sync_refresh()
+        self.assertEqual(requested[-1], {"sh600519"})
+
+        # 2. 浮窗显示时打开设置-自选列表：不触发单独/提前拉取
+        with patch.object(window.quotes, "refresh") as extra_refresh:
+            dialog.show()
+            self.qt_app.processEvents()
+            extra_refresh.assert_not_called()
+        self.assertTrue(window.watchlist_page_visible)
+
+        # 3. 跟随主浮窗下一次定时刷新，同一请求合并拉取未勾选持仓股，且不拉取无持仓未勾选股
+        run_sync_refresh()
+        self.assertEqual(requested[-1], {"sh600519", "sz000001"})
+
+        # 4. 收到合并数据后，未勾选持仓股更新自选列表但绝不泄露到主浮窗
+        quote_a = {
+            "name": "贵州茅台", "current_price": 120.0, "prev_close": 110.0,
+            "opening_price": 112.0, "high_price": 122.0, "low_price": 111.0,
+            "deals_vol": 100, "deals_amt": 10000,
+            "purchaser_price": [119.0] * 5, "seller_price": [120.0] * 5,
+            "purchaser_vol": [10] * 5, "seller_vol": [10] * 5,
+            "date": "2026/09/30", "time": "14:00:00",
+        }
+        quote_b = {**quote_a, "name": "平安银行", "current_price": 12.0, "prev_close": 11.0}
+        window.quotes.accept_result((True, {"sh600519": quote_a, "sz000001": quote_b}, None,
+                                     window.quotes._quote_generation))
+        self.qt_app.processEvents()
+        self.assertEqual(window.quotes._last_keys, ["sh600519"])
+        self.assertEqual(window.model.rowCount(), 1)
+        role = _TwoLineMetricDelegate.DISPLAY_ROLE
+        self.assertEqual(dialog.ui.list_codes.item(1, COL_COST_PRICE).data(role)[:2], ("10", "12.00"))
+        self.assertEqual(dialog.ui.list_codes.item(1, COL_TOTAL_PNL).data(role)[:2], ("+200.00", "+20.00%"))
+
+        # 5. 切离自选页后，不再拉取未勾选持仓股并清理自选行情缓存
+        dialog.ui.settings_pages.setCurrentWidget(dialog.ui.floating)
+        self.qt_app.processEvents()
+        self.assertFalse(window.watchlist_page_visible)
+        self.assertEqual(window.quotes._watchlist_quotes, {})
+        run_sync_refresh()
+        self.assertEqual(requested[-1], {"sh600519"})
+
+        # 6. 浮窗隐藏时，切回自选列表按刷新频率自主拉取全部持仓股，切离或关闭设置后停止定时器
+        dialog.hide()
+        window.hide_widget()
+        self.qt_app.processEvents()
+        self.assertFalse(window.timer.isActive())
+
+        with patch.object(window.quotes, "refresh") as auto_poll:
+            dialog.ui.settings_pages.setCurrentWidget(dialog.ui.watchlist)
+            dialog.show()
+            self.qt_app.processEvents()
+            self.assertTrue(window.timer.isActive())
+            auto_poll.assert_called_once()
+
+        run_sync_refresh()
+        self.assertEqual(requested[-1], {"sh600519", "sz000001"})
+        window.quotes.accept_result((True, {"sh600519": quote_a, "sz000001": quote_b}, None,
+                                     window.quotes._quote_generation))
+        self.qt_app.processEvents()
+        self.assertEqual(dialog.ui.list_codes.item(1, COL_COST_PRICE).data(role)[:2], ("10", "12.00"))
+
+        dialog.close()
+        self.qt_app.processEvents()
+        self.assertFalse(window.watchlist_page_visible)
+        self.assertFalse(window.timer.isActive())
 
     def test_multiple_watchlist_rows_render_centered_checked_indicators(self):
         dialog, _window = self._make_dialog()

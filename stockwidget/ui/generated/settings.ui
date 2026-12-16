@@ -6,8 +6,8 @@
    <rect>
     <x>0</x>
     <y>0</y>
-    <width>784</width>
-    <height>560</height>
+    <width>880</width>
+    <height>580</height>
    </rect>
   </property>
   <property name="windowTitle">
@@ -15,8 +15,8 @@
   </property>
   <property name="minimumSize">
    <size>
-    <width>736</width>
-    <height>496</height>
+    <width>840</width>
+    <height>500</height>
    </size>
   </property>
   <property name="sizeGripEnabled">
@@ -387,7 +387,7 @@
                    <string>清空自选列表</string>
                   </property>
                   <property name="toolTip">
-                   <string>清除所有自选条目及成本</string>
+                   <string>清除所有自选条目、持仓及成本</string>
                   </property>
                   <property name="autoDefault">
                    <bool>false</bool>
@@ -447,7 +447,7 @@
                  <number>0</number>
                 </property>
                 <property name="columnCount">
-                 <number>3</number>
+                 <number>7</number>
                 </property>
                 <property name="sizePolicy">
                  <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
@@ -479,6 +479,50 @@
                 <column/>
                 <column/>
                 <column/>
+                <column/>
+                <column/>
+                <column/>
+                <column/>
+               </widget>
+              </item>
+              <item>
+               <widget class="QFrame" name="watchlist_summary_bar">
+                <property name="frameShape">
+                 <enum>QFrame::Shape::NoFrame</enum>
+                </property>
+                <layout class="QVBoxLayout" name="watchlistSummaryLayout">
+                 <property name="spacing">
+                  <number>0</number>
+                 </property>
+                 <property name="leftMargin">
+                  <number>12</number>
+                 </property>
+                 <property name="topMargin">
+                  <number>8</number>
+                 </property>
+                 <property name="rightMargin">
+                  <number>12</number>
+                 </property>
+                 <property name="bottomMargin">
+                  <number>8</number>
+                 </property>
+                 <item>
+                  <widget class="QLabel" name="watchlist_summary_label">
+                   <property name="text">
+                    <string>暂无持仓</string>
+                   </property>
+                   <property name="wordWrap">
+                    <bool>true</bool>
+                   </property>
+                   <property name="textFormat">
+                    <enum>Qt::TextFormat::RichText</enum>
+                   </property>
+                   <property name="textInteractionFlags">
+                    <set>Qt::TextInteractionFlag::TextSelectableByMouse</set>
+                   </property>
+                  </widget>
+                 </item>
+                </layout>
                </widget>
               </item>
              </layout>

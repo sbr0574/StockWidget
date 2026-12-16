@@ -559,3 +559,77 @@ class PageMathTests(unittest.TestCase):
         )
         self.assertEqual(clamped_x, 1920 - 480)
         self.assertEqual(clamped_y, 36)
+
+    def test_watchlist_holdings_normalization_pnl_currency_groups_and_cny_weight(self):
+        from stockwidget.core.watchlist import (
+            compute_watchlist_holdings,
+            normalize_watchlist,
+            parse_holding_shares,
+        )
+
+        self.assertEqual(parse_holding_shares("1,200"), 1200.0)
+        self.assertEqual(parse_holding_shares("12.5"), 12.5)
+        self.assertIsNone(parse_holding_shares("0"))
+        self.assertIsNone(parse_holding_shares("-5"))
+        self.assertIsNone(parse_holding_shares(""))
+        self.assertIsNone(parse_holding_shares("abc"))
+
+        codes = {
+            "sh600519": {"code": "600519", "market": "sh", "name": "贵州茅台", "type": "沪"},
+            "sh501001": {"code": "501001", "market": "sh", "name": "财通混合", "type": "基"},
+            "hk00700": {"code": "00700", "market": "hk", "name": "腾讯控股", "type": "港"},
+            "gb_aapl": {"code": "aapl", "market": "us", "name": "苹果", "type": "美"},
+            "sh000001": {"code": "000001", "market": "sh", "name": "上证指数", "type": "指"},
+        }
+        normalized = normalize_watchlist({
+            "sh600519": {"checked": True, "cost": 1500.0, "shares": 100.0},
+            "sh501001": {"checked": False, "cost": 1.0, "shares": 50000},
+            "hk00700": {"checked": True, "cost": 300, "shares": 200},
+            "gb_aapl": {"checked": False, "cost": 200, "shares": 12.5},
+            "sh000001": {"checked": True, "cost": 3000, "shares": 10},
+        }, codes)
+        self.assertEqual(normalized["sh600519"]["shares"], 100)
+        self.assertEqual(normalized["gb_aapl"]["shares"], 12.5)
+        self.assertIsNone(normalized["sh000001"]["cost"])
+        self.assertIsNone(normalized["sh000001"]["shares"])
+
+        quotes = {
+            "sh600519": {"current_price": 1600.0, "prev_close": 1550.0},
+            "sh501001": {"current_price": 0.0, "prev_close": 0.8},  # 盘前回退昨收
+            "hk00700": {"current_price": 320.0, "prev_close": 330.0},
+            "gb_aapl": {"current_price": 220.0, "prev_close": 210.0},
+        }
+        rows, summaries = compute_watchlist_holdings(normalized, quotes)
+
+        # 人民币持仓：茅台 160,000 + 基金 40,000 = 200,000 -> 占比 80% / 20%
+        self.assertAlmostEqual(rows["sh600519"].market_value, 160000.0)
+        self.assertAlmostEqual(rows["sh600519"].total_pnl, 10000.0)
+        self.assertAlmostEqual(rows["sh600519"].daily_pnl, 5000.0)
+        self.assertAlmostEqual(rows["sh600519"].weight_pct, 80.0)
+        self.assertAlmostEqual(rows["sh501001"].market_value, 40000.0)
+        self.assertAlmostEqual(rows["sh501001"].total_pnl, -10000.0)
+        self.assertAlmostEqual(rows["sh501001"].daily_pnl, 0.0)
+        self.assertAlmostEqual(rows["sh501001"].weight_pct, 20.0)
+
+        # 非人民币市场不计入持仓占比，仍计算自身市值与盈亏
+        self.assertIsNone(rows["hk00700"].weight_pct)
+        self.assertAlmostEqual(rows["hk00700"].market_value, 64000.0)
+        self.assertAlmostEqual(rows["hk00700"].total_pnl, 4000.0)
+        self.assertAlmostEqual(rows["hk00700"].daily_pnl, -2000.0)
+        self.assertIsNone(rows["gb_aapl"].weight_pct)
+        self.assertAlmostEqual(rows["gb_aapl"].market_value, 2750.0)
+        self.assertAlmostEqual(rows["gb_aapl"].total_pnl, 250.0)
+        self.assertAlmostEqual(rows["gb_aapl"].daily_pnl, 125.0)
+        self.assertFalse(rows["sh000001"].has_holding)
+
+        # 底部按币种分组（人民币 / 港币 / 美元）
+        self.assertEqual([s.currency for s in summaries], ["CNY", "HKD", "USD"])
+        cny, hkd, usd = summaries
+        self.assertEqual(cny.holding_count, 2)
+        self.assertAlmostEqual(cny.market_value, 200000.0)
+        self.assertAlmostEqual(cny.total_pnl, 0.0)
+        self.assertAlmostEqual(cny.daily_pnl, 5000.0)
+        self.assertEqual(hkd.label, "港币")
+        self.assertAlmostEqual(hkd.total_pnl, 4000.0)
+        self.assertEqual(usd.label, "美元")
+        self.assertAlmostEqual(usd.total_pnl, 250.0)

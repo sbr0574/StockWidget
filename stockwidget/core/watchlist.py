@@ -243,6 +243,281 @@ def parse_positive_cost(value) -> float | None:
     return cost if isfinite(cost) and cost > 0 else None
 
 
+def parse_holding_shares(value) -> float | None:
+    """持仓数量接受有限非负小数；空白、0 或非法值统一视为无持仓（None）。"""
+    if isinstance(value, str):
+        value = value.strip().replace(",", "")
+        if not value:
+            return None
+    try:
+        shares = float(value)
+    except (TypeError, ValueError):
+        return None
+    return shares if isfinite(shares) and shares > 0 else None
+
+
+CURRENCY_ORDER = ("CNY", "HKD", "USD", "OTHER")
+CURRENCY_LABELS = {
+    "CNY": "人民币",
+    "HKD": "港币",
+    "USD": "美元",
+    "OTHER": "其他",
+}
+
+
+def currency_for_market(market: str, kind: str = "") -> str:
+    """按市场标识归类持仓币种；沪深北及国内期货归人民币。"""
+    normalized = _normalize_text(market)
+    if normalized == "hk":
+        return "HKD"
+    if normalized == "us":
+        return "USD"
+    if normalized in {"sh", "sz", "bj", ""} or str(kind or "").strip() == "期":
+        return "CNY"
+    return "OTHER"
+
+
+def effective_quote_prices(quote: dict | None) -> tuple[float | None, float | None]:
+    """返回行情快照的有效现价与昨收，与主行情表集合竞价和盘前补全口径一致。"""
+    if not isinstance(quote, dict):
+        return None, None
+    try:
+        current = float(quote.get("current_price") or 0)
+    except (TypeError, ValueError):
+        current = 0.0
+    try:
+        prev_close = float(quote.get("prev_close") or 0)
+    except (TypeError, ValueError):
+        prev_close = 0.0
+    purchaser = quote.get("purchaser_price") or ()
+    seller = quote.get("seller_price") or ()
+    if purchaser and seller:
+        try:
+            pur_1, sell_1 = float(purchaser[0] or 0), float(seller[0] or 0)
+            if isfinite(pur_1) and isfinite(sell_1) and pur_1 == sell_1 > 0:
+                current = sell_1
+        except (TypeError, ValueError):
+            pass
+    if (not isfinite(current) or current <= 0) and isfinite(prev_close) and prev_close > 0:
+        current = prev_close
+    eff_current = current if isfinite(current) and current > 0 else None
+    eff_prev = prev_close if isfinite(prev_close) and prev_close > 0 else None
+    return eff_current, eff_prev
+
+
+def format_shares(value: float | None, *, editable: bool = False) -> str:
+    """格式化持仓数量：编辑态无千分位，展示态带千分位且保留有效小数。"""
+    parsed = parse_holding_shares(value)
+    if parsed is None:
+        return "" if editable else "—"
+    if parsed.is_integer():
+        return str(int(parsed)) if editable else f"{int(parsed):,}"
+    text = f"{parsed:.6f}".rstrip("0").rstrip(".") if editable else f"{parsed:.4f}".rstrip("0").rstrip(".")
+    if editable:
+        return text
+    whole, _, frac = text.partition(".")
+    formatted_whole = f"{int(whole):,}"
+    return f"{formatted_whole}.{frac}" if frac else formatted_whole
+
+
+def format_money(value: float | None, *, signed: bool = False) -> str:
+    """格式化持仓市值与盈亏金额。"""
+    if value is None or not isfinite(value):
+        return "—"
+    if abs(value) < 0.005:
+        value = 0.0
+    sign = "+" if signed and value > 0 else ""
+    if abs(value) >= 1e8:
+        return f"{sign}{value / 1e8:.2f}亿"
+    if abs(value) >= 1e6:
+        return f"{sign}{value / 1e4:.2f}万"
+    return f"{sign}{value:,.2f}"
+
+
+def format_pnl_percent(value: float | None) -> str:
+    if value is None or not isfinite(value):
+        return "—"
+    if abs(value) < 0.005:
+        value = 0.0
+    return f"{value:+.2f}%" if value > 0 else f"{value:.2f}%"
+
+
+def _pnl_role(value: float | None) -> str:
+    if value is None or not isfinite(value):
+        return ""
+    if abs(value) < 0.005:
+        return "neutral"
+    return "up" if value > 0 else "down"
+
+
+@dataclass(frozen=True, slots=True)
+class WatchlistRowHolding:
+    key: str
+    currency: str
+    shares: float | None
+    cost: float | None
+    current_price: float | None
+    market_value: float | None
+    total_pnl: float | None
+    total_pnl_pct: float | None
+    daily_pnl: float | None
+    daily_pnl_pct: float | None
+    weight_pct: float | None
+    precision: int
+
+    @property
+    def has_holding(self) -> bool:
+        return self.shares is not None and self.shares > 0
+
+    @property
+    def total_pnl_role(self) -> str:
+        return _pnl_role(self.total_pnl)
+
+    @property
+    def daily_pnl_role(self) -> str:
+        return _pnl_role(self.daily_pnl)
+
+
+@dataclass(frozen=True, slots=True)
+class CurrencyHoldingSummary:
+    currency: str
+    label: str
+    holding_count: int
+    market_value: float | None
+    total_pnl: float | None
+    total_pnl_pct: float | None
+    daily_pnl: float | None
+    daily_pnl_pct: float | None
+
+    @property
+    def total_pnl_role(self) -> str:
+        return _pnl_role(self.total_pnl)
+
+    @property
+    def daily_pnl_role(self) -> str:
+        return _pnl_role(self.daily_pnl)
+
+
+def compute_watchlist_holdings(
+    watchlist: dict,
+    quotes: dict | None = None,
+) -> tuple[dict[str, WatchlistRowHolding], tuple[CurrencyHoldingSummary, ...]]:
+    """计算自选列表逐行持仓/市值/盈亏/人民币占比以及按币种分组的底部汇总。"""
+    quotes = quotes or {}
+    preliminary = []
+    cny_total_mv = 0.0
+    groups: dict[str, dict] = {}
+
+    for key, entry in (watchlist or {}).items():
+        info = entry if isinstance(entry, dict) else {}
+        market = _normalize_text(info.get("market", ""))
+        kind = str(info.get("type", "") or "").strip()
+        currency = currency_for_market(market, kind)
+        precision = 3 if kind == "基" or market == "us" else 2
+        shares = None if kind == "指" else parse_holding_shares(info.get("shares"))
+        cost = None if kind == "指" else parse_positive_cost(info.get("cost"))
+        current_price, prev_close = effective_quote_prices(quotes.get(key))
+
+        market_value = None
+        total_pnl = None
+        total_pnl_pct = None
+        daily_pnl = None
+        daily_pnl_pct = None
+
+        if shares is not None and shares > 0:
+            bucket = groups.setdefault(currency, {
+                "count": 0,
+                "mv": 0.0,
+                "has_mv": False,
+                "total_pnl": 0.0,
+                "cost_basis": 0.0,
+                "has_total_pnl": False,
+                "daily_pnl": 0.0,
+                "prev_basis": 0.0,
+                "has_daily_pnl": False,
+            })
+            bucket["count"] += 1
+            if current_price is not None:
+                market_value = shares * current_price
+                bucket["mv"] += market_value
+                bucket["has_mv"] = True
+                if currency == "CNY":
+                    cny_total_mv += market_value
+                if cost is not None:
+                    cost_basis = shares * cost
+                    total_pnl = (current_price - cost) * shares
+                    total_pnl_pct = (current_price / cost - 1.0) * 100.0
+                    bucket["total_pnl"] += total_pnl
+                    bucket["cost_basis"] += cost_basis
+                    bucket["has_total_pnl"] = True
+                if prev_close is not None:
+                    prev_basis = shares * prev_close
+                    daily_pnl = (current_price - prev_close) * shares
+                    daily_pnl_pct = (current_price / prev_close - 1.0) * 100.0
+                    bucket["daily_pnl"] += daily_pnl
+                    bucket["prev_basis"] += prev_basis
+                    bucket["has_daily_pnl"] = True
+
+        preliminary.append((
+            key, currency, shares, cost, current_price, market_value,
+            total_pnl, total_pnl_pct, daily_pnl, daily_pnl_pct, precision,
+        ))
+
+    rows: dict[str, WatchlistRowHolding] = {}
+    for (
+        key, currency, shares, cost, current_price, market_value,
+        total_pnl, total_pnl_pct, daily_pnl, daily_pnl_pct, precision,
+    ) in preliminary:
+        weight_pct = (
+            (market_value / cny_total_mv) * 100.0
+            if currency == "CNY" and market_value is not None and cny_total_mv > 0
+            else None
+        )
+        rows[key] = WatchlistRowHolding(
+            key=key,
+            currency=currency,
+            shares=shares,
+            cost=cost,
+            current_price=current_price,
+            market_value=market_value,
+            total_pnl=total_pnl,
+            total_pnl_pct=total_pnl_pct,
+            daily_pnl=daily_pnl,
+            daily_pnl_pct=daily_pnl_pct,
+            weight_pct=weight_pct,
+            precision=precision,
+        )
+
+    summaries: list[CurrencyHoldingSummary] = []
+    for currency in CURRENCY_ORDER:
+        bucket = groups.get(currency)
+        if not bucket:
+            continue
+        total_pnl = bucket["total_pnl"] if bucket["has_total_pnl"] else None
+        total_pnl_pct = (
+            (bucket["total_pnl"] / bucket["cost_basis"]) * 100.0
+            if bucket["has_total_pnl"] and bucket["cost_basis"] > 0
+            else None
+        )
+        daily_pnl = bucket["daily_pnl"] if bucket["has_daily_pnl"] else None
+        daily_pnl_pct = (
+            (bucket["daily_pnl"] / bucket["prev_basis"]) * 100.0
+            if bucket["has_daily_pnl"] and bucket["prev_basis"] > 0
+            else None
+        )
+        summaries.append(CurrencyHoldingSummary(
+            currency=currency,
+            label=CURRENCY_LABELS.get(currency, currency),
+            holding_count=bucket["count"],
+            market_value=bucket["mv"] if bucket["has_mv"] else None,
+            total_pnl=total_pnl,
+            total_pnl_pct=total_pnl_pct,
+            daily_pnl=daily_pnl,
+            daily_pnl_pct=daily_pnl_pct,
+        ))
+    return rows, tuple(summaries)
+
+
 def normalize_watchlist(watchlist: dict, codes: dict | None = None) -> dict:
     """规范化自选列表，并从代码表补齐旧配置缺少的证券元数据。"""
     result = {}
@@ -253,12 +528,17 @@ def normalize_watchlist(watchlist: dict, codes: dict | None = None) -> dict:
         entry = dict((codes or {}).get(key) or {})
         entry.update(info or {})
         entry["checked"] = bool(entry.get("checked", True))
-        val = parse_positive_cost(entry.get("cost"))
+        entry["type"] = str(entry.get("type", "") or "").strip()
+        is_index = entry["type"] == "指"
+        val = None if is_index else parse_positive_cost(entry.get("cost"))
         if val is not None and val.is_integer():
             val = int(val)
         entry["cost"] = val
+        shares = None if is_index else parse_holding_shares(entry.get("shares"))
+        if shares is not None and shares.is_integer():
+            shares = int(shares)
+        entry["shares"] = shares
         entry["name"] = str(entry.get("name", "") or "").strip()
-        entry["type"] = str(entry.get("type", "") or "").strip()
         entry["market"] = str(entry.get("market", "") or "").strip().lower()
         entry["code"] = str(entry.get("code", "") or "").strip().lower()
         result[key] = entry
