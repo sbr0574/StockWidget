@@ -4,7 +4,7 @@ import sys
 import threading
 
 from PySide6.QtCore import (
-    QEvent, QKeyCombination, QObject, QPoint, QRect, QSize, Qt, QTimer, QSignalBlocker, Signal,
+    QEvent, QKeyCombination, QObject, QPoint, QRect, QRectF, QSize, Qt, QTimer, QSignalBlocker, Signal,
 )
 from PySide6.QtGui import (
     QColor, QContextMenuEvent, QCursor, QFont, QFontInfo, QFontMetrics,
@@ -27,8 +27,11 @@ from stockwidget.platform.capabilities import (
     macos_liquid_glass_supported,
 )
 from stockwidget.platform.hotkeys import HotkeyResult
+from stockwidget.platform.macos_overlay import MacosSurfaceOverlay
 from stockwidget.platform.window import apply_background_blur, set_macos_cursor, set_windows_arrow_cursor
-from stockwidget.ui.controls.history_chart import MA_COLORS
+from stockwidget.ui.controls.history_chart import (
+    CROSSHAIR_BADGE_RADIUS, MA_COLORS, render_crosshair_badge_image,
+)
 from stockwidget.ui.controls.history_details import QuoteExtendedOverlay
 from stockwidget.ui.generated.ui_history import Ui_HistoryDialog
 from stockwidget.ui.controls.style import (
@@ -141,6 +144,7 @@ class HistoryDialog(QDialog):
                      "quote_header", "chart", "market_overview", "order_book", "status"):
             setattr(self, name, getattr(self.ui, name))
         self.extended_details = QuoteExtendedOverlay(self)
+        self._surface_overlay = MacosSurfaceOverlay(self)
         for name, direction in (("previous", -1), ("next", 1)):
             button = getattr(self.ui, f"btn_{name}")
             button.setIconSize(QSize(12, 12))
@@ -207,8 +211,10 @@ class HistoryDialog(QDialog):
             self._position_extended_details()
             self.extended_details.show()
             self.extended_details.raise_()
+            self.sync_extended_details_overlay()
         else:
             self.extended_details.hide()
+            self._surface_overlay.clear_group("details")
 
     def toggle_extended_details(self):
         self.set_extended_details_visible(not self.extended_details.isVisible())
@@ -217,15 +223,68 @@ class HistoryDialog(QDialog):
         if not self._details_enabled or self._overview_mode or self.quote_header.isHidden():
             return
         header_rect = self.quote_header.geometry()
-        width = max(1, header_rect.width())
-        self.extended_details.set_exclude_ohl(self.quote_header.shows_ohl_column(width))
-        top = header_rect.bottom() + 3
+        header_w = max(1, header_rect.width())
+        self.extended_details.set_exclude_ohl(self.quote_header.shows_ohl_column(header_w))
+        metrics_box = self.quote_header.metrics_rect(header_w, header_rect.height())
         margins = self.layout().contentsMargins() if self.layout() else None
+        left_margin = margins.left() if margins is not None else 8
+        right_margin = margins.right() if margins is not None else 8
         bottom_margin = margins.bottom() if margins is not None else 8
+        max_w = max(1, self.width() - left_margin - right_margin)
+        width = min(max(1, round(metrics_box.width())), max_w)
+        left = header_rect.x() + round(metrics_box.left())
+        left = max(left_margin, min(left, self.width() - right_margin - width))
+        top = header_rect.bottom() + 3
         available_h = max(40, self.height() - top - bottom_margin)
         height = min(self.extended_details.preferred_height(width), available_h)
-        self.extended_details.setGeometry(header_rect.x(), top, width, height)
+        self.extended_details.setGeometry(left, top, width, height)
         self.extended_details.raise_()
+        if self.extended_details.isVisible():
+            self.sync_extended_details_overlay()
+
+    def sync_extended_details_overlay(self):
+        if not self.isVisible() or not self.extended_details.isVisible() or not self._surface_overlay.active:
+            self._surface_overlay.clear_group("details")
+            return
+        image = self.extended_details.render_overlay_image()
+        mounted = self._surface_overlay.set_group_slots(
+            "details",
+            [("extended", QRectF(self.extended_details.geometry()), self.extended_details.corner_radius, image)],
+        )
+        self.extended_details.set_surface_material(
+            self._blur_mode if self._bg_blur else "none",
+            dark=self._bg_dark,
+            native=mounted,
+        )
+
+    def _on_crosshair_badges_changed(self, badges):
+        if not self._surface_overlay.active or not self.isVisible() or not badges:
+            self._surface_overlay.clear_group("crosshair")
+            return
+        offset = self.chart.mapTo(self, QPoint(0, 0))
+        dx, dy = float(offset.x()), float(offset.y())
+        dpr = max(1.0, float(self.devicePixelRatioF() or 1.0))
+        mode = self._surface_overlay.kind or self._blur_mode
+        slots = [
+            (
+                key,
+                rect.translated(dx, dy),
+                CROSSHAIR_BADGE_RADIUS,
+                render_crosshair_badge_image(
+                    rect,
+                    text,
+                    font,
+                    fg,
+                    dpr,
+                    radius=CROSSHAIR_BADGE_RADIUS,
+                    border=border,
+                    surface_mode=mode,
+                    dark=self._bg_dark,
+                ),
+            )
+            for key, rect, text, border, font, fg in badges
+        ]
+        self._surface_overlay.set_group_slots("crosshair", slots)
 
     def _sync_top_buttons(self):
         book_label = "涨跌分布" if (self._overview_mode or self._breadth_mode) else "五档"
@@ -386,6 +445,7 @@ class HistoryDialog(QDialog):
         if overview:
             self.quote_header.hide()
             self.set_extended_details_visible(False)
+            self._surface_overlay.clear_group("crosshair")
             self.ui.toolbar.hide()
             self.ui.ma_row.hide()
             self.chart.hide()
@@ -606,6 +666,7 @@ class HistoryDialog(QDialog):
             menu.setAttribute(Qt.WA_NoMouseReplay)
             menu.close()
         self.set_extended_details_visible(False)
+        self._surface_overlay.clear_group("crosshair")
         self.save_position()
         had_gesture = self._gesture is not None
         self._gesture = None
@@ -633,6 +694,20 @@ class HistoryDialog(QDialog):
             tint=self._bg_tint,
             material=self._blur_mode,
         )
+        overlay_active = self._surface_overlay.set_style(
+            self._bg_blur,
+            dark=self._bg_dark,
+            mode=self._blur_mode,
+        )
+        self.extended_details.set_surface_material(
+            self._blur_mode if self._bg_blur else "none",
+            dark=self._bg_dark,
+            native=overlay_active,
+        )
+        self.chart.set_native_crosshair_badges(overlay_active, self._on_crosshair_badges_changed)
+        self.sync_extended_details_overlay()
+        if overlay_active and self.chart.isVisible():
+            self.chart.update()
 
     def set_background_blur(self, enabled: bool, *, dark: bool = True, tint=None, material: str = "glass"):
         self._bg_blur = bool(enabled)
@@ -1539,6 +1614,7 @@ class HistoryController(QObject):
             neutral_color=self.window.neutral_color,
             exclude_ohl=self.dialog.quote_header.shows_ohl_column(),
         )
+        self.dialog.sync_extended_details_overlay()
 
     def _closed(self, *_args):
         self.click_timer.stop()

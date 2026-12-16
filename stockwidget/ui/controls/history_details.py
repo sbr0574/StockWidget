@@ -3,7 +3,7 @@
 import math
 
 from PySide6.QtCore import QEvent, QPointF, QRectF, Qt
-from PySide6.QtGui import QColor, QFont, QFontInfo, QFontMetrics, QPainter, QPalette, QPen
+from PySide6.QtGui import QColor, QFont, QFontInfo, QFontMetrics, QImage, QPainter, QPalette, QPen
 from PySide6.QtWidgets import QSizePolicy, QWidget
 
 from stockwidget.core.quote_presentation import (
@@ -388,14 +388,37 @@ class QuoteExtendedOverlay(QWidget):
         self.up_color, self.down_color = QColor(DEFAULT_UP_COLOR), QColor(DEFAULT_DOWN_COLOR)
         self.metric_data = {key: ("—", "") for key in _ALL_METRIC_KEYS}
         self._exclude_ohl = False
+        self._surface_mode = "none"
+        self._surface_dark = True
+        self._native_surface = False
+        self._corner_radius = 10.0
         self.setAccessibleName("扩展行情数据")
         self.hide()
+
+    def set_surface_material(self, mode: str, *, dark: bool, native: bool = False):
+        normalized = mode if mode in ("glass", "blur") else "none"
+        radius = 12.0 if (normalized == "glass" and native) else 10.0
+        if (
+            self._surface_mode != normalized
+            or self._surface_dark != bool(dark)
+            or self._native_surface != bool(native)
+            or self._corner_radius != radius
+        ):
+            self._surface_mode = normalized
+            self._surface_dark = bool(dark)
+            self._native_surface = bool(native)
+            self._corner_radius = radius
+            self.update()
+
+    @property
+    def corner_radius(self) -> float:
+        return self._corner_radius
 
     def _fonts(self):
         base = self.font()
         return {
-            "caption": _scaled_font(base, 0.86, bold=False),
-            "value": _scaled_font(base, 0.90, bold=True),
+            "caption": _scaled_font(base, 0.84, bold=False),
+            "value": _scaled_font(base, 0.86, bold=True),
         }
 
     def set_exclude_ohl(self, exclude: bool):
@@ -422,12 +445,7 @@ class QuoteExtendedOverlay(QWidget):
         return self.metric_data[key][1]
 
     def column_count(self, width: int | None = None) -> int:
-        target_w = self.width() if width is None else width
-        if target_w >= 540:
-            return 4
-        if target_w >= 390:
-            return 3
-        return 2
+        return 3 if self._exclude_ohl else 2
 
     def preferred_height(self, width: int) -> int:
         cols = self.column_count(width)
@@ -440,31 +458,28 @@ class QuoteExtendedOverlay(QWidget):
         return _resolve_role_color(role, text_color, self.up_color, self.down_color,
                                    self.neutral_color, self.palette())
 
-    def paintEvent(self, event):
-        painter = QPainter(self)
+    def paint_contents(self, painter: QPainter, rect: QRectF, *, draw_border: bool = False):
         text_color = self.palette().text().color()
         muted = QColor(text_color)
         muted.setAlpha(round(text_color.alpha() * 0.68))
 
-        # Fully opaque lifted backdrop prevents underlying toolbar/chart/order-book from bleeding through.
-        bg = QColor(self.palette().window().color())
-        bg.setAlpha(255)
-        tint = QColor(text_color)
-        tint.setAlpha(14)
-        border = QColor(text_color)
-        border.setAlpha(72)
-        card = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
-        painter.save()
-        painter.setRenderHint(QPainter.Antialiasing, True)
-        painter.setPen(Qt.NoPen)
-        painter.setBrush(bg)
-        painter.drawRoundedRect(card, 6.0, 6.0)
-        painter.setBrush(tint)
-        painter.setPen(QPen(border, 1.0))
-        painter.drawRoundedRect(card, 6.0, 6.0)
-        painter.restore()
+        if draw_border:
+            dpr = max(1.0, float(self.devicePixelRatioF() or 1.0))
+            width = 1.0 / dpr
+            inset = width / 2.0
+            border = QColor(255, 255, 255, 66) if self._surface_dark else QColor(0, 0, 0, 54)
+            painter.save()
+            painter.setRenderHint(QPainter.Antialiasing, True)
+            painter.setBrush(Qt.NoBrush)
+            painter.setPen(QPen(border, width))
+            painter.drawRoundedRect(
+                rect.adjusted(inset, inset, -inset, -inset),
+                max(0.0, self._corner_radius - inset),
+                max(0.0, self._corner_radius - inset),
+            )
+            painter.restore()
 
-        inner = QRectF(self.rect()).adjusted(8.0, 6.0, -8.0, -6.0)
+        inner = rect.adjusted(7.0, 6.0, -7.0, -6.0)
         if inner.width() <= 8 or inner.height() <= 8:
             return
         metrics = self.active_metrics()
@@ -484,7 +499,7 @@ class QuoteExtendedOverlay(QWidget):
             row_gap = max(1.0, row_gap * v_scale)
         row_h = max(8.0, (inner.height() - max(0, rows - 1) * row_gap) / rows)
 
-        col_gap = 12.0
+        col_gap = 8.0
         col_w = max(0.0, (inner.width() - col_gap * (cols - 1)) / cols)
 
         # Subtle vertical column separators.
@@ -504,11 +519,52 @@ class QuoteExtendedOverlay(QWidget):
             painter.setPen(muted)
             cap_w = float(cap_m.horizontalAdvance(caption))
             painter.drawText(QRectF(cx, cy, cap_w + 1.0, row_h), Qt.AlignVCenter | Qt.AlignLeft, caption)
-            val_x = cx + cap_w + 4.0
+            val_x = cx + cap_w + 3.0
             val_w = max(8.0, cx + col_w - val_x)
-            painter.setFont(_fit_font(val_font, value_text, val_w))
+            painter.setFont(_fit_font(val_font, value_text, max(8.0, val_w - 2.0)))
             painter.setPen(self._role_color(role, text_color))
             painter.drawText(QRectF(val_x, cy, val_w, row_h), Qt.AlignVCenter | Qt.AlignRight, value_text)
+
+    def render_overlay_image(self) -> QImage:
+        dpr = max(1.0, float(self.devicePixelRatioF() or 1.0))
+        w, h = max(1, self.width()), max(1, self.height())
+        image = QImage(
+            max(1, round(w * dpr)),
+            max(1, round(h * dpr)),
+            QImage.Format.Format_ARGB32_Premultiplied,
+        )
+        image.setDevicePixelRatio(dpr)
+        image.fill(Qt.GlobalColor.transparent)
+        painter = QPainter(image)
+        try:
+            self.paint_contents(painter, QRectF(0.0, 0.0, float(w), float(h)), draw_border=(self._surface_mode == "blur"))
+        finally:
+            painter.end()
+        return image
+
+    def paintEvent(self, event):
+        if self._native_surface:
+            return
+        painter = QPainter(self)
+        text_color = self.palette().text().color()
+        # Non-native lifted rounded backdrop synced with dialog theme palette.
+        bg = QColor(self.palette().window().color())
+        bg.setAlpha(max(242, bg.alpha()))
+        tint = QColor(text_color)
+        tint.setAlpha(14)
+        border = QColor(text_color)
+        border.setAlpha(66)
+        card = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        painter.save()
+        painter.setRenderHint(QPainter.Antialiasing, True)
+        painter.setPen(Qt.NoPen)
+        painter.setBrush(bg)
+        painter.drawRoundedRect(card, self._corner_radius, self._corner_radius)
+        painter.setBrush(tint)
+        painter.setPen(QPen(border, 1.0))
+        painter.drawRoundedRect(card, self._corner_radius, self._corner_radius)
+        painter.restore()
+        self.paint_contents(painter, QRectF(self.rect()))
 
 
 class OrderBookWidget(QWidget):

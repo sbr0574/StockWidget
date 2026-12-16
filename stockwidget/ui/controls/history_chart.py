@@ -5,7 +5,7 @@ import math
 from datetime import datetime, timezone
 
 from PySide6.QtCore import QPointF, QRectF, Qt, Signal
-from PySide6.QtGui import QColor, QFont, QFontInfo, QFontMetrics, QPainter, QPainterPath, QPen
+from PySide6.QtGui import QColor, QFont, QFontInfo, QFontMetrics, QImage, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import QWidget
 
 from stockwidget.core.quote_presentation import format_value, price_precision, should_use_english_units, volume_lot_size
@@ -21,7 +21,56 @@ EMPTY_MINUTE_READOUT = "价格 — (—)  均 —  量 —"
 VOLUME_GAP = 10
 VOLUME_HEIGHT_RATIO = 0.26
 CARD_RADIUS = 10.0
+CROSSHAIR_BADGE_RADIUS = 5.0
 AXIS_FONT_SCALE = 0.85
+
+
+def render_crosshair_badge_image(
+    rect: QRectF,
+    text: str,
+    font: QFont,
+    text_color: QColor,
+    dpr: float,
+    *,
+    radius: float = CROSSHAIR_BADGE_RADIUS,
+    border: QColor | None = None,
+    surface_mode: str = "glass",
+    dark: bool = True,
+) -> QImage:
+    """将十字线坐标标签文字（及普通模糊/重叠态细边）渲染为透明 Retina 位图供原生材质层叠加。"""
+    scale = max(1.0, float(dpr or 1.0))
+    w = max(1.0, float(rect.width()))
+    h = max(1.0, float(rect.height()))
+    image = QImage(
+        max(1, round(w * scale)),
+        max(1, round(h * scale)),
+        QImage.Format.Format_ARGB32_Premultiplied,
+    )
+    image.setDevicePixelRatio(scale)
+    image.fill(Qt.GlobalColor.transparent)
+    painter = QPainter(image)
+    try:
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        painter.setRenderHint(QPainter.RenderHint.TextAntialiasing, True)
+        stroke = border
+        if stroke is None and surface_mode == "blur":
+            stroke = QColor(255, 255, 255, 58) if dark else QColor(0, 0, 0, 44)
+        if stroke is not None:
+            width = 1.0 / scale
+            inset = width / 2.0
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.setPen(QPen(stroke, width))
+            painter.drawRoundedRect(
+                QRectF(0.0, 0.0, w, h).adjusted(inset, inset, -inset, -inset),
+                max(0.0, radius - inset),
+                max(0.0, radius - inset),
+            )
+        painter.setFont(font)
+        painter.setPen(text_color)
+        painter.drawText(QRectF(0.0, 0.0, w, h), Qt.AlignmentFlag.AlignCenter, text)
+    finally:
+        painter.end()
+    return image
 
 
 class HistoryChart(QWidget):
@@ -68,6 +117,24 @@ class HistoryChart(QWidget):
         self._last_5m_start = 0
         self._last_5m_key = None
         self._last_readout_dims = None
+        self._native_crosshair_badges = False
+        self._crosshair_badge_callback = None
+        self._last_crosshair_badges = ()
+
+    def set_native_crosshair_badges(self, enabled: bool, callback=None):
+        want = bool(enabled) and callback is not None
+        prev = self._native_crosshair_badges
+        self._native_crosshair_badges = want
+        self._crosshair_badge_callback = callback if want else None
+        if prev and not want and callback is not None:
+            callback(())
+        if prev != want:
+            self.update()
+
+    def _emit_crosshair_badges(self, badges: tuple):
+        self._last_crosshair_badges = badges
+        if self._native_crosshair_badges and self._crosshair_badge_callback is not None:
+            self._crosshair_badge_callback(badges)
 
     @staticmethod
     def _step_intraday_average(state, bar, bar_day, *, index: bool, futures: bool):
@@ -458,6 +525,7 @@ class HistoryChart(QWidget):
         self._reference_y = None
         if not self.bars:
             self._daily_centers = ()
+            self._emit_crosshair_badges(())
             painter.setPen(palette.text().color())
             painter.drawText(self.rect(), Qt.AlignCenter, "加载中…" if self._loading else "暂无可用历史数据")
             return
@@ -782,10 +850,12 @@ class HistoryChart(QWidget):
 
     def _draw_crosshair(self, painter, low, high, max_volume, left, right, label_height):
         if self._cursor_pos is None or self._hover_slot is None:
+            self._emit_crosshair_badges(())
             return
         plot, volume = self._plot, self._volume_plot
         point = self._cursor_pos
         if not (plot.contains(point) or self.show_volume and volume.contains(point)):
+            self._emit_crosshair_badges(())
             return
         step = plot.width() / len(self._time_axis)
         if self.view == "daily":
@@ -809,27 +879,39 @@ class HistoryChart(QWidget):
         painter.drawLine(QPointF(plot.left(), point.y()), QPointF(plot.right(), point.y()))
 
         card_pad = 4 if not self.flat else 0
+        axis_font = self._axis_font()
+        text_fg = QColor(color) if self.flat else QColor(self.palette().highlightedText().color())
+        emitted: list[tuple[str, QRectF, str, QColor | None, QFont, QColor]] = []
 
-        def badge(rect, text, *, border=None):
+        def badge(key, rect, text, *, border=None):
+            emitted.append((key, QRectF(rect), text, border, axis_font, text_fg))
+            if self._native_crosshair_badges:
+                return
+            painter.save()
+            painter.setRenderHint(QPainter.Antialiasing, True)
             if self.flat:
                 bg = QColor(self.palette().base().color())
-                bg.setAlpha(255)
-                painter.fillRect(rect, bg)
-                if border is not None:
-                    painter.save()
-                    painter.setBrush(Qt.NoBrush)
-                    painter.setPen(QPen(border, 1))
-                    painter.drawRect(rect.adjusted(0.5, 0.5, -0.5, -0.5))
-                    painter.restore()
+                bg.setAlpha(242)
+                outline = border
+                if outline is None:
+                    outline = QColor(color)
+                    outline.setAlpha(56)
+                painter.setBrush(bg)
+                painter.setPen(QPen(outline, 1.0))
+                painter.drawRoundedRect(
+                    rect.adjusted(0.5, 0.5, -0.5, -0.5),
+                    CROSSHAIR_BADGE_RADIUS,
+                    CROSSHAIR_BADGE_RADIUS,
+                )
             else:
                 bg = QColor(color)
                 bg.setAlpha(255)
-                painter.save()
-                painter.setPen(QPen(border, 1) if border is not None else Qt.NoPen)
+                painter.setPen(QPen(border, 1.0) if border is not None else Qt.NoPen)
                 painter.setBrush(bg)
-                painter.drawRoundedRect(rect, 4.0, 4.0)
-                painter.restore()
-            painter.setPen(color if self.flat else self.palette().highlightedText().color())
+                painter.drawRoundedRect(rect, CROSSHAIR_BADGE_RADIUS, CROSSHAIR_BADGE_RADIUS)
+            painter.restore()
+            painter.setFont(axis_font)
+            painter.setPen(text_fg)
             painter.drawText(rect, Qt.AlignCenter, text)
 
         def overlap_border(target_rect, other_rect):
@@ -844,35 +926,48 @@ class HistoryChart(QWidget):
         tracked_left = None
         if tracked_price is not None and tracked_y is not None:
             tracked_left = QRectF(card_pad, tracked_y - label_height / 2, left - card_pad - 3, label_height)
-            badge(tracked_left, self._price(tracked_price))
+            badge("tracked_left", tracked_left, self._price(tracked_price))
             if self.reference_price:
-                badge(QRectF(plot.right() + 2, tracked_y - label_height / 2, right - card_pad - 2, label_height),
-                      self._percent(tracked_price))
+                badge(
+                    "tracked_right",
+                    QRectF(plot.right() + 2, tracked_y - label_height / 2, right - card_pad - 2, label_height),
+                    self._percent(tracked_price),
+                )
 
         if plot.contains(point):
             price = low + (plot.bottom() - point.y()) / plot.height() * (high - low)
             cursor_left = QRectF(card_pad, point.y() - label_height / 2, left - card_pad - 3, label_height)
             border = overlap_border(cursor_left, tracked_left)
-            badge(cursor_left, self._price(price), border=border)
+            badge("cursor_left", cursor_left, self._price(price), border=border)
             if self.reference_price and self.view != "daily":
-                badge(QRectF(plot.right() + 2, point.y() - label_height / 2, right - card_pad - 2, label_height),
-                      self._percent(price), border=border)
+                badge(
+                    "cursor_right",
+                    QRectF(plot.right() + 2, point.y() - label_height / 2, right - card_pad - 2, label_height),
+                    self._percent(price),
+                    border=border,
+                )
         else:
             value = (volume.bottom() - point.y()) / volume.height() * max(1, max_volume)
             cursor_left = QRectF(card_pad, point.y() - label_height / 2, left - card_pad - 3, label_height)
-            badge(cursor_left, self._volume(value), border=overlap_border(cursor_left, tracked_left))
-        axis_metrics = QFontMetrics(self._axis_font())
+            badge("cursor_left", cursor_left, self._volume(value), border=overlap_border(cursor_left, tracked_left))
+        axis_metrics = QFontMetrics(axis_font)
         time_height = axis_metrics.height() + 4
         stamp = self._time_axis[self._hover_slot]
         label = stamp[11:16] if self.view == "intraday" else stamp[5:16] if self.view == "five_day" else stamp[5:10]
-        width = axis_metrics.horizontalAdvance(label) + 8
+        width = axis_metrics.horizontalAdvance(label) + 10
         x = max(card_pad, min(self.width() - card_pad - width, crosshair_x - width / 2))
-        badge(QRectF(x, self.height() - time_height - 2, width, time_height), label)
+        badge("time_bottom", QRectF(x, self.height() - time_height - 2, width, time_height), label)
+        self._emit_crosshair_badges(tuple(emitted))
 
     def leaveEvent(self, event):
         self._hover = None
         self._hover_slot = None
         self._cursor_pos = None
+        self._emit_crosshair_badges(())
         self._emit_readout()
         self.update()
         super().leaveEvent(event)
+
+    def hideEvent(self, event):
+        self._emit_crosshair_badges(())
+        super().hideEvent(event)

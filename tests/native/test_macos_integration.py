@@ -689,6 +689,127 @@ class CocoaBackgroundBlurTests(QtTestCase):
                     delete(window)
                     self.app.processEvents()
 
+    def test_history_extended_details_and_crosshair_mount_native_glass_and_blur_overlay(self):
+        import ctypes
+        import tempfile
+        from PySide6.QtCore import QEvent, QEventLoop, QPoint, QTimer
+        from PySide6.QtTest import QTest
+        from stockwidget.data.bars import Bar, BarResult
+        from stockwidget.platform.capabilities import macos_liquid_glass_supported
+        from stockwidget.platform.window import _macos_blur_bridge
+        from tests.support import CODES
+
+        bridge = _macos_blur_bridge()
+        self.assertIsNotNone(bridge)
+        objc = bridge["objc"]
+        sel = bridge["sel"]
+        objc.object_getClassName.argtypes = [ctypes.c_void_p]
+        objc.object_getClassName.restype = ctypes.c_char_p
+
+        def wait_ms(ms):
+            loop = QEventLoop()
+            QTimer.singleShot(ms, loop.quit)
+            loop.exec()
+
+        bars = tuple(
+            Bar(f"2026-09-30 09:{31 + i:02d}:00", 10 + i * 0.1, 10.2 + i * 0.1, 9.9 + i * 0.1, 10.1 + i * 0.1, 100, 1000)
+            for i in range(15)
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg_dir = os.path.join(tmp, "StockWidget")
+            with (
+                patch("stockwidget.core.config_store.config_paths", return_value=cfg_dir),
+                patch.object(QuotePresenter, "refresh"),
+                patch("stockwidget.ui.floating.widget.GlobalHotkeyManager", return_value=Mock()),
+            ):
+                cfg = {
+                    "watchlist": {"sh600519": {"checked": True}},
+                    "chart_bg_blur": True,
+                    "chart_blur_mode": "glass",
+                    "chart_details_enabled": True,
+                    "chart_popup_pinned": True,
+                }
+                window = FloatLabel(cfg, dict(CODES))
+                try:
+                    window.show()
+                    wait_ms(50)
+                    window.history._open(CODES["sh600519"])
+                    wait_ms(80)
+                    dialog = window.history.dialog
+                    self.assertIsNotNone(dialog)
+                    dialog.chart.set_data(bars, "intraday", CODES["sh600519"], reference_price=10.0)
+                    wait_ms(40)
+                    overlay = dialog._surface_overlay
+                    self.assertTrue(overlay.active)
+
+                    # Expand extended details: aligned to metrics_rect and mounted on native NSWindowAbove overlay.
+                    dialog.set_extended_details_visible(True)
+                    wait_ms(60)
+                    self.assertTrue(dialog.extended_details.isVisible())
+                    metrics_box = dialog.quote_header.metrics_rect()
+                    self.assertEqual(dialog.extended_details.width(), round(metrics_box.width()))
+                    self.assertEqual(
+                        dialog.extended_details.x(),
+                        dialog.quote_header.x() + round(metrics_box.left()),
+                    )
+                    self.assertTrue(overlay._attached)
+                    self.assertIsNotNone(overlay._overlay_win)
+                    dialog_ns = bridge["ptr"](int(dialog.winId()), sel(b"window"))
+                    self.assertEqual(bridge["ptr"](overlay._overlay_win, sel(b"parentWindow")), dialog_ns)
+                    self.assertTrue(bridge["bool"](overlay._overlay_win, sel(b"ignoresMouseEvents")))
+                    details_slot = overlay._slots[("details", "extended")]
+                    self.assertTrue(details_slot["visible"])
+                    expected_cls = "NSGlassEffectView" if macos_liquid_glass_supported() else "NSVisualEffectView"
+                    self.assertIn(expected_cls, objc.object_getClassName(details_slot["view"]).decode())
+                    if macos_liquid_glass_supported():
+                        self.assertTrue(bridge["bool"](overlay._overlay_win, sel(b"_hasActiveAppearance")))
+
+                    # Hover inside chart: crosshair axis badges mount as native rounded overlay slots.
+                    from PySide6.QtCore import QPointF, Qt
+                    from PySide6.QtGui import QMouseEvent
+                    from PySide6.QtWidgets import QApplication
+                    hover_pt = QPointF(dialog.chart._plot.left() + 20.0, dialog.chart._plot.center().y())
+                    move_event = QMouseEvent(
+                        QEvent.Type.MouseMove,
+                        hover_pt,
+                        QPointF(dialog.chart.mapToGlobal(hover_pt.toPoint())),
+                        Qt.MouseButton.NoButton,
+                        Qt.MouseButton.NoButton,
+                        Qt.KeyboardModifier.NoModifier,
+                    )
+                    QApplication.sendEvent(dialog.chart, move_event)
+                    dialog.chart.repaint()
+                    wait_ms(60)
+                    visible_badges = [
+                        slot for (grp, _k), slot in overlay._slots.items() if grp == "crosshair" and slot["visible"]
+                    ]
+                    self.assertGreaterEqual(len(visible_badges), 3)
+                    self.assertIn(expected_cls, objc.object_getClassName(visible_badges[0]["view"]).decode())
+
+                    # Switching chart material to "blur" switches both overlay details and badges to NSVisualEffectView.
+                    window.set_view_options(chart_blur_mode="blur")
+                    dialog.chart.repaint()
+                    wait_ms(60)
+                    self.assertEqual(overlay.kind, "blur")
+                    self.assertIn(
+                        "NSVisualEffectView",
+                        objc.object_getClassName(overlay._slots[("details", "extended")]["view"]).decode(),
+                    )
+                    blur_badges = [
+                        slot for (grp, _k), slot in overlay._slots.items() if grp == "crosshair" and slot["visible"]
+                    ]
+                    self.assertGreaterEqual(len(blur_badges), 3)
+                    self.assertIn("NSVisualEffectView", objc.object_getClassName(blur_badges[0]["view"]).decode())
+
+                    # Leaving chart and collapsing details detaches the overlay window cleanly.
+                    QApplication.sendEvent(dialog.chart, QEvent(QEvent.Type.Leave))
+                    dialog.set_extended_details_visible(False)
+                    wait_ms(40)
+                    self.assertFalse(overlay._attached)
+                finally:
+                    delete(window)
+                    self.app.processEvents()
+
 
 @unittest.skipUnless(sys.platform == "darwin" and os.environ.get("STOCKWIDGET_TEST_MACOS") == "1",
                      "Requires opt-in macOS Cocoa desktop session")

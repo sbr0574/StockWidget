@@ -614,8 +614,10 @@ class HistoryDetailsTests(HistoryTestCase):
             self.assertEqual(popup.size(), before_size)
             self.assertEqual(popup.minimumSize(), before_min)
             self.assertTrue(popup.rect().contains(overlay.geometry()))
-            self.assertEqual(overlay.geometry().left(), header.geometry().left())
-            self.assertEqual(overlay.geometry().width(), header.geometry().width())
+            metrics_box = header.metrics_rect()
+            self.assertEqual(overlay.geometry().left(), header.geometry().left() + round(metrics_box.left()))
+            self.assertEqual(overlay.geometry().width(), round(metrics_box.width()))
+            self.assertEqual(overlay.column_count(), 3 if header.shows_ohl_column() else 2)
             self.assertGreater(overlay.geometry().top(), header.geometry().bottom())
             self.assertTrue(overlay.geometry().intersects(popup.chart.geometry())
                             or overlay.geometry().intersects(popup.ui.toolbar.geometry()))
@@ -660,13 +662,17 @@ class HistoryDetailsTests(HistoryTestCase):
                 self.assertAlmostEqual(box_3b.width(), box_3a.width(), delta=0.5)
                 self.assertGreater(box_3b.left(), box_3a.left())
 
-            # Responsive overlay column count adapts across popup widths in both themes.
+            # Responsive overlay matches the upper 2-column or 3-column metrics area in both themes.
             for theme in ("light", "dark"):
                 window.set_view_options(color_mode=theme)
-                for width, expected_cols in ((popup.minimumWidth(), 2), (460, 3), (580, 4)):
+                for width in (popup.minimumWidth(), 460, 580):
                     popup.resize(width, max(popup.minimumHeight(), 340))
                     self.app.processEvents()
+                    expected_cols = 3 if header.shows_ohl_column() else 2
+                    box = header.metrics_rect()
                     self.assertEqual(overlay.column_count(), expected_cols)
+                    self.assertEqual(overlay.geometry().width(), round(box.width()))
+                    self.assertEqual(overlay.geometry().left(), header.geometry().left() + round(box.left()))
                     self.assertTrue(popup.rect().contains(header.geometry()))
                     self.assertTrue(popup.rect().contains(overlay.geometry()))
                     self.assertFalse(popup.grab().isNull())
@@ -727,6 +733,49 @@ class HistoryDetailsTests(HistoryTestCase):
             self.assertFalse(header.isHidden())
             self.assertTrue(overlay.isHidden())
             self.assertTrue(popup.details_button.isEnabled())
+
+    def test_crosshair_axis_badges_render_rounded_and_sync_native_callback(self):
+        from stockwidget.ui.controls.history_chart import render_crosshair_badge_image
+
+        _, window = self.make_window(chart_enabled=True)
+        window.history.open_row("float", 0)
+        self.wait_ready(window)
+        popup = window.history.dialog
+        chart = popup.chart
+        chart.resize(420, 240)
+        chart.grab()  # Compute plot geometry.
+        center = chart._plot.center()
+        QTest.mouseMove(chart, center.toPoint())
+        self.app.processEvents()
+        img = chart.grab().toImage()
+        self.assertGreaterEqual(len(chart._last_crosshair_badges), 3)
+        keys = [entry[0] for entry in chart._last_crosshair_badges]
+        self.assertIn("cursor_left", keys)
+        self.assertIn("time_bottom", keys)
+        # Verify flat mode draws rounded corners (corner pixel of time badge differs from interior fill).
+        time_entry = next(entry for entry in chart._last_crosshair_badges if entry[0] == "time_bottom")
+        t_rect = time_entry[1]
+        ratio = img.devicePixelRatio()
+        corner = img.pixelColor(round(t_rect.left() * ratio), round(t_rect.top() * ratio))
+        interior = img.pixelColor(round((t_rect.left() + 6) * ratio), round((t_rect.top() + 3) * ratio))
+        self.assertNotEqual(corner, interior)
+
+        # Native badge callback receives rounded badge descriptors and clears on leave.
+        captured = []
+        chart.set_native_crosshair_badges(True, captured.append)
+        chart.grab()
+        self.assertTrue(captured)
+        self.assertGreaterEqual(len(captured[-1]), 3)
+        badge_key, badge_rect, badge_text, badge_border, badge_font, badge_fg = captured[-1][0]
+        pill_img = render_crosshair_badge_image(
+            badge_rect, badge_text, badge_font, badge_fg, 2.0, border=badge_border, surface_mode="glass", dark=True
+        )
+        self.assertFalse(pill_img.isNull())
+        self.assertEqual(pill_img.pixelColor(0, 0).alpha(), 0)
+        QApplication.sendEvent(chart, QEvent(QEvent.Type.Leave))
+        self.app.processEvents()
+        self.assertEqual(captured[-1], ())
+        chart.set_native_crosshair_badges(False, captured.append)
 
     def test_feature_toggles_anchor_top_right_and_clamp_only_at_screen_edges(self):
         _, window = self.make_window(chart_enabled=True, chart_order_book_enabled=False, chart_details_enabled=False)
