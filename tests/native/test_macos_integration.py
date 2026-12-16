@@ -536,6 +536,8 @@ class CocoaBackgroundBlurTests(QtTestCase):
                 glass_frame = get_rect(glass_win, sel(b"frame"))
                 eff_frame = get_rect(effect_ptr, sel(b"frame"))
                 pad = _GLASS_MENU_SHADOW_PADDING
+                self.assertAlmostEqual(glass_frame.origin.x, menu_frame.origin.x - pad, places=1)
+                self.assertAlmostEqual(glass_frame.origin.y, menu_frame.origin.y - pad, places=1)
                 self.assertAlmostEqual(glass_frame.size.width, menu_frame.size.width + 2 * pad, places=1)
                 self.assertAlmostEqual(glass_frame.size.height, menu_frame.size.height + 2 * pad, places=1)
                 self.assertAlmostEqual(eff_frame.origin.x, pad, places=1)
@@ -583,12 +585,47 @@ class CocoaBackgroundBlurTests(QtTestCase):
                 bridge["void"](sub_glass_win, sel(b"displayIfNeeded"))
                 self.assertEqual(sub_kind, "glass_menu")
                 self.assertEqual(bridge["ptr"](sub_glass_win, sel(b"parentWindow")), sub_window)
+                sub_menu_frame = get_rect(sub_window, sel(b"frame"))
+                sub_glass_frame = get_rect(sub_glass_win, sel(b"frame"))
+                self.assertAlmostEqual(sub_glass_frame.origin.x, sub_menu_frame.origin.x - pad, places=1)
+                self.assertAlmostEqual(sub_glass_frame.origin.y, sub_menu_frame.origin.y - pad, places=1)
+                self.assertAlmostEqual(sub_glass_frame.size.width, sub_menu_frame.size.width + 2 * pad, places=1)
+                self.assertAlmostEqual(sub_glass_frame.size.height, sub_menu_frame.size.height + 2 * pad, places=1)
                 self.assertTrue(bridge["bool"](sub_glass_win, sel(b"_hasActiveAppearance")))
                 self.assertEqual(self._glass_blur_radius(bridge, sub_effect, b"inputRefractionOpacity"), "0.6")
                 self.assertTrue(bridge["bool"](glass_win, sel(b"_hasActiveAppearance")))
                 submenu.close()
                 self.app.processEvents()
                 self.assertIsNone(bridge["ptr"](sub_glass_win, sel(b"parentWindow")))
+
+                # 验证 QMenu.exec() 路径（如主浮窗右键菜单）：伴随玻璃窗口在 ns_window 真正定位后精确对齐，不得停留在屏幕左上角。
+                from PySide6.QtCore import QTimer
+
+                exec_menu = window.build_context_menu("float")
+                exec_checked = []
+                try:
+                    def _verify_exec():
+                        eff_p, _k = _MACOS_BLUR_VIEWS[exec_menu]
+                        e_win = bridge["ptr"](int(exec_menu.winId()), sel(b"window"))
+                        e_glass = bridge["ptr"](eff_p, sel(b"window"))
+                        e_mf = get_rect(e_win, sel(b"frame"))
+                        e_gf = get_rect(e_glass, sel(b"frame"))
+                        exec_checked.append((
+                            bridge["ptr"](e_glass, sel(b"parentWindow")) == e_win,
+                            bridge["bool"](e_glass, sel(b"isVisible")),
+                            round(e_gf.origin.x - (e_mf.origin.x - pad), 1),
+                            round(e_gf.origin.y - (e_mf.origin.y - pad), 1),
+                            round(e_gf.size.width - (e_mf.size.width + 2 * pad), 1),
+                            round(e_gf.size.height - (e_mf.size.height + 2 * pad), 1),
+                        ))
+                        exec_menu.close()
+
+                    QTimer.singleShot(80, _verify_exec)
+                    exec_menu.exec(QPoint(460, 320))
+                    self.assertEqual(exec_checked, [(True, True, 0.0, 0.0, 0.0, 0.0)])
+                finally:
+                    exec_menu.close()
+                    delete(exec_menu)
 
                 # 关闭材质时对称销毁伴随玻璃窗口并清理缓存。
                 self.assertTrue(apply_background_blur(menu, False, material="menu"))

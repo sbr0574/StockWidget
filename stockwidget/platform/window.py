@@ -8,7 +8,7 @@ import logging
 import sys
 import weakref
 
-from PySide6.QtCore import QEvent, QObject, Qt
+from PySide6.QtCore import QEvent, QObject, QTimer, Qt
 
 from stockwidget.platform.capabilities import (
     is_cocoa,
@@ -461,24 +461,85 @@ class _MacosGlassBackdropFilter(QObject):
 
     def __init__(self, widget, bridge, glass_win, effect, padding: float):
         super().__init__(widget)
+        self._widget = widget
         self._bridge = bridge
         self._glass_win = glass_win
         self._effect = effect
         self._padding = float(padding)
+        self._watched_qwindow = None
+        self._synced_state = None
+        self.ensure_window_filter()
+
+    def ensure_window_filter(self) -> None:
+        qwindow = self._widget.windowHandle()
+        if qwindow is self._watched_qwindow:
+            return
+        if self._watched_qwindow is not None:
+            try:
+                self._watched_qwindow.removeEventFilter(self)
+            except RuntimeError:
+                pass
+        self._watched_qwindow = qwindow
+        if qwindow is not None:
+            qwindow.installEventFilter(self)
+
+    def detach(self) -> None:
+        self._synced_state = None
+        _detach_macos_glass_backdrop(self._bridge, self._glass_win)
+
+    def sync(self, *, force: bool = False) -> bool:
+        widget = self._widget
+        if widget is None or not widget.isVisible():
+            self.detach()
+            return False
+        self.ensure_window_filter()
+        win_id = int(widget.internalWinId() or 0)
+        if not win_id:
+            return False
+        bridge = self._bridge
+        sel = bridge["sel"]
+        ns_window = bridge["ptr"](ctypes.c_void_p(win_id), sel(b"window"))
+        if not ns_window or not bridge["bool"](ns_window, sel(b"isVisible")):
+            self.detach()
+            return False
+        wframe = bridge["rect"](ns_window, sel(b"frame"))
+        if wframe.size.width <= 0.0 or wframe.size.height <= 0.0:
+            return False
+        state = (
+            ns_window,
+            round(wframe.origin.x, 1),
+            round(wframe.origin.y, 1),
+            round(wframe.size.width, 1),
+            round(wframe.size.height, 1),
+        )
+        if (
+            not force
+            and state == self._synced_state
+            and bridge["ptr"](self._glass_win, sel(b"parentWindow")) == ns_window
+            and bridge["bool"](self._glass_win, sel(b"isVisible"))
+        ):
+            return True
+        if _sync_macos_glass_backdrop(bridge, ns_window, self._glass_win, self._effect, self._padding):
+            self._synced_state = state
+            return True
+        return False
+
+    def schedule_sync(self) -> None:
+        QTimer.singleShot(0, self, self.sync)
 
     def eventFilter(self, watched, event):
         etype = event.type()
-        if etype in (QEvent.Type.Hide, QEvent.Type.Close):
-            _detach_macos_glass_backdrop(self._bridge, self._glass_win)
-        elif etype in (QEvent.Type.Move, QEvent.Type.Resize) and watched.isVisible():
-            win_id = int(watched.internalWinId() or 0)
-            if win_id:
-                sel = self._bridge["sel"]
-                ns_window = self._bridge["ptr"](ctypes.c_void_p(win_id), sel(b"window"))
-                if ns_window:
-                    _sync_macos_glass_backdrop(
-                        self._bridge, ns_window, self._glass_win, self._effect, self._padding
-                    )
+        if watched is self._widget:
+            if etype in (QEvent.Type.Hide, QEvent.Type.Close):
+                self.detach()
+            elif etype in (QEvent.Type.Move, QEvent.Type.Resize, QEvent.Type.Paint, QEvent.Type.Show):
+                if not self.sync() and etype == QEvent.Type.Show:
+                    self.schedule_sync()
+        elif watched is self._watched_qwindow:
+            if etype == QEvent.Type.Hide:
+                self.detach()
+            elif etype in (QEvent.Type.Expose, QEvent.Type.Move, QEvent.Type.Resize, QEvent.Type.Show):
+                self.sync()
         return False
 
 
@@ -492,12 +553,15 @@ def _detach_macos_glass_backdrop(bridge, glass_win) -> None:
     bridge["void_ptr"](glass_win, sel(b"orderOut:"), None)
 
 
-def _sync_macos_glass_backdrop(bridge, ns_window, glass_win, effect, padding: float) -> None:
+def _sync_macos_glass_backdrop(bridge, ns_window, glass_win, effect, padding: float) -> bool:
     NSWindowBelow = -1
     sel = bridge["sel"]
+    if not ns_window or not glass_win or not bridge["bool"](ns_window, sel(b"isVisible")):
+        _detach_macos_glass_backdrop(bridge, glass_win)
+        return False
     wframe = bridge["rect"](ns_window, sel(b"frame"))
     if wframe.size.width <= 0.0 or wframe.size.height <= 0.0:
-        return
+        return False
     cframe = _NSRect(
         _NSPoint(wframe.origin.x - padding, wframe.origin.y - padding),
         _NSSize(wframe.size.width + 2.0 * padding, wframe.size.height + 2.0 * padding),
@@ -514,6 +578,7 @@ def _sync_macos_glass_backdrop(bridge, ns_window, glass_win, effect, padding: fl
         sel(b"setCollectionBehavior:"),
         bridge["ulong"](ns_window, sel(b"collectionBehavior")),
     )
+    _set_macos_active_glass_window(bridge, glass_win, True)
     current_parent = bridge["ptr"](glass_win, sel(b"parentWindow"))
     if current_parent != ns_window:
         if current_parent:
@@ -522,6 +587,14 @@ def _sync_macos_glass_backdrop(bridge, ns_window, glass_win, effect, padding: fl
     wnum = bridge["long"](ns_window, sel(b"windowNumber"))
     if wnum > 0:
         bridge["order_window"](glass_win, sel(b"orderWindow:relativeTo:"), NSWindowBelow, wnum)
+    responds = sel(b"respondsToSelector:")
+    changed_key = sel(b"_windowChangedKeyState")
+    if bridge["bool_sel"](effect, responds, changed_key):
+        bridge["void"](effect, changed_key)
+    if bridge["bool_sel"](effect, responds, sel(b"layoutSubtreeIfNeeded")):
+        bridge["void"](effect, sel(b"layoutSubtreeIfNeeded"))
+    bridge["void"](glass_win, sel(b"displayIfNeeded"))
+    return True
 
 
 def _release_macos_blur_view(bridge, widget) -> None:
@@ -535,6 +608,12 @@ def _release_macos_blur_view(bridge, widget) -> None:
     if backdrop is not None:
         glass_win, event_filter, teardown = backdrop
         if event_filter is not None:
+            if event_filter._watched_qwindow is not None:
+                try:
+                    event_filter._watched_qwindow.removeEventFilter(event_filter)
+                except RuntimeError:
+                    pass
+                event_filter._watched_qwindow = None
             widget.removeEventFilter(event_filter)
             event_filter.deleteLater()
         teardown()
@@ -670,9 +749,11 @@ def _apply_blur_macos(
                 _MACOS_BLUR_VIEWS[widget] = (effect, want_kind)
                 existing = effect
             else:
-                glass_win = backdrop_entry[0]
+                glass_win, event_filter, _teardown = backdrop_entry
+                event_filter.ensure_window_filter()
             _set_macos_active_glass_window(bridge, glass_win, True)
-            _sync_macos_glass_backdrop(bridge, ns_window, glass_win, existing, pad)
+            if not event_filter.sync(force=True):
+                event_filter.schedule_sync()
             active_target_window = glass_win
         else:
             rect = bridge["rect"](superview, sel(b"bounds"))
