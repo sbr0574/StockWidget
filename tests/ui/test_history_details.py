@@ -1905,3 +1905,17 @@ class QuoteHistoryMetricTests(HistoryTestCase):
             history._accept((*request, BarResult(sample_bars(), "sina")))
             self.assertFalse(history._series)
             self.assertEqual(window.quotes._last_full_rows[0]["均值"], "-")
+
+    def test_chart_quote_header_keeps_only_price_bold(self):
+        _, window = self.make_window(chart_enabled=True)
+        window.history.open_row("float", 0)
+        self.wait_ready(window)
+        dialog = window.history.dialog
+        header_fonts = dialog.quote_header._fonts()
+        self.assertTrue(header_fonts["price"].bold())
+        self.assertFalse(header_fonts["change"].bold())
+        self.assertFalse(header_fonts["caption"].bold())
+        self.assertFalse(header_fonts["value"].bold())
+        detail_fonts = dialog.extended_details._fonts()
+        self.assertFalse(detail_fonts["caption"].bold())
+        self.assertFalse(detail_fonts["value"].bold())

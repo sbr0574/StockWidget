@@ -160,9 +160,9 @@ class HistoryQuoteHeader(QWidget):
         base = self.font()
         return {
             "price": _scaled_font(base, 1.42, bold=True),
-            "change": _scaled_font(base, 0.88, bold=True),
+            "change": _scaled_font(base, 0.88, bold=False),
             "caption": _scaled_font(base, 0.84, bold=False),
-            "value": _scaled_font(base, 0.86, bold=True),
+            "value": _scaled_font(base, 0.86, bold=False),
         }
 
     def basic_height(self) -> int:
@@ -311,8 +311,8 @@ class HistoryQuoteHeader(QWidget):
         cm_base = QFontMetrics(c_font)
         change_gap = 5.0
         change_total_w = cm_base.horizontalAdvance(change_text) + change_gap + cm_base.horizontalAdvance(pct_text)
-        if change_total_w > left_avail_w and change_total_w > 0:
-            c_font = _scaled_font(c_font, max(0.65, left_avail_w / change_total_w), bold=True)
+        if change_total_w + 2.0 > left_avail_w and change_total_w > 0:
+            c_font = _scaled_font(c_font, max(0.65, max(8.0, left_avail_w - 2.0) / change_total_w), bold=False)
         pm, cm = QFontMetrics(p_font), QFontMetrics(c_font)
         price_h = float(pm.height())
         change_h = float(cm.height())
@@ -373,7 +373,7 @@ class HistoryQuoteHeader(QWidget):
                 painter.drawText(QRectF(cx, cy, cap_w + 1.0, row_h), Qt.AlignVCenter | Qt.AlignLeft, caption)
                 val_x = cx + cap_w + 3.0
                 val_w = max(8.0, cx + col_w - val_x)
-                painter.setFont(_fit_font(fonts["value"], value_text, val_w))
+                painter.setFont(_fit_font(fonts["value"], value_text, max(8.0, val_w - 2.0)))
                 painter.setPen(self._role_color(role, text_color))
                 painter.drawText(QRectF(val_x, cy, val_w, row_h), Qt.AlignVCenter | Qt.AlignRight, value_text)
             cx += col_w + col_gap
@@ -418,7 +418,7 @@ class QuoteExtendedOverlay(QWidget):
         base = self.font()
         return {
             "caption": _scaled_font(base, 0.84, bold=False),
-            "value": _scaled_font(base, 0.86, bold=True),
+            "value": _scaled_font(base, 0.86, bold=False),
         }
 
     def set_exclude_ohl(self, exclude: bool):
@@ -494,7 +494,7 @@ class QuoteExtendedOverlay(QWidget):
         if total_ideal_h > inner.height() and total_ideal_h > 0:
             v_scale = max(0.68, inner.height() / total_ideal_h)
             cap_font = _scaled_font(cap_font, v_scale, bold=False)
-            val_font = _scaled_font(val_font, v_scale, bold=True)
+            val_font = _scaled_font(val_font, v_scale, bold=False)
             cap_m = QFontMetrics(cap_font)
             row_gap = max(1.0, row_gap * v_scale)
         row_h = max(8.0, (inner.height() - max(0, rows - 1) * row_gap) / rows)
