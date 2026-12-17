@@ -2247,9 +2247,7 @@ class Ui_SettingDialog(object):
         self.float_bg_style_description.setObjectName(u"float_bg_style_description")
         self.float_bg_style_description.setWordWrap(True)
         self.float_bg_style_description.setProperty(u"settingDescription", True)
-        self.float_bg_style_description.setMaximumSize(QSize(310, 16777215))
         self.float_bg_style_description.setAlignment(Qt.AlignmentFlag.AlignLeft|Qt.AlignmentFlag.AlignTop)
-        self.float_bg_style_description.setMinimumSize(QSize(310, 0))
 
         self.float_bg_style_row_layout.addWidget(self.float_bg_style_description, 1, 0, 1, 2)
 
@@ -2397,9 +2395,7 @@ class Ui_SettingDialog(object):
         self.chart_bg_style_description.setObjectName(u"chart_bg_style_description")
         self.chart_bg_style_description.setWordWrap(True)
         self.chart_bg_style_description.setProperty(u"settingDescription", True)
-        self.chart_bg_style_description.setMaximumSize(QSize(310, 16777215))
         self.chart_bg_style_description.setAlignment(Qt.AlignmentFlag.AlignLeft|Qt.AlignmentFlag.AlignTop)
-        self.chart_bg_style_description.setMinimumSize(QSize(310, 0))
 
         self.chart_bg_style_row_layout.addWidget(self.chart_bg_style_description, 1, 0, 1, 2)
 

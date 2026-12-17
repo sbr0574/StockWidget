@@ -5904,20 +5904,8 @@
                    <property name="settingDescription" stdset="0">
                     <bool>true</bool>
                    </property>
-                   <property name="maximumSize">
-                    <size>
-                     <width>310</width>
-                     <height>16777215</height>
-                    </size>
-                   </property>
                    <property name="alignment">
                     <set>Qt::AlignmentFlag::AlignLeft|Qt::AlignmentFlag::AlignTop</set>
-                   </property>
-                   <property name="minimumSize">
-                    <size>
-                     <width>310</width>
-                     <height>0</height>
-                    </size>
                    </property>
                   </widget>
                  </item>
@@ -6299,20 +6287,8 @@
                    <property name="settingDescription" stdset="0">
                     <bool>true</bool>
                    </property>
-                   <property name="maximumSize">
-                    <size>
-                     <width>310</width>
-                     <height>16777215</height>
-                    </size>
-                   </property>
                    <property name="alignment">
                     <set>Qt::AlignmentFlag::AlignLeft|Qt::AlignmentFlag::AlignTop</set>
-                   </property>
-                   <property name="minimumSize">
-                    <size>
-                     <width>310</width>
-                     <height>0</height>
-                    </size>
                    </property>
                   </widget>
                  </item>

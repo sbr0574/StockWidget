@@ -498,6 +498,7 @@ QListWidget#list_hide_times {{
 }}
 QDialog#SettingDialog QLineEdit {{
     background-color: {field_bg};
+    color: {foreground};
     border: 1px solid {field_border};
     border-radius: 6px;
     padding: 2px 8px;

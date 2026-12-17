@@ -307,6 +307,7 @@ class _TwoLineMetricDelegate(_WatchlistDelegate):
     def createEditor(self, parent, option, index):
         editor = QLineEdit(parent)
         editor.setAttribute(Qt.WidgetAttribute.WA_MacShowFocusRect, False)
+        editor.setPalette(theme_palette(self.owner._dark, QApplication.palette()))
         editor.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
         editor.setProperty("_metric_editor_initialized", False)
         if self.field == "shares":
@@ -382,6 +383,7 @@ class CodeCompleterDelegate(_WatchlistDelegate):
     def createEditor(self, parent, option, index):
         self.owner._ensure_search_index()
         editor = CodeSearchEditor(parent)
+        editor.setPalette(theme_palette(self.owner._dark, QApplication.palette()))
         editor.setProperty("_row", index.row())
         editor.setProperty("_code_editor_committed", False)
         editor.setProperty("_code_editor_initialized", False)

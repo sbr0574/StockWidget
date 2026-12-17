@@ -1,5 +1,7 @@
 """自选标的添加面板及专用搜索、筛选、结果绘制控件。"""
 
+import math
+
 from PySide6.QtCore import (
     QEvent,
     QModelIndex,
@@ -16,6 +18,7 @@ from PySide6.QtGui import (
     QColor,
     QFont,
     QFontMetrics,
+    QFontMetricsF,
     QKeyEvent,
     QPainter,
     QPalette,
@@ -255,23 +258,25 @@ class SearchResultDelegate(QStyledItemDelegate):
         chip_font.setWeight(QFont.Weight.Medium)
         return name_font, code_font, chip_font
 
+    @staticmethod
+    def _advance(font: QFont, text: str) -> int:
+        # macOS CoreText 的浮点字宽略大于整数 horizontalAdvance，补足上取整余量避免代码被误截断。
+        return math.ceil(QFontMetricsF(font).horizontalAdvance(text)) + 2
+
     def sizeHint(self, option, index):
         added = bool(index.data(ADDED_ROLE))
         kind, primary, code = self._row_parts(index, str(index.data(Qt.ItemDataRole.DisplayRole) or ""), added)
         name_font, code_font, chip_font = self._fonts(option.font)
-        name_fm = QFontMetrics(name_font)
-        code_fm = QFontMetrics(code_font)
-        chip_fm = QFontMetrics(chip_font)
 
         width = 2 * self._HORIZONTAL_PADDING
         if kind:
-            width += max(self._CHIP_MIN_WIDTH, chip_fm.horizontalAdvance(kind) + 2 * self._CHIP_PADDING) + self._CHIP_GAP
+            width += max(self._CHIP_MIN_WIDTH, self._advance(chip_font, kind) + 2 * self._CHIP_PADDING) + self._CHIP_GAP
         if primary:
-            width += name_fm.horizontalAdvance(primary)
+            width += self._advance(name_font, primary)
         if code:
-            width += self._CODE_GAP + code_fm.horizontalAdvance(code)
+            width += self._CODE_GAP + self._advance(code_font, code)
         if added:
-            width += self._BADGE_GAP + chip_fm.horizontalAdvance(ADDED_BADGE_TEXT) + 2 * self._BADGE_HORIZONTAL_PADDING
+            width += self._BADGE_GAP + self._advance(chip_font, ADDED_BADGE_TEXT) + 2 * self._BADGE_HORIZONTAL_PADDING
         return QSize(width + 12, RESULT_ROW_HEIGHT)
 
     def paint(self, painter, option, index):
@@ -285,7 +290,6 @@ class SearchResultDelegate(QStyledItemDelegate):
         name_font, code_font, chip_font = self._fonts(opt.font)
         name_fm = QFontMetrics(name_font)
         code_fm = QFontMetrics(code_font)
-        chip_fm = QFontMetrics(chip_font)
 
         painter.save()
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
@@ -320,7 +324,7 @@ class SearchResultDelegate(QStyledItemDelegate):
         right_x = content.right()
 
         if added:
-            badge_width = chip_fm.horizontalAdvance(ADDED_BADGE_TEXT) + 2 * self._BADGE_HORIZONTAL_PADDING
+            badge_width = self._advance(chip_font, ADDED_BADGE_TEXT) + 2 * self._BADGE_HORIZONTAL_PADDING
             badge_height = min(self._BADGE_HEIGHT, max(0, content.height() - 6))
             badge_rect = QRectF(
                 right_x - badge_width + 1,
@@ -337,7 +341,7 @@ class SearchResultDelegate(QStyledItemDelegate):
             right_x = int(badge_rect.left()) - self._BADGE_GAP
 
         if kind and left_x < right_x:
-            chip_width = max(self._CHIP_MIN_WIDTH, chip_fm.horizontalAdvance(kind) + 2 * self._CHIP_PADDING)
+            chip_width = max(self._CHIP_MIN_WIDTH, self._advance(chip_font, kind) + 2 * self._CHIP_PADDING)
             chip_height = min(self._CHIP_HEIGHT, max(0, content.height() - 6))
             chip_rect = QRectF(
                 left_x,
@@ -354,7 +358,7 @@ class SearchResultDelegate(QStyledItemDelegate):
             left_x = int(chip_rect.right()) + self._CHIP_GAP
 
         if code and left_x < right_x:
-            code_width = min(code_fm.horizontalAdvance(code), max(0, (right_x - left_x) // 2))
+            code_width = min(self._advance(code_font, code) + 2, max(0, (right_x - left_x) // 2))
             if code_width > 0:
                 code_rect = QRect(right_x - code_width + 1, content.top(), code_width, content.height())
                 painter.setFont(code_font)
@@ -512,7 +516,6 @@ class AddCodePanel(QFrame):
                 border-radius: 7px;
                 padding: 4px 10px;
                 min-height: 22px;
-                font-size: 13px;
             }}
             QFrame#add_code_panel QLineEdit#add_code_search_input:focus {{
                 border: 1px solid {accent};
