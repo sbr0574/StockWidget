@@ -9,7 +9,7 @@ from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import (
     QAbstractSpinBox, QApplication, QCheckBox, QComboBox, QFontComboBox, QFrame,
     QGridLayout, QGroupBox, QKeySequenceEdit, QLineEdit,
-    QProxyStyle, QPushButton, QRadioButton, QSlider, QStyle, QStyledItemDelegate, QWidget,
+    QProxyStyle, QPushButton, QRadioButton, QSlider, QStyle, QStyledItemDelegate, QStyleOptionSlider, QWidget,
 )
 
 from stockwidget.platform.capabilities import is_cocoa, macos_liquid_glass_supported, menubar_supported
@@ -832,6 +832,85 @@ class _ComboPopup(QObject):
         return False
 
 
+class _SliderClickFilter(QObject):
+    """允许左键点击设置页滑块轨道任意位置直接定位到目标值，并可顺势拖动。"""
+
+    def __init__(self, slider: QSlider):
+        super().__init__(slider)
+        self._slider = slider
+        self._dragging = False
+        slider.installEventFilter(self)
+
+    @staticmethod
+    def _value_for_pos(slider: QSlider, pos: QPointF) -> int:
+        option = QStyleOptionSlider()
+        slider.initStyleOption(option)
+        style = slider.style()
+        groove = style.subControlRect(QStyle.CC_Slider, option, QStyle.SC_SliderGroove, slider)
+        handle = style.subControlRect(QStyle.CC_Slider, option, QStyle.SC_SliderHandle, slider)
+        if slider.orientation() == Qt.Horizontal:
+            handle_len = max(1, handle.width())
+            slider_min = groove.x()
+            slider_max = groove.right() - handle_len + 1
+            coord = round(pos.x() - handle_len / 2)
+        else:
+            handle_len = max(1, handle.height())
+            slider_min = groove.y()
+            slider_max = groove.bottom() - handle_len + 1
+            coord = round(pos.y() - handle_len / 2)
+        span = slider_max - slider_min
+        if span <= 0:
+            return slider.minimum()
+        return QStyle.sliderValueFromPosition(
+            slider.minimum(), slider.maximum(), coord - slider_min, span, option.upsideDown
+        )
+
+    @staticmethod
+    def _hits_handle(slider: QSlider, pos: QPointF) -> bool:
+        option = QStyleOptionSlider()
+        slider.initStyleOption(option)
+        handle = slider.style().subControlRect(QStyle.CC_Slider, option, QStyle.SC_SliderHandle, slider)
+        return handle.adjusted(-1, -2, 1, 2).contains(pos.toPoint())
+
+    def eventFilter(self, obj, event):
+        if obj is not self._slider:
+            return False
+        slider = self._slider
+        kind = event.type()
+        if kind in (QEvent.MouseButtonPress, QEvent.MouseButtonDblClick):
+            if not slider.isEnabled() or event.button() != Qt.LeftButton:
+                return False
+            if self._hits_handle(slider, event.position()):
+                return False
+            target = self._value_for_pos(slider, event.position())
+            self._dragging = True
+            slider.setFocus(Qt.FocusReason.MouseFocusReason)
+            slider.setSliderDown(True)
+            slider.setSliderPosition(target)
+            event.accept()
+            return True
+        if kind == QEvent.MouseMove and self._dragging:
+            if not (event.buttons() & Qt.LeftButton) or not slider.isEnabled():
+                self._dragging = False
+                slider.setSliderDown(False)
+                return False
+            slider.setSliderPosition(self._value_for_pos(slider, event.position()))
+            event.accept()
+            return True
+        if kind == QEvent.MouseButtonRelease and self._dragging and event.button() == Qt.LeftButton:
+            target = self._value_for_pos(slider, event.position())
+            self._dragging = False
+            slider.setSliderPosition(target)
+            slider.setSliderDown(False)
+            event.accept()
+            return True
+        if kind in (QEvent.Hide, QEvent.EnabledChange, QEvent.UngrabMouse) and self._dragging:
+            if kind != QEvent.EnabledChange or not slider.isEnabled():
+                self._dragging = False
+                slider.setSliderDown(False)
+        return False
+
+
 def install_settings_controls(widget: QWidget) -> None:
     """一次性安装设置页控件样式，切换主题时保留下拉列表和编辑器。"""
     widget._settings_style = _SettingsStyle(widget)
@@ -843,6 +922,8 @@ def install_settings_controls(widget: QWidget) -> None:
             control.setAlignment(Qt.AlignCenter)
         if isinstance(control, QComboBox):
             control._popup_surface = _ComboPopup(control)
+        if isinstance(control, QSlider):
+            control._click_filter = _SliderClickFilter(control)
         if isinstance(control, styled + (QLineEdit, QKeySequenceEdit, QPushButton, QSlider)):
             control.setAttribute(Qt.WA_LayoutUsesWidgetRect)
             control.setAttribute(Qt.WA_MacShowFocusRect, False)

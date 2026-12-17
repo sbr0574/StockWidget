@@ -4,7 +4,7 @@ from unittest.mock import patch
 
 from PySide6.QtCore import QPoint, Qt
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QStyle, QStyleOptionSpinBox, QWidget
+from PySide6.QtWidgets import QSlider, QStyle, QStyleOptionSlider, QStyleOptionSpinBox, QWidget
 from shiboken6 import delete
 
 from stockwidget.ui.history import HistoryDialog
@@ -69,6 +69,60 @@ class SettingsLayoutTests(SettingsTestCase):
         for choice, mode in ((ui.rb_color_dark, "dark"), (ui.rb_color_light, "light")):
             QTest.mouseClick(choice, Qt.LeftButton, pos=QPoint(choice.width() - 4, choice.height() // 2))
             self.assertEqual(window.view_options.color_mode, mode)
+
+    def test_settings_sliders_jump_accurately_when_clicking_track_and_support_drag(self):
+        dialog, window = self._make_dialog(font_size=5, bg_alpha_pct=20, opacity_pct=40, menubar_opacity_pct=50)
+        dialog.show()
+        ui = dialog.ui
+        ui.settings_pages.setCurrentWidget(ui.floating)
+        self.qt_app.processEvents()
+
+        def slider_x_for(slider: QSlider, value: int) -> int:
+            opt = QStyleOptionSlider()
+            slider.initStyleOption(opt)
+            groove = slider.style().subControlRect(QStyle.CC_Slider, opt, QStyle.SC_SliderGroove, slider)
+            handle = slider.style().subControlRect(QStyle.CC_Slider, opt, QStyle.SC_SliderHandle, slider)
+            span = groove.right() - handle.width() + 1 - groove.x()
+            left = groove.x() + QStyle.sliderPositionFromValue(slider.minimum(), slider.maximum(), value, span, opt.upsideDown)
+            return left + handle.width() // 2
+
+        # 小范围滑块（5~15）点击轨道中间应精准落到目标值，不再因 pageStep=10 跳到两端。
+        font_slider = ui.slider_font_size
+        for target, y in ((10, 4), (7, 24), (13, font_slider.height() // 2), (5, 14), (15, 14)):
+            QTest.mouseClick(font_slider, Qt.LeftButton, pos=QPoint(slider_x_for(font_slider, target), y))
+            self.qt_app.processEvents()
+            self.assertEqual(font_slider.value(), target)
+            self.assertEqual(window.current_config()["font_size"], target)
+            self.assertEqual(ui.label_current_font_size.text(), f"{target} pt")
+
+        # 点击轨道按住不放并拖动：按下和拖动时即时更新数字预览，松开后提交目标值。
+        bg_slider = ui.slider_bg_alpha
+        initial_bg = window.bg_alpha_pct
+        QTest.mousePress(bg_slider, Qt.LeftButton, pos=QPoint(slider_x_for(bg_slider, 55), 14))
+        self.qt_app.processEvents()
+        self.assertEqual(ui.label_bg_alpha.text(), "55%")
+        self.assertEqual(window.bg_alpha_pct, initial_bg)
+        QTest.mouseMove(bg_slider, pos=QPoint(slider_x_for(bg_slider, 82), 14))
+        self.qt_app.processEvents()
+        self.assertEqual(ui.label_bg_alpha.text(), "82%")
+        self.assertEqual(window.bg_alpha_pct, initial_bg)
+        QTest.mouseRelease(bg_slider, Qt.LeftButton, pos=QPoint(slider_x_for(bg_slider, 82), 14))
+        self.qt_app.processEvents()
+        self.assertEqual(bg_slider.value(), 82)
+        self.assertEqual(window.bg_alpha_pct, 82)
+        self.assertEqual(ui.label_bg_alpha.text(), "82%")
+
+        # 禁用状态的滑块点击轨道不改变值。
+        ui.slider_all_alpha.setEnabled(False)
+        QTest.mouseClick(ui.slider_all_alpha, Qt.LeftButton, pos=QPoint(slider_x_for(ui.slider_all_alpha, 90), 14))
+        self.qt_app.processEvents()
+        self.assertEqual(ui.slider_all_alpha.value(), 40)
+
+        # 所有设置页滑块均已安装点击定位过滤器（包含任务栏与菜单栏页）。
+        all_sliders = dialog.findChildren(QSlider)
+        self.assertGreaterEqual(len(all_sliders), 10)
+        for slider in all_sliders:
+            self.assertTrue(hasattr(slider, "_click_filter"), slider.objectName())
 
     def test_appearance_reset_lives_in_header_and_update_actions_live_below_about_group(self):
         dialog, window = self._make_dialog()
