@@ -1330,6 +1330,22 @@ class FloatLabel(DragBehaviorMixin, QWidget):
             self.set_view_options(taskbar_metrics=metrics)
 
     def show_context_menu(self, global_pos, surface="float"):
+        if is_cocoa():
+            active = getattr(self, "_context_menu", None)
+            if active is not None and active.isVisible():
+                active.close()
+            menu = self.build_context_menu(surface)
+            self._context_menu = menu
+
+            def _cleanup(m=menu):
+                if getattr(self, "_context_menu", None) is m:
+                    self._context_menu = None
+                m.deleteLater()
+
+            menu.aboutToHide.connect(_cleanup)
+            # macOS 上异步弹出原生 NSMenu，避免在 QNSView.rightMouseDown: 内部嵌套运行菜单跟踪循环。
+            menu.popup(global_pos)
+            return
         menu = self.build_context_menu(surface)
         try:
             menu.exec(global_pos)
@@ -1371,6 +1387,8 @@ class FloatLabel(DragBehaviorMixin, QWidget):
         super().hideEvent(event)
         if self._updating_topmost:
             return
+        if (menu := getattr(self, "_context_menu", None)) is not None and menu.isVisible():
+            menu.close()
         if self.position_controller.location_surface == "float":
             self.position_controller.set_locating(False)
         if self.display_mode not in ("taskbar", "menubar") and self.widget_visible and not self.taskbar_preview_active:

@@ -22,6 +22,9 @@ _NS_POPUP_MENU_WINDOW_LEVEL = 101
 _NS_ANCHOR_COLLECTION_BEHAVIOR = (1 << 0) | (1 << 3) | (1 << 6) | (1 << 8)
 _NS_CONTROL_STATE_OFF = 0
 _NS_CONTROL_STATE_ON = 1
+_NS_EVENT_TYPE_LEFT_MOUSE_UP = 2
+_NS_EVENT_TYPE_RIGHT_MOUSE_UP = 4
+_NS_EVENT_TYPE_OTHER_MOUSE_UP = 26
 # AppKit popUpMenuPositioningItem: 会将菜单顶部内边距绘制在锚点上方约 6 pt 处，
 # 向下微调锚点使菜单圆角上边缘与调用方期望坐标（光标或菜单栏底边）对齐。
 _MENU_TOP_INSET_PT = 6.0
@@ -144,7 +147,11 @@ def _macos_menu_bridge():
             ),
             "ulong": ctypes.CFUNCTYPE(ctypes.c_ulong, ctypes.c_void_p, ctypes.c_void_p)(("objc_msgSend", objc)),
             "long": ctypes.CFUNCTYPE(ctypes.c_long, ctypes.c_void_p, ctypes.c_void_p)(("objc_msgSend", objc)),
+            "double": ctypes.CFUNCTYPE(ctypes.c_double, ctypes.c_void_p, ctypes.c_void_p)(("objc_msgSend", objc)),
             "bool": ctypes.CFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p)(("objc_msgSend", objc)),
+            "bool_sel": ctypes.CFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p)(
+                ("objc_msgSend", objc)
+            ),
             "rect": ctypes.CFUNCTYPE(_NSRect, ctypes.c_void_p, ctypes.c_void_p)(("objc_msgSend", objc)),
             "utf8": ctypes.CFUNCTYPE(ctypes.c_char_p, ctypes.c_void_p, ctypes.c_void_p)(("objc_msgSend", objc)),
             "void": ctypes.CFUNCTYPE(None, ctypes.c_void_p, ctypes.c_void_p)(("objc_msgSend", objc)),
@@ -177,6 +184,20 @@ def _macos_menu_bridge():
             "popup": ctypes.CFUNCTYPE(
                 ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p,
                 ctypes.c_void_p, _NSPoint, ctypes.c_void_p,
+            )(("objc_msgSend", objc)),
+            "mouse_event": ctypes.CFUNCTYPE(
+                ctypes.c_void_p,
+                ctypes.c_void_p,
+                ctypes.c_void_p,
+                ctypes.c_ulong,
+                _NSPoint,
+                ctypes.c_ulong,
+                ctypes.c_double,
+                ctypes.c_long,
+                ctypes.c_void_p,
+                ctypes.c_long,
+                ctypes.c_long,
+                ctypes.c_float,
             )(("objc_msgSend", objc)),
         }
     except Exception:
@@ -222,6 +243,129 @@ def _appearance_for_mode(bridge, color_mode: str):
     return bridge["ptr_ptr"](bridge["cls"](b"NSAppearance"), sel(b"appearanceNamed:"), ns_name)
 
 
+def _collect_qnsviews(bridge, root_view, responds_sel, reset_sel) -> list[int]:
+    """递归收集指定 NSView 子树下所有响应 resetMouseButtons 的 QNSView。"""
+    if not root_view:
+        return []
+    sel = bridge["sel"]
+    subviews_sel = sel(b"subviews")
+    count_sel = sel(b"count")
+    at_index_sel = sel(b"objectAtIndex:")
+    result: list[int] = []
+    seen: set[int] = set()
+    stack = [int(root_view)]
+    while stack:
+        current = stack.pop()
+        if not current or current in seen:
+            continue
+        seen.add(current)
+        ptr = ctypes.c_void_p(current)
+        if bridge["bool_sel"](ptr, responds_sel, reset_sel):
+            result.append(current)
+        subs = bridge["ptr"](ptr, subviews_sel)
+        if not subs:
+            continue
+        count = int(bridge["ulong"](subs, count_sel))
+        for idx in range(count):
+            child = bridge["ptr_ulong"](subs, at_index_sel, idx)
+            if child:
+                stack.append(int(child))
+    return result
+
+
+def _release_stale_qt_mouse_buttons(bridge, source_window=None) -> None:
+    """补发被 AppKit NSMenu 吞掉的 mouseUp 并重置所有 QNSView 按键缓存，防止 Qt 界面卡死。"""
+    from PySide6.QtCore import Qt
+    from PySide6.QtWidgets import QApplication
+    from shiboken6 import isValid
+
+    sel = bridge["sel"]
+    ns_event_cls = bridge["cls"](b"NSEvent")
+    hw_buttons = int(bridge["ulong"](ns_event_cls, sel(b"pressedMouseButtons")))
+    qt_buttons = QApplication.mouseButtons()
+
+    candidates = []
+    if source_window is not None and isValid(source_window):
+        candidates.append(source_window)
+    active = QApplication.activeWindow()
+    if active is not None and active not in candidates:
+        candidates.append(active)
+    for top in QApplication.topLevelWidgets():
+        if top not in candidates:
+            candidates.append(top)
+
+    responds_sel = sel(b"respondsToSelector:")
+    reset_sel = sel(b"resetMouseButtons")
+    window_sel = sel(b"window")
+    content_view_sel = sel(b"contentView")
+
+    primary_view = None
+    primary_win_num = 0
+    all_qnsviews: list[int] = []
+    seen_views: set[int] = set()
+    for widget in candidates:
+        if not isValid(widget):
+            continue
+        win_id = int(widget.internalWinId() or 0)
+        if not win_id:
+            continue
+        view_ptr = ctypes.c_void_p(win_id)
+        ns_win = bridge["ptr"](view_ptr, window_sel)
+        if not ns_win:
+            continue
+        if primary_view is None:
+            primary_view = view_ptr
+            primary_win_num = int(bridge["long"](ns_win, sel(b"windowNumber")))
+        root_view = bridge["ptr"](ns_win, content_view_sel) or view_ptr
+        for qview in _collect_qnsviews(bridge, root_view, responds_sel, reset_sel):
+            if qview not in seen_views:
+                seen_views.add(qview)
+                all_qnsviews.append(qview)
+
+    # 先通过合成窗口外 mouseUp 解除 QGuiApplicationPrivate::mouse_buttons 与 mousePressTarget。
+    if qt_buttons != Qt.MouseButton.NoButton and primary_view is not None:
+        stale = [
+            (ev_type, view_sel)
+            for qt_btn, hw_bit, ev_type, view_sel in (
+                (Qt.MouseButton.RightButton, 1 << 1, _NS_EVENT_TYPE_RIGHT_MOUSE_UP, b"rightMouseUp:"),
+                (Qt.MouseButton.LeftButton, 1 << 0, _NS_EVENT_TYPE_LEFT_MOUSE_UP, b"mouseUp:"),
+                (Qt.MouseButton.MiddleButton, 1 << 2, _NS_EVENT_TYPE_OTHER_MOUSE_UP, b"otherMouseUp:"),
+            )
+            if (qt_buttons & qt_btn) and not (hw_buttons & hw_bit)
+        ]
+        if stale:
+            make_ev_sel = sel(
+                b"mouseEventWithType:location:modifierFlags:timestamp:windowNumber:context:eventNumber:clickCount:pressure:"
+            )
+            process_info = bridge["ptr"](bridge["cls"](b"NSProcessInfo"), sel(b"processInfo"))
+            timestamp = float(bridge["double"](process_info, sel(b"systemUptime"))) if process_info else 0.0
+            off_point = _NSPoint(-1.0, -1.0)
+            for ev_type, view_sel_name in stale:
+                handler_sel = sel(view_sel_name)
+                if not bridge["bool_sel"](primary_view, responds_sel, handler_sel):
+                    continue
+                ev = bridge["mouse_event"](
+                    ns_event_cls,
+                    make_ev_sel,
+                    ev_type,
+                    off_point,
+                    0,
+                    timestamp,
+                    primary_win_num,
+                    None,
+                    0,
+                    1,
+                    0.0,
+                )
+                if ev:
+                    bridge["void_ptr"](primary_view, handler_sel, ev)
+
+    # 再清空所有父/子 QNSView（如被提升为原生子视图的 panel）的 m_buttons / m_acceptedMouseDowns。
+    if hw_buttons == 0:
+        for qview in all_qnsviews:
+            bridge["void"](ctypes.c_void_p(qview), reset_sel)
+
+
 class NativeMacMenu:
     """单次原生 NSMenu 会话：负责将 QMenu 转为 NSMenu、在锚点弹出与对称释放。"""
 
@@ -231,6 +375,8 @@ class NativeMacMenu:
             raise OSError("无法初始化 macOS 原生菜单桥接")
         self._bridge = bridge
         self._color_mode = color_mode if color_mode in ("dark", "light") else "system"
+        parent = qmenu.parentWidget()
+        self._source_window = parent.window() if parent is not None else None
         self._actions_by_tag: dict[int, object] = {}
         self._next_tag = 1
         self.selected_action = None
@@ -466,6 +612,7 @@ class NativeMacMenu:
             if panel:
                 bridge["void_ptr"](panel, sel(b"orderOut:"), None)
                 bridge["void"](panel, sel(b"release"))
+            _release_stale_qt_mouse_buttons(bridge, self._source_window)
             bridge["pool_pop"](pool)
 
     def cancel(self, *, animated: bool = False) -> None:

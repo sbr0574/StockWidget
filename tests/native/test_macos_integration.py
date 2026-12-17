@@ -648,6 +648,144 @@ class CocoaBackgroundBlurTests(QtTestCase):
                 delete(dialog)
                 self.app.processEvents()
 
+    def test_real_right_click_native_nsmenu_keeps_chart_drag_close_and_float_click_responsive(self):
+        import ctypes
+        import time
+        from PySide6.QtCore import QEventLoop, QPoint, Qt, QTimer
+        from PySide6.QtWidgets import QApplication
+        from stockwidget.platform.window import _NSPoint, _macos_blur_bridge
+        from tests.support import CODES
+
+        bridge = _macos_blur_bridge()
+        self.assertIsNotNone(bridge)
+        objc, sel = bridge["objc"], bridge["sel"]
+        make_mouse_event = ctypes.CFUNCTYPE(
+            ctypes.c_void_p,
+            ctypes.c_void_p,
+            ctypes.c_void_p,
+            ctypes.c_ulong,
+            _NSPoint,
+            ctypes.c_ulong,
+            ctypes.c_double,
+            ctypes.c_long,
+            ctypes.c_void_p,
+            ctypes.c_long,
+            ctypes.c_long,
+            ctypes.c_float,
+        )(("objc_msgSend", objc))
+
+        def wait_ms(ms):
+            loop = QEventLoop()
+            QTimer.singleShot(ms, loop.quit)
+            loop.exec()
+
+        def send_ns_mouse(widget, ev_type: int, local_qt_pt: QPoint, modifiers: int = 0):
+            ns_view = ctypes.c_void_p(int(widget.winId()))
+            ns_win = bridge["ptr"](ns_view, sel(b"window"))
+            wnum = bridge["long"](ns_win, sel(b"windowNumber"))
+            ev = make_mouse_event(
+                bridge["cls"](b"NSEvent"),
+                sel(
+                    b"mouseEventWithType:location:modifierFlags:timestamp:"
+                    b"windowNumber:context:eventNumber:clickCount:pressure:"
+                ),
+                ev_type,
+                _NSPoint(float(local_qt_pt.x()), float(widget.height() - local_qt_pt.y())),
+                modifiers,
+                time.monotonic(),
+                wnum,
+                None,
+                1,
+                1,
+                1.0,
+            )
+            bridge["void_ptr"](ns_win, sel(b"sendEvent:"), ev)
+
+        with patch.object(QuotePresenter, "refresh"), \
+                patch("stockwidget.ui.floating.widget.GlobalHotkeyManager", return_value=Mock()):
+            window = FloatLabel(
+                {
+                    "watchlist": {"sh600519": {"checked": True}},
+                    "float_bg_blur": True,
+                    "float_blur_mode": "glass",
+                    "chart_bg_blur": True,
+                    "chart_blur_mode": "glass",
+                    "chart_details_enabled": True,
+                    "chart_popup_pinned": True,
+                },
+                dict(CODES),
+            )
+            self.addCleanup(delete, window)
+            window.quotes._last_keys = ["sh600519"]
+            window.quotes._last_full_rows = [{"名称": "贵州茅台", "现价": "1500.00", "涨幅": "+1.00%"}]
+            window.quotes._last_color_roles = [{"名称": "text", "现价": "up", "涨幅": "up"}]
+            window.quotes._last_sort_values = [{"名称": "贵州茅台", "现价": 1500.0, "涨幅": 1.0}]
+            window.quotes.project_rows(
+                window.quotes._last_full_rows,
+                window.quotes._last_color_roles,
+                window.quotes._last_sort_values,
+            )
+            window._fit_to_contents()
+            window.move(200, 200)
+            window.show()
+            wait_ms(80)
+
+            window.history._open(CODES["sh600519"])
+            wait_ms(120)
+            dialog = window.history.dialog
+            self.assertIsNotNone(dialog)
+
+            # HistoryDialog clears AppKit NSWindowStyleMaskResizable so OS edge handles do not hijack cursor/resize.
+            dialog_win = bridge["ptr"](ctypes.c_void_p(int(dialog.winId())), sel(b"window"))
+            self.assertEqual(bridge["ulong"](dialog_win, sel(b"styleMask")) & (1 << 3), 0)
+
+            # Real NSEvent rightMouseDown -> NSMenu -> close must clear Qt/QNSView button state so drag & close work.
+            QTimer.singleShot(120, lambda: dialog._context_menu.close() if dialog._context_menu else None)
+            send_ns_mouse(dialog, 3, QPoint(120, 120))
+            wait_ms(260)
+            self.assertEqual(QApplication.mouseButtons(), Qt.MouseButton.NoButton)
+
+            before_pos = dialog.pos()
+            send_ns_mouse(dialog, 1, QPoint(140, 140))
+            send_ns_mouse(dialog, 6, QPoint(175, 165))
+            send_ns_mouse(dialog, 2, QPoint(175, 165))
+            wait_ms(60)
+            self.assertNotEqual(dialog.pos(), before_pos)
+
+            close_pt = dialog.close_button.mapTo(dialog, dialog.close_button.rect().center())
+            send_ns_mouse(dialog, 1, close_pt)
+            send_ns_mouse(dialog, 2, close_pt)
+            wait_ms(80)
+            self.assertFalse(dialog.isVisible())
+
+            # Real rightMouseDown on FloatLabel (even when child QNSView `panel` is native!) must keep row clicks working.
+            row_pt = window.table.viewport().mapTo(window, QPoint(20, 10))
+            orig_build = window.build_context_menu
+
+            def _wrapped_build(surface="float"):
+                built = orig_build(surface)
+                QTimer.singleShot(120, built.close)
+                return built
+
+            with patch.object(window, "build_context_menu", side_effect=_wrapped_build):
+                send_ns_mouse(window, 3, row_pt)
+                wait_ms(260)
+            self.assertEqual(QApplication.mouseButtons(), Qt.MouseButton.NoButton)
+
+            send_ns_mouse(window, 1, row_pt)
+            send_ns_mouse(window, 2, row_pt)
+            wait_ms(600)
+            self.assertTrue(window.history.chart_visible)
+
+            # Control + Left Click on HistoryDialog opens context menu without leaving a stuck drag gesture.
+            QTimer.singleShot(120, lambda: dialog._context_menu.close() if dialog._context_menu else None)
+            send_ns_mouse(dialog, 1, QPoint(120, 120), modifiers=1 << 18)
+            wait_ms(260)
+            self.assertIsNone(dialog._gesture)
+            self.assertEqual(QApplication.mouseButtons(), Qt.MouseButton.NoButton)
+            dialog.close()
+            self.app.processEvents()
+
     def test_unfocused_history_dialog_retains_skylight_active_glass_and_shadow(self):
         import ctypes
         import tempfile

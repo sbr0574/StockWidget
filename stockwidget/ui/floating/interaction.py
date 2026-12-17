@@ -2,6 +2,7 @@
 
 from datetime import datetime
 import math
+import sys
 import time
 
 from PySide6.QtCore import QPoint, Qt, QEvent, QObject, QRect, QTimer, Signal
@@ -136,7 +137,7 @@ class DragBehaviorMixin:
         if self.position_controller.dismiss_location_on_press():
             e.accept()
             return
-        if e.button() == Qt.LeftButton:
+        if e.button() == Qt.LeftButton and not (sys.platform == "darwin" and bool(e.modifiers() & Qt.MetaModifier)):
             self._drag_press(e)
 
     def mouseMoveEvent(self, e):
@@ -158,7 +159,9 @@ class DragBehaviorMixin:
         if ev.type() == QEvent.MouseButtonPress:
             if self.position_controller.dismiss_location_on_press():
                 return True
-            if ev.button() == Qt.LeftButton:
+            if ev.button() == Qt.LeftButton and not (
+                sys.platform == "darwin" and bool(ev.modifiers() & Qt.MetaModifier)
+            ):
                 self._drag_press(ev)
                 self._pressed_region = obj
                 self._pressed_header_section = self._header_section_at(obj, ev)

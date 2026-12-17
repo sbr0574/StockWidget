@@ -28,7 +28,12 @@ from stockwidget.platform.capabilities import (
 )
 from stockwidget.platform.hotkeys import HotkeyResult
 from stockwidget.platform.macos_overlay import MacosSurfaceOverlay
-from stockwidget.platform.window import apply_background_blur, set_macos_cursor, set_windows_arrow_cursor
+from stockwidget.platform.window import (
+    apply_background_blur,
+    set_macos_cursor,
+    set_macos_window_resizable,
+    set_windows_arrow_cursor,
+)
 from stockwidget.ui.controls.history_chart import (
     CROSSHAIR_BADGE_RADIUS, MA_COLORS, render_crosshair_badge_image,
 )
@@ -717,6 +722,8 @@ class HistoryDialog(QDialog):
 
     def showEvent(self, event):
         super().showEvent(event)
+        # 禁用 AppKit 原生窗口边缘缩放，避免与图表浮窗自带 7px 边缘缩放手势和光标抢占。
+        set_macos_window_resizable(self, False)
         self._has_shown = True
         self.layout().activate()
         self._elide_labels()
@@ -973,20 +980,26 @@ class HistoryDialog(QDialog):
         else:
             super().mouseReleaseEvent(event)
 
+    def _cancel_gesture(self, *, restore: bool = False):
+        if not self._gesture:
+            return
+        original = self._gesture[2]
+        self._gesture = None
+        self._drag_started = False
+        self._pressed_on_quote_header = False
+        self._pressed_outside_details = False
+        self._sync_shortcut_enabled()
+        if restore:
+            self.setGeometry(original)
+        self._sync_cursor()
+        self.save_size()
+        self.gesture_finished.emit()
+
     def keyPressEvent(self, event):
         if event.key() != Qt.Key_Escape:
             return super().keyPressEvent(event)
         if self._gesture:
-            original = self._gesture[2]
-            self._gesture = None
-            self._drag_started = False
-            self._pressed_on_quote_header = False
-            self._pressed_outside_details = False
-            self._sync_shortcut_enabled()
-            self.setGeometry(original)
-            self._sync_cursor()
-            self.save_size()
-            self.gesture_finished.emit()
+            self._cancel_gesture(restore=True)
         elif self.extended_details.isVisible():
             self.set_extended_details_visible(False)
         elif not self.pin_button.isChecked():
@@ -997,6 +1010,9 @@ class HistoryDialog(QDialog):
         if not self.rect().contains(event.pos()):
             event.ignore()
             return
+        if self._gesture:
+            self._cancel_gesture(restore=False)
+        self._apply_cursor(Qt.ArrowCursor)
         if self._context_menu is None:
             menu = self._context_menu = build_history_menu(self)
             menu.aboutToHide.connect(self._context_menu_hidden)
@@ -1011,11 +1027,17 @@ class HistoryDialog(QDialog):
         menu.deleteLater()
         # Qt releases the menu's mouse grab after emitting aboutToHide.
         QTimer.singleShot(0, self, self._sync_outside_grab)
+        QTimer.singleShot(0, self, self._sync_cursor)
 
     def eventFilter(self, obj, event):
         kind = event.type()
-        if kind == QEvent.ApplicationDeactivate and not self.pin_button.isChecked():
-            self.close()
+        if kind == QEvent.WindowDeactivate and obj is self and self._gesture:
+            self._cancel_gesture(restore=False)
+        if kind == QEvent.ApplicationDeactivate:
+            if self._gesture:
+                self._cancel_gesture(restore=False)
+            if not self.pin_button.isChecked():
+                self.close()
         if (kind == QEvent.ContextMenu and obj is self.windowHandle()
                 and event.reason() == QContextMenuEvent.Mouse):
             # After a menu closes, Qt can still have another window as its last mouse receiver.
@@ -1038,7 +1060,9 @@ class HistoryDialog(QDialog):
                 if not self.pin_button.isChecked():
                     self.close()
                     return True
-            elif event.button() == Qt.LeftButton:
+            elif event.button() == Qt.LeftButton and not (
+                sys.platform == "darwin" and bool(event.modifiers() & Qt.MetaModifier)
+            ):
                 child = self.childAt(point)
                 over_button = isinstance(child, QAbstractButton)
                 over_header = child is self.quote_header or (child is not None and self.quote_header.isAncestorOf(child))
