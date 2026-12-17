@@ -235,11 +235,13 @@ class FilledCheckBox(QCheckBox):
 
 
 class MaToggleButton(QPushButton):
-    """日 K 均线双行切换按钮：复用图表按钮样式，标题用普通前景色，下方数值保留均线色。"""
+    """日 K 均线双行切换按钮：标题前以均线色圆点标识启用态，无外围高亮边框，下方数值保留均线色。"""
 
     _HORIZONTAL_PADDING = 6
     _VERTICAL_PADDING = 3
     _SUBTEXT_GAP = 1
+    _DOT_SIZE = 5
+    _DOT_GAP = 4
 
     def __init__(self, text="", parent=None):
         if isinstance(text, QWidget):
@@ -247,6 +249,7 @@ class MaToggleButton(QPushButton):
         super().__init__(text, parent)
         self.setCheckable(True)
         self.setAutoDefault(False)
+        self.setProperty("maToggle", True)
         self._subtext = "—"
         self._subtext_color = QColor()
 
@@ -270,22 +273,16 @@ class MaToggleButton(QPushButton):
             self.update()
 
     def _subtext_font(self) -> QFont:
-        font = QFont(self.font())
-        pixel_size = QFontInfo(font).pixelSize()
-        if pixel_size > 0:
-            font.setPixelSize(max(9, pixel_size - 1))
-        elif font.pointSizeF() > 0:
-            font.setPointSizeF(max(7.5, font.pointSizeF() - 0.75))
-        return font
+        return QFont(self.font())
 
     def _title_height(self) -> int:
-        return self.fontMetrics().height()
+        return max(self._DOT_SIZE, self.fontMetrics().height())
 
     def sizeHint(self):
-        title_w = self.fontMetrics().horizontalAdvance(self.text())
+        title_w = self._DOT_SIZE + self._DOT_GAP + self.fontMetrics().horizontalAdvance(self.text())
         sub_metrics = QFontMetrics(self._subtext_font())
         sample_w = sub_metrics.horizontalAdvance("999.99")
-        width = max(44, max(title_w, sample_w) + 2 * self._HORIZONTAL_PADDING)
+        width = max(46, max(title_w, sample_w) + 2 * self._HORIZONTAL_PADDING)
         height = (
             2 * self._VERTICAL_PADDING
             + self._title_height()
@@ -314,11 +311,23 @@ class MaToggleButton(QPushButton):
             max(0, self.height() - self._VERTICAL_PADDING - top),
         )
 
+    def indicator_dot_rect(self) -> QRectF | None:
+        """启用态时返回标题前彩色小圆点的绘制矩形，未启用返回 None。"""
+        if not self.isChecked():
+            return None
+        title_rect = self._title_rect()
+        text_w = self.fontMetrics().horizontalAdvance(self.text())
+        total_w = self._DOT_SIZE + self._DOT_GAP + text_w
+        start_x = title_rect.x() + max(0.0, (title_rect.width() - total_w) / 2.0)
+        dot_y = title_rect.y() + (title_rect.height() - self._DOT_SIZE) / 2.0
+        return QRectF(start_x, dot_y, float(self._DOT_SIZE), float(self._DOT_SIZE))
+
     def paintEvent(self, event):
         option = QStyleOptionButton()
         self.initStyleOption(option)
         option.text = ""
         option.icon = QIcon()
+        option.state &= ~QStyle.StateFlag.State_On
 
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
@@ -327,13 +336,37 @@ class MaToggleButton(QPushButton):
         title_color = option.palette.color(QPalette.ColorRole.ButtonText)
         if not self.isEnabled():
             title_color.setAlpha(round(title_color.alpha() * 0.45))
+
+        title_rect = self._title_rect()
+        dot_rect = self.indicator_dot_rect()
         painter.setFont(self.font())
-        painter.setPen(title_color)
-        painter.drawText(
-            self._title_rect(),
-            Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignVCenter | Qt.TextFlag.TextSingleLine,
-            self.text(),
-        )
+        if dot_rect is not None:
+            dot_color = QColor(self._subtext_color) if self._subtext_color.isValid() else QColor(title_color)
+            if not self.isEnabled():
+                dot_color.setAlpha(round(dot_color.alpha() * 0.45))
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(dot_color)
+            painter.drawEllipse(dot_rect)
+            text_left = dot_rect.right() + self._DOT_GAP
+            text_rect = QRectF(
+                text_left,
+                float(title_rect.y()),
+                max(0.0, float(title_rect.right() + 1) - text_left),
+                float(title_rect.height()),
+            )
+            painter.setPen(title_color)
+            painter.drawText(
+                text_rect,
+                Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter | Qt.TextFlag.TextSingleLine,
+                self.text(),
+            )
+        else:
+            painter.setPen(title_color)
+            painter.drawText(
+                title_rect,
+                Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignVCenter | Qt.TextFlag.TextSingleLine,
+                self.text(),
+            )
 
         sub_rect = self._subtext_rect()
         sub_font = self._subtext_font()

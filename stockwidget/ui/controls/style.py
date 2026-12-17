@@ -288,6 +288,19 @@ QPushButton:disabled {{
     border: 1px solid transparent;
     color: {color_disabled_text};
 }}
+QPushButton[maToggle="true"],
+QPushButton[maToggle="true"]:checked {{
+    background-color: {color_bg};
+    border: 1px solid transparent;
+}}
+QPushButton[maToggle="true"]:hover,
+QPushButton[maToggle="true"]:checked:hover {{
+    background-color: {color_hover_bg};
+}}
+QPushButton[maToggle="true"]:pressed,
+QPushButton[maToggle="true"]:checked:pressed {{
+    background-color: {color_pressed_bg};
+}}
 """
 
     # Icon choices keep their original transparent tiles and selection outline.

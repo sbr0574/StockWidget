@@ -408,18 +408,21 @@ class HistoryChart(QWidget):
         precision = price_precision(self.instrument.get("type"), self.instrument.get("market", ""))
         return f"{value:.{precision}f}"
 
-    def _axis_font(self) -> QFont:
-        base = self.font()
-        font = QFont(base)
-        if base.pointSizeF() > 0:
-            font.setPointSizeF(max(6.5, base.pointSizeF() * AXIS_FONT_SCALE))
-        elif base.pixelSize() > 0:
-            font.setPixelSize(max(9, round(base.pixelSize() * AXIS_FONT_SCALE)))
+    def axis_font(self, base: QFont | None = None) -> QFont:
+        source = base if base is not None else self.font()
+        font = QFont(source)
+        if source.pointSizeF() > 0:
+            font.setPointSizeF(max(6.5, source.pointSizeF() * AXIS_FONT_SCALE))
+        elif source.pixelSize() > 0:
+            font.setPixelSize(max(9, round(source.pixelSize() * AXIS_FONT_SCALE)))
         else:
-            px = QFontInfo(base).pixelSize()
+            px = QFontInfo(source).pixelSize()
             if px > 0:
                 font.setPixelSize(max(9, round(px * AXIS_FONT_SCALE)))
         return font
+
+    def _axis_font(self) -> QFont:
+        return self.axis_font()
 
     def _indicator_width(self):
         return max(.65, min(1.5, 1.5 * min(self.width() / 740, self.height() / 420)))

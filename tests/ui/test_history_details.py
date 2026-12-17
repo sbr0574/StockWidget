@@ -978,7 +978,7 @@ class HistoryDetailsTests(HistoryTestCase):
         self.assertIn("量 ", readout[0])
         self.assertNotIn("均", "".join(readout))
         self.assertNotIn("MA5", readout[0])
-        self.assertEqual(popup.ui.chart_readout.height(), QFontMetrics(popup.font()).height() + 2)
+        self.assertEqual(popup.ui.chart_readout.height(), QFontMetrics(chart.axis_font(popup.font())).height() + 2)
         expected_latest_ma = chart.ma_values()
         for period in (5, 10, 20, 30, 60):
             self.assertEqual(getattr(popup.ui, f"cb_ma{period}").subtext(), expected_latest_ma[period])
@@ -1124,21 +1124,48 @@ class HistoryDetailsTests(HistoryTestCase):
         self.assertFalse(popup.order_book_button.isEnabled())
         calls = window.history.cache.get.call_count
         expected_ma = popup.chart.ma_values()
+        axis_font = popup.chart.axis_font(popup.font())
         for period, color in zip((5, 10, 20, 30, 60), MA_COLORS):
             control = getattr(popup.ui, f"cb_ma{period}")
             self.assertTrue(control.isCheckable())
             self.assertEqual(control.subtext(), expected_ma[period])
             self.assertEqual(control.palette().buttonText().color(), popup.palette().buttonText().color())
             self.assertEqual(control.subtext_color(), QColor(color))
+            self.assertEqual(control.font(), axis_font)
+            self.assertEqual(control._subtext_font(), axis_font)
+            self.assertIsNotNone(control.indicator_dot_rect())
+        # Checked MA buttons render the colored dot before MAxx without an accent outer border.
+        cb_ma5 = popup.ui.cb_ma5
+        ma5_img = cb_ma5.grab().toImage()
+        dpr = cb_ma5.devicePixelRatioF() or 1.0
+        dot_center = cb_ma5.indicator_dot_rect().center()
+        dot_px = ma5_img.pixelColor(round(dot_center.x() * dpr), round(dot_center.y() * dpr))
+        expected_ma5 = QColor(MA_COLORS[0])
+        self.assertLess(abs(dot_px.red() - expected_ma5.red()), 25)
+        self.assertLess(abs(dot_px.green() - expected_ma5.green()), 25)
+        self.assertLess(abs(dot_px.blue() - expected_ma5.blue()), 25)
+        from stockwidget.ui.controls.style import accent_color
+        self.assertNotEqual(ma5_img.pixelColor(ma5_img.width() // 2, 0), accent_color())
+        self.assertNotEqual(ma5_img.pixelColor(ma5_img.width() // 2, 1), accent_color())
         # Clicking the MA value area below the label toggles the button as one unit.
         cb_ma60 = popup.ui.cb_ma60
         self.assertTrue(cb_ma60.isChecked())
         QTest.mouseClick(cb_ma60, Qt.LeftButton, pos=cb_ma60._subtext_rect().center())
         self.assertFalse(cb_ma60.isChecked())
+        self.assertIsNone(cb_ma60.indicator_dot_rect())
         self.assertNotIn(60, popup.chart.periods)
         self.assertEqual(cb_ma60.subtext(), expected_ma[60])
         self.assertEqual(cb_ma60.palette().buttonText().color(), popup.palette().buttonText().color())
         self.assertEqual(cb_ma60.subtext_color(), QColor(MA_COLORS[4]))
+        # Footer readout font matches the chart axis font across intraday, 5-day, and daily views.
+        popup.resize(max(popup.width(), 560), max(popup.height(), 360))
+        self.qt_app.processEvents()
+        for view in ("daily", "intraday", "five_day"):
+            popup.set_view(view)
+            self.wait_ready(window)
+            self.assertEqual(popup.ui.chart_readout.font(), popup.chart.axis_font(popup.font()))
+        popup.set_view("daily")
+        self.wait_ready(window)
         popup.ui.cb_ma60.setChecked(False)
         popup.set_average_enabled(False)
         self.assertTrue(popup.ui.ma_row.isHidden())

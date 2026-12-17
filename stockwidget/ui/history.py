@@ -538,7 +538,17 @@ class HistoryDialog(QDialog):
             self._keep_within_screen()
         self._restoring = restoring
 
+    def _sync_ma_fonts(self):
+        if not hasattr(self, "chart"):
+            return
+        axis_font = self.chart.axis_font(self.font())
+        for period in MA_PERIODS:
+            control = getattr(self.ui, f"cb_ma{period}", None)
+            if control is not None and control.font() != axis_font:
+                control.setFont(axis_font)
+
     def _sync_fixed_row_heights(self):
+        self._sync_ma_fonts()
         for row, floor in ((self.title_row, 26), (self.ui.toolbar, 24), (self.ui.ma_row, 22)):
             row.ensurePolished()
             height = max(floor, row.layout().minimumSize().height())
@@ -785,7 +795,7 @@ class HistoryDialog(QDialog):
             return
         label = self.ui.chart_readout
         sample = self.chart.readout_size_sample()
-        base_font = self.font()
+        base_font = self.chart.axis_font(self.font())
         available = label.contentsRect().width() - 2
         layout_key = (sample, available, base_font.key())
         if layout_key == self._readout_layout_key:
