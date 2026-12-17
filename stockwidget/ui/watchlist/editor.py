@@ -214,6 +214,7 @@ class _TwoLineMetricDelegate(_WatchlistDelegate):
     def createEditor(self, parent, option, index):
         editor = QLineEdit(parent)
         editor.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+        editor.setProperty("_metric_editor_initialized", False)
         if self.field == "shares":
             editor.setPlaceholderText("持仓")
         elif self.field == "cost":
@@ -227,6 +228,9 @@ class _TwoLineMetricDelegate(_WatchlistDelegate):
         editor.setGeometry(QRect(rect.left(), top, rect.width(), height))
 
     def setEditorData(self, editor, index):
+        if editor.property("_metric_editor_initialized"):
+            return
+        editor.setProperty("_metric_editor_initialized", True)
         editor.setText(str(index.data(Qt.EditRole) or ""))
         editor.selectAll()
 
@@ -684,7 +688,8 @@ class WatchlistEditor(QObject):
         if watchlist is None:
             watchlist = self._collect_watchlist_from_list()
         holdings, summaries = compute_watchlist_holdings(watchlist, self._quotes)
-        with QSignalBlocker(self.list_codes):
+        # 同时阻断表格与底层模型信号，避免行情定时刷新触发 dataChanged -> setEditorData 打断正在编辑的输入框。
+        with QSignalBlocker(self.list_codes), QSignalBlocker(self.list_codes.model()):
             for row in range(self.list_codes.rowCount()):
                 code_item = self.list_codes.item(row, COL_SECURITY)
                 key = str(code_item.data(Qt.UserRole) or "").strip().lower() if code_item else ""

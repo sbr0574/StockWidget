@@ -9,7 +9,7 @@ import textwrap
 from PySide6.QtCore import QCoreApplication, QEvent, QMimeData, QPointF, QSignalBlocker, Qt, QPoint
 from PySide6.QtGui import QDrag, QDropEvent, QImage, QInputMethodEvent, QPalette
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QAbstractItemView, QPushButton, QWidget
+from PySide6.QtWidgets import QAbstractItemView, QLineEdit, QPushButton, QWidget
 from shiboken6 import delete, isValid
 
 from stockwidget.core.watchlist import build_search_index
@@ -1039,3 +1039,71 @@ class WatchlistDialogTests(SettingsTestCase):
         QTest.mouseClick(table.viewport(), Qt.MouseButton.LeftButton, pos=row1_cell.center())
         self.qt_app.processEvents()
         self.assertEqual(table.item(1, 0).checkState(), Qt.CheckState.Checked)
+
+    def test_live_quote_refresh_does_not_revert_or_interrupt_inplace_editing(self):
+        watchlist = {
+            "sh600519": {"checked": True, "cost": 100.0, "shares": 100},
+            "sh501001": {"checked": True, "cost": 1.0, "shares": 200},
+        }
+        dialog, window = self._make_dialog(watchlist, codes=CODES)
+        dialog.show()
+        self.qt_app.processEvents()
+        table = dialog.ui.list_codes
+        role = _TwoLineMetricDelegate.DISPLAY_ROLE
+
+        def quote_payload(price_a: float, price_b: float):
+            return {
+                "sh600519": {"current_price": price_a, "prev_close": 100.0},
+                "sh501001": {"current_price": price_b, "prev_close": 1.0},
+            }
+
+        dialog.watchlist_editor.set_quotes(quote_payload(110.0, 1.1))
+        self.qt_app.processEvents()
+
+        # 1. 编辑持仓数量期间收到 2 秒行情刷新：输入内容、光标位置与编辑态不得被打断，其他行仍正常刷新。
+        table.setCurrentCell(0, COL_HOLDING)
+        table.editItem(table.item(0, COL_HOLDING))
+        self.qt_app.processEvents()
+        editor = next(w for w in table.viewport().findChildren(QLineEdit) if w.isVisible())
+        editor.setText("250")
+        editor.setCursorPosition(3)
+        dialog.watchlist_editor.set_quotes(quote_payload(125.0, 1.2))
+        self.qt_app.processEvents()
+        self.assertTrue(editor.isVisible())
+        self.assertEqual(editor.text(), "250")
+        self.assertEqual(editor.selectedText(), "")
+        self.assertEqual(editor.cursorPosition(), 3)
+        self.assertEqual(table.item(1, COL_COST_PRICE).data(role)[:2], ("1", "1.200"))
+        QTest.keyClick(editor, Qt.Key.Key_Return)
+        self.qt_app.processEvents()
+        self.assertEqual(window.watchlist["sh600519"]["shares"], 250)
+
+        # 2. 编辑成本价期间收到行情刷新同样保留未提交输入。
+        table.setCurrentCell(0, COL_COST_PRICE)
+        table.editItem(table.item(0, COL_COST_PRICE))
+        self.qt_app.processEvents()
+        cost_editor = next(w for w in table.viewport().findChildren(QLineEdit) if w.isVisible())
+        cost_editor.setText("115.5")
+        cost_editor.setCursorPosition(5)
+        dialog.watchlist_editor.set_quotes(quote_payload(130.0, 1.25))
+        self.qt_app.processEvents()
+        self.assertTrue(cost_editor.isVisible())
+        self.assertEqual(cost_editor.text(), "115.5")
+        self.assertEqual(cost_editor.selectedText(), "")
+        QTest.keyClick(cost_editor, Qt.Key.Key_Return)
+        self.qt_app.processEvents()
+        self.assertEqual(window.watchlist["sh600519"]["cost"], 115.5)
+
+        # 3. 编辑证券搜索框期间收到行情刷新也不打断输入。
+        table.setCurrentCell(0, COL_SECURITY)
+        table.editItem(table.item(0, COL_SECURITY))
+        self.qt_app.processEvents()
+        code_editor = next(w for w in table.viewport().findChildren(QLineEdit) if w.isVisible())
+        code_editor.setText("600")
+        code_editor.setCursorPosition(3)
+        dialog.watchlist_editor.set_quotes(quote_payload(132.0, 1.3))
+        self.qt_app.processEvents()
+        self.assertTrue(code_editor.isVisible())
+        self.assertEqual(code_editor.text(), "600")
+        QTest.keyClick(code_editor, Qt.Key.Key_Escape)
+        self.qt_app.processEvents()
