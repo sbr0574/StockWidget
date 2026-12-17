@@ -19,16 +19,19 @@ from PySide6.QtGui import (
     QStandardItem, QStandardItemModel,
 )
 from PySide6.QtWidgets import (
+    QApplication,
     QTableWidget,
     QAbstractItemView,
     QTableWidgetItem,
     QAbstractItemDelegate,
     QStyledItemDelegate,
     QStyle,
+    QFrame,
     QLineEdit,
     QCompleter,
     QHeaderView,
     QLabel,
+    QWidget,
 )
 from shiboken6 import isValid
 
@@ -43,11 +46,20 @@ from stockwidget.core.watchlist import (
     search_suggestions,
 )
 from stockwidget.ui.controls.quote_view import DEFAULT_DOWN_COLOR, DEFAULT_UP_COLOR
-from stockwidget.ui.controls.style import accent_color, draw_checkbox_indicator
+from stockwidget.ui.controls.style import (
+    POPUP_RADIUS,
+    accent_color,
+    apply_popup_material,
+    draw_checkbox_indicator,
+    paint_popup_panel,
+    theme_palette,
+)
 from stockwidget.ui.watchlist.add_panel import (
     ADDED_ROLE,
     ENTRY_ROLE,
+    RESULT_ROW_HEIGHT,
     AddCodePanel,
+    SearchResultDelegate,
     entry_display_text,
 )
 
@@ -94,8 +106,89 @@ class CodeSearchEditor(QLineEdit):
 
     def __init__(self, parent=None):
         super().__init__(parent)
+        self.setAttribute(Qt.WidgetAttribute.WA_MacShowFocusRect, False)
         self.setPlaceholderText(SEARCH_PLACEHOLDER)
         self.setToolTip(SEARCH_PLACEHOLDER)
+
+
+class _CompleterPopup(QObject):
+    """为双击快速搜索候选列表提供与设置窗口一致的圆角弹窗与原生材质。"""
+
+    def __init__(self, completer: QCompleter, owner):
+        super().__init__(completer)
+        self._owner = owner
+        self._popup = completer.popup()
+        self._delegate = SearchResultDelegate(self._popup)
+        self._dark = bool(owner._dark)
+        self._native_surface = False
+
+        popup = self._popup
+        popup.setObjectName("watchlist_completer_popup")
+        popup.setWindowFlags(popup.windowFlags() | Qt.FramelessWindowHint | Qt.NoDropShadowWindowHint)
+        popup.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
+        popup.setFrameShape(QFrame.Shape.NoFrame)
+        popup.setContentsMargins(6, 6, 6, 6)
+        popup.setUniformItemSizes(True)
+        popup.setSpacing(0)
+        popup.setMouseTracking(True)
+        popup.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        popup.viewport().setAutoFillBackground(False)
+        popup.setItemDelegate(self._delegate)
+        popup.installEventFilter(self)
+        self.set_theme(self._dark)
+
+    def set_theme(self, dark: bool):
+        self._dark = bool(dark)
+        if not isValid(self._popup):
+            return
+        self._delegate.set_theme(self._dark)
+        scrollbar = "rgba(255, 255, 255, 0.30)" if self._dark else "rgba(0, 0, 0, 0.25)"
+        self._popup.setStyleSheet(f"""
+            QListView#watchlist_completer_popup {{
+                background: transparent;
+                border: none;
+                padding: 6px;
+                outline: none;
+            }}
+            QListView#watchlist_completer_popup::item {{
+                border: none;
+                padding: 0px;
+                background: transparent;
+            }}
+            QListView#watchlist_completer_popup QScrollBar:vertical {{
+                width: 8px;
+                background: transparent;
+                margin: 2px;
+            }}
+            QListView#watchlist_completer_popup QScrollBar::handle:vertical {{
+                background: {scrollbar};
+                border-radius: 2px;
+                min-height: 24px;
+            }}
+            QListView#watchlist_completer_popup QScrollBar::add-line:vertical,
+            QListView#watchlist_completer_popup QScrollBar::sub-line:vertical {{
+                height: 0px;
+            }}
+            QListView#watchlist_completer_popup QScrollBar::add-page:vertical,
+            QListView#watchlist_completer_popup QScrollBar::sub-page:vertical {{
+                background: transparent;
+            }}
+        """)
+        self._popup.setPalette(theme_palette(self._dark, QApplication.palette()))
+        if self._popup.isVisible():
+            self._native_surface = apply_popup_material(self._popup, self._dark, POPUP_RADIUS)
+        self._popup.viewport().update()
+        QWidget.update(self._popup)
+
+    def eventFilter(self, popup, event):
+        if event.type() == QEvent.Type.Show or (event.type() == QEvent.Type.Resize and popup.isVisible()):
+            if self._dark != bool(self._owner._dark):
+                self.set_theme(self._owner._dark)
+            self._native_surface = apply_popup_material(popup, self._dark, POPUP_RADIUS)
+        elif event.type() == QEvent.Type.Paint:
+            paint_popup_panel(popup, self._dark, native=self._native_surface)
+            return True
+        return False
 
 
 class _WatchlistDelegate(QStyledItemDelegate):
@@ -213,6 +306,7 @@ class _TwoLineMetricDelegate(_WatchlistDelegate):
 
     def createEditor(self, parent, option, index):
         editor = QLineEdit(parent)
+        editor.setAttribute(Qt.WidgetAttribute.WA_MacShowFocusRect, False)
         editor.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
         editor.setProperty("_metric_editor_initialized", False)
         if self.field == "shares":
@@ -302,6 +396,8 @@ class CodeCompleterDelegate(_WatchlistDelegate):
         editor.textEdited.connect(lambda text: self.owner._update_suggestions(editor, text))
         completer.setWidget(editor)
         editor._code_completer = completer
+        editor._completer_popup = _CompleterPopup(completer, self.owner)
+        self.owner._active_completer_popup = editor._completer_popup
         return editor
 
     def updateEditorGeometry(self, editor, option, index):
@@ -321,6 +417,8 @@ class CodeCompleterDelegate(_WatchlistDelegate):
         self._commit_editor(editor)
 
     def destroyEditor(self, editor, index):
+        if self.owner._active_completer_popup is getattr(editor, "_completer_popup", None):
+            self.owner._active_completer_popup = None
         if self.owner.is_active() and not editor.property("_code_editor_committed"):
             self.owner._cancel_code_editor(editor)
         super().destroyEditor(editor, index)
@@ -389,6 +487,7 @@ class WatchlistEditor(QObject):
         self._up_color = QColor(DEFAULT_UP_COLOR)
         self._down_color = QColor(DEFAULT_DOWN_COLOR)
         self._dark = False
+        self._active_completer_popup = None
         self._search_index_source = None
         self._search_index_size = -1
         self._search_index = ()
@@ -414,6 +513,8 @@ class WatchlistEditor(QObject):
         palette.setColor(QPalette.Highlight, Qt.transparent)
         self.list_codes.setPalette(palette)
         self.add_code_panel.set_theme(dark)
+        if self._active_completer_popup is not None and isValid(self._active_completer_popup):
+            self._active_completer_popup.set_theme(dark)
         self._refresh_holdings_display()
 
     def set_colors(self, *, up_color=None, down_color=None):
@@ -1093,11 +1194,11 @@ class WatchlistEditor(QObject):
             return
 
         base_width = self.list_codes.columnWidth(1) + self.list_codes.columnWidth(2)
+        margins = popup.contentsMargins()
         content_width = max(0, popup.sizeHintForColumn(0))
-        content_width += 2 * popup.frameWidth()
-        content_width += 2 * popup.style().pixelMetric(QStyle.PM_FocusFrameHMargin)
+        content_width += margins.left() + margins.right() + 2 * popup.frameWidth()
         if self.suggestion_model.rowCount() > completer.maxVisibleItems():
-            content_width += popup.style().pixelMetric(QStyle.PM_ScrollBarExtent)
+            content_width += popup.style().pixelMetric(QStyle.PM_ScrollBarExtent) + 4
 
         screen = editor.screen() or QGuiApplication.primaryScreen()
         available = screen.availableGeometry() if screen is not None else None
@@ -1105,7 +1206,7 @@ class WatchlistEditor(QObject):
         if available is not None:
             popup_width = min(popup_width, available.width())
 
-        popup.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+        popup.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         popup.setMinimumWidth(popup_width)
         popup.setMaximumWidth(popup_width)
         rect = editor.rect()
@@ -1117,6 +1218,23 @@ class WatchlistEditor(QObject):
                 shift = min(popup_width - room_on_right, editor_left - available.left())
                 rect.moveLeft(-max(0, shift))
         completer.complete(rect)
+
+        visible_rows = min(self.suggestion_model.rowCount(), completer.maxVisibleItems())
+        target_height = visible_rows * RESULT_ROW_HEIGHT + margins.top() + margins.bottom()
+        editor_top = editor.mapToGlobal(QPoint(0, 0)).y()
+        editor_bottom = editor.mapToGlobal(QPoint(0, editor.height())).y()
+        if popup.y() < editor_top:
+            target_y = editor_top - target_height - 4
+            if available is not None:
+                target_y = max(available.top(), target_y)
+        else:
+            target_y = editor_bottom + 4
+            if available is not None and target_y + target_height > available.bottom() + 1:
+                above_y = editor_top - target_height - 4
+                target_y = max(available.top(), above_y) if above_y >= available.top() else max(
+                    available.top(), available.bottom() - target_height + 1
+                )
+        popup.setGeometry(popup.x(), target_y, popup_width, target_height)
         completion_model = completer.completionModel()
         popup.selectionModel().clearSelection()
         popup.setCurrentIndex(QModelIndex())

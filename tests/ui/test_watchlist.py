@@ -16,11 +16,13 @@ from stockwidget.core.watchlist import build_search_index
 from stockwidget.ui.floating.presenter import QuotePresenter
 
 _REAL_PRESENTER_REFRESH = QuotePresenter.refresh
+from stockwidget.ui.controls.style import POPUP_RADIUS
 from stockwidget.ui.watchlist.add_panel import (
     AddCodePanel,
     ENTRY_ROLE,
     ADDED_ROLE,
     PAGE_SIZE,
+    RESULT_LIST_RADIUS,
     RESULT_ROW_HEIGHT,
 )
 from stockwidget.ui.watchlist.editor import (
@@ -246,7 +248,10 @@ class AddCodePanelInputTests(QtTestCase):
                             self.assertEqual(image.pixelColor(x, y).alpha(), 0)
 
                     # 圆角切线与直边应连续，不出现半透明描边叠加产生的深色接缝。
-                    for surface, radius in ((self.panel, 8), (self.panel.result_list, 5)):
+                    for surface, radius, opaque_border in (
+                        (self.panel, POPUP_RADIUS, False),
+                        (self.panel.result_list, RESULT_LIST_RADIUS, True),
+                    ):
                         origin = surface.mapTo(self.panel, QPoint())
 
                         def pixel(x, y):
@@ -256,7 +261,11 @@ class AddCodePanelInputTests(QtTestCase):
                             )
 
                         straight = pixel(radius + 8, 0)
-                        self.assertEqual(straight.alpha(), 255)
+                        if opaque_border:
+                            self.assertEqual(straight.alpha(), 255)
+                        else:
+                            self.assertGreater(straight.alpha(), 0)
+                            self.assertGreater(pixel(radius + 8, 3).alpha(), 230)
                         for x in range(radius, radius + 4):
                             self.assertEqual(pixel(x, 0), straight)
 
@@ -697,6 +706,39 @@ class WatchlistDialogTests(SettingsTestCase):
         self.assertFalse(dialog.watchlist_editor._apply_suggestion(editor, completion_index))
         self.assertIsNone(editor.property("_selected_entry"))
         self.assertFalse(editor._code_completer.popup().currentIndex().isValid())
+
+    def test_completer_popup_uses_rounded_settings_style_and_follows_theme(self):
+        dialog, window = self._make_dialog()
+        dialog.show()
+        self.qt_app.processEvents()
+        with patch("stockwidget.ui.controls.style.is_cocoa", return_value=False):
+            editor = self._start_code_editor(dialog)
+            popup = editor._code_completer.popup()
+            self.assertTrue(popup.windowFlags() & Qt.WindowType.FramelessWindowHint)
+            self.assertTrue(popup.windowFlags() & Qt.WindowType.NoDropShadowWindowHint)
+            self.assertTrue(popup.testAttribute(Qt.WidgetAttribute.WA_TranslucentBackground))
+
+            for mode in ("light", "dark"):
+                window.set_view_options(color_mode=mode)
+                dialog.watchlist_editor._update_suggestions(editor, "60")
+                self.qt_app.processEvents()
+                self.assertTrue(popup.isVisible())
+                margins = popup.contentsMargins()
+                expected_rows = min(
+                    dialog.watchlist_editor.suggestion_model.rowCount(),
+                    editor._code_completer.maxVisibleItems(),
+                )
+                self.assertEqual(
+                    popup.height(),
+                    expected_rows * RESULT_ROW_HEIGHT + margins.top() + margins.bottom(),
+                )
+                image = popup.grab().toImage()
+                for x in (0, image.width() - 1):
+                    for y in (0, image.height() - 1):
+                        self.assertEqual(image.pixelColor(x, y).alpha(), 0)
+                bg = image.pixelColor(image.width() // 2, round(3 * image.devicePixelRatio()))
+                self.assertGreater(bg.alpha(), 230)
+                self.assertEqual(bg.lightness() < 128, mode == "dark")
 
     def test_duplicate_manual_commit_preserves_original_row(self):
         watchlist = {
