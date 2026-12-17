@@ -24,7 +24,7 @@ from PySide6.QtWidgets import (
 from shiboken6 import isValid
 
 from stockwidget.constants import APP_VERSION
-from stockwidget.core.view_options import BLUR_MODES, CHART_SHORTCUT_DEFAULTS
+from stockwidget.core.view_options import CHART_SHORTCUT_DEFAULTS
 from stockwidget.core.window_rules import MAX_HIDE_TIMES
 from stockwidget.data.update_check import get_update_info, github_available, project_links
 from stockwidget.platform.capabilities import (
@@ -109,9 +109,6 @@ class SettingsDialog(QDialog):
         self._use_gitee_links = False
         self.ui = Ui_SettingDialog()
         self.ui.setupUi(self)
-        for combo in (self.ui.cmb_float_blur_mode, self.ui.cmb_chart_blur_mode):
-            for mode, label in BLUR_MODES:
-                combo.addItem(label, mode)
         self._init_view_settings()
         if sys.platform == "linux":
             # 在指标池按文字宽度计算尺寸前应用字号，最终主题仍保留这些规则。
@@ -371,18 +368,32 @@ class SettingsDialog(QDialog):
         }
         for button, attr, title in self._color_buttons:
             button.clicked.connect(partial(self._pick_surface_color, attr, title, color_setters[attr]))
-        self.ui.cb_float_blur.toggled.connect(
-            lambda enabled: self.win.set_view_options(float_bg_blur=enabled))
-        self.ui.cmb_float_blur_mode.currentIndexChanged.connect(
-            lambda _: self.win.set_view_options(float_blur_mode=self.ui.cmb_float_blur_mode.currentData()))
+        self._float_bg_style_buttons = {
+            "transparent": self.ui.rb_float_bg_transparent,
+            "blur": self.ui.rb_float_bg_blur,
+            "glass": self.ui.rb_float_bg_glass,
+        }
+        self._float_bg_style_group = QButtonGroup(self)
+        for style_key, button in self._float_bg_style_buttons.items():
+            self._float_bg_style_group.addButton(button)
+            button.toggled.connect(
+                lambda checked, style_key=style_key: checked and self._apply_bg_style("float", style_key)
+            )
         self.ui.slider_bg_alpha.valueChanged.connect(self.apply_bg_alpha)
         self.ui.slider_all_alpha.valueChanged.connect(self.apply_win_opacity)
         self.ui.cb_chart_sync_opacity.toggled.connect(
             lambda enabled: self.win.set_view_options(chart_sync_opacity=enabled))
-        self.ui.cb_chart_blur.toggled.connect(
-            lambda enabled: self.win.set_view_options(chart_bg_blur=enabled))
-        self.ui.cmb_chart_blur_mode.currentIndexChanged.connect(
-            lambda _: self.win.set_view_options(chart_blur_mode=self.ui.cmb_chart_blur_mode.currentData()))
+        self._chart_bg_style_buttons = {
+            "transparent": self.ui.rb_chart_bg_transparent,
+            "blur": self.ui.rb_chart_bg_blur,
+            "glass": self.ui.rb_chart_bg_glass,
+        }
+        self._chart_bg_style_group = QButtonGroup(self)
+        for style_key, button in self._chart_bg_style_buttons.items():
+            self._chart_bg_style_group.addButton(button)
+            button.toggled.connect(
+                lambda checked, style_key=style_key: checked and self._apply_bg_style("chart", style_key)
+            )
         self.ui.slider_chart_bg_alpha.valueChanged.connect(
             lambda value: self.win.set_view_options(chart_bg_alpha_pct=value))
         self.ui.slider_chart_all_alpha.valueChanged.connect(
@@ -902,6 +913,17 @@ class SettingsDialog(QDialog):
         base.setAlpha(255)
         return QColorDialog.getColor(base, self, f"选择{title}")
 
+    def _apply_bg_style(self, surface: str, style_key: str):
+        blur_key = f"{surface}_bg_blur"
+        mode_key = f"{surface}_blur_mode"
+        if style_key == "transparent":
+            self.win.set_view_options(**{blur_key: False})
+        elif macos_liquid_glass_supported():
+            self.win.set_view_options(**{blur_key: True, mode_key: style_key})
+        else:
+            # 非 macOS 26+ 平台开启模糊时保留已保存的 macOS 材质偏好。
+            self.win.set_view_options(**{blur_key: True})
+
     def _sync_opacity_settings(self):
         options = self.win.view_options
         sync = options.chart_sync_opacity
@@ -912,33 +934,50 @@ class SettingsDialog(QDialog):
         chart_blur = self.win.chart_blur_active
         blur_tip = "" if blur_ok else background_blur_unsupported_tooltip()
 
-        self._set_checked_blocked(self.ui.cb_float_blur, float_blur)
-        self.ui.cb_float_blur.setEnabled(blur_ok)
-        self.ui.cb_float_blur.setToolTip(blur_tip)
-        self.ui.float_blur_mode_row.setVisible(glass_ok)
-        self.ui.cmb_float_blur_mode.setEnabled(glass_ok and float_blur)
-        with QSignalBlocker(self.ui.cmb_float_blur_mode):
-            self.ui.cmb_float_blur_mode.setCurrentIndex(
-                max(0, self.ui.cmb_float_blur_mode.findData(options.float_blur_mode))
-            )
+        float_style = (
+            "transparent" if not float_blur
+            else "glass" if glass_ok and options.float_blur_mode == "glass"
+            else "blur"
+        )
+        self._select_button(self._float_bg_style_buttons, float_style)
+        self.ui.rb_float_bg_glass.setVisible(glass_ok)
+        self.ui.rb_float_bg_transparent.setEnabled(True)
+        self.ui.rb_float_bg_blur.setEnabled(blur_ok)
+        self.ui.rb_float_bg_blur.setToolTip(blur_tip)
+        self.ui.rb_float_bg_glass.setEnabled(blur_ok and glass_ok)
+        self.ui.rb_float_bg_glass.setToolTip(blur_tip)
+        self.ui.float_bg_style_description.setText(
+            "选择模糊或液态玻璃时，浮窗整体不透明度不可调整，鼠标穿透功能将被关闭。"
+            if glass_ok else
+            "选择模糊时，浮窗整体不透明度不可调整，鼠标穿透功能将被关闭。"
+        )
 
         self._set_checked_blocked(self.ui.cb_chart_sync_opacity, sync)
-        self._set_checked_blocked(self.ui.cb_chart_blur, chart_blur)
-        self.ui.cb_chart_blur.setEnabled(blur_ok and not sync)
-        self.ui.cb_chart_blur.setToolTip(blur_tip)
-        self.ui.chart_blur_mode_row.setVisible(glass_ok)
-        self.ui.cmb_chart_blur_mode.setEnabled(glass_ok and chart_blur and not sync)
-        with QSignalBlocker(self.ui.cmb_chart_blur_mode):
-            self.ui.cmb_chart_blur_mode.setCurrentIndex(
-                max(0, self.ui.cmb_chart_blur_mode.findData(options.chart_blur_mode))
-            )
+        chart_style = (
+            "transparent" if not chart_blur
+            else "glass" if glass_ok and options.chart_blur_mode == "glass"
+            else "blur"
+        )
+        self._select_button(self._chart_bg_style_buttons, chart_style)
+        self.ui.rb_chart_bg_glass.setVisible(glass_ok)
+        self.ui.rb_chart_bg_transparent.setEnabled(not sync)
+        self.ui.rb_chart_bg_blur.setEnabled(blur_ok and not sync)
+        self.ui.rb_chart_bg_blur.setToolTip(blur_tip)
+        self.ui.rb_chart_bg_glass.setEnabled(blur_ok and glass_ok and not sync)
+        self.ui.rb_chart_bg_glass.setToolTip(blur_tip)
+        self.ui.chart_bg_style_description.setText(
+            "选择模糊或液态玻璃时，图表浮窗整体不透明度不可调整。"
+            if glass_ok else
+            "选择模糊时，图表浮窗整体不透明度不可调整。"
+        )
 
         float_all_enabled = opacity_ok and not float_blur
         for control in (self.ui.slider_all_alpha, self.ui.label_all, self.ui.label_all_alpha):
             control.setEnabled(float_all_enabled)
         self.ui.slider_all_alpha.setToolTip(
             unsupported_tooltip("整体不透明度") if not opacity_ok else
-            "开启主浮窗背景模糊时，整体不透明度固定为 100%" if float_blur else ""
+            ("使用主浮窗背景模糊或液态玻璃时，整体不透明度固定为 100%" if glass_ok
+             else "开启主浮窗背景模糊时，整体不透明度固定为 100%") if float_blur else ""
         )
 
         self.ui.slider_chart_bg_alpha.setEnabled(not sync)
@@ -948,7 +987,8 @@ class SettingsDialog(QDialog):
             control.setEnabled(chart_all_available)
         self.ui.slider_chart_all_alpha.setToolTip(
             unsupported_tooltip("整体不透明度") if not opacity_ok else
-            "开启图表浮窗背景模糊时，整体不透明度固定为 100%" if chart_blur else ""
+            ("使用图表浮窗背景模糊或液态玻璃时，整体不透明度固定为 100%" if glass_ok
+             else "开启图表浮窗背景模糊时，整体不透明度固定为 100%") if chart_blur else ""
         )
 
         for slider, label, value in (

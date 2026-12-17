@@ -5845,14 +5845,14 @@
                </widget>
               </item>
               <item>
-               <widget class="QWidget" name="cb_float_blur_row">
+               <widget class="QWidget" name="float_bg_style_row">
                 <property name="sizePolicy">
                  <sizepolicy hsizetype="Expanding" vsizetype="Maximum">
                   <horstretch>0</horstretch>
                   <verstretch>0</verstretch>
                  </sizepolicy>
                 </property>
-                <layout class="QGridLayout" name="cb_float_blur_row_layout">
+                <layout class="QGridLayout" name="float_bg_style_row_layout">
                  <property name="leftMargin">
                   <number>0</number>
                  </property>
@@ -5872,9 +5872,9 @@
                   <number>12</number>
                  </property>
                  <item row="0" column="0">
-                  <widget class="QLabel" name="cb_float_blur_title">
+                  <widget class="QLabel" name="float_bg_style_title">
                    <property name="text">
-                    <string>主浮窗背景模糊</string>
+                    <string>主浮窗背景样式</string>
                    </property>
                    <property name="minimumSize">
                     <size>
@@ -5893,10 +5893,10 @@
                    </property>
                   </widget>
                  </item>
-                 <item row="1" column="0">
-                  <widget class="QLabel" name="cb_float_blur_description">
+                 <item row="1" column="0" colspan="2">
+                  <widget class="QLabel" name="float_bg_style_description">
                    <property name="text">
-                    <string>开启背景模糊后，浮窗整体不透明度不可调整，鼠标穿透功能将被关闭。</string>
+                    <string>选择模糊或液态玻璃时，浮窗整体不透明度不可调整，鼠标穿透功能将被关闭。</string>
                    </property>
                    <property name="wordWrap">
                     <bool>true</bool>
@@ -5922,57 +5922,81 @@
                   </widget>
                  </item>
                  <item row="0" column="1" alignment="Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignVCenter">
-                  <widget class="ToggleSwitch" name="cb_float_blur">
-                   <property name="baseSize">
-                    <size>
-                     <width>0</width>
-                     <height>0</height>
-                    </size>
-                   </property>
-                   <property name="text">
-                    <string>主浮窗背景模糊</string>
-                   </property>
-                   <property name="minimumSize">
-                    <size>
-                     <width>44</width>
-                     <height>26</height>
-                    </size>
-                   </property>
-                   <property name="maximumSize">
-                    <size>
-                     <width>44</width>
-                     <height>26</height>
-                    </size>
-                   </property>
-                   <property name="accessibleName">
-                    <string>主浮窗背景模糊</string>
-                   </property>
-                   <property name="accessibleDescription">
-                    <string>开启背景模糊后，浮窗整体不透明度不可调整，鼠标穿透功能将被关闭。</string>
-                   </property>
-                  </widget>
-                 </item>
-                </layout>
-               </widget>
-              </item>
-              <item>
-               <widget class="QWidget" name="float_blur_mode_row">
-                <layout class="QHBoxLayout" name="float_blur_mode_layout">
-                 <property name="leftMargin"><number>0</number></property>
-                 <property name="topMargin"><number>0</number></property>
-                 <property name="rightMargin"><number>0</number></property>
-                 <property name="bottomMargin"><number>0</number></property>
-                 <item>
-                  <widget class="QLabel" name="float_blur_mode_title">
-                   <property name="text"><string>主浮窗背景材质</string></property>
-                   <property name="settingTitle" stdset="0"><bool>true</bool></property>
-                   <property name="buddy"><cstring>cmb_float_blur_mode</cstring></property>
-                  </widget>
-                 </item>
-                 <item alignment="Qt::AlignmentFlag::AlignRight">
-                  <widget class="QComboBox" name="cmb_float_blur_mode">
-                   <property name="minimumSize"><size><width>110</width><height>28</height></size></property>
-                   <property name="maximumSize"><size><width>110</width><height>28</height></size></property>
+                  <widget class="QWidget" name="float_bg_style_options">
+                   <layout class="QHBoxLayout" name="float_bg_style_options_layout">
+                    <property name="leftMargin">
+                     <number>0</number>
+                    </property>
+                    <property name="topMargin">
+                     <number>0</number>
+                    </property>
+                    <property name="rightMargin">
+                     <number>0</number>
+                    </property>
+                    <property name="bottomMargin">
+                     <number>0</number>
+                    </property>
+                    <property name="spacing">
+                     <number>2</number>
+                    </property>
+                    <item>
+                     <widget class="QRadioButton" name="rb_float_bg_transparent">
+                      <property name="text">
+                       <string>透明</string>
+                      </property>
+                      <property name="minimumSize">
+                       <size>
+                        <width>68</width>
+                        <height>26</height>
+                       </size>
+                      </property>
+                      <property name="maximumSize">
+                       <size>
+                        <width>16777215</width>
+                        <height>26</height>
+                       </size>
+                      </property>
+                     </widget>
+                    </item>
+                    <item>
+                     <widget class="QRadioButton" name="rb_float_bg_blur">
+                      <property name="text">
+                       <string>模糊</string>
+                      </property>
+                      <property name="minimumSize">
+                       <size>
+                        <width>68</width>
+                        <height>26</height>
+                       </size>
+                      </property>
+                      <property name="maximumSize">
+                       <size>
+                        <width>16777215</width>
+                        <height>26</height>
+                       </size>
+                      </property>
+                     </widget>
+                    </item>
+                    <item>
+                     <widget class="QRadioButton" name="rb_float_bg_glass">
+                      <property name="text">
+                       <string>液态玻璃</string>
+                      </property>
+                      <property name="minimumSize">
+                       <size>
+                        <width>68</width>
+                        <height>26</height>
+                       </size>
+                      </property>
+                      <property name="maximumSize">
+                       <size>
+                        <width>16777215</width>
+                        <height>26</height>
+                       </size>
+                      </property>
+                     </widget>
+                    </item>
+                   </layout>
                   </widget>
                  </item>
                 </layout>
@@ -6216,14 +6240,14 @@
                </widget>
               </item>
               <item>
-               <widget class="QWidget" name="cb_chart_blur_row">
+               <widget class="QWidget" name="chart_bg_style_row">
                 <property name="sizePolicy">
                  <sizepolicy hsizetype="Expanding" vsizetype="Maximum">
                   <horstretch>0</horstretch>
                   <verstretch>0</verstretch>
                  </sizepolicy>
                 </property>
-                <layout class="QGridLayout" name="cb_chart_blur_row_layout">
+                <layout class="QGridLayout" name="chart_bg_style_row_layout">
                  <property name="leftMargin">
                   <number>0</number>
                  </property>
@@ -6243,9 +6267,9 @@
                   <number>12</number>
                  </property>
                  <item row="0" column="0">
-                  <widget class="QLabel" name="cb_chart_blur_title">
+                  <widget class="QLabel" name="chart_bg_style_title">
                    <property name="text">
-                    <string>图表浮窗背景模糊</string>
+                    <string>图表浮窗背景样式</string>
                    </property>
                    <property name="minimumSize">
                     <size>
@@ -6264,10 +6288,10 @@
                    </property>
                   </widget>
                  </item>
-                 <item row="1" column="0">
-                  <widget class="QLabel" name="cb_chart_blur_description">
+                 <item row="1" column="0" colspan="2">
+                  <widget class="QLabel" name="chart_bg_style_description">
                    <property name="text">
-                    <string>开启背景模糊后，图表浮窗整体不透明度不可调整。</string>
+                    <string>选择模糊或液态玻璃时，图表浮窗整体不透明度不可调整。</string>
                    </property>
                    <property name="wordWrap">
                     <bool>true</bool>
@@ -6293,57 +6317,81 @@
                   </widget>
                  </item>
                  <item row="0" column="1" alignment="Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignVCenter">
-                  <widget class="ToggleSwitch" name="cb_chart_blur">
-                   <property name="baseSize">
-                    <size>
-                     <width>0</width>
-                     <height>0</height>
-                    </size>
-                   </property>
-                   <property name="text">
-                    <string>图表浮窗背景模糊</string>
-                   </property>
-                   <property name="minimumSize">
-                    <size>
-                     <width>44</width>
-                     <height>26</height>
-                    </size>
-                   </property>
-                   <property name="maximumSize">
-                    <size>
-                     <width>44</width>
-                     <height>26</height>
-                    </size>
-                   </property>
-                   <property name="accessibleName">
-                    <string>图表浮窗背景模糊</string>
-                   </property>
-                   <property name="accessibleDescription">
-                    <string>开启背景模糊后，图表浮窗整体不透明度不可调整。</string>
-                   </property>
-                  </widget>
-                 </item>
-                </layout>
-               </widget>
-              </item>
-              <item>
-               <widget class="QWidget" name="chart_blur_mode_row">
-                <layout class="QHBoxLayout" name="chart_blur_mode_layout">
-                 <property name="leftMargin"><number>0</number></property>
-                 <property name="topMargin"><number>0</number></property>
-                 <property name="rightMargin"><number>0</number></property>
-                 <property name="bottomMargin"><number>0</number></property>
-                 <item>
-                  <widget class="QLabel" name="chart_blur_mode_title">
-                   <property name="text"><string>图表浮窗背景材质</string></property>
-                   <property name="settingTitle" stdset="0"><bool>true</bool></property>
-                   <property name="buddy"><cstring>cmb_chart_blur_mode</cstring></property>
-                  </widget>
-                 </item>
-                 <item alignment="Qt::AlignmentFlag::AlignRight">
-                  <widget class="QComboBox" name="cmb_chart_blur_mode">
-                   <property name="minimumSize"><size><width>110</width><height>28</height></size></property>
-                   <property name="maximumSize"><size><width>110</width><height>28</height></size></property>
+                  <widget class="QWidget" name="chart_bg_style_options">
+                   <layout class="QHBoxLayout" name="chart_bg_style_options_layout">
+                    <property name="leftMargin">
+                     <number>0</number>
+                    </property>
+                    <property name="topMargin">
+                     <number>0</number>
+                    </property>
+                    <property name="rightMargin">
+                     <number>0</number>
+                    </property>
+                    <property name="bottomMargin">
+                     <number>0</number>
+                    </property>
+                    <property name="spacing">
+                     <number>2</number>
+                    </property>
+                    <item>
+                     <widget class="QRadioButton" name="rb_chart_bg_transparent">
+                      <property name="text">
+                       <string>透明</string>
+                      </property>
+                      <property name="minimumSize">
+                       <size>
+                        <width>68</width>
+                        <height>26</height>
+                       </size>
+                      </property>
+                      <property name="maximumSize">
+                       <size>
+                        <width>16777215</width>
+                        <height>26</height>
+                       </size>
+                      </property>
+                     </widget>
+                    </item>
+                    <item>
+                     <widget class="QRadioButton" name="rb_chart_bg_blur">
+                      <property name="text">
+                       <string>模糊</string>
+                      </property>
+                      <property name="minimumSize">
+                       <size>
+                        <width>68</width>
+                        <height>26</height>
+                       </size>
+                      </property>
+                      <property name="maximumSize">
+                       <size>
+                        <width>16777215</width>
+                        <height>26</height>
+                       </size>
+                      </property>
+                     </widget>
+                    </item>
+                    <item>
+                     <widget class="QRadioButton" name="rb_chart_bg_glass">
+                      <property name="text">
+                       <string>液态玻璃</string>
+                      </property>
+                      <property name="minimumSize">
+                       <size>
+                        <width>68</width>
+                        <height>26</height>
+                       </size>
+                      </property>
+                      <property name="maximumSize">
+                       <size>
+                        <width>16777215</width>
+                        <height>26</height>
+                       </size>
+                      </property>
+                     </widget>
+                    </item>
+                   </layout>
                   </widget>
                  </item>
                 </layout>

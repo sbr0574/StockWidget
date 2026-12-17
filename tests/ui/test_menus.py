@@ -141,13 +141,13 @@ class MenuBehaviorTests(PagingTestCase):
 
     def test_quote_menus_apply_and_check_opacity_for_their_own_surfaces(self):
         self.enterContext(patch("stockwidget.ui.menus.macos_liquid_glass_supported", return_value=True))
-        menu = actions(self.menu())["不透明度"].menu()
+        menu = actions(self.menu())["背景样式"].menu()
         self.assertEqual(list(actions(menu)), ["20%", "40%", "60%", "80%", "100%", "液态玻璃", "背景模糊"])
         self.assertFalse(any(action.isChecked() for action in menu.actions()))
         actions(menu)["40%"].trigger()
         self.assertEqual(self.win.current_config()["opacity_pct"], 40)
         self.assertAlmostEqual(self.win.windowOpacity(), .4, delta=1/255)
-        self.assertTrue(actions(actions(self.menu())["不透明度"].menu())["40%"].isChecked())
+        self.assertTrue(actions(actions(self.menu())["背景样式"].menu())["40%"].isChecked())
         self.assertEqual(self.win.view_options.taskbar_opacity_pct, 50)
 
         taskbar = actions(self.menu("taskbar"))["不透明度"].menu()
@@ -386,7 +386,7 @@ class MenuBehaviorTests(PagingTestCase):
         with patch("stockwidget.ui.menus.apply_popup_material", return_value=True), \
                 patch("stockwidget.ui.controls.style.macos_liquid_glass_supported", return_value=False):
             root = self.menu()
-            for menu in (root, actions(root)["不透明度"].menu()):
+            for menu in (root, actions(root)["背景样式"].menu()):
                 for dark in (False, True):
                     with self.subTest(title=menu.title(), dark=dark), patch.object(menu, "_is_dark", return_value=dark):
                         menu.show()

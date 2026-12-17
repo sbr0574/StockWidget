@@ -46,18 +46,21 @@ class BackgroundBlurTests(SettingsTestCase):
 
             self.assertFalse(window.view_options.float_bg_blur)
             self.assertFalse(window.view_options.chart_bg_blur)
+            self.assertTrue(dialog.ui.rb_float_bg_transparent.isChecked())
+            self.assertTrue(dialog.ui.rb_chart_bg_transparent.isChecked())
             self.assertAlmostEqual(window.windowOpacity(), 0.70, delta=1 / 255)
             self.assertAlmostEqual(popup.windowOpacity(), 0.70, delta=1 / 255)
             self.assertTrue(dialog.ui.slider_all_alpha.isEnabled())
-            self.assertFalse(dialog.ui.cb_chart_blur.isEnabled())
+            self.assertFalse(dialog.ui.rb_chart_bg_transparent.isEnabled())
+            self.assertFalse(dialog.ui.rb_chart_bg_blur.isEnabled())
 
             # Enabling main float blur locks both surfaces' overall opacity to 100% while synced.
-            dialog.ui.cb_float_blur.click()
+            dialog.ui.rb_float_bg_blur.click()
             self.qt_app.processEvents()
             self.assertTrue(window.view_options.float_bg_blur)
             self.assertTrue(window.view_options.chart_bg_blur)
-            self.assertTrue(dialog.ui.cb_chart_blur.isChecked())
-            self.assertFalse(dialog.ui.cb_chart_blur.isEnabled())
+            self.assertTrue(dialog.ui.rb_chart_bg_blur.isChecked())
+            self.assertFalse(dialog.ui.rb_chart_bg_blur.isEnabled())
             self.assertEqual(window.opacity_pct, 70)
             self.assertEqual(window.view_options.chart_opacity_pct, 70)
             self.assertEqual(window.windowOpacity(), 1.0)
@@ -72,7 +75,7 @@ class BackgroundBlurTests(SettingsTestCase):
             taskbar_menu = window.build_context_menu("taskbar")
             chart_menu = build_history_menu(popup)
             try:
-                float_opacity = _menu_actions(float_menu)["不透明度"]
+                float_opacity = _menu_actions(float_menu)["背景样式"]
                 self.assertTrue(float_opacity.isEnabled())
                 float_items = _menu_actions(float_opacity.menu())
                 self.assertEqual(list(float_items), ["20%", "40%", "60%", "80%", "100%", "背景模糊"])
@@ -83,7 +86,7 @@ class BackgroundBlurTests(SettingsTestCase):
                 self.assertTrue(taskbar_opacity.isEnabled())
                 self.assertNotIn("背景模糊", _menu_actions(taskbar_opacity.menu()))
 
-                chart_opacity = _menu_actions(chart_menu)["不透明度"]
+                chart_opacity = _menu_actions(chart_menu)["背景样式"]
                 self.assertTrue(chart_opacity.isEnabled())
                 chart_items = _menu_actions(chart_opacity.menu())
                 self.assertEqual(list(chart_items), ["同步主浮窗", "20%", "40%", "60%", "80%", "100%", "背景模糊"])
@@ -92,21 +95,23 @@ class BackgroundBlurTests(SettingsTestCase):
                 for menu in (float_menu, taskbar_menu, chart_menu):
                     delete(menu)
 
-            # Turning off sync keeps chart's synced blur state and lets both toggles work independently.
+            # Turning off sync keeps chart's synced blur state and lets both controls work independently.
             dialog.ui.cb_chart_sync_opacity.click()
             self.qt_app.processEvents()
             self.assertTrue(window.view_options.chart_bg_blur)
-            self.assertTrue(dialog.ui.cb_chart_blur.isEnabled())
+            self.assertTrue(dialog.ui.rb_chart_bg_transparent.isEnabled())
+            self.assertTrue(dialog.ui.rb_chart_bg_blur.isEnabled())
             self.assertFalse(dialog.ui.slider_chart_all_alpha.isEnabled())
 
             # Selecting an opacity preset in float context menu turns off float blur and applies opacity.
             float_menu2 = window.build_context_menu("float")
             try:
-                _menu_actions(_menu_actions(float_menu2)["不透明度"].menu())["60%"].trigger()
+                _menu_actions(_menu_actions(float_menu2)["背景样式"].menu())["60%"].trigger()
             finally:
                 delete(float_menu2)
             self.qt_app.processEvents()
             self.assertFalse(window.view_options.float_bg_blur)
+            self.assertTrue(dialog.ui.rb_float_bg_transparent.isChecked())
             self.assertEqual(window.opacity_pct, 60)
             self.assertAlmostEqual(window.windowOpacity(), 0.60, delta=1 / 255)
             self.assertTrue(dialog.ui.slider_all_alpha.isEnabled())
@@ -117,13 +122,14 @@ class BackgroundBlurTests(SettingsTestCase):
             # Chart menu shows "背景模糊" checked when unsynced; picking "80%" turns off chart blur.
             chart_menu2 = build_history_menu(popup)
             try:
-                chart_items2 = _menu_actions(_menu_actions(chart_menu2)["不透明度"].menu())
+                chart_items2 = _menu_actions(_menu_actions(chart_menu2)["背景样式"].menu())
                 self.assertTrue(chart_items2["背景模糊"].isChecked())
                 chart_items2["80%"].trigger()
             finally:
                 delete(chart_menu2)
             self.qt_app.processEvents()
             self.assertFalse(window.view_options.chart_bg_blur)
+            self.assertTrue(dialog.ui.rb_chart_bg_transparent.isChecked())
             self.assertEqual(window.view_options.chart_opacity_pct, 80)
             self.assertAlmostEqual(popup.windowOpacity(), 0.80, delta=1 / 255)
             self.assertTrue(dialog.ui.slider_chart_all_alpha.isEnabled())
@@ -132,8 +138,8 @@ class BackgroundBlurTests(SettingsTestCase):
             float_menu3 = window.build_context_menu("float")
             chart_menu3 = build_history_menu(popup)
             try:
-                _menu_actions(_menu_actions(float_menu3)["不透明度"].menu())["背景模糊"].trigger()
-                _menu_actions(_menu_actions(chart_menu3)["不透明度"].menu())["背景模糊"].trigger()
+                _menu_actions(_menu_actions(float_menu3)["背景样式"].menu())["背景模糊"].trigger()
+                _menu_actions(_menu_actions(chart_menu3)["背景样式"].menu())["背景模糊"].trigger()
             finally:
                 delete(float_menu3)
                 delete(chart_menu3)
@@ -156,7 +162,7 @@ class BackgroundBlurTests(SettingsTestCase):
             self.assertFalse(window.view_options.float_bg_blur)
 
             # Enabling main float blur disables click-through.
-            dialog.ui.cb_float_blur.click()
+            dialog.ui.rb_float_bg_blur.click()
             self.qt_app.processEvents()
             self.assertTrue(window.view_options.float_bg_blur)
             self.assertFalse(window.click_through)
@@ -170,15 +176,15 @@ class BackgroundBlurTests(SettingsTestCase):
             self.assertTrue(window.click_through)
             self.assertTrue(dialog.ui.cb_click_through.isChecked())
             self.assertFalse(window.view_options.float_bg_blur)
-            self.assertFalse(dialog.ui.cb_float_blur.isChecked())
+            self.assertTrue(dialog.ui.rb_float_bg_transparent.isChecked())
             self.assertFalse(window.view_options.chart_bg_blur)
             self.assertAlmostEqual(window.windowOpacity(), 0.60, delta=1 / 255)
             self.assertTrue(dialog.ui.slider_all_alpha.isEnabled())
 
             # When chart style is unsynced, enabling click-through does not disable independent chart blur.
             dialog.ui.cb_chart_sync_opacity.click()
-            dialog.ui.cb_chart_blur.click()
-            dialog.ui.cb_float_blur.click()
+            dialog.ui.rb_chart_bg_blur.click()
+            dialog.ui.rb_float_bg_blur.click()
             self.qt_app.processEvents()
             self.assertTrue(window.view_options.float_bg_blur)
             self.assertTrue(window.view_options.chart_bg_blur)
@@ -212,16 +218,17 @@ class BackgroundBlurTests(SettingsTestCase):
             self.assertFalse(capabilities.background_blur_supported())
             self.assertIn("Wayland", capabilities.background_blur_unsupported_tooltip())
             dialog, _ = self._make_dialog()
-            self.assertFalse(dialog.ui.cb_float_blur.isEnabled())
-            self.assertFalse(dialog.ui.cb_chart_blur.isEnabled())
-            self.assertIn("KDE", dialog.ui.cb_float_blur.toolTip())
+            self.assertTrue(dialog.ui.rb_float_bg_transparent.isEnabled())
+            self.assertFalse(dialog.ui.rb_float_bg_blur.isEnabled())
+            self.assertFalse(dialog.ui.rb_chart_bg_blur.isEnabled())
+            self.assertIn("KDE", dialog.ui.rb_float_bg_blur.toolTip())
         with patch("sys.platform", "linux"), patch("stockwidget.platform.capabilities.session_type", return_value="x11"), \
                 patch("stockwidget.platform.capabilities._x11_kwin_blur_supported", return_value=False):
             self.assertFalse(capabilities.background_blur_supported())
             self.assertIn("KDE", capabilities.background_blur_unsupported_tooltip())
             dialog, _ = self._make_dialog()
-            self.assertFalse(dialog.ui.cb_float_blur.isEnabled())
-            self.assertFalse(dialog.ui.cb_chart_blur.isEnabled())
+            self.assertFalse(dialog.ui.rb_float_bg_blur.isEnabled())
+            self.assertFalse(dialog.ui.rb_chart_bg_blur.isEnabled())
         with patch("sys.platform", "linux"), patch("stockwidget.platform.capabilities.session_type", return_value="x11"), \
                 patch("stockwidget.platform.capabilities._x11_kwin_blur_supported", return_value=True):
             self.assertTrue(capabilities.background_blur_supported())
@@ -235,15 +242,26 @@ class BackgroundBlurTests(SettingsTestCase):
         self.assertTrue(loaded.float_bg_blur)
         self.assertTrue(loaded.chart_sync_opacity)
         self.assertFalse(loaded.chart_bg_blur)
-        dialog, window = self._make_dialog()
-        self.assertEqual(
-            dialog.ui.cb_float_blur_description.text(),
-            "开启背景模糊后，浮窗整体不透明度不可调整，鼠标穿透功能将被关闭。",
-        )
-        self.assertEqual(
-            dialog.ui.cb_chart_blur_description.text(),
-            "开启背景模糊后，图表浮窗整体不透明度不可调整。",
-        )
+        with patch("stockwidget.ui.settings.dialog.macos_liquid_glass_supported", return_value=False):
+            dialog, window = self._make_dialog()
+            self.assertEqual(
+                dialog.ui.float_bg_style_description.text(),
+                "选择模糊时，浮窗整体不透明度不可调整，鼠标穿透功能将被关闭。",
+            )
+            self.assertEqual(
+                dialog.ui.chart_bg_style_description.text(),
+                "选择模糊时，图表浮窗整体不透明度不可调整。",
+            )
+        with patch("stockwidget.ui.settings.dialog.macos_liquid_glass_supported", return_value=True):
+            dialog_glass, _ = self._make_dialog()
+            self.assertEqual(
+                dialog_glass.ui.float_bg_style_description.text(),
+                "选择模糊或液态玻璃时，浮窗整体不透明度不可调整，鼠标穿透功能将被关闭。",
+            )
+            self.assertEqual(
+                dialog_glass.ui.chart_bg_style_description.text(),
+                "选择模糊或液态玻璃时，图表浮窗整体不透明度不可调整。",
+            )
         if sys.platform == "win32":
             self.assertIn("border-radius: 5px;", window.panel.styleSheet())
             window.set_view_options(float_bg_blur=True)
@@ -337,12 +355,12 @@ class BackgroundBlurTests(SettingsTestCase):
         with patch("stockwidget.ui.settings.dialog.macos_liquid_glass_supported", return_value=False), \
                 patch("stockwidget.ui.menus.macos_liquid_glass_supported", return_value=False):
             dialog_hidden, window_hidden = self._make_dialog()
-            self.assertTrue(dialog_hidden.ui.float_blur_mode_row.isHidden())
-            self.assertTrue(dialog_hidden.ui.chart_blur_mode_row.isHidden())
+            self.assertTrue(dialog_hidden.ui.rb_float_bg_glass.isHidden())
+            self.assertTrue(dialog_hidden.ui.rb_chart_bg_glass.isHidden())
             menu_hidden = window_hidden.build_context_menu("float")
             try:
                 self.assertNotIn("背景材质", _menu_actions(menu_hidden))
-                self.assertNotIn("液态玻璃", _menu_actions(_menu_actions(menu_hidden)["不透明度"].menu()))
+                self.assertNotIn("液态玻璃", _menu_actions(_menu_actions(menu_hidden)["背景样式"].menu()))
             finally:
                 delete(menu_hidden)
 
@@ -373,17 +391,19 @@ class BackgroundBlurTests(SettingsTestCase):
             self.qt_app.processEvents()
             popup = window.history.dialog
 
-            self.assertFalse(dialog.ui.float_blur_mode_row.isHidden())
-            self.assertFalse(dialog.ui.chart_blur_mode_row.isHidden())
-            self.assertTrue(dialog.ui.cmb_float_blur_mode.isEnabled())
-            self.assertFalse(dialog.ui.cmb_chart_blur_mode.isEnabled())
+            self.assertFalse(dialog.ui.rb_float_bg_glass.isHidden())
+            self.assertFalse(dialog.ui.rb_chart_bg_glass.isHidden())
+            self.assertTrue(dialog.ui.rb_float_bg_glass.isChecked())
+            self.assertTrue(dialog.ui.rb_chart_bg_glass.isChecked())
+            self.assertTrue(dialog.ui.rb_float_bg_glass.isEnabled())
+            self.assertFalse(dialog.ui.rb_chart_bg_glass.isEnabled())
 
-            # Switching main float material to "blur" syncs chart when synced and adjusts alpha/radius.
-            dialog.ui.cmb_float_blur_mode.setCurrentIndex(dialog.ui.cmb_float_blur_mode.findData("blur"))
+            # Switching main float style to "blur" syncs chart when synced and adjusts alpha/radius.
+            dialog.ui.rb_float_bg_blur.click()
             self.qt_app.processEvents()
             self.assertEqual(window.view_options.float_blur_mode, "blur")
             self.assertEqual(window.view_options.chart_blur_mode, "blur")
-            self.assertEqual(dialog.ui.cmb_chart_blur_mode.currentData(), "blur")
+            self.assertTrue(dialog.ui.rb_chart_bg_blur.isChecked())
             expected_blur_alpha = round(191 * 0.42)
             self.assertIn(f"background: rgba(0,0,0,{expected_blur_alpha});", window.panel.styleSheet())
             self.assertIn("border-radius: 5px;", window.panel.styleSheet())
@@ -399,8 +419,8 @@ class BackgroundBlurTests(SettingsTestCase):
             try:
                 self.assertNotIn("背景材质", _menu_actions(float_menu))
                 self.assertNotIn("背景材质", _menu_actions(chart_menu))
-                float_mat = _menu_actions(_menu_actions(float_menu)["不透明度"].menu())
-                chart_mat = _menu_actions(_menu_actions(chart_menu)["不透明度"].menu())
+                float_mat = _menu_actions(_menu_actions(float_menu)["背景样式"].menu())
+                chart_mat = _menu_actions(_menu_actions(chart_menu)["背景样式"].menu())
                 presets = ["20%", "40%", "60%", "80%", "100%", "液态玻璃", "背景模糊"]
                 self.assertEqual(list(float_mat), presets)
                 self.assertEqual(list(chart_mat), ["同步主浮窗", *presets])
@@ -417,11 +437,11 @@ class BackgroundBlurTests(SettingsTestCase):
             self.assertEqual(window.view_options.float_blur_mode, "glass")
             self.assertFalse(window.view_options.chart_sync_opacity)
             self.assertEqual(window.view_options.chart_blur_mode, "blur")
-            self.assertTrue(dialog.ui.cmb_chart_blur_mode.isEnabled())
+            self.assertTrue(dialog.ui.rb_chart_bg_glass.isEnabled())
 
             chart_menu = build_history_menu(popup)
             try:
-                items = _menu_actions(_menu_actions(chart_menu)["不透明度"].menu())
+                items = _menu_actions(_menu_actions(chart_menu)["背景样式"].menu())
                 self.assertTrue(items["背景模糊"].isChecked())
                 items["60%"].trigger()
                 self.assertFalse(window.view_options.chart_bg_blur)
@@ -438,16 +458,18 @@ class BackgroundBlurTests(SettingsTestCase):
 
             float_menu = window.build_context_menu("float")
             try:
-                items = _menu_actions(_menu_actions(float_menu)["不透明度"].menu())
+                items = _menu_actions(_menu_actions(float_menu)["背景样式"].menu())
                 self.assertTrue(items["液态玻璃"].isChecked())
                 items["背景模糊"].trigger()
-                self.assertEqual(dialog.ui.cmb_float_blur_mode.currentData(), "blur")
-                self.assertEqual(dialog.ui.cmb_chart_blur_mode.currentData(), "blur")
+                self.assertTrue(dialog.ui.rb_float_bg_blur.isChecked())
+                self.assertTrue(dialog.ui.rb_chart_bg_blur.isChecked())
             finally:
                 delete(float_menu)
 
-            # Reset appearance restores both blur modes to "glass".
+            # Reset appearance restores float to transparent and chart to glass.
             dialog.ui.btn_reset_appearance.click()
             self.qt_app.processEvents()
             self.assertEqual(window.view_options.float_blur_mode, "glass")
             self.assertEqual(window.view_options.chart_blur_mode, "glass")
+            self.assertTrue(dialog.ui.rb_float_bg_transparent.isChecked())
+            self.assertTrue(dialog.ui.rb_chart_bg_glass.isChecked())

@@ -543,7 +543,7 @@ class CocoaBackgroundBlurTests(QtTestCase):
                 self.assertTrue(root)
                 self.assertFalse(bridge["bool"](root, sel(b"autoenablesItems")))
                 root_items = menu_items_by_title(root)
-                for title in ("显示指标", "排序", "显示表头", "统一颜色", "不透明度", "设置…", "隐藏", "退出"):
+                for title in ("显示指标", "排序", "显示表头", "统一颜色", "背景样式", "设置…", "隐藏", "退出"):
                     self.assertIn(title, root_items)
 
                 # Checked & disabled states are preserved faithfully.
@@ -575,7 +575,7 @@ class CocoaBackgroundBlurTests(QtTestCase):
                 self.assertEqual(window.quotes.sort_order, Qt.SortOrder.AscendingOrder)
 
                 # Triggering an opacity QActionGroup item updates window opacity.
-                opacity_sub = bridge["ptr"](root_items["不透明度"][1], sel(b"submenu"))
+                opacity_sub = bridge["ptr"](root_items["背景样式"][1], sel(b"submenu"))
                 self.assertTrue(opacity_sub)
                 opacity_items = menu_items_by_title(opacity_sub)
                 self.assertEqual(bridge["long"](opacity_items["背景模糊"][1], sel(b"state")), 1)

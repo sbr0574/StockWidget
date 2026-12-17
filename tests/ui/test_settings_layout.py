@@ -170,10 +170,12 @@ class SettingsLayoutTests(SettingsTestCase):
             (dialog.ui.gb_text, (dialog.ui.cmb_font, dialog.ui.slider_font_size, dialog.ui.slider_line_interval,
                                  dialog.ui.btn_fg_color, dialog.ui.cb_unicolor, dialog.ui.btn_up_color,
                                  dialog.ui.btn_down_color, dialog.ui.btn_neutral_color)),
-            (dialog.ui.gb_background, (dialog.ui.btn_bg_color, dialog.ui.cb_float_blur, dialog.ui.slider_bg_alpha,
-                                       dialog.ui.slider_all_alpha, dialog.ui.cb_chart_sync_opacity,
-                                       dialog.ui.cb_chart_blur, dialog.ui.slider_chart_bg_alpha,
-                                       dialog.ui.slider_chart_all_alpha)),
+            (dialog.ui.gb_background, (dialog.ui.btn_bg_color, dialog.ui.rb_float_bg_transparent,
+                                       dialog.ui.rb_float_bg_blur, dialog.ui.rb_float_bg_glass,
+                                       dialog.ui.slider_bg_alpha, dialog.ui.slider_all_alpha,
+                                       dialog.ui.cb_chart_sync_opacity, dialog.ui.rb_chart_bg_transparent,
+                                       dialog.ui.rb_chart_bg_blur, dialog.ui.rb_chart_bg_glass,
+                                       dialog.ui.slider_chart_bg_alpha, dialog.ui.slider_chart_all_alpha)),
         ):
             for control in controls:
                 self.assertTrue(group.isAncestorOf(control))

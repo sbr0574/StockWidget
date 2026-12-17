@@ -645,7 +645,7 @@ def build_history_menu(dialog):
 
 def _add_opacity_menu(menu, percent, setter, *, sync=None, blur_mode=None, blur_active=False):
     """同步、固定不透明度和背景材质互斥。只有图表可同步，任务栏仅提供百分比。"""
-    submenu = menu.add_submenu("不透明度")
+    submenu = menu.add_submenu("背景样式" if blur_mode is not None else "不透明度")
     group = QActionGroup(submenu)
     group.triggered.connect(lambda action: setter(action.data()))
     current = None if sync else (blur_mode if blur_active else percent)

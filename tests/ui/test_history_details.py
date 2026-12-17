@@ -287,7 +287,7 @@ class HistoryDetailsTests(HistoryTestCase):
             self.assertEqual(
                 ["---" if action.isSeparator() else action.text() for action in menu.actions()],
                 ["关闭图表窗口", "固定", "大盘总览", "显示数据", "成交量", "五档", "均线",
-                 "---", "不透明度", "设置", "隐藏所有浮窗"],
+                 "---", "背景样式", "设置", "隐藏所有浮窗"],
             )
             self.assertFalse(menu.toolTipsVisible())
             self._choose_chart_menu_action(menu, "设置")
@@ -370,7 +370,7 @@ class HistoryDetailsTests(HistoryTestCase):
 
         def open_opacity_menu():
             menu = self._open_chart_menu(popup)
-            action = next(item for item in menu.actions() if item.text() == "不透明度")
+            action = next(item for item in menu.actions() if item.text() == "背景样式")
             menu.setActiveAction(action)
             QTest.keyClick(menu.windowHandle(), Qt.Key_Right)
             self.app.processEvents()

@@ -371,7 +371,9 @@ QListWidget#settings_navigation::item:selected {{
     background-color: {nav_selected};
     color: {selected_text};
 }}
-QWidget#color_mode_options {{
+QWidget#color_mode_options,
+QWidget#float_bg_style_options,
+QWidget#chart_bg_style_options {{
     background: {field_bg};
     border-radius: 7px;
     padding: 2px;
@@ -677,12 +679,15 @@ class _SettingsStyle(QProxyStyle):
     def drawControl(self, element, option, painter, widget=None):
         if element != QStyle.CE_RadioButton:
             return super().drawControl(element, option, painter, widget)
-        # 颜色模式沿用互斥单选和方向键导航，选中项使用分段按钮样式。
+        # 颜色模式与背景样式沿用互斥单选和方向键导航，选中项使用分段按钮样式。
         painter.save()
         painter.setRenderHint(QPainter.Antialiasing)
+        enabled = bool(option.state & QStyle.State_Enabled)
+        if not enabled:
+            painter.setOpacity(0.42)
         selected = bool(option.state & QStyle.State_On)
         color = option.palette.windowText().color()
-        if selected or option.state & QStyle.State_MouseOver:
+        if selected or (enabled and (option.state & QStyle.State_MouseOver)):
             painter.setPen(Qt.NoPen)
             painter.setBrush(accent_color() if selected else option.palette.base())
             painter.drawRoundedRect(option.rect, 6, 6)
@@ -690,7 +695,7 @@ class _SettingsStyle(QProxyStyle):
             color = contrast_text(accent_color())
         painter.setPen(color)
         painter.drawText(option.rect, Qt.AlignCenter, option.text)
-        if option.state & QStyle.State_HasFocus and option.state & QStyle.State_KeyboardFocusChange:
+        if enabled and option.state & QStyle.State_HasFocus and option.state & QStyle.State_KeyboardFocusChange:
             painter.drawLine(10, option.rect.bottom() - 3, option.rect.right() - 10, option.rect.bottom() - 3)
         painter.restore()
 
