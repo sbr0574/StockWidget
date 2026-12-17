@@ -1,5 +1,5 @@
 {
-  "last_update": "2026-12-16",
+  "last_update": "2026-12-17",
   "codes": {
     "hk00001": {
       "code": "00001",
@@ -17745,7 +17745,7 @@
       "market": "hk",
       "type": "港",
       "name": "齐云山食品",
-      "name_en": "QIYUNSHAN-100",
+      "name_en": "QIYUNSHAN FOOD",
       "py": "qiyunshanshipin",
       "abbr": "qyssp"
     },
@@ -18360,15 +18360,6 @@
       "name_en": "CH CASTSON-OLD",
       "py": "zhongguozhuchen81",
       "abbr": "zgzc81"
-    },
-    "hk02972": {
-      "code": "02972",
-      "market": "hk",
-      "type": "港",
-      "name": "齐云山食品-五百",
-      "name_en": "QIYUNSHAN-500",
-      "py": "qiyunshanshipin-wubai",
-      "abbr": "qyssp-wb"
     },
     "hk02975": {
       "code": "02975",
@@ -23608,6 +23599,15 @@
       "py": "flernanfanghengzhi",
       "abbr": "flenfhz"
     },
+    "hk07225": {
+      "code": "07225",
+      "market": "hk",
+      "type": "基",
+      "name": "XL二易方达港科",
+      "name_en": "XL2EFUND HKTECH",
+      "py": "xleryifangdagangke",
+      "abbr": "xleyfdgk"
+    },
     "hk07226": {
       "code": "07226",
       "market": "hk",
@@ -23787,6 +23787,15 @@
       "name_en": "FI2CAMNDQ100",
       "py": "fierhuaxianayibai",
       "abbr": "fiehxnyb"
+    },
+    "hk07525": {
+      "code": "07525",
+      "market": "hk",
+      "type": "基",
+      "name": "XI二易方达港科",
+      "name_en": "XI2EFUND HKTECH",
+      "py": "xieryifangdagangke",
+      "abbr": "xieyfdgk"
     },
     "hk07548": {
       "code": "07548",

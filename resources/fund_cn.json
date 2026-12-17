@@ -1,5 +1,5 @@
 {
-  "last_update": "2026-12-16",
+  "last_update": "2026-12-17",
   "codes": {
     "sh501001": {
       "code": "501001",
@@ -8029,6 +8029,15 @@
       "py": "honglizhiliangetfjiashi",
       "abbr": "hlzletfjs"
     },
+    "sh562210": {
+      "code": "562210",
+      "market": "sh",
+      "type": "基",
+      "name": "光伏ETF华宝",
+      "name_en": "",
+      "py": "guangfuetfhuabao",
+      "abbr": "gfetfhb"
+    },
     "sh562300": {
       "code": "562300",
       "market": "sh",
@@ -10899,6 +10908,24 @@
       "name_en": "",
       "py": "chuangyebandianchietfboshi",
       "abbr": "cybdcetfbs"
+    },
+    "sz158091": {
+      "code": "158091",
+      "market": "sz",
+      "type": "基",
+      "name": "创业板电池ETF汇添富",
+      "name_en": "",
+      "py": "chuangyebandianchietfhuitianfu",
+      "abbr": "cybdcetfhtf"
+    },
+    "sz158110": {
+      "code": "158110",
+      "market": "sz",
+      "type": "基",
+      "name": "通信ETF天弘",
+      "name_en": "",
+      "py": "tongxinetftianhong",
+      "abbr": "txetfth"
     },
     "sz158900": {
       "code": "158900",

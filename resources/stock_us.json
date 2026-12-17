@@ -1,5 +1,5 @@
 {
-  "last_update": "2026-12-16",
+  "last_update": "2026-12-17",
   "codes": {
     "usa": {
       "code": "a",
@@ -232,6 +232,15 @@
       "type": "美",
       "name": "Alpha Architect US Equity 2 ETF",
       "name_en": "Alpha Architect US Equity 2 ETF",
+      "py": "",
+      "abbr": ""
+    },
+    "usaaib": {
+      "code": "aaib",
+      "market": "us",
+      "type": "美",
+      "name": "Direxion AAPL Defined Income Boost ETF",
+      "name_en": "Direxion AAPL Defined Income Boost ETF",
       "py": "",
       "abbr": ""
     },
@@ -5131,6 +5140,15 @@
       "py": "",
       "abbr": ""
     },
+    "usamib": {
+      "code": "amib",
+      "market": "us",
+      "type": "美",
+      "name": "Direxion AMZN Defined Income Boost ETF",
+      "name_en": "Direxion AMZN Defined Income Boost ETF",
+      "py": "",
+      "abbr": ""
+    },
     "usamid": {
       "code": "amid",
       "market": "us",
@@ -7108,15 +7126,6 @@
       "type": "美",
       "name": "Aris Mining Corporation Common Shares",
       "name_en": "Aris Mining Corporation Common Shares",
-      "py": "",
-      "abbr": ""
-    },
-    "usarkb": {
-      "code": "arkb",
-      "market": "us",
-      "type": "美",
-      "name": "21shares Bitcoin ETF",
-      "name_en": "21shares Bitcoin ETF",
       "py": "",
       "abbr": ""
     },
@@ -11950,6 +11959,15 @@
       "type": "美",
       "name": "Brookfield BRP Holdings (Canada) Inc. 7.250% Perpetual Subordinated Notes",
       "name_en": "Brookfield BRP Holdings (Canada) Inc. 7.250% Perpetual Subordinated Notes",
+      "py": "",
+      "abbr": ""
+    },
+    "usberk": {
+      "code": "berk",
+      "market": "us",
+      "type": "美",
+      "name": "VistaShares Berkshire Select ETF",
+      "name_en": "VistaShares Berkshire Select ETF",
       "py": "",
       "abbr": ""
     },
@@ -28414,6 +28432,15 @@
       "py": "",
       "abbr": ""
     },
+    "usdi": {
+      "code": "di",
+      "market": "us",
+      "type": "美",
+      "name": "Corgi Bloomberg 500 Dividend ETF",
+      "name_en": "Corgi Bloomberg 500 Dividend ETF",
+      "py": "",
+      "abbr": ""
+    },
     "usdia": {
       "code": "dia",
       "market": "us",
@@ -34273,6 +34300,15 @@
       "py": "",
       "abbr": ""
     },
+    "useqw": {
+      "code": "eqw",
+      "market": "us",
+      "type": "美",
+      "name": "Corgi Bloomberg 500 Equal Weight ETF",
+      "name_en": "Corgi Bloomberg 500 Equal Weight ETF",
+      "py": "",
+      "abbr": ""
+    },
     "useqwl": {
       "code": "eqwl",
       "market": "us",
@@ -38926,6 +38962,15 @@
       "py": "",
       "abbr": ""
     },
+    "usfiv": {
+      "code": "fiv",
+      "market": "us",
+      "type": "美",
+      "name": "Corgi Bloomberg 500 ETF",
+      "name_en": "Corgi Bloomberg 500 ETF",
+      "py": "",
+      "abbr": ""
+    },
     "usfiva": {
       "code": "fiva",
       "market": "us",
@@ -38944,12 +38989,30 @@
       "py": "",
       "abbr": ""
     },
+    "usfivg": {
+      "code": "fivg",
+      "market": "us",
+      "type": "美",
+      "name": "Corgi Bloomberg 500 Growth ETF",
+      "name_en": "Corgi Bloomberg 500 Growth ETF",
+      "py": "",
+      "abbr": ""
+    },
     "usfivn": {
       "code": "fivn",
       "market": "us",
       "type": "美",
       "name": "Five9, Inc. - Common Stock",
       "name_en": "Five9, Inc. - Common Stock",
+      "py": "",
+      "abbr": ""
+    },
+    "usfivv": {
+      "code": "fivv",
+      "market": "us",
+      "type": "美",
+      "name": "Corgi Bloomberg 500 Value ETF",
+      "name_en": "Corgi Bloomberg 500 Value ETF",
       "py": "",
       "abbr": ""
     },
@@ -51661,15 +51724,6 @@
       "py": "",
       "abbr": ""
     },
-    "usibdr": {
-      "code": "ibdr",
-      "market": "us",
-      "type": "美",
-      "name": "iShares iBonds Dec 2026 Term Corporate ETF",
-      "name_en": "iShares iBonds Dec 2026 Term Corporate ETF",
-      "py": "",
-      "abbr": ""
-    },
     "usibds": {
       "code": "ibds",
       "market": "us",
@@ -51820,15 +51874,6 @@
       "type": "美",
       "name": "iShares iBonds Dec 2056 Term Treasury ETF",
       "name_en": "iShares iBonds Dec 2056 Term Treasury ETF",
-      "py": "",
-      "abbr": ""
-    },
-    "usibhf": {
-      "code": "ibhf",
-      "market": "us",
-      "type": "美",
-      "name": "iShares iBonds 2026 Term High Yield and Income ETF",
-      "name_en": "iShares iBonds 2026 Term High Yield and Income ETF",
       "py": "",
       "abbr": ""
     },
@@ -52189,15 +52234,6 @@
       "type": "美",
       "name": "Ibotta, Inc. Class A Common Stock",
       "name_en": "Ibotta, Inc. Class A Common Stock",
-      "py": "",
-      "abbr": ""
-    },
-    "usibtg": {
-      "code": "ibtg",
-      "market": "us",
-      "type": "美",
-      "name": "iShares iBonds Dec 2026 Term Treasury ETF",
-      "name_en": "iShares iBonds Dec 2026 Term Treasury ETF",
       "py": "",
       "abbr": ""
     },
@@ -55828,6 +55864,15 @@
       "py": "",
       "abbr": ""
     },
+    "usisem": {
+      "code": "isem",
+      "market": "us",
+      "type": "美",
+      "name": "IncomeQ Semiconductor Premium Income ETF",
+      "name_en": "IncomeQ Semiconductor Premium Income ETF",
+      "py": "",
+      "abbr": ""
+    },
     "usisep": {
       "code": "isep",
       "market": "us",
@@ -57502,6 +57547,15 @@
       "py": "",
       "abbr": ""
     },
+    "usjdvm": {
+      "code": "jdvm",
+      "market": "us",
+      "type": "美",
+      "name": "John Hancock Disciplined Value Mid Cap Select ETF",
+      "name_en": "John Hancock Disciplined Value Mid Cap Select ETF",
+      "py": "",
+      "abbr": ""
+    },
     "usjdzg": {
       "code": "jdzg",
       "market": "us",
@@ -59167,6 +59221,15 @@
       "py": "jiuzixinneng",
       "abbr": "jzxn"
     },
+    "uskacq_u": {
+      "code": "kacq_u",
+      "market": "us",
+      "type": "美",
+      "name": "Kartoon Studios Acquisition Corp. Units, each consisting of one Class A ordinary share and one redeemable warrant",
+      "name_en": "Kartoon Studios Acquisition Corp. Units, each consisting of one Class A ordinary share and one redeemable warrant",
+      "py": "",
+      "abbr": ""
+    },
     "uskai": {
       "code": "kai",
       "market": "us",
@@ -59617,6 +59680,15 @@
       "py": "",
       "abbr": ""
     },
+    "uskei": {
+      "code": "kei",
+      "market": "us",
+      "type": "美",
+      "name": "Kayne Energy Equity ETF",
+      "name_en": "Kayne Energy Equity ETF",
+      "py": "",
+      "abbr": ""
+    },
     "uskelya": {
       "code": "kelya",
       "market": "us",
@@ -59893,6 +59965,15 @@
       "type": "美",
       "name": "Kurv Gold Enhanced Income ETF",
       "name_en": "Kurv Gold Enhanced Income ETF",
+      "py": "",
+      "abbr": ""
+    },
+    "uskgrd": {
+      "code": "kgrd",
+      "market": "us",
+      "type": "美",
+      "name": "Kayne Power Equity ETF",
+      "name_en": "Kayne Power Equity ETF",
       "py": "",
       "abbr": ""
     },
@@ -60732,33 +60813,6 @@
       "name_en": "Kroger Company (The) Common Stock",
       "py": "keluoge",
       "abbr": "klg"
-    },
-    "uskraq": {
-      "code": "kraq",
-      "market": "us",
-      "type": "美",
-      "name": "KRAKacquisition Corp - Class A Ordinary Shares",
-      "name_en": "KRAKacquisition Corp - Class A Ordinary Shares",
-      "py": "",
-      "abbr": ""
-    },
-    "uskraqu": {
-      "code": "kraqu",
-      "market": "us",
-      "type": "美",
-      "name": "KRAKacquisition Corp - Unit",
-      "name_en": "KRAKacquisition Corp - Unit",
-      "py": "",
-      "abbr": ""
-    },
-    "uskraqw": {
-      "code": "kraqw",
-      "market": "us",
-      "type": "美",
-      "name": "KRAKacquisition Corp - Warrants",
-      "name_en": "KRAKacquisition Corp - Warrants",
-      "py": "",
-      "abbr": ""
     },
     "uskrbn": {
       "code": "krbn",
@@ -62974,6 +63028,15 @@
       "py": "",
       "abbr": ""
     },
+    "uslis": {
+      "code": "lis",
+      "market": "us",
+      "type": "美",
+      "name": "LIS Technologies Inc. - Common Stock",
+      "name_en": "LIS Technologies Inc. - Common Stock",
+      "py": "",
+      "abbr": ""
+    },
     "uslit": {
       "code": "lit",
       "market": "us",
@@ -63421,6 +63484,15 @@
       "type": "美",
       "name": "LanzaTech Global, Inc. - Warrant",
       "name_en": "LanzaTech Global, Inc. - Warrant",
+      "py": "",
+      "abbr": ""
+    },
+    "uslo": {
+      "code": "lo",
+      "market": "us",
+      "type": "美",
+      "name": "Corgi Bloomberg U.S. Low Volatility ETF",
+      "name_en": "Corgi Bloomberg U.S. Low Volatility ETF",
       "py": "",
       "abbr": ""
     },
@@ -65743,6 +65815,15 @@
       "type": "美",
       "name": "Moelis & Company Class A Common Stock",
       "name_en": "Moelis & Company Class A Common Stock",
+      "py": "",
+      "abbr": ""
+    },
+    "usmca": {
+      "code": "mca",
+      "market": "us",
+      "type": "美",
+      "name": "Corgi Bloomberg U.S. Mid Cap ETF",
+      "name_en": "Corgi Bloomberg U.S. Mid Cap ETF",
       "py": "",
       "abbr": ""
     },
@@ -68743,6 +68824,15 @@
       "py": "",
       "abbr": ""
     },
+    "usmome": {
+      "code": "mome",
+      "market": "us",
+      "type": "美",
+      "name": "Corgi Bloomberg U.S. Momentum ETF",
+      "name_en": "Corgi Bloomberg U.S. Momentum ETF",
+      "py": "",
+      "abbr": ""
+    },
     "usmomo": {
       "code": "momo",
       "market": "us",
@@ -69679,6 +69769,15 @@
       "py": "motuoluola",
       "abbr": "mtll"
     },
+    "usmsib": {
+      "code": "msib",
+      "market": "us",
+      "type": "美",
+      "name": "Direxion MSFT Defined Income Boost ETF",
+      "name_en": "Direxion MSFT Defined Income Boost ETF",
+      "py": "",
+      "abbr": ""
+    },
     "usmsif": {
       "code": "msif",
       "market": "us",
@@ -70192,6 +70291,15 @@
       "py": "",
       "abbr": ""
     },
+    "usmtlx": {
+      "code": "mtlx",
+      "market": "us",
+      "type": "美",
+      "name": "Direxion Daily Rare Earth & Strategic Metals Bull 2X ETF",
+      "name_en": "Direxion Daily Rare Earth & Strategic Metals Bull 2X ETF",
+      "py": "",
+      "abbr": ""
+    },
     "usmtn": {
       "code": "mtn",
       "market": "us",
@@ -70434,6 +70542,15 @@
       "name_en": "Blackrock MuniHoldings New Jersey Quality Fund, Inc. Common Stock",
       "py": "heiyanxinzexibaoxianjijin",
       "abbr": "hyxzxbxjj"
+    },
+    "usmul": {
+      "code": "mul",
+      "market": "us",
+      "type": "美",
+      "name": "Corgi Bloomberg U.S. Multifactor ETF",
+      "name_en": "Corgi Bloomberg U.S. Multifactor ETF",
+      "py": "",
+      "abbr": ""
     },
     "usmull": {
       "code": "mull",
@@ -74575,6 +74692,33 @@
       "py": "meiguowangcun",
       "abbr": "mgwc"
     },
+    "usntaq": {
+      "code": "ntaq",
+      "market": "us",
+      "type": "美",
+      "name": "KRAKacquisition Corp - Class A Ordinary Shares",
+      "name_en": "KRAKacquisition Corp - Class A Ordinary Shares",
+      "py": "",
+      "abbr": ""
+    },
+    "usntaqu": {
+      "code": "ntaqu",
+      "market": "us",
+      "type": "美",
+      "name": "KRAKacquisition Corp - Unit",
+      "name_en": "KRAKacquisition Corp - Unit",
+      "py": "",
+      "abbr": ""
+    },
+    "usntaqw": {
+      "code": "ntaqw",
+      "market": "us",
+      "type": "美",
+      "name": "KRAKacquisition Corp - Warrants",
+      "name_en": "KRAKacquisition Corp - Warrants",
+      "py": "",
+      "abbr": ""
+    },
     "usntb": {
       "code": "ntb",
       "market": "us",
@@ -77740,6 +77884,15 @@
       "type": "美",
       "name": "Ooma, Inc. Common Stock",
       "name_en": "Ooma, Inc. Common Stock",
+      "py": "",
+      "abbr": ""
+    },
+    "usoooo": {
+      "code": "oooo",
+      "market": "us",
+      "type": "美",
+      "name": "Corgi Bloomberg 3000 ETF",
+      "name_en": "Corgi Bloomberg 3000 ETF",
       "py": "",
       "abbr": ""
     },
@@ -87274,6 +87427,15 @@
       "py": "",
       "abbr": ""
     },
+    "usqu": {
+      "code": "qu",
+      "market": "us",
+      "type": "美",
+      "name": "Corgi Bloomberg U.S. Quality ETF",
+      "name_en": "Corgi Bloomberg U.S. Quality ETF",
+      "py": "",
+      "abbr": ""
+    },
     "usqua": {
       "code": "qua",
       "market": "us",
@@ -94771,6 +94933,15 @@
       "py": "shisuankeji",
       "abbr": "sskj"
     },
+    "ussgiv": {
+      "code": "sgiv",
+      "market": "us",
+      "type": "美",
+      "name": "Significance Capital Enhanced Alpha ETF",
+      "name_en": "Significance Capital Enhanced Alpha ETF",
+      "py": "",
+      "abbr": ""
+    },
     "ussglc": {
       "code": "sglc",
       "market": "us",
@@ -101548,6 +101719,15 @@
       "py": "",
       "abbr": ""
     },
+    "ustaiv": {
+      "code": "taiv",
+      "market": "us",
+      "type": "美",
+      "name": "Transamerica International Equity Active ETF",
+      "name_en": "Transamerica International Equity Active ETF",
+      "py": "",
+      "abbr": ""
+    },
     "ustajx": {
       "code": "tajx",
       "market": "us",
@@ -101941,6 +102121,15 @@
       "type": "美",
       "name": "F/m US Treasury 3 Month Bill Fund",
       "name_en": "F/m US Treasury 3 Month Bill Fund",
+      "py": "",
+      "abbr": ""
+    },
+    "ustbit": {
+      "code": "tbit",
+      "market": "us",
+      "type": "美",
+      "name": "21shares Bitcoin ETF",
+      "name_en": "21shares Bitcoin ETF",
       "py": "",
       "abbr": ""
     },
@@ -104875,6 +105064,15 @@
       "type": "美",
       "name": "Kartoon Studios, Inc. Common Stock",
       "name_en": "Kartoon Studios, Inc. Common Stock",
+      "py": "",
+      "abbr": ""
+    },
+    "ustooo": {
+      "code": "tooo",
+      "market": "us",
+      "type": "美",
+      "name": "Corgi Bloomberg 2000 ETF",
+      "name_en": "Corgi Bloomberg 2000 ETF",
       "py": "",
       "abbr": ""
     },
@@ -115237,6 +115435,15 @@
       "py": "",
       "abbr": ""
     },
+    "uswun": {
+      "code": "wun",
+      "market": "us",
+      "type": "美",
+      "name": "Corgi Bloomberg U.S. 100 ETF",
+      "name_en": "Corgi Bloomberg U.S. 100 ETF",
+      "py": "",
+      "abbr": ""
+    },
     "uswve": {
       "code": "wve",
       "market": "us",
@@ -115702,6 +115909,15 @@
       "type": "美",
       "name": "AB US Equity ETF",
       "name_en": "AB US Equity ETF",
+      "py": "",
+      "abbr": ""
+    },
+    "usxclo": {
+      "code": "xclo",
+      "market": "us",
+      "type": "美",
+      "name": "PGIM Investment Grade CLO ETF",
+      "name_en": "PGIM Investment Grade CLO ETF",
       "py": "",
       "abbr": ""
     },
