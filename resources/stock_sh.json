@@ -1,5 +1,5 @@
 {
-  "last_update": "2026-12-17",
+  "last_update": "2026-12-18",
   "codes": {
     "sh600000": {
       "code": "600000",
@@ -617,10 +617,10 @@
       "code": "600098",
       "market": "sh",
       "type": "沪",
-      "name": "XD广州发",
+      "name": "广州发展",
       "name_en": "",
-      "py": "xdguangzhoufa",
-      "abbr": "xdgzf"
+      "py": "guangzhoufazhan",
+      "abbr": "gzfz"
     },
     "sh600099": {
       "code": "600099",
@@ -887,10 +887,10 @@
       "code": "600132",
       "market": "sh",
       "type": "沪",
-      "name": "重庆啤酒",
+      "name": "XD重庆啤",
       "name_en": "",
-      "py": "chongqingpijiu",
-      "abbr": "cqpj"
+      "py": "xdchongqingpi",
+      "abbr": "xdcqp"
     },
     "sh600133": {
       "code": "600133",
@@ -2498,10 +2498,10 @@
       "code": "600372",
       "market": "sh",
       "type": "沪",
-      "name": "XD中航机",
+      "name": "中航机载",
       "name_en": "",
-      "py": "xdzhonghangji",
-      "abbr": "xdzhj"
+      "py": "zhonghangjizai",
+      "abbr": "zhjz"
     },
     "sh600373": {
       "code": "600373",
@@ -3389,10 +3389,10 @@
       "code": "600519",
       "market": "sh",
       "type": "沪",
-      "name": "贵州茅台",
+      "name": "XD贵州茅",
       "name_en": "",
-      "py": "guizhoumaotai",
-      "abbr": "gzmt"
+      "py": "xdguizhoumao",
+      "abbr": "xdgzm"
     },
     "sh600520": {
       "code": "600520",
@@ -11138,10 +11138,10 @@
       "code": "603325",
       "market": "sh",
       "type": "沪",
-      "name": "XD博隆技",
+      "name": "博隆技术",
       "name_en": "",
-      "py": "xdbolongji",
-      "abbr": "xdblj"
+      "py": "bolongjishu",
+      "abbr": "bljs"
     },
     "sh603326": {
       "code": "603326",
@@ -11930,10 +11930,10 @@
       "code": "603508",
       "market": "sh",
       "type": "沪",
-      "name": "思维列控",
+      "name": "XD思维列",
       "name_en": "",
-      "py": "siweiliekong",
-      "abbr": "swlk"
+      "py": "xdsiweilie",
+      "abbr": "xdswl"
     },
     "sh603511": {
       "code": "603511",

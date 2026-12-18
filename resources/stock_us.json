@@ -1,5 +1,5 @@
 {
-  "last_update": "2026-12-17",
+  "last_update": "2026-12-18",
   "codes": {
     "usa": {
       "code": "a",
@@ -9937,15 +9937,6 @@
       "py": "",
       "abbr": ""
     },
-    "usbabw": {
-      "code": "babw",
-      "market": "us",
-      "type": "美",
-      "name": "Roundhill BABA WeeklyPay ETF",
-      "name_en": "Roundhill BABA WeeklyPay ETF",
-      "py": "",
-      "abbr": ""
-    },
     "usbabx": {
       "code": "babx",
       "market": "us",
@@ -15526,15 +15517,6 @@
       "py": "",
       "abbr": ""
     },
-    "usbrkw": {
-      "code": "brkw",
-      "market": "us",
-      "type": "美",
-      "name": "Roundhill BRKB WeeklyPay ETF",
-      "name_en": "Roundhill BRKB WeeklyPay ETF",
-      "py": "",
-      "abbr": ""
-    },
     "usbrln": {
       "code": "brln",
       "market": "us",
@@ -15895,15 +15877,6 @@
       "py": "",
       "abbr": ""
     },
-    "usbscq": {
-      "code": "bscq",
-      "market": "us",
-      "type": "美",
-      "name": "Invesco BulletShares 2026 Corporate Bond ETF",
-      "name_en": "Invesco BulletShares 2026 Corporate Bond ETF",
-      "py": "",
-      "abbr": ""
-    },
     "usbscr": {
       "code": "bscr",
       "market": "us",
@@ -16039,15 +16012,6 @@
       "py": "",
       "abbr": ""
     },
-    "usbsjq": {
-      "code": "bsjq",
-      "market": "us",
-      "type": "美",
-      "name": "Invesco BulletShares 2026 High Yield Corporate Bond ETF",
-      "name_en": "Invesco BulletShares 2026 High Yield Corporate Bond ETF",
-      "py": "",
-      "abbr": ""
-    },
     "usbsjr": {
       "code": "bsjr",
       "market": "us",
@@ -16162,15 +16126,6 @@
       "type": "美",
       "name": "BNY Mellon Small Cap ETF",
       "name_en": "BNY Mellon Small Cap ETF",
-      "py": "",
-      "abbr": ""
-    },
-    "usbsmq": {
-      "code": "bsmq",
-      "market": "us",
-      "type": "美",
-      "name": "Invesco BulletShares 2026 Municipal Bond ETF",
-      "name_en": "Invesco BulletShares 2026 Municipal Bond ETF",
       "py": "",
       "abbr": ""
     },
@@ -17638,15 +17593,6 @@
       "type": "美",
       "name": "Caring Brands, Inc. - Common Stock",
       "name_en": "Caring Brands, Inc. - Common Stock",
-      "py": "",
-      "abbr": ""
-    },
-    "uscabz": {
-      "code": "cabz",
-      "market": "us",
-      "type": "美",
-      "name": "Roundhill Robotaxi, Autonomous Vehicles & Technology ETF",
-      "name_en": "Roundhill Robotaxi, Autonomous Vehicles & Technology ETF",
       "py": "",
       "abbr": ""
     },
@@ -22028,8 +21974,8 @@
       "code": "cmdy",
       "market": "us",
       "type": "美",
-      "name": "iShares Bloomberg Roll Select Commodity Strategy ETF",
-      "name_en": "iShares Bloomberg Roll Select Commodity Strategy ETF",
+      "name": "iShares Bloomberg Enhanced Roll Yield Commodity Strategy ETF",
+      "name_en": "iShares Bloomberg Enhanced Roll Yield Commodity Strategy ETF",
       "py": "",
       "abbr": ""
     },
@@ -23328,15 +23274,6 @@
       "name_en": "Costco Wholesale Corporation - Common Stock",
       "py": "kaishike",
       "abbr": "ksk"
-    },
-    "uscosw": {
-      "code": "cosw",
-      "market": "us",
-      "type": "美",
-      "name": "Roundhill COST WeeklyPay ETF",
-      "name_en": "Roundhill COST WeeklyPay ETF",
-      "py": "",
-      "abbr": ""
     },
     "uscotg": {
       "code": "cotg",
@@ -42688,6 +42625,15 @@
       "py": "",
       "abbr": ""
     },
+    "usfyeg": {
+      "code": "fyeg",
+      "market": "us",
+      "type": "美",
+      "name": "Fidelity Yield Enhanced Gold ETF",
+      "name_en": "Fidelity Yield Enhanced Gold ETF",
+      "py": "",
+      "abbr": ""
+    },
     "usfyld": {
       "code": "fyld",
       "market": "us",
@@ -44899,15 +44845,6 @@
       "type": "美",
       "name": "3x Gold ETF",
       "name_en": "3x Gold ETF",
-      "py": "",
-      "abbr": ""
-    },
-    "usgldw": {
-      "code": "gldw",
-      "market": "us",
-      "type": "美",
-      "name": "Roundhill Gold WeeklyPay ETF",
-      "name_en": "Roundhill Gold WeeklyPay ETF",
       "py": "",
       "abbr": ""
     },
@@ -48591,15 +48528,6 @@
       "name_en": "SUPER HI INTERNATIONAL HOLDING LTD. - American Depositary Shares",
       "py": "tehaiguoji",
       "abbr": "thgj"
-    },
-    "ushdlb": {
-      "code": "hdlb",
-      "market": "us",
-      "type": "美",
-      "name": "ETRACS Monthly Pay 2xLeveraged US High Dividend Low Volatility ETN Series B due September 30, 2044",
-      "name_en": "ETRACS Monthly Pay 2xLeveraged US High Dividend Low Volatility ETN Series B due September 30, 2044",
-      "py": "",
-      "abbr": ""
     },
     "ushdmv": {
       "code": "hdmv",
@@ -57637,6 +57565,15 @@
       "py": "",
       "abbr": ""
     },
+    "usjemp": {
+      "code": "jemp",
+      "market": "us",
+      "type": "美",
+      "name": "JOHCM Emerging Markets ETF",
+      "name_en": "JOHCM Emerging Markets ETF",
+      "py": "",
+      "abbr": ""
+    },
     "usjena": {
       "code": "jena",
       "market": "us",
@@ -58393,6 +58330,15 @@
       "py": "",
       "abbr": ""
     },
+    "usjohi": {
+      "code": "johi",
+      "market": "us",
+      "type": "美",
+      "name": "JOHCM International Opportunities ETF",
+      "name_en": "JOHCM International Opportunities ETF",
+      "py": "",
+      "abbr": ""
+    },
     "usjojo": {
       "code": "jojo",
       "market": "us",
@@ -59101,6 +59047,15 @@
       "type": "美",
       "name": "JPMorgan U.S. Research Enhanced Large Cap ETF",
       "name_en": "JPMorgan U.S. Research Enhanced Large Cap ETF",
+      "py": "",
+      "abbr": ""
+    },
+    "usjuse": {
+      "code": "juse",
+      "market": "us",
+      "type": "美",
+      "name": "JPMorgan U.S. Analyst ETF",
+      "name_en": "JPMorgan U.S. Analyst ETF",
       "py": "",
       "abbr": ""
     },
@@ -65041,15 +64996,6 @@
       "type": "美",
       "name": "Truth Social America First ETF",
       "name_en": "Truth Social America First ETF",
-      "py": "",
-      "abbr": ""
-    },
-    "usmagc": {
-      "code": "magc",
-      "market": "us",
-      "type": "美",
-      "name": "Roundhill China Magnificent Seven ETF",
-      "name_en": "Roundhill China Magnificent Seven ETF",
       "py": "",
       "abbr": ""
     },
@@ -72595,15 +72541,6 @@
       "py": "",
       "abbr": ""
     },
-    "usnerd": {
-      "code": "nerd",
-      "market": "us",
-      "type": "美",
-      "name": "Roundhill Video Games ETF",
-      "name_en": "Roundhill Video Games ETF",
-      "py": "",
-      "abbr": ""
-    },
     "usnerv": {
       "code": "nerv",
       "market": "us",
@@ -72871,15 +72808,6 @@
       "type": "美",
       "name": "T-Rex 2X Long NFLX Daily Target ETF",
       "name_en": "T-Rex 2X Long NFLX Daily Target ETF",
-      "py": "",
-      "abbr": ""
-    },
-    "usnflw": {
-      "code": "nflw",
-      "market": "us",
-      "type": "美",
-      "name": "Roundhill NFLX WeeklyPay ETF",
-      "name_en": "Roundhill NFLX WeeklyPay ETF",
       "py": "",
       "abbr": ""
     },
@@ -81277,15 +81205,6 @@
       "type": "美",
       "name": "Global X U.S. Preferred ETF",
       "name_en": "Global X U.S. Preferred ETF",
-      "py": "",
-      "abbr": ""
-    },
-    "uspffl": {
-      "code": "pffl",
-      "market": "us",
-      "type": "美",
-      "name": "ETRACS 2xMonthly Pay Leveraged Preferred Stock Index ETN due September 25, 2048",
-      "name_en": "ETRACS 2xMonthly Pay Leveraged Preferred Stock Index ETN due September 25, 2048",
       "py": "",
       "abbr": ""
     },
@@ -91666,15 +91585,6 @@
       "py": "",
       "abbr": ""
     },
-    "usrvmdw": {
-      "code": "rvmdw",
-      "market": "us",
-      "type": "美",
-      "name": "Revolution Medicines, Inc. - Warrant",
-      "name_en": "Revolution Medicines, Inc. - Warrant",
-      "py": "",
-      "abbr": ""
-    },
     "usrvnl": {
       "code": "rvnl",
       "market": "us",
@@ -96940,15 +96850,6 @@
       "py": "bandaotizhishuetf-holdrs",
       "abbr": "bdtzsetf-holdrs"
     },
-    "ussmhb": {
-      "code": "smhb",
-      "market": "us",
-      "type": "美",
-      "name": "ETRACS Monthly Pay 2x Leveraged Small Cap High Dividend ETN Series B",
-      "name_en": "ETRACS Monthly Pay 2x Leveraged Small Cap High Dividend ETN Series B",
-      "py": "",
-      "abbr": ""
-    },
     "ussmhc": {
       "code": "smhc",
       "market": "us",
@@ -101481,7 +101382,7 @@
       "market": "us",
       "type": "美",
       "name": "西思科公司",
-      "name_en": "Sysco Corporation Common Stock",
+      "name_en": "Sysco Holdings Corporation Common Stock",
       "py": "xisikegongsi",
       "abbr": "xskgs"
     },
@@ -106750,15 +106651,6 @@
       "py": "",
       "abbr": ""
     },
-    "ustsyw": {
-      "code": "tsyw",
-      "market": "us",
-      "type": "美",
-      "name": "Roundhill Treasury Bond WeeklyPay ETF",
-      "name_en": "Roundhill Treasury Bond WeeklyPay ETF",
-      "py": "",
-      "abbr": ""
-    },
     "ustsyx": {
       "code": "tsyx",
       "market": "us",
@@ -107812,15 +107704,6 @@
       "py": "youbu",
       "abbr": "yb"
     },
-    "usubew": {
-      "code": "ubew",
-      "market": "us",
-      "type": "美",
-      "name": "Roundhill UBER WeeklyPay ETF",
-      "name_en": "Roundhill UBER WeeklyPay ETF",
-      "py": "",
-      "abbr": ""
-    },
     "usubiq": {
       "code": "ubiq",
       "market": "us",
@@ -108655,15 +108538,6 @@
       "type": "美",
       "name": "Direxion Daily UNH Bull 2X ETF",
       "name_en": "Direxion Daily UNH Bull 2X ETF",
-      "py": "",
-      "abbr": ""
-    },
-    "usunhw": {
-      "code": "unhw",
-      "market": "us",
-      "type": "美",
-      "name": "Roundhill UNH WeeklyPay ETF",
-      "name_en": "Roundhill UNH WeeklyPay ETF",
       "py": "",
       "abbr": ""
     },
@@ -109924,15 +109798,6 @@
       "type": "美",
       "name": "Medium-Term Senior Notes, Series N, REX 3x Long Crude Oil No K-1 ETNs linked to the MerQube WTI Crude Futures Enhanced Index due December 7, 2046",
       "name_en": "Medium-Term Senior Notes, Series N, REX 3x Long Crude Oil No K-1 ETNs linked to the MerQube WTI Crude Futures Enhanced Index due December 7, 2046",
-      "py": "",
-      "abbr": ""
-    },
-    "usux": {
-      "code": "ux",
-      "market": "us",
-      "type": "美",
-      "name": "Roundhill Uranium ETF",
-      "name_en": "Roundhill Uranium ETF",
       "py": "",
       "abbr": ""
     },
@@ -113266,6 +113131,15 @@
       "py": "huafujiaoyukeji",
       "abbr": "hfjykj"
     },
+    "uswagi": {
+      "code": "wagi",
+      "market": "us",
+      "type": "美",
+      "name": "WisdomTree AI Infrastructure Fund",
+      "name_en": "WisdomTree AI Infrastructure Fund",
+      "py": "",
+      "abbr": ""
+    },
     "uswagn": {
       "code": "wagn",
       "market": "us",
@@ -113832,15 +113706,6 @@
       "name_en": "WEC Energy Group, Inc. Common Stock",
       "py": "weizhounengyuan",
       "abbr": "wzny"
-    },
-    "usweed": {
-      "code": "weed",
-      "market": "us",
-      "type": "美",
-      "name": "Roundhill Cannabis ETF",
-      "name_en": "Roundhill Cannabis ETF",
-      "py": "",
-      "abbr": ""
     },
     "usweei": {
       "code": "weei",
@@ -115801,15 +115666,6 @@
       "type": "美",
       "name": "Innovator U.S. Equity Accelerated 9 Buffer ETF - October",
       "name_en": "Innovator U.S. Equity Accelerated 9 Buffer ETF - October",
-      "py": "",
-      "abbr": ""
-    },
-    "usxbox": {
-      "code": "xbox",
-      "market": "us",
-      "type": "美",
-      "name": "Roundhill Ultra Short Duration No Dividend Target ETF",
-      "name_en": "Roundhill Ultra Short Duration No Dividend Target ETF",
       "py": "",
       "abbr": ""
     },

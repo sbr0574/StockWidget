@@ -1,5 +1,5 @@
 {
-  "last_update": "2026-12-17",
+  "last_update": "2026-12-18",
   "codes": {
     "sh501001": {
       "code": "501001",
@@ -9450,6 +9450,15 @@
       "name_en": "",
       "py": "kechuangchuangyerengongzhinengetfzhongjin",
       "abbr": "kccyrgznetfzj"
+    },
+    "sh588490": {
+      "code": "588490",
+      "market": "sh",
+      "type": "基",
+      "name": "科创创业人工智能ETF泰康",
+      "name_en": "",
+      "py": "kechuangchuangyerengongzhinengetftaikang",
+      "abbr": "kccyrgznetftk"
     },
     "sh588500": {
       "code": "588500",

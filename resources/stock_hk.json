@@ -1,5 +1,5 @@
 {
-  "last_update": "2026-12-17",
+  "last_update": "2026-12-18",
   "codes": {
     "hk00001": {
       "code": "00001",
@@ -2796,7 +2796,7 @@
       "market": "hk",
       "type": "港",
       "name": "权识国际",
-      "name_en": "AOM INT'L-NEW",
+      "name_en": "AOM INT'L",
       "py": "quanshiguoji",
       "abbr": "qsgj"
     },
@@ -18325,15 +18325,6 @@
       "py": "zhongguozhinengjiankang",
       "abbr": "zgznjk"
     },
-    "hk02959": {
-      "code": "02959",
-      "market": "hk",
-      "type": "港",
-      "name": "权识国际",
-      "name_en": "AOM INT'L-OLD",
-      "py": "quanshiguoji",
-      "abbr": "qsgj"
-    },
     "hk02963": {
       "code": "02963",
       "market": "hk",
@@ -22860,6 +22851,15 @@
       "name_en": "BEFAR GROUP",
       "py": "binhuagufen",
       "abbr": "bhgf"
+    },
+    "hk06800": {
+      "code": "06800",
+      "market": "hk",
+      "type": "港",
+      "name": "晶存科技",
+      "name_en": "RAYSON",
+      "py": "jingcunkeji",
+      "abbr": "jckj"
     },
     "hk06802": {
       "code": "06802",
