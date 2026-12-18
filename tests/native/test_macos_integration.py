@@ -1043,6 +1043,13 @@ class CocoaMenuBarTests(QtTestCase):
                 pm.fill()
                 tray = QSystemTrayIcon(QIcon(pm))
                 controller = MenuBarController(window, Mock(), tray=tray)
+                def wait_for_bar():
+                    for _ in range(50):
+                        if window.menubar_visible:
+                            return
+                        wait_ms(30)
+                    self.fail(window.menubar_status)
+
                 try:
                     window._clear_message()
                     rows = [
@@ -1061,7 +1068,7 @@ class CocoaMenuBarTests(QtTestCase):
                     window.quotes._last_sort_values = [{} for _ in rows]
                     window.quotes.project_rows(rows, roles)
                     controller.apply_mode()
-                    self.app.processEvents()
+                    wait_for_bar()
 
                     self.assertTrue(window.menubar_visible)
                     self.assertIsNotNone(controller.native)
@@ -1143,7 +1150,7 @@ class CocoaMenuBarTests(QtTestCase):
                     saved = window.pos()
                     window.begin_drag(saved + QPoint(8, 8))
                     window.finish_drag(global_pos=QPoint(300, 3))
-                    wait_ms(80)
+                    wait_for_bar()
                     self.assertEqual(window.display_mode, "menubar")
                     self.assertFalse(window.isVisible())
                     self.assertTrue(host._item)
@@ -1152,6 +1159,39 @@ class CocoaMenuBarTests(QtTestCase):
                     wait_ms(80)
                     self.assertIsNone(host._item)
                     self.assertGreater(tray.geometry().height(), 0)
+                    self.assertTrue(window.isVisible())
+
+                    # 首次拖入前没有打开菜单栏开关，抓住表格下侧拖至屏幕顶部。
+                    from PySide6.QtCore import QEvent, QPointF, Qt
+                    from PySide6.QtGui import QMouseEvent
+
+                    target = window.table.viewport()
+                    screen = self.app.primaryScreen()
+                    area = screen.availableGeometry()
+                    window.move(area.topLeft() + QPoint(100, 120))
+                    saved = window.pos()
+                    start = target.mapToGlobal(target.rect().bottomLeft() + QPoint(6, -3))
+                    end = screen.geometry().topLeft() + QPoint(300, 3)
+                    for kind, point, button, buttons in (
+                        (QEvent.MouseButtonPress, start, Qt.LeftButton, Qt.LeftButton),
+                        (QEvent.MouseMove, end, Qt.NoButton, Qt.LeftButton),
+                        (QEvent.MouseButtonRelease, end, Qt.LeftButton, Qt.NoButton),
+                    ):
+                        event = QMouseEvent(kind, QPointF(target.mapFromGlobal(point)), QPointF(point),
+                                            button, buttons, Qt.NoModifier)
+                        self.app.sendEvent(target, event)
+                        wait_ms(30)
+                    self.assertTrue(window.view_options.menubar_enabled)
+                    wait_for_bar()
+                    self.assertTrue(window.menubar_visible)
+                    self.assertTrue(host.active_rect())
+                    self.assertIn(0, host._views)
+                    self.assertFalse(window.isVisible())
+                    window.set_view_options(menubar_enabled=False)
+                    wait_ms(50)
+                    self.assertTrue(window.isVisible())
+                    self.assertEqual(window.pos(), saved)
+                    self.assertTrue(area.contains(window.geometry()))
                 finally:
                     if tray is not None:
                         tray.setVisible(False)

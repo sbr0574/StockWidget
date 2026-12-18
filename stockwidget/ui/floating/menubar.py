@@ -246,6 +246,7 @@ class MenuBarController(QObject):
         self.tray = tray
         self._pressed = None
         self._preview = False
+        self._waiting_since = None
         source.set_open_settings_callback(open_settings)
         self.native = None
         self._active = False
@@ -277,9 +278,10 @@ class MenuBarController(QObject):
     def enabled(self) -> bool:
         return (
             menubar_supported()
-            and self.source.view_options.menubar_enabled
             and self.source.widget_visible
-            and (self.source.display_mode != "float" or self._preview)
+            and (self._preview or (
+                self.source.view_options.menubar_enabled and self.source.display_mode != "float"
+            ))
         )
 
     def _status(self, text: str):
@@ -315,6 +317,7 @@ class MenuBarController(QObject):
             self.refresh()
         else:
             self.timer.stop()
+            self._waiting_since = None
             self._close_context_menu()
             if self.native:
                 self.native.hide()
@@ -390,12 +393,24 @@ class MenuBarController(QObject):
                     self.source._sync_colors_to_views()
                     self._present(height_pt, dpr)
 
-            self._active = True
-            page = self.source.quotes.get_page("menubar")
-            self._status(f"已显示在菜单栏 · 第 {page.index + 1}/{page.count} 页")
-            if not was_active and self.source.display_mode == "menubar":
-                self.source.hide()
+            # AppKit 首次挂载和快速重建时，窗口会暂时没有大小或位于屏外。
+            # 不在此时销毁重建它，否则每次重试都会再次从零开始。
+            rect = self.native.active_rect()
+            self._active = rect is not None and QApplication.screenAt(QRect(*rect).center()) is not None
+            if self._active:
+                self._waiting_since = None
+                page = self.source.quotes.get_page("menubar")
+                self._status(f"已显示在菜单栏 · 第 {page.index + 1}/{page.count} 页")
+                if not was_active and self.source.display_mode == "menubar":
+                    self.source.hide()
+            else:
+                if self._waiting_since is None:
+                    self._waiting_since = time.monotonic()
+                self._status("等待菜单栏显示，暂用浮窗")
+                if self.source.display_mode == "menubar":
+                    self.source.show()
         except (OSError, ValueError) as error:
+            self._waiting_since = None
             if self.native:
                 self.native.hide()
             self._active = False
@@ -405,6 +420,10 @@ class MenuBarController(QObject):
             self._status(status)
             if self.source.display_mode == "menubar":
                 self.source.show()
+        waiting = self._waiting_since is not None and time.monotonic() - self._waiting_since < 1
+        interval = 60 if waiting else 1000
+        if self.timer.interval() != interval:
+            self.timer.setInterval(interval)
         self._sync_tray()
         if was_active != self._active:
             self.source.sync_refresh_timer()
@@ -428,7 +447,7 @@ class MenuBarController(QObject):
         source = self.source
         options = source.view_options
         if (self._closed or source._drag_surface != "float" or source.display_mode != "float"
-                or not options.menubar_enabled or options.menubar_dual_open):
+                or (options.menubar_enabled and options.menubar_dual_open)):
             return
         over = self._over_bar(source._drag_global_pos)
         if over != self._preview:
@@ -448,11 +467,14 @@ class MenuBarController(QObject):
                 self.apply_mode()
         elif self._preview:
             self._preview = False
-            if accepted and self._active:
-                source.move(source._drag_start_window_pos)
+            # 即使挂载失败，也不能把拖入菜单栏时的屏外坐标写回配置。
+            source.move(source._drag_start_window_pos)
+            if not accepted or (not self._active and self._waiting_since is None):
+                self.apply_mode()
+            elif source.view_options.menubar_enabled:
                 source.set_display_mode("menubar")
             else:
-                self.apply_mode()
+                source.set_view_options(menubar_enabled=True)
 
     def _pointer(self, slot, kind, anchor, cursor):
         if self._closed or not self._active:

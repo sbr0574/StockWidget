@@ -287,7 +287,22 @@ class PositionController(QObject):
             self.taskbar_location_changed.emit()
 
     def _bounded(self, rect):
-        if self._drag_origin is not None or not (self.source.boundary_check_enabled or self.source.edge_hide_enabled):
+        if self._drag_origin is not None:
+            return rect, None
+        if sys.platform == "darwin":
+            # 旧版本可能将整个浮窗保存在菜单栏上方。按真实可用区域判断，
+            # 保留上方副屏的负坐标，并让顶部收起条也能被鼠标触及。
+            areas = [s.availableGeometry().getRect() for s in QApplication.screens()]
+            area = best_screen(*rect.getRect(), areas)
+            if area is None:
+                return rect, None
+            bounded = self.source.boundary_check_enabled or self.source.edge_hide_enabled
+            visible = rect.intersected(QRect(*area))
+            if (bounded or rect.top() < area[1] or visible.width() < min(24, rect.width())
+                    or visible.height() < min(16, rect.height())):
+                rect.moveTopLeft(QPoint(*clamp_point(rect.x(), rect.y(), area, rect.width(), rect.height())))
+            return rect, QRect(*area) if bounded else None
+        if not (self.source.boundary_check_enabled or self.source.edge_hide_enabled):
             return rect, None
         # 使用整个屏幕，允许双开浮窗经过任务栏；任务栏停靠仍由共用拖动处理。
         screen_objects = QApplication.screens()

@@ -40,7 +40,7 @@ class _FakeNativeHost:
         return self.dark
 
     def active_rect(self):
-        return (1200, 0, 80, 24) if self.frames and not self.hidden else None
+        return (150, 0, 80, 24) if self.frames and not self.hidden else None
 
     def activate_app(self):
         self.activated += 1
@@ -318,7 +318,7 @@ class MenuBarRenderAndControllerTests(QtTestCase):
             self.assertEqual(win.display_mode, "both")
             chart.assert_not_called()
 
-    def test_drag_cancel_failed_preview_and_disabled_mode_keep_float(self):
+    def test_cancel_and_failed_preview_keep_float_at_original_position(self):
         self._setup_drag()
         win = self.window
         win.set_display_mode("float")
@@ -334,12 +334,80 @@ class MenuBarRenderAndControllerTests(QtTestCase):
         win.finish_drag(global_pos=self.down)
         self.assertTrue(win.isVisible())
         self.assertEqual(win.display_mode, "float")
-        self.controller.native.fail_present = False
+        self.assertEqual(win.pos(), before)
+
+    def test_first_drag_enables_mode_only_on_release_and_closing_restores_float(self):
+        self._setup_drag()
+        win = self.window
         win.set_view_options(menubar_enabled=False)
-        win.begin_drag(self.outside)
+        win.move(150, 150)
+        saved = win.pos()
+        for cancel in (True, False):
+            win.begin_drag(saved + QPoint(10, win.height() - 2))
+            win.move_drag(self.down)
+            self.assertFalse(win.view_options.menubar_enabled)
+            self.assertFalse(self.controller.native.hidden)
+            win.finish_drag(not cancel, global_pos=self.down)
+            self.assertEqual(win.pos(), saved)
+            self.assertEqual(win.menubar_visible, not cancel)
+            self.assertEqual(win.isVisible(), cancel)
+            self.assertEqual(win.current_config()["menubar_enabled"], not cancel)
+        win.set_view_options(menubar_enabled=False)
+        self.assertTrue(win.isVisible())
+        self.assertEqual(win.pos(), saved)
+
+    def test_disabled_drag_away_or_failed_mount_does_not_enable(self):
+        self._setup_drag()
+        win = self.window
+        win.set_view_options(menubar_enabled=False)
+        win.move(150, 150)
+        win.begin_drag(win.pos() + QPoint(5, 5))
+        win.move_drag(self.down)
+        win.finish_drag(global_pos=self.outside)
+        self.assertEqual(win.pos(), self.outside - QPoint(5, 5))
+        before = win.pos()
+        self.controller.native.fail_present = True
+        win.begin_drag(before + QPoint(5, 5))
         win.finish_drag(global_pos=self.down)
-        self.assertEqual(win.display_mode, "float")
-        self.assertTrue(self.controller.native.hidden)
+        self.assertEqual(win.pos(), before)
+        self.assertFalse(win.view_options.menubar_enabled)
+        self.assertTrue(win.isVisible())
+
+    def test_drop_keeps_float_until_appkit_finishes_layout(self):
+        self._setup_drag()
+        win = self.window
+        win.set_view_options(menubar_enabled=False)
+        before = win.pos()
+        rect = self.controller.native.active_rect = Mock(return_value=None)
+        win.begin_drag(before + QPoint(5, 5))
+        win.finish_drag(global_pos=self.down)
+        self.assertTrue(win.view_options.menubar_enabled)
+        self.assertTrue(win.isVisible())
+        self.assertEqual(win.pos(), before)
+        self.assertFalse(win.menubar_visible)
+        rect.return_value = (0, 5000, 150, 30)
+        self.controller.refresh()
+        self.assertTrue(win.isVisible())
+        rect.return_value = (20, 0, 150, 30)
+        self.controller.refresh()
+        self.assertTrue(win.menubar_visible)
+        self.assertFalse(win.isVisible())
+        self.assertEqual(self.controller.timer.interval(), 1000)
+
+    def test_restore_inaccessible_saved_position_and_preserve_valid_upper_screen(self):
+        self._setup_drag()
+        win = self.window
+        for top in (0, -900):
+            screen = Mock()
+            screen.geometry.return_value = QRect(0, top, 1440, 900)
+            available = QRect(0, top + 30, 1440, 840)
+            screen.availableGeometry.return_value = available
+            with patch.object(self.app.__class__, "screens", return_value=[screen]):
+                win.position_controller.restore_config({"x": 998, "y": -75})
+                win.set_view_options(menubar_enabled=False)
+                self.assertTrue(win.isVisible())
+                self.assertEqual(win.pos(), QPoint(998, 30 if top == 0 else -75))
+                win.set_view_options(menubar_enabled=True)
 
     def test_secondary_screen_top_uses_its_own_menu_inset(self):
         self._setup_drag()
