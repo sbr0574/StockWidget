@@ -456,26 +456,28 @@ class TrayIcon(QSystemTrayIcon):
         if tray_click_toggles() and reason in (QSystemTrayIcon.Trigger, QSystemTrayIcon.DoubleClick):
             self._on_toggle()
         elif self._cocoa_menu and reason in (QSystemTrayIcon.Trigger, QSystemTrayIcon.Context):
-            if self._menu.isVisible():
-                self._closing_from_tray = True
-                try:
-                    self._menu.close()
-                finally:
-                    self._closing_from_tray = False
-                self._suppress_reopen_until = 0.0
-                return
-            if time.monotonic() < self._suppress_reopen_until:
-                self._suppress_reopen_until = 0.0
-                return
-            self.sync_settings()
-            icon = self.geometry()
-            cursor = QCursor.pos()
-            self._tray_click_rect = (
-                icon.adjusted(-4, -4, 4, 4)
-                if icon.isValid()
-                else QRect(cursor.x() - 22, cursor.y() - 16, 44, 32)
-            )
-            self._menu.popup(icon.bottomLeft() + QPoint(0, 1) if icon.isValid() else cursor)
+            self.show_cocoa_menu(self.geometry())
+
+    def show_cocoa_menu(self, icon: QRect):
+        if self._menu.isVisible():
+            self._closing_from_tray = True
+            try:
+                self._menu.close()
+            finally:
+                self._closing_from_tray = False
+            self._suppress_reopen_until = 0.0
+            return
+        if time.monotonic() < self._suppress_reopen_until:
+            self._suppress_reopen_until = 0.0
+            return
+        self.sync_settings()
+        cursor = QCursor.pos()
+        self._tray_click_rect = (
+            icon.adjusted(-4, -4, 4, 4)
+            if icon.isValid()
+            else QRect(cursor.x() - 22, cursor.y() - 16, 44, 32)
+        )
+        self._menu.popup(icon.bottomLeft() + QPoint(0, 1) if icon.isValid() else cursor)
 
 
 def build_quote_menu(source, surface="float"):

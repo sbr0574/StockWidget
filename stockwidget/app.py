@@ -112,7 +112,7 @@ class App(QApplication):
         self.settings_dlg = None
         if menubar_supported():
             self.taskbar = None
-            self.menubar = MenuBarController(self.win, self.open_settings, self)
+            self.menubar = MenuBarController(self.win, self.open_settings, self, tray=self.tray)
             self.aboutToQuit.connect(self.menubar.close)
             self.menubar.apply_mode()
         else:
@@ -159,7 +159,8 @@ class App(QApplication):
     def _sync_application_options(self):
         options = self.win.view_options
         self.theme.set_mode(options.color_mode, accent=None if options.accent_follow_system else options.accent_color)
-        self.tray.setVisible(not (hide_tray_icon_supported() and options.hide_tray_icon))
+        if getattr(self, "menubar", None) is None:
+            self.tray.setVisible(not (hide_tray_icon_supported() and options.hide_tray_icon))
 
     def open_settings(self):
         if not self.settings_dlg or not self.settings_dlg.isVisible():

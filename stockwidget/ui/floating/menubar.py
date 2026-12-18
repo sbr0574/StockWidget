@@ -3,7 +3,7 @@
 import logging
 import time
 
-from PySide6.QtCore import QObject, QPoint, QRect, Qt, QTimer
+from PySide6.QtCore import QObject, QPoint, QRect, QSize, Qt, QTimer
 from PySide6.QtGui import QColor, QCursor, QFont, QFontMetrics, QGuiApplication, QImage, QPainter
 from PySide6.QtWidgets import QApplication
 
@@ -118,7 +118,7 @@ def render_menubar_slots(source, height_pt: float = 22.0, dpr: float = 2.0, *,
     """渲染 macOS 菜单栏的独立个股项图像列表（最多 4 只，每项返回 (QImage, tooltip)）。"""
     dpr = max(1.0, float(dpr))
     height_px = max(16, round(float(height_pt) * dpr))
-    pad_x = max(4, round(5 * dpr))
+    pad_x = round(2 * dpr)
     col_gap = max(3, round(4 * dpr))
     max_width_px = max(round(60 * dpr), round(max_slot_width_pt * dpr))
     options = source.view_options
@@ -223,12 +223,28 @@ def render_menubar_slots(source, height_pt: float = 22.0, dpr: float = 2.0, *,
     return slots
 
 
+_ICON_SLOT = -1
+
+
+def _icon_image(icon, height_pt, dpr):
+    size = min(18, round(height_pt) - 2)
+    image = QImage(round((size + 4) * dpr), round(height_pt * dpr), QImage.Format_ARGB32_Premultiplied)
+    image.setDevicePixelRatio(dpr)
+    image.fill(Qt.transparent)
+    with QPainter(image) as painter:
+        pixmap = icon.pixmap(QSize(size, size), dpr)
+        painter.drawPixmap(QRect(2, round((height_pt - size) / 2), size, size), pixmap)
+    return image
+
+
 class MenuBarController(QObject):
     """协调 macOS 菜单栏状态项生命周期、自动配色监测与点击交互。"""
 
-    def __init__(self, source, open_settings, parent=None):
+    def __init__(self, source, open_settings, parent=None, *, tray=None):
         super().__init__(parent)
         self.source = source
+        self.tray = tray
+        self._pressed = None
         source.set_open_settings_callback(open_settings)
         self.native = None
         self._active = False
@@ -299,7 +315,9 @@ class MenuBarController(QObject):
             self._close_context_menu()
             if self.native:
                 self.native.hide()
+            self._pressed = None
             self._active = False
+            self._sync_tray()
             self._status("已隐藏" if not self.source.widget_visible else "菜单栏显示已关闭")
         if not self.source.widget_visible or (self.source.display_mode == "menubar" and self._active):
             self.source.hide()
@@ -318,6 +336,22 @@ class MenuBarController(QObject):
             return max(1.0, float(screen.devicePixelRatio()))
         return max(1.0, float(self.source.devicePixelRatioF()))
 
+    def _sync_tray(self):
+        if self.tray is not None:
+            self.tray.setVisible(not self._active and not self.source.view_options.hide_tray_icon)
+
+    def _present(self, height_pt, dpr):
+        slots = render_menubar_slots(self.source, height_pt=height_pt, dpr=dpr)
+        regions = list(enumerate(slots))
+        if self.tray is not None and not self.source.view_options.hide_tray_icon:
+            icon = _icon_image(self.tray.icon(), height_pt, dpr)
+            regions.insert(0, (_ICON_SLOT, (icon, self.tray.toolTip())))
+        self.native.present([
+            (slot, image.width(), image.height(), image.bytesPerLine(), bytes(image.constBits()),
+             image.width() / dpr, image.height() / dpr, tooltip)
+            for slot, (image, tooltip) in regions
+        ])
+
     def refresh(self):
         self._refresh_pending = False
         if self._closed or not self.enabled:
@@ -327,7 +361,7 @@ class MenuBarController(QObject):
             if not is_cocoa():
                 raise OSError("菜单栏显示需要 macOS 桌面会话")
             if self.native is None:
-                self.native = NativeMenuBarHost(self._native_click, max_slots=MAX_MENUBAR_ITEMS)
+                self.native = NativeMenuBarHost(self._native_click)
             height_pt = self.native.thickness()
             dpr = self._display_dpr()
             height_px = max(16, round(height_pt * dpr))
@@ -339,40 +373,14 @@ class MenuBarController(QObject):
                 if self.source.view_options.menubar_auto_color:
                     self.source._sync_colors_to_views()
 
-            slots = render_menubar_slots(self.source, height_pt=height_pt, dpr=dpr)
-            frames = [
-                (
-                    image.width(),
-                    image.height(),
-                    image.bytesPerLine(),
-                    bytes(image.constBits()),
-                    image.width() / dpr,
-                    image.height() / dpr,
-                    tooltip,
-                )
-                for image, tooltip in slots
-            ]
-            self.native.present(frames)
+            self._present(height_pt, dpr)
             # 首次挂载状态按钮后再采样一次真实菜单栏深浅外观，确保与壁纸一致。
             refreshed_dark = self._is_dark_menubar()
             if refreshed_dark is not None and refreshed_dark != self._last_dark:
                 self._last_dark = refreshed_dark
                 if self.source.view_options.menubar_auto_color:
                     self.source._sync_colors_to_views()
-                    slots = render_menubar_slots(self.source, height_pt=height_pt, dpr=dpr)
-                    frames = [
-                        (
-                            image.width(),
-                            image.height(),
-                            image.bytesPerLine(),
-                            bytes(image.constBits()),
-                            image.width() / dpr,
-                            image.height() / dpr,
-                            tooltip,
-                        )
-                        for image, tooltip in slots
-                    ]
-                    self.native.present(frames)
+                    self._present(height_pt, dpr)
 
             self._active = True
             page = self.source.quotes.get_page("menubar")
@@ -389,16 +397,36 @@ class MenuBarController(QObject):
             self._status(status)
             if self.source.display_mode == "menubar":
                 self.source.show()
+        self._sync_tray()
         if was_active != self._active:
             self.source.sync_refresh_timer()
 
-    def _native_click(self, slot: int, button: str, rect):
-        cursor = QCursor.pos()
-        anchor = QRect(*rect) if rect is not None else QRect(cursor.x() - 24, max(0, cursor.y() - 12), 48, 24)
-        QTimer.singleShot(0, self, lambda: self._dispatch_click(slot, button, anchor))
+    def _native_click(self, slot: int, kind: str, rect, pos=None):
+        cursor = QPoint(*pos) if pos is not None else QCursor.pos()
+        anchor = QRect(*rect) if rect is not None else QRect(cursor.x() - 24, cursor.y() - 12, 48, 24)
+        # 保证在 AppKit 返回后才打开菜单或移除当前状态项。
+        QTimer.singleShot(0, self, lambda: self._pointer(slot, kind, anchor, cursor))
+
+    def _pointer(self, slot, kind, anchor, cursor):
+        if self._closed or not self._active:
+            return
+        if kind == "press":
+            self._pressed = (slot, cursor)
+            return
+        if kind == "move":
+            return
+        if kind == "release":
+            pressed, self._pressed = self._pressed, None
+            if not pressed or pressed[0] != slot or not anchor.contains(cursor):
+                return
+        self._dispatch_click(slot, kind, anchor)
 
     def _dispatch_click(self, slot: int, button: str, anchor: QRect):
         if self._closed or not self._active:
+            return
+        if slot == _ICON_SLOT and self.tray is not None:
+            self._close_context_menu()
+            self.tray.show_cocoa_menu(anchor)
             return
         if button == "right":
             self._show_context_menu(slot, anchor)

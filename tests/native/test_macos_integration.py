@@ -1000,13 +1000,13 @@ class CocoaBackgroundBlurTests(QtTestCase):
 @unittest.skipUnless(sys.platform == "darwin" and os.environ.get("STOCKWIDGET_TEST_MACOS") == "1",
                      "Requires opt-in macOS Cocoa desktop session")
 class CocoaMenuBarTests(QtTestCase):
-    def test_native_menubar_presents_individual_status_items_and_handles_click(self):
+    def test_native_menubar_groups_icon_and_quotes_with_independent_input(self):
         import ctypes
         import tempfile
         from PySide6.QtCore import QEventLoop, QTimer
         from PySide6.QtGui import QIcon, QPixmap
         from PySide6.QtWidgets import QSystemTrayIcon
-        from stockwidget.platform.menubar import _SLOT_AUTOSAVE_PREFIX, _ns_string
+        from stockwidget.platform.menubar import _AUTOSAVE_NAME, _NSPoint, _ns_string
         from stockwidget.ui.floating.menubar import MenuBarController
 
         self.assertEqual(self.app.platformName(), "cocoa")
@@ -1039,8 +1039,10 @@ class CocoaMenuBarTests(QtTestCase):
                     },
                     codes,
                 )
-                controller = MenuBarController(window, Mock())
-                tray = None
+                pm = QPixmap(16, 16)
+                pm.fill()
+                tray = QSystemTrayIcon(QIcon(pm))
+                controller = MenuBarController(window, Mock(), tray=tray)
                 try:
                     window._clear_message()
                     rows = [
@@ -1063,18 +1065,26 @@ class CocoaMenuBarTests(QtTestCase):
 
                     self.assertTrue(window.menubar_visible)
                     self.assertIsNotNone(controller.native)
-                    self.assertEqual(len(controller.native._items), 4)
-                    self.assertEqual(controller.native._visible_slots, [True, True, True, False])
-                    self.assertIsInstance(controller.native.is_dark_menubar(), bool)
+                    host = controller.native
+                    item = host._item
+                    self.assertTrue(item)
+                    self.assertFalse(tray.isVisible())
+                    self.assertEqual(set(host._views), {-1, 0, 1, 2})
+                    self.assertIsInstance(host.is_dark_menubar(), bool)
 
-                    bridge = controller.native._bridge
+                    bridge = host._bridge
                     sel = bridge["sel"]
-                    # 每个菜单栏槽位都必须有独立 autosaveName，不得污染未命名的 Item-0（Qt 托盘图标）。
-                    for slot, item in enumerate(controller.native._items):
-                        ns_name = bridge["ptr"](item, sel(b"autosaveName"))
-                        self.assertTrue(ns_name)
-                        raw_name = bridge["utf8"](ns_name, sel(b"UTF8String"))
-                        self.assertEqual(raw_name.decode("utf-8"), f"{_SLOT_AUTOSAVE_PREFIX}{slot}")
+                    ns_name = bridge["ptr"](item, sel(b"autosaveName"))
+                    self.assertEqual(bridge["utf8"](ns_name, sel(b"UTF8String")).decode(), _AUTOSAVE_NAME)
+                    wait_ms(80)
+                    x = 0
+                    for view in host._views.values():
+                        self.assertEqual(bridge["ptr"](view, sel(b"superview")), host._button)
+                        self.assertTrue(bridge["ptr"](view, sel(b"image")))
+                        frame = bridge["rect"](view, sel(b"frame"))
+                        self.assertAlmostEqual(frame.origin.x, x, delta=1)
+                        x += frame.size.width
+                    self.assertAlmostEqual(x, bridge["double"](item, sel(b"length")), delta=1)
 
                     defaults = bridge["ptr"](bridge["cls"](b"NSUserDefaults"), sel(b"standardUserDefaults"))
                     obj_for_key = ctypes.CFUNCTYPE(
@@ -1083,23 +1093,33 @@ class CocoaMenuBarTests(QtTestCase):
                     for key in ("NSStatusItem VisibleCC Item-0", "NSStatusItem Visible Item-0"):
                         self.assertIsNone(obj_for_key(defaults, sel(b"objectForKey:"), _ns_string(bridge, key)))
 
-                    # 隐藏第 4 个空槽位后，新创建的 Qt 托盘图标仍必须在系统菜单栏中可见。
-                    pm = QPixmap(16, 16)
-                    pm.fill()
-                    tray = QSystemTrayIcon(QIcon(pm))
-                    tray.setVisible(True)
-                    wait_ms(80)
-                    self.assertGreater(tray.geometry().height(), 0)
-                    tray.setVisible(False)
+                    # 将原生事件送入状态窗口，验证真实命中测试和独立的点击目标。
+                    import time
+                    make_event = ctypes.CFUNCTYPE(
+                        ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_ulong, _NSPoint,
+                        ctypes.c_ulong, ctypes.c_double, ctypes.c_long, ctypes.c_void_p, ctypes.c_long,
+                        ctypes.c_long, ctypes.c_float,
+                    )(("objc_msgSend", bridge["objc"]))
+                    ns_window = bridge["ptr"](host._button, sel(b"window"))
 
-                    # 触发第 2 个状态项原生按钮点击，验证打开对应个股图表浮窗
-                    with patch.object(window.history, "_start"):
-                        bridge["void_ptr"](
-                            controller.native._buttons[1],
-                            sel(b"performClick:"),
-                            None,
+                    def send(slot, kind, dy=0):
+                        view = host._views[slot]
+                        frame = bridge["rect"](view, sel(b"frame"))
+                        local = _NSPoint(frame.size.width / 2, frame.size.height / 2 + dy)
+                        point = bridge["window_point"](view, sel(b"convertPoint:toView:"), local, None)
+                        event = make_event(
+                            bridge["cls"](b"NSEvent"),
+                            sel(b"mouseEventWithType:location:modifierFlags:timestamp:"
+                                b"windowNumber:context:eventNumber:clickCount:pressure:"),
+                            kind, point, 0, time.monotonic(), bridge["long"](ns_window, sel(b"windowNumber")),
+                            None, 1, 1, 1.,
                         )
-                        self.app.processEvents()
+                        bridge["void_ptr"](ns_window, sel(b"sendEvent:"), event)
+                        wait_ms(20)
+
+                    with patch.object(window.history, "_start"):
+                        send(1, 1)
+                        send(1, 2)
                         self.assertTrue(window.history.chart_visible)
                         self.assertEqual(window.history.instrument["code"], "000001")
                         window.history.close_popup()
@@ -1108,7 +1128,14 @@ class CocoaMenuBarTests(QtTestCase):
                     # 切换单行排布并关闭清理状态项
                     window.set_view_options(menubar_lines=1)
                     self.app.processEvents()
-                    self.assertEqual(controller.native._visible_slots, [True, True, True, False])
+                    window.set_view_options(hide_tray_icon=True, menubar_max_items=2)
+                    self.app.processEvents()
+                    self.assertEqual(host._item, item)
+                    self.assertEqual(set(host._views), {0, 1})
+                    window.set_view_options(hide_tray_icon=False, menubar_enabled=False)
+                    wait_ms(80)
+                    self.assertIsNone(host._item)
+                    self.assertGreater(tray.geometry().height(), 0)
                 finally:
                     if tray is not None:
                         tray.setVisible(False)
@@ -1120,17 +1147,12 @@ class CocoaMenuBarTests(QtTestCase):
                         defaults = native_bridge["ptr"](
                             native_bridge["cls"](b"NSUserDefaults"), sel(b"standardUserDefaults")
                         )
-                        for slot in range(4):
-                            for prefix in (
-                                "NSStatusItem VisibleCC ",
-                                "NSStatusItem Visible ",
-                                "NSStatusItem Preferred Position ",
-                            ):
-                                native_bridge["void_ptr"](
-                                    defaults,
-                                    sel(b"removeObjectForKey:"),
-                                    _ns_string(native_bridge, f"{prefix}{_SLOT_AUTOSAVE_PREFIX}{slot}"),
-                                )
+                        for prefix in ("NSStatusItem VisibleCC ", "NSStatusItem Visible ",
+                                       "NSStatusItem Preferred Position "):
+                            native_bridge["void_ptr"](
+                                defaults, sel(b"removeObjectForKey:"),
+                                _ns_string(native_bridge, f"{prefix}{_AUTOSAVE_NAME}"),
+                            )
                     delete(controller)
                     delete(window)
                     self.app.processEvents()

@@ -3,7 +3,7 @@
 from unittest.mock import Mock, patch
 
 from PySide6.QtCore import QPoint, QRect, Qt
-from PySide6.QtGui import QColor, QIcon
+from PySide6.QtGui import QColor, QIcon, QPixmap
 from shiboken6 import delete
 
 from stockwidget.core.quote_presentation import BidAskCell
@@ -220,6 +220,37 @@ class MenuBarRenderAndControllerTests(QtTestCase):
         special = render_menubar_slots(self.window, height_pt=22.0, dpr=2.0)
         self.assertEqual(len(special), 1)
         self.assertFalse(special[0][0].isNull())
+
+    def test_grouped_icon_click_visibility_and_fallback(self):
+        self._populate_quotes()
+        host = _FakeNativeHost(Mock())
+        tray = Mock()
+        pm = QPixmap(20, 20)
+        pm.fill(Qt.red)
+        tray.icon.return_value = QIcon(pm)
+        tray.toolTip.return_value = "StockWidget"
+        with patch("stockwidget.ui.floating.menubar.is_cocoa", return_value=True), \
+                patch("stockwidget.ui.floating.menubar.NativeMenuBarHost", return_value=host):
+            self.controller = MenuBarController(self.window, Mock(), tray=tray)
+            self.controller.apply_mode()
+            tray.setVisible.assert_called_with(False)
+            self.assertEqual([frame[0] for frame in host.frames], [-1, 0, 1, 2, 3])
+            self.assertTrue(any(host.frames[0][4]))
+            anchor = QRect(100, 0, 22, 24)
+            self.controller._pointer(-1, "press", anchor, anchor.center())
+            self.controller._pointer(-1, "release", anchor, anchor.center())
+            tray.show_cocoa_menu.assert_called_once_with(anchor)
+            self.window.set_view_options(hide_tray_icon=True)
+            self.assertEqual([frame[0] for frame in host.frames], [0, 1, 2, 3])
+            tray.setVisible.assert_called_with(False)
+            host.fail_present = True
+            self.window.set_view_options(hide_tray_icon=False)
+            tray.setVisible.assert_called_with(True)
+            host.fail_present = False
+            self.controller.refresh()
+            tray.setVisible.assert_called_with(False)
+            self.window.hide_widget()
+            tray.setVisible.assert_called_with(True)
 
     def test_controller_lifecycle_dual_open_click_chart_and_context_menu(self):
         self._populate_quotes(5)
