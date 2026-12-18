@@ -23,7 +23,7 @@ from PySide6.QtWidgets import (
 )
 from shiboken6 import isValid
 
-from stockwidget.constants import APP_VERSION
+from stockwidget.constants import APP_VERSION, DEFAULT_APP_ICON
 from stockwidget.core.view_options import CHART_SHORTCUT_DEFAULTS
 from stockwidget.core.window_rules import MAX_HIDE_TIMES
 from stockwidget.data.update_check import get_update_info, github_available, project_links
@@ -633,10 +633,12 @@ class SettingsDialog(QDialog):
 
     def _setup_icon_choices(self):
         self.icon_buttons = {
-            "default": self.ui.btn_icon_default,
-            "dark": self.ui.btn_icon_dark,
-            "lightG": self.ui.btn_icon_lightG,
-            "darkG": self.ui.btn_icon_darkG,
+            "Light_Default": self.ui.btn_icon_default,
+            "Dark_Default": self.ui.btn_icon_dark,
+            "Light_Focus": self.ui.btn_icon_lightG,
+            "Dark_Focus": self.ui.btn_icon_darkG,
+            "Light_Classic": self.ui.btn_icon_lightClassic,
+            "Dark_Classic": self.ui.btn_icon_darkClassic,
             "custom": self.ui.btn_icon_custom,
         }
         custom_path = getattr(self.app, "_custom_icon_path", "") if self.app else ""
@@ -654,9 +656,9 @@ class SettingsDialog(QDialog):
 
         cur_choice = self.app._icon_choice if self.app is not None else None
         if cur_choice == "custom" and not self.ui.btn_icon_custom.has_custom_icon():
-            cur_choice = "default"
+            cur_choice = DEFAULT_APP_ICON
         if cur_choice not in self.icon_buttons:
-            cur_choice = "default"
+            cur_choice = DEFAULT_APP_ICON
         self._set_checked_icon(cur_choice)
         self._active_icon_choice = cur_choice
 
@@ -703,8 +705,8 @@ class SettingsDialog(QDialog):
     def _clear_custom_icon(self):
         self.ui.btn_icon_custom.clear_custom_icon()
         self._update_custom_icon_tooltip("")
-        self._active_icon_choice = "default"
-        self._set_checked_icon("default")
+        self._active_icon_choice = DEFAULT_APP_ICON
+        self._set_checked_icon(DEFAULT_APP_ICON)
         if self.app is not None:
             self.app.clear_custom_icon()
             self.app.save_now()

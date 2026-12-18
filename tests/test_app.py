@@ -8,12 +8,12 @@ import os
 import tempfile
 import unittest
 
-from PySide6.QtCore import Qt, QTimer
-from PySide6.QtGui import QColor, QIcon, QPalette, QPixmap
+from PySide6.QtCore import QSize, Qt, QTimer
+from PySide6.QtGui import QColor, QIcon, QImage, QPalette, QPixmap
 from shiboken6 import delete
 import requests
 
-from stockwidget.app import App, _load_custom_icon
+from stockwidget.app import App, _load_custom_icon, _normalize_icon_choice, _tray_icon
 from stockwidget.core import config_store
 from stockwidget.constants import CONFIG_FILE, CODE_LIST_FILES
 from stockwidget.data import update_check
@@ -101,7 +101,8 @@ class AppIconTests(QtTestCase):
         app = SimpleNamespace(_custom_icon_path="", setWindowIcon=Mock(), tray=Mock())
         app.find_icon = lambda choice: App.find_icon(app, choice)
         for platform in ("win32", "darwin", "linux"):
-            for choice in ("default", "dark", "lightG", "darkG"):
+            for choice in ("Light_Default", "Dark_Default", "Light_Focus", "Dark_Focus",
+                           "Light_Classic", "Dark_Classic"):
                 with self.subTest(platform=platform, choice=choice), patch("stockwidget.app.sys.platform", platform):
                     app.setWindowIcon.reset_mock()
                     app.tray.reset_mock()
@@ -110,7 +111,55 @@ class AppIconTests(QtTestCase):
                     icon = app.setWindowIcon.call_args.args[0]
                     self.assertFalse(icon.isNull())
                     self.assertFalse(icon.pixmap(24, 24).isNull())
-                    app.tray.setIcon.assert_called_once_with(icon)
+                    self.assertFalse(icon.isMask())
+                    if platform == "darwin":
+                        mask = app.tray.setIcon.call_args.args[0]
+                        self.assertTrue(mask.isMask())
+                        self.assertFalse(mask.pixmap(18, 18).isNull())
+                        self.assertEqual(mask.pixmap(QSize(18, 18), 2).width(), 36)
+                    else:
+                        app.tray.setIcon.assert_called_once_with(icon)
+
+    def test_icon_migration_preserves_classic_and_maps_legacy_glass(self):
+        for old, new in (("default", "Light_Classic"), ("dark", "Dark_Classic"),
+                         ("lightG", "Light_Default"), ("darkG", "Dark_Default"),
+                         (None, "Light_Default"), ([], "Light_Default"), ("custom", "custom")):
+            self.assertEqual(_normalize_icon_choice(old), new)
+            self.assertEqual(_normalize_icon_choice(new), new)
+
+    def test_mac_template_alpha_and_family_are_independent_of_color_choice(self):
+        with patch("sys.platform", "darwin"):
+            signatures = set()
+            for family in ("Classic", "Default", "Focus"):
+                for scale in (1, 2):
+                    name = f":/{family}Template" + ("@2x" if scale == 2 else "") + ".png"
+                    im = QImage(name)
+                    self.assertEqual(im.size(), QSize(18, 18) * scale)
+                    colors = {im.pixel(x, y) for x in range(im.width()) for y in range(im.height())}
+                    self.assertTrue(all((v & 0xffffff) == 0 for v in colors))
+                    self.assertIn(0, colors)
+                    self.assertGreater(max(colors) >> 24, 200)
+                    self.assertGreater(len(colors), 3)
+                for tone in ("Light", "Dark"):
+                    icon = _tray_icon(f"{tone}_{family}", QIcon())
+                    rendered = icon.pixmap(QSize(18, 18), 2).toImage()
+                    self.assertEqual(rendered, im.convertToFormat(rendered.format()))
+                    signatures.add(bytes(rendered.constBits()))
+            self.assertEqual(len(signatures), 3)
+
+    def test_new_icons_include_small_and_large_sizes_and_platform_specific_padding(self):
+        for family in ("Default", "Focus"):
+            for tone in ("Light", "Dark"):
+                for ext, size in (("ico", 256), ("icns", 1024)):
+                    icon = QIcon(f":/{tone}_{family}.{ext}")
+                    sizes = {s.width() for s in icon.availableSizes()}
+                    self.assertTrue({32, 64, 128, 256, size}.issubset(sizes))
+                    im = icon.pixmap(QSize(size, size), 1).toImage()
+                    self.assertEqual(im.width(), size)
+                    self.assertEqual(im.pixelColor(0, 0).alpha(), 0)
+                    self.assertEqual(im.pixelColor(size // 2, size // 2).alpha(), 255)
+                    inset = next(x for x in range(size) if im.pixelColor(x, size // 2).alpha() > 128)
+                    self.assertAlmostEqual(inset / size, .098 if ext == "icns" else 0, delta=.005)
 
     def test_save_now_writes_custom_choice_and_path(self):
         app = SimpleNamespace(
@@ -144,7 +193,7 @@ class AppIconTests(QtTestCase):
 
         App.set_app_icon(app, "custom")
 
-        self.assertEqual(app._icon_choice, "default")
+        self.assertEqual(app._icon_choice, "Light_Default")
         self.assertEqual(app._custom_icon_path, "")
         app.setWindowIcon.assert_called_once()
         app.tray.setIcon.assert_called_once()

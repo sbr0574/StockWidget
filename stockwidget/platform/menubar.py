@@ -250,7 +250,7 @@ class NativeMenuBarHost:
         self._bridge["void"](view, self._bridge["sel"](b"removeFromSuperview"))
 
     def _upload_image(self, button: int, width_px: int, height_px: int, bytes_per_line: int,
-                      pixels: bytes, logical_w: float, logical_h: float):
+                      pixels: bytes, logical_w: float, logical_h: float, *, template: bool):
         bridge = self._bridge
         cg = bridge["cg"]
         sel = bridge["sel"]
@@ -282,7 +282,7 @@ class NativeMenuBarHost:
             )
             if not ns_img:
                 raise OSError("无法构造菜单栏 NSImage")
-            bridge["void_bool"](ns_img, sel(b"setTemplate:"), False)
+            bridge["void_bool"](ns_img, sel(b"setTemplate:"), template)
             bridge["void_ptr"](button, sel(b"setImage:"), ns_img)
         finally:
             if ns_img:
@@ -294,7 +294,7 @@ class NativeMenuBarHost:
             cg.CGColorSpaceRelease(cs)
 
     def present(self, frames):
-        """每帧包含槽位、像素尺寸、行跨度、像素、逻辑宽高和提示文字。"""
+        """每帧包含槽位、像素尺寸、行跨度、像素、逻辑宽高、提示文字及模板标记。"""
         if not is_cocoa():
             raise OSError("菜单栏显示需要 macOS 桌面会话")
         if not frames:
@@ -311,12 +311,12 @@ class NativeMenuBarHost:
         bounds = bridge["rect"](self._button, sel(b"bounds"))
         x = max(0, (bounds.size.width - width) / 2)
         for frame in frames:
-            slot, w, h, stride, pixels, logical_w, logical_h, tooltip = frame
+            slot, w, h, stride, pixels, logical_w, logical_h, tooltip, template = frame
             view = self._views.get(slot) or self._add_view(slot)
             rect = _NSRect(_NSPoint(x, 0), _NSSize(logical_w, bounds.size.height or logical_h))
             bridge["void_rect"](view, sel(b"setFrame:"), rect)
             if self._last_frames.get(slot) != frame:
-                self._upload_image(view, w, h, stride, pixels, logical_w, logical_h)
+                self._upload_image(view, w, h, stride, pixels, logical_w, logical_h, template=template)
                 bridge["void_ptr"](view, sel(b"setToolTip:"), _ns_string(bridge, tooltip) if tooltip else None)
                 self._last_frames[slot] = frame
             x += logical_w

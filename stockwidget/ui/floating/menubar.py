@@ -354,12 +354,14 @@ class MenuBarController(QObject):
     def _present(self, height_pt, dpr):
         slots = render_menubar_slots(self.source, height_pt=height_pt, dpr=dpr)
         regions = list(enumerate(slots))
+        template = False
         if self.tray is not None and not self.source.view_options.hide_tray_icon:
-            icon = _icon_image(self.tray.icon(), height_pt, dpr)
-            regions.insert(0, (_ICON_SLOT, (icon, self.tray.toolTip())))
+            icon = self.tray.icon()
+            template = icon.isMask()
+            regions.insert(0, (_ICON_SLOT, (_icon_image(icon, height_pt, dpr), self.tray.toolTip())))
         self.native.present([
             (slot, image.width(), image.height(), image.bytesPerLine(), bytes(image.constBits()),
-             image.width() / dpr, image.height() / dpr, tooltip)
+             image.width() / dpr, image.height() / dpr, tooltip, slot == _ICON_SLOT and template)
             for slot, (image, tooltip) in regions
         ])
 

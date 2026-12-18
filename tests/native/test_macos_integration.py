@@ -1004,8 +1004,9 @@ class CocoaMenuBarTests(QtTestCase):
         import ctypes
         import tempfile
         from PySide6.QtCore import QEventLoop, QTimer
-        from PySide6.QtGui import QIcon, QPixmap
+        from PySide6.QtGui import QIcon
         from PySide6.QtWidgets import QSystemTrayIcon
+        from stockwidget.app import App, _tray_icon
         from stockwidget.platform.menubar import _AUTOSAVE_NAME, _NSPoint, _ns_string
         from stockwidget.ui.floating.menubar import MenuBarController
 
@@ -1039,9 +1040,7 @@ class CocoaMenuBarTests(QtTestCase):
                     },
                     codes,
                 )
-                pm = QPixmap(16, 16)
-                pm.fill()
-                tray = QSystemTrayIcon(QIcon(pm))
+                tray = QSystemTrayIcon(_tray_icon("Light_Default", QIcon()))
                 controller = MenuBarController(window, Mock(), tray=tray)
                 def wait_for_bar():
                     for _ in range(50):
@@ -1092,6 +1091,19 @@ class CocoaMenuBarTests(QtTestCase):
                         self.assertAlmostEqual(frame.origin.x, x, delta=1)
                         x += frame.size.width
                     self.assertAlmostEqual(x, bridge["double"](item, sel(b"length")), delta=1)
+
+                    owner = Mock(tray=tray, menubar=controller)
+                    owner.find_icon = lambda key: App.find_icon(owner, key)
+                    icons = set()
+                    for choice in ("Light_Default", "Dark_Focus", "Light_Classic"):
+                        App.set_app_icon(owner, choice)
+                        self.assertTrue(tray.icon().isMask())
+                        self.assertEqual(host._item, item)
+                        for index, view in host._views.items():
+                            image = bridge["ptr"](view, sel(b"image"))
+                            self.assertEqual(bridge["bool"](image, sel(b"isTemplate")), index == -1)
+                        icons.add(host._last_frames[-1][4])
+                    self.assertEqual(len(icons), 3)
 
                     defaults = bridge["ptr"](bridge["cls"](b"NSUserDefaults"), sel(b"standardUserDefaults"))
                     obj_for_key = ctypes.CFUNCTYPE(

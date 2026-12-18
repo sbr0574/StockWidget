@@ -14,7 +14,7 @@ from PySide6.QtWidgets import QApplication, QMessageBox
 
 import resources.resources_rc  # noqa: F401  加载 Qt 内嵌资源（图标、内置代码列表）
 
-from stockwidget.constants import APP_NAME, APP_VERSION, CONFIG_FILE
+from stockwidget.constants import APP_NAME, APP_VERSION, CONFIG_FILE, DEFAULT_APP_ICON
 from stockwidget.core.config_store import (
     activate_data_directory, config_paths, initialize_data_directory, prepare_data_directory, save_file,
 )
@@ -32,6 +32,35 @@ from stockwidget.ui.menus import TrayIcon
 from stockwidget.ui.floating.menubar import MenuBarController
 from stockwidget.ui.floating.widget import FloatLabel
 from stockwidget.ui.floating.taskbar import TaskbarController
+
+
+# 保留 Classic 的原始文件名和图像数据。配置用亮暗版本与系列名区分。
+_ICON_FILES = {
+    "Light_Default": "Light_Default", "Dark_Default": "Dark_Default",
+    "Light_Focus": "Light_Focus", "Dark_Focus": "Dark_Focus",
+    "Light_Classic": "StockWidget", "Dark_Classic": "DarkSW",
+}
+_LEGACY_ICONS = {
+    "default": "Light_Classic", "dark": "Dark_Classic",
+    "lightG": "Light_Default", "darkG": "Dark_Default",
+}
+
+
+def _normalize_icon_choice(value) -> str:
+    if not isinstance(value, str):
+        return DEFAULT_APP_ICON
+    choice = _LEGACY_ICONS.get(value, value)
+    return choice if choice == "custom" or choice in _ICON_FILES else DEFAULT_APP_ICON
+
+
+def _tray_icon(choice: str, app_icon: QIcon) -> QIcon:
+    if sys.platform != "darwin" or choice == "custom":
+        return app_icon
+    family = choice.split("_", 1)[1]
+    mask = QIcon(f":/{family}Template.png")
+    mask.addFile(f":/{family}Template@2x.png")
+    mask.setIsMask(True)
+    return mask
 
 
 def _load_custom_icon(path) -> tuple[str, QIcon]:
@@ -77,14 +106,12 @@ class App(QApplication):
         self.theme = ApplicationTheme(self)
 
         # 加载图标
-        self._icon_choice = cfg.get('app_icon', 'default')
-        if self._icon_choice not in ('default', 'dark', 'lightG', 'darkG', 'custom'):
-            self._icon_choice = 'default'
+        self._icon_choice = _normalize_icon_choice(cfg.get("app_icon"))
         self._custom_icon_path, custom_icon = _load_custom_icon(
             cfg.get("custom_icon_path")
         )
         if self._icon_choice == "custom" and custom_icon.isNull():
-            self._icon_choice = "default"
+            self._icon_choice = DEFAULT_APP_ICON
         app_icon = self.find_icon(self._icon_choice)
         self.setWindowIcon(app_icon)
 
@@ -98,7 +125,7 @@ class App(QApplication):
 
         # 初始化托盘（菜单与点击行为封装在 ui/menus.py，按平台区分）
         self.tray = TrayIcon(
-            app_icon,
+            _tray_icon(self._icon_choice, app_icon),
             APP_NAME,
             on_toggle=self.toggle_win,
             on_open_settings=self.open_settings,
@@ -145,13 +172,7 @@ class App(QApplication):
             if not icon.isNull():
                 return icon
         file_type = ".icns" if sys.platform == "darwin" else ".ico"
-        if choice == 'lightG':
-            return QIcon(":/LightGlass"+file_type)
-        if choice == 'darkG':
-            return QIcon(":/DarkGlass"+file_type)
-        if choice == 'dark':
-            return QIcon(":/DarkSW"+file_type)
-        return QIcon(":/StockWidget"+file_type)
+        return QIcon(":/" + _ICON_FILES.get(choice, DEFAULT_APP_ICON) + file_type)
 
     def toggle_win(self):
         self.win.toggle_win()
@@ -343,18 +364,19 @@ class App(QApplication):
         return cleared
 
     def set_app_icon(self, choice):
-        """Set application and tray icon."""
+        """窗口使用彩色图标，macOS 独立和组合菜单栏共用同一模板。"""
+        choice = _normalize_icon_choice(choice)
         if choice == "custom":
-            normalized, custom_icon = _load_custom_icon(self._custom_icon_path)
-            if custom_icon.isNull():
-                self._custom_icon_path = ""
-                choice = "default"
-            else:
-                self._custom_icon_path = normalized
+            self._custom_icon_path, icon = _load_custom_icon(self._custom_icon_path)
+            if icon.isNull():
+                choice = DEFAULT_APP_ICON
+        if choice != "custom":
+            icon = self.find_icon(choice)
         self._icon_choice = choice
-        app_icon = self.find_icon(self._icon_choice)
-        self.setWindowIcon(app_icon)
-        self.tray.setIcon(app_icon)
+        self.setWindowIcon(icon)
+        self.tray.setIcon(_tray_icon(choice, icon))
+        if getattr(self, "menubar", None) is not None:
+            self.menubar.refresh()
 
     def set_custom_icon(self, path: str) -> bool:
         """校验并立即应用一个本地图标文件。"""
@@ -365,12 +387,14 @@ class App(QApplication):
         self._icon_choice = "custom"
         self.setWindowIcon(icon)
         self.tray.setIcon(icon)
+        if getattr(self, "menubar", None) is not None:
+            self.menubar.refresh()
         return True
 
     def clear_custom_icon(self):
         """清除自定义图标地址并恢复默认内置图标。"""
         self._custom_icon_path = ""
-        self.set_app_icon("default")
+        self.set_app_icon(DEFAULT_APP_ICON)
 
     def set_start_on_boot(self, enabled: bool):
         """启用或禁用开机自启（Windows/Linux/macOS），由平台支持层统一实现。"""

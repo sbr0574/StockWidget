@@ -61,15 +61,15 @@ class BuildVerificationTests(unittest.TestCase):
 
         self.assertIn("--windows-console-mode=disable", win_cmd)
         self.assertNotIn("--include-qt-plugins=platforminputcontexts", win_cmd)
-        self.assertTrue(any(arg.endswith("StockWidget.ico") for arg in win_cmd))
+        self.assertTrue(any(arg.endswith("Light_Default.ico") for arg in win_cmd))
 
         self.assertIn("--include-qt-plugins=platforminputcontexts", mac_cmd)
         self.assertIn("--macos-create-app-bundle", mac_cmd)
         self.assertIn("--macos-app-mode=ui-element", mac_cmd)
-        self.assertTrue(any(arg.endswith("StockWidget.icns") for arg in mac_cmd))
+        self.assertTrue(any(arg.endswith("Light_Default.icns") for arg in mac_cmd))
 
         self.assertIn("--include-qt-plugins=platforminputcontexts", linux_cmd)
-        self.assertTrue(any(arg.endswith("StockWidget.png") for arg in linux_cmd))
+        self.assertTrue(any(arg.endswith("Light_Default.png") for arg in linux_cmd))
 
     def test_macos_info_plist_patch_preserves_ui_element_and_retina_metadata(self):
         plist_path = self.directory / "Info.plist"
@@ -180,7 +180,7 @@ Load command 3
             self.assertEqual(background, bg_1x)
         self.assertTrue(background.is_file())
 
-        icon = ROOT / "resources" / "icons" / "StockWidget.icns"
+        icon = ROOT / "resources" / "icons" / "Light_Default.icns"
         app_bundle = self.directory / "StockWidget.app"
         settings = DMG_PACKAGER["make_dmg_settings"](app_bundle, background, icon_path=icon)
         self.assertEqual(settings["format"], "UDZO")
@@ -205,7 +205,7 @@ Load command 3
         package.copy_macos_bundle_docs(bundle, root=ROOT)
 
         dmg_path = self.directory / "StockWidget-test.dmg"
-        icon = ROOT / "resources" / "icons" / "StockWidget.icns"
+        icon = ROOT / "resources" / "icons" / "Light_Default.icns"
         built = DMG_PACKAGER["build_dmg_installer"](
             bundle, dmg_path, volume_name="StockWidget", icon_path=icon
         )

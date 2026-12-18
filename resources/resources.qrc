@@ -1,13 +1,23 @@
 <RCC>
     <qresource prefix="/">
+        <file alias="Light_Default.ico">icons/Light_Default.ico</file>
+        <file alias="Dark_Default.ico">icons/Dark_Default.ico</file>
+        <file alias="Light_Focus.ico">icons/Light_Focus.ico</file>
+        <file alias="Dark_Focus.ico">icons/Dark_Focus.ico</file>
         <file alias="StockWidget.ico">icons/StockWidget.ico</file>
         <file alias="DarkSW.ico">icons/DarkSW.ico</file>
-        <file alias="LightGlass.ico">icons/LightGlass.ico</file>
-        <file alias="DarkGlass.ico">icons/DarkGlass.ico</file>
+        <file alias="Light_Default.icns">icons/Light_Default.icns</file>
+        <file alias="Dark_Default.icns">icons/Dark_Default.icns</file>
+        <file alias="Light_Focus.icns">icons/Light_Focus.icns</file>
+        <file alias="Dark_Focus.icns">icons/Dark_Focus.icns</file>
         <file alias="StockWidget.icns">icons/StockWidget.icns</file>
         <file alias="DarkSW.icns">icons/DarkSW.icns</file>
-        <file alias="LightGlass.icns">icons/LightGlass.icns</file>
-        <file alias="DarkGlass.icns">icons/DarkGlass.icns</file>
+        <file alias="DefaultTemplate.png">icons/DefaultTemplate.png</file>
+        <file alias="DefaultTemplate@2x.png">icons/DefaultTemplate@2x.png</file>
+        <file alias="FocusTemplate.png">icons/FocusTemplate.png</file>
+        <file alias="FocusTemplate@2x.png">icons/FocusTemplate@2x.png</file>
+        <file alias="ClassicTemplate.png">icons/ClassicTemplate.png</file>
+        <file alias="ClassicTemplate@2x.png">icons/ClassicTemplate@2x.png</file>
         <file alias="stock_sh.json">data/stock_sh.json</file>
         <file alias="stock_sz.json">data/stock_sz.json</file>
         <file alias="stock_bj.json">data/stock_bj.json</file>

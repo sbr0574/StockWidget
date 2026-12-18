@@ -162,7 +162,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--app", required=True, help="Path to StockWidget.app bundle")
     parser.add_argument("--output", required=True, help="Destination .dmg file path")
     parser.add_argument("--volname", default="StockWidget", help="Mounted volume display name")
-    default_icon = ROOT / "resources" / "icons" / "StockWidget.icns"
+    default_icon = ROOT / "resources" / "icons" / "Light_Default.icns"
     parser.add_argument(
         "--icon",
         default=str(default_icon) if default_icon.is_file() else None,

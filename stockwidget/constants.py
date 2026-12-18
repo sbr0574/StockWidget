@@ -3,6 +3,7 @@
 
 APP_NAME = "StockWidget"
 APP_VERSION = "2.2"
+DEFAULT_APP_ICON = "Light_Default"
 CONFIG_FILE = "stock_widget_config.json"
 
 # 分类代码列表（服务器更新到独立数据分支，客户端按状态清单整组同步）。

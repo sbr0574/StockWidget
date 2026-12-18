@@ -305,7 +305,8 @@ QPushButton[maToggle="true"]:checked:pressed {{
 
     # Icon choices keep their original transparent tiles and selection outline.
     icon_selectors = tuple(f"QPushButton#{name}" for name in (
-        "btn_icon_default", "btn_icon_lightG", "btn_icon_dark", "btn_icon_darkG", "btn_icon_custom"))
+        "btn_icon_default", "btn_icon_lightG", "btn_icon_dark", "btn_icon_darkG",
+        "btn_icon_lightClassic", "btn_icon_darkClassic", "btn_icon_custom"))
     icon_buttons = ",\n".join(icon_selectors)
     icon_states = "\n".join(
         f"{', '.join(selector + state for selector in icon_selectors)} {{ {rules} }}"

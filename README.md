@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="resources/icons/StockWidget.png" width="100" alt="MyProject Logo">
+  <img src="resources/icons/Light_Default.png" width="100" alt="StockWidget">
 </p>
 
 <h1 align="center">StockWidget</h1>
@@ -93,6 +93,7 @@
 
 - 托盘菜单中的**显示浮窗位置**会在当前显示位置高亮行情，并暂时将其不透明度设为 100%。再次选择该项，或按下高亮的行情窗口，即可结束定位。行情隐藏时，该项不可用。
 
+- 在“设置 → 外观 → 图标”中可切换 Default、Focus、Classic 的浅色或深色图标，也可选择自定义图片。macOS 菜单栏按系列使用单色图标，随系统外观自动变色。
 - Windows 支持单击任务栏托盘图标显示 / 隐藏浮窗；Windows 与 macOS 均可在设置中隐藏托盘 / 菜单栏程序图标。
 
 - Windows 支持将浮窗固定在任务栏，macOS 支持菜单栏显示模式（最多并排显示 4 只个股、支持单/双行排布、左键点击查看图表、右键打开菜单），两者均可单独设置外观、显示指标和翻页方式，并支持与主浮窗同时显示。

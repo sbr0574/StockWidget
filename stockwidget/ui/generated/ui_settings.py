@@ -2508,12 +2508,18 @@ class Ui_SettingDialog(object):
         self.gb_iconLayout.setObjectName(u"gb_iconLayout")
         self.gb_iconLayout.setContentsMargins(10, 15, 10, 10)
         self.iconChoicesRow = QHBoxLayout()
-        self.iconChoicesRow.setSpacing(8)
+        self.iconChoicesRow.setSpacing(22)
         self.iconChoicesRow.setObjectName(u"iconChoicesRow")
+        self.iconDefaultLayout = QVBoxLayout()
+        self.iconDefaultLayout.setSpacing(4)
+        self.iconDefaultLayout.setObjectName(u"iconDefaultLayout")
+        self.iconDefaultButtons = QHBoxLayout()
+        self.iconDefaultButtons.setSpacing(6)
+        self.iconDefaultButtons.setObjectName(u"iconDefaultButtons")
         self.btn_icon_default = QPushButton(self.gb_icon)
         self.btn_icon_default.setObjectName(u"btn_icon_default")
         icon = QIcon()
-        icon.addFile(u":/StockWidget.ico", QSize(), QIcon.Mode.Normal, QIcon.State.Off)
+        icon.addFile(u":/Light_Default.ico", QSize(), QIcon.Mode.Normal, QIcon.State.Off)
         self.btn_icon_default.setIcon(icon)
         self.btn_icon_default.setIconSize(QSize(32, 32))
         self.btn_icon_default.setCheckable(True)
@@ -2523,12 +2529,12 @@ class Ui_SettingDialog(object):
         self.btn_icon_default.setMinimumSize(QSize(40, 40))
         self.btn_icon_default.setMaximumSize(QSize(40, 40))
 
-        self.iconChoicesRow.addWidget(self.btn_icon_default)
+        self.iconDefaultButtons.addWidget(self.btn_icon_default, 0, Qt.AlignmentFlag.AlignHCenter)
 
         self.btn_icon_dark = QPushButton(self.gb_icon)
         self.btn_icon_dark.setObjectName(u"btn_icon_dark")
         icon1 = QIcon()
-        icon1.addFile(u":/DarkSW.ico", QSize(), QIcon.Mode.Normal, QIcon.State.Off)
+        icon1.addFile(u":/Dark_Default.ico", QSize(), QIcon.Mode.Normal, QIcon.State.Off)
         self.btn_icon_dark.setIcon(icon1)
         self.btn_icon_dark.setIconSize(QSize(32, 32))
         self.btn_icon_dark.setCheckable(True)
@@ -2538,12 +2544,31 @@ class Ui_SettingDialog(object):
         self.btn_icon_dark.setMinimumSize(QSize(40, 40))
         self.btn_icon_dark.setMaximumSize(QSize(40, 40))
 
-        self.iconChoicesRow.addWidget(self.btn_icon_dark)
+        self.iconDefaultButtons.addWidget(self.btn_icon_dark, 0, Qt.AlignmentFlag.AlignHCenter)
 
+
+        self.iconDefaultLayout.addLayout(self.iconDefaultButtons)
+
+        self.iconDefaultCaption = QLabel(self.gb_icon)
+        self.iconDefaultCaption.setObjectName(u"iconDefaultCaption")
+        self.iconDefaultCaption.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.iconDefaultCaption.setProperty(u"settingDescription", True)
+
+        self.iconDefaultLayout.addWidget(self.iconDefaultCaption)
+
+
+        self.iconChoicesRow.addLayout(self.iconDefaultLayout)
+
+        self.iconFocusLayout = QVBoxLayout()
+        self.iconFocusLayout.setSpacing(4)
+        self.iconFocusLayout.setObjectName(u"iconFocusLayout")
+        self.iconFocusButtons = QHBoxLayout()
+        self.iconFocusButtons.setSpacing(6)
+        self.iconFocusButtons.setObjectName(u"iconFocusButtons")
         self.btn_icon_lightG = QPushButton(self.gb_icon)
         self.btn_icon_lightG.setObjectName(u"btn_icon_lightG")
         icon2 = QIcon()
-        icon2.addFile(u":/LightGlass.ico", QSize(), QIcon.Mode.Normal, QIcon.State.Off)
+        icon2.addFile(u":/Light_Focus.ico", QSize(), QIcon.Mode.Normal, QIcon.State.Off)
         self.btn_icon_lightG.setIcon(icon2)
         self.btn_icon_lightG.setIconSize(QSize(32, 32))
         self.btn_icon_lightG.setCheckable(True)
@@ -2553,13 +2578,12 @@ class Ui_SettingDialog(object):
         self.btn_icon_lightG.setMinimumSize(QSize(40, 40))
         self.btn_icon_lightG.setMaximumSize(QSize(40, 40))
 
-        self.iconChoicesRow.addWidget(self.btn_icon_lightG)
+        self.iconFocusButtons.addWidget(self.btn_icon_lightG, 0, Qt.AlignmentFlag.AlignHCenter)
 
         self.btn_icon_darkG = QPushButton(self.gb_icon)
         self.btn_icon_darkG.setObjectName(u"btn_icon_darkG")
-        self.btn_icon_darkG.setEnabled(True)
         icon3 = QIcon()
-        icon3.addFile(u":/DarkGlass.ico", QSize(), QIcon.Mode.Normal, QIcon.State.Off)
+        icon3.addFile(u":/Dark_Focus.ico", QSize(), QIcon.Mode.Normal, QIcon.State.Off)
         self.btn_icon_darkG.setIcon(icon3)
         self.btn_icon_darkG.setIconSize(QSize(32, 32))
         self.btn_icon_darkG.setCheckable(True)
@@ -2569,8 +2593,76 @@ class Ui_SettingDialog(object):
         self.btn_icon_darkG.setMinimumSize(QSize(40, 40))
         self.btn_icon_darkG.setMaximumSize(QSize(40, 40))
 
-        self.iconChoicesRow.addWidget(self.btn_icon_darkG)
+        self.iconFocusButtons.addWidget(self.btn_icon_darkG, 0, Qt.AlignmentFlag.AlignHCenter)
 
+
+        self.iconFocusLayout.addLayout(self.iconFocusButtons)
+
+        self.iconFocusCaption = QLabel(self.gb_icon)
+        self.iconFocusCaption.setObjectName(u"iconFocusCaption")
+        self.iconFocusCaption.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.iconFocusCaption.setProperty(u"settingDescription", True)
+
+        self.iconFocusLayout.addWidget(self.iconFocusCaption)
+
+
+        self.iconChoicesRow.addLayout(self.iconFocusLayout)
+
+        self.iconClassicLayout = QVBoxLayout()
+        self.iconClassicLayout.setSpacing(4)
+        self.iconClassicLayout.setObjectName(u"iconClassicLayout")
+        self.iconClassicButtons = QHBoxLayout()
+        self.iconClassicButtons.setSpacing(6)
+        self.iconClassicButtons.setObjectName(u"iconClassicButtons")
+        self.btn_icon_lightClassic = QPushButton(self.gb_icon)
+        self.btn_icon_lightClassic.setObjectName(u"btn_icon_lightClassic")
+        icon4 = QIcon()
+        icon4.addFile(u":/StockWidget.ico", QSize(), QIcon.Mode.Normal, QIcon.State.Off)
+        self.btn_icon_lightClassic.setIcon(icon4)
+        self.btn_icon_lightClassic.setIconSize(QSize(32, 32))
+        self.btn_icon_lightClassic.setCheckable(True)
+        self.btn_icon_lightClassic.setAutoExclusive(True)
+        self.btn_icon_lightClassic.setAutoDefault(False)
+        self.btn_icon_lightClassic.setFlat(True)
+        self.btn_icon_lightClassic.setMinimumSize(QSize(40, 40))
+        self.btn_icon_lightClassic.setMaximumSize(QSize(40, 40))
+
+        self.iconClassicButtons.addWidget(self.btn_icon_lightClassic, 0, Qt.AlignmentFlag.AlignHCenter)
+
+        self.btn_icon_darkClassic = QPushButton(self.gb_icon)
+        self.btn_icon_darkClassic.setObjectName(u"btn_icon_darkClassic")
+        icon5 = QIcon()
+        icon5.addFile(u":/DarkSW.ico", QSize(), QIcon.Mode.Normal, QIcon.State.Off)
+        self.btn_icon_darkClassic.setIcon(icon5)
+        self.btn_icon_darkClassic.setIconSize(QSize(32, 32))
+        self.btn_icon_darkClassic.setCheckable(True)
+        self.btn_icon_darkClassic.setAutoExclusive(True)
+        self.btn_icon_darkClassic.setAutoDefault(False)
+        self.btn_icon_darkClassic.setFlat(True)
+        self.btn_icon_darkClassic.setMinimumSize(QSize(40, 40))
+        self.btn_icon_darkClassic.setMaximumSize(QSize(40, 40))
+
+        self.iconClassicButtons.addWidget(self.btn_icon_darkClassic, 0, Qt.AlignmentFlag.AlignHCenter)
+
+
+        self.iconClassicLayout.addLayout(self.iconClassicButtons)
+
+        self.iconClassicCaption = QLabel(self.gb_icon)
+        self.iconClassicCaption.setObjectName(u"iconClassicCaption")
+        self.iconClassicCaption.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.iconClassicCaption.setProperty(u"settingDescription", True)
+
+        self.iconClassicLayout.addWidget(self.iconClassicCaption)
+
+
+        self.iconChoicesRow.addLayout(self.iconClassicLayout)
+
+        self.iconCustomLayout = QVBoxLayout()
+        self.iconCustomLayout.setSpacing(4)
+        self.iconCustomLayout.setObjectName(u"iconCustomLayout")
+        self.iconCustomButtons = QHBoxLayout()
+        self.iconCustomButtons.setSpacing(6)
+        self.iconCustomButtons.setObjectName(u"iconCustomButtons")
         self.btn_icon_custom = CustomIconButton(self.gb_icon)
         self.btn_icon_custom.setObjectName(u"btn_icon_custom")
         self.btn_icon_custom.setIconSize(QSize(32, 32))
@@ -2581,7 +2673,20 @@ class Ui_SettingDialog(object):
         self.btn_icon_custom.setMinimumSize(QSize(40, 40))
         self.btn_icon_custom.setMaximumSize(QSize(40, 40))
 
-        self.iconChoicesRow.addWidget(self.btn_icon_custom)
+        self.iconCustomButtons.addWidget(self.btn_icon_custom, 0, Qt.AlignmentFlag.AlignHCenter)
+
+
+        self.iconCustomLayout.addLayout(self.iconCustomButtons)
+
+        self.iconCustomCaption = QLabel(self.gb_icon)
+        self.iconCustomCaption.setObjectName(u"iconCustomCaption")
+        self.iconCustomCaption.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.iconCustomCaption.setProperty(u"settingDescription", True)
+
+        self.iconCustomLayout.addWidget(self.iconCustomCaption)
+
+
+        self.iconChoicesRow.addLayout(self.iconCustomLayout)
 
         self.iconChoicesRowSpacer = QSpacerItem(0, 0, QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
 
@@ -4139,25 +4244,37 @@ class Ui_SettingDialog(object):
         self.label_chart_all_alpha.setText(QCoreApplication.translate("SettingDialog", u"100%", None))
         self.gb_icon.setTitle(QCoreApplication.translate("SettingDialog", u"\u56fe\u6807", None))
 #if QT_CONFIG(tooltip)
-        self.btn_icon_default.setToolTip(QCoreApplication.translate("SettingDialog", u"\u9ed8\u8ba4\u56fe\u6807", None))
+        self.btn_icon_default.setToolTip(QCoreApplication.translate("SettingDialog", u"Default \u6d45\u8272", None))
 #endif // QT_CONFIG(tooltip)
         self.btn_icon_default.setText("")
 #if QT_CONFIG(tooltip)
-        self.btn_icon_dark.setToolTip(QCoreApplication.translate("SettingDialog", u"\u6df1\u8272\u56fe\u6807", None))
+        self.btn_icon_dark.setToolTip(QCoreApplication.translate("SettingDialog", u"Default \u6df1\u8272", None))
 #endif // QT_CONFIG(tooltip)
         self.btn_icon_dark.setText("")
+        self.iconDefaultCaption.setText(QCoreApplication.translate("SettingDialog", u"Default", None))
 #if QT_CONFIG(tooltip)
-        self.btn_icon_lightG.setToolTip(QCoreApplication.translate("SettingDialog", u"\u6d45\u8272\u73bb\u7483", None))
+        self.btn_icon_lightG.setToolTip(QCoreApplication.translate("SettingDialog", u"Focus \u6d45\u8272", None))
 #endif // QT_CONFIG(tooltip)
         self.btn_icon_lightG.setText("")
 #if QT_CONFIG(tooltip)
-        self.btn_icon_darkG.setToolTip(QCoreApplication.translate("SettingDialog", u"\u6df1\u8272\u73bb\u7483", None))
+        self.btn_icon_darkG.setToolTip(QCoreApplication.translate("SettingDialog", u"Focus \u6df1\u8272", None))
 #endif // QT_CONFIG(tooltip)
         self.btn_icon_darkG.setText("")
+        self.iconFocusCaption.setText(QCoreApplication.translate("SettingDialog", u"Focus", None))
+#if QT_CONFIG(tooltip)
+        self.btn_icon_lightClassic.setToolTip(QCoreApplication.translate("SettingDialog", u"Classic \u6d45\u8272", None))
+#endif // QT_CONFIG(tooltip)
+        self.btn_icon_lightClassic.setText("")
+#if QT_CONFIG(tooltip)
+        self.btn_icon_darkClassic.setToolTip(QCoreApplication.translate("SettingDialog", u"Classic \u6df1\u8272", None))
+#endif // QT_CONFIG(tooltip)
+        self.btn_icon_darkClassic.setText("")
+        self.iconClassicCaption.setText(QCoreApplication.translate("SettingDialog", u"Classic", None))
 #if QT_CONFIG(tooltip)
         self.btn_icon_custom.setToolTip(QCoreApplication.translate("SettingDialog", u"\u9009\u62e9\u81ea\u5b9a\u4e49\u56fe\u6807", None))
 #endif // QT_CONFIG(tooltip)
         self.btn_icon_custom.setText(QCoreApplication.translate("SettingDialog", u"+", None))
+        self.iconCustomCaption.setText(QCoreApplication.translate("SettingDialog", u"\u81ea\u5b9a\u4e49", None))
         self.taskbar_title.setText(QCoreApplication.translate("SettingDialog", u"\u4efb\u52a1\u680f", None))
 #if QT_CONFIG(accessibility)
         self.taskbar_title.setAccessibleName(QCoreApplication.translate("SettingDialog", u"\u4efb\u52a1\u680f\u8bbe\u7f6e", None))
@@ -4259,7 +4376,7 @@ class Ui_SettingDialog(object):
         self.taskbar_split_separator.setAccessibleDescription(QCoreApplication.translate("SettingDialog", u"\u5728\u5de6\u53f3\u4e24\u680f\u4e4b\u95f4\u663e\u793a\u5206\u9694\u7ebf\u3002", None))
 #endif // QT_CONFIG(accessibility)
         self.menubar_enabled_title.setText(QCoreApplication.translate("SettingDialog", u"\u83dc\u5355\u680f\u884c\u60c5\u6a21\u5f0f", None))
-        self.menubar_enabled_description.setText(QCoreApplication.translate("SettingDialog", u"\u5c06\u81ea\u9009\u884c\u60c5\u5e76\u6392\u663e\u793a\u5728 macOS \u83dc\u5355\u680f\u4e2d\uff0c\u70b9\u51fb\u4e2a\u80a1\u53ef\u67e5\u770b\u56fe\u8868\uff0c\u53f3\u952e\u6253\u5f00\u83dc\u5355\u3002", None))
+        self.menubar_enabled_description.setText(QCoreApplication.translate("SettingDialog", u"\u5c06\u4e3b\u6d6e\u7a97\u62d6\u5230\u5c4f\u5e55\u9876\u90e8\u4e5f\u53ef\u5f00\u542f\u3002\u70b9\u51fb\u4e2a\u80a1\u67e5\u770b\u56fe\u8868\uff0c\u53f3\u952e\u6253\u5f00\u83dc\u5355\uff0c\u5355\u5f00\u65f6\u5411\u4e0b\u62d6\u51fa\u53ef\u6062\u590d\u6d6e\u7a97\u3002", None))
         self.menubar_enabled.setText(QCoreApplication.translate("SettingDialog", u"\u83dc\u5355\u680f\u884c\u60c5\u6a21\u5f0f", None))
 #if QT_CONFIG(accessibility)
         self.menubar_enabled.setAccessibleName(QCoreApplication.translate("SettingDialog", u"\u83dc\u5355\u680f\u884c\u60c5\u6a21\u5f0f", None))
