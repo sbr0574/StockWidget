@@ -204,8 +204,16 @@ class _QuoteMenu(QMenu):
         self._native_open = False
         self._native_closing = False
         self._theme_source = None
-        self._menu_style = _QuoteMenuStyle()
-        self._menu_style.setParent(self)
+        if sys.platform == "win32":
+            # 菜单反复创建和释放时，不为每个子菜单实例化 Windows 原生样式。
+            app = QApplication.instance()
+            if not hasattr(app, "_quote_menu_style"):
+                app._quote_menu_style = _QuoteMenuStyle("Fusion")
+                app._quote_menu_style.setParent(app)
+            self._menu_style = app._quote_menu_style
+        else:
+            self._menu_style = _QuoteMenuStyle()
+            self._menu_style.setParent(self)
         self.setStyle(self._menu_style)
 
     def add_submenu(self, title: str) -> "_QuoteMenu":

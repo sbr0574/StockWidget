@@ -19,6 +19,7 @@ from stockwidget.core.view_options import (
 )
 from stockwidget.core.watchlist import normalize_watchlist
 from stockwidget.core.window_rules import normalize_hide_times
+from stockwidget.diagnostics import events
 from stockwidget.platform.capabilities import (
     bar_mode_supported,
     is_wayland,
@@ -1274,7 +1275,14 @@ class FloatLabel(DragBehaviorMixin, QWidget):
 
     # ----- 交互 -----
     def contextMenuEvent(self, event):
-        self.show_context_menu(event.globalPos())
+        pos = event.globalPos()
+        event.accept()
+        if sys.platform == "win32":
+            # 先退出 Windows 右键消息分发，再创建弹窗，避免嵌套事件循环。
+            events.info("float context requested")
+            QTimer.singleShot(0, self, lambda: self.show_context_menu(pos) if self.isVisible() else None)
+        else:
+            self.show_context_menu(pos)
 
     def build_context_menu(self, surface="float"):
         return build_quote_menu(self, surface)
@@ -1330,27 +1338,27 @@ class FloatLabel(DragBehaviorMixin, QWidget):
             self.set_view_options(taskbar_metrics=metrics)
 
     def show_context_menu(self, global_pos, surface="float"):
-        if is_cocoa():
-            active = getattr(self, "_context_menu", None)
-            if active is not None and active.isVisible():
-                active.close()
-            menu = self.build_context_menu(surface)
-            self._context_menu = menu
-
-            def _cleanup(m=menu):
-                if getattr(self, "_context_menu", None) is m:
-                    self._context_menu = None
-                m.deleteLater()
-
-            menu.aboutToHide.connect(_cleanup)
-            # macOS 上异步弹出原生 NSMenu，避免在 QNSView.rightMouseDown: 内部嵌套运行菜单跟踪循环。
-            menu.popup(global_pos)
-            return
+        active = getattr(self, "_context_menu", None)
+        if active is not None:
+            active.close()
+        events.info("%s context build", surface)
         menu = self.build_context_menu(surface)
-        try:
-            menu.exec(global_pos)
-        finally:
+        self._context_menu = menu
+
+        def cleanup():
+            if self._context_menu is menu:
+                self._context_menu = None
+            events.info("%s context hide", surface)
             menu.deleteLater()
+
+        menu.aboutToHide.connect(cleanup)
+        try:
+            events.info("%s context popup", surface)
+            menu.popup(global_pos)
+            events.info("%s context popup returned", surface)
+        except Exception:
+            cleanup()
+            raise
 
     def closeEvent(self, event):
         # 接受关闭事件，让 Qt 退出时能继续关闭其他窗口。

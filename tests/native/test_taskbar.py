@@ -27,6 +27,26 @@ from tests.support import QtTestCase, SettingsTestCase
 @unittest.skipUnless(sys.platform == "win32" and os.environ.get("STOCKWIDGET_TEST_WINDOWS") == "1",
                      "Requires an opt-in Windows desktop session")
 class NativeSettingsWindowTests(SettingsTestCase):
+    def test_repeated_float_window_context_messages(self):
+        from ctypes import wintypes
+
+        _, window = self._make_dialog()
+        window.show()
+        QTest.qWait(50)
+        hwnd = int(window.winId())
+        send = get_user32().SendMessageW
+        send.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
+        send.restype = ctypes.c_ssize_t
+        for _ in range(5):
+            pos = window.mapToGlobal(window.rect().center())
+            send(hwnd, 0x007B, hwnd, ((pos.y() & 0xffff) << 16) | (pos.x() & 0xffff))  # WM_CONTEXTMENU
+            QTest.qWait(50)
+            menu = window._context_menu
+            self.assertTrue(menu.isVisible())
+            menu.close()
+            QTest.qWait(20)
+            self.assertIsNone(window._context_menu)
+
     def test_location_highlights_the_embedded_window_until_native_right_press(self):
         from ctypes import wintypes
 

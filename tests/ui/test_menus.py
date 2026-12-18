@@ -2,11 +2,11 @@
 
 from unittest.mock import Mock, patch
 
-from PySide6.QtCore import QPoint, QRect, Qt
-from PySide6.QtGui import QColor, QCursor, QIcon, QImage, QPalette
+from PySide6.QtCore import QEvent, QPoint, QRect, Qt
+from PySide6.QtGui import QContextMenuEvent, QColor, QCursor, QIcon, QImage, QPalette
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QStyleOptionMenuItem
-from shiboken6 import delete
+from shiboken6 import delete, isValid
 
 from stockwidget.ui.controls.style import accent_color
 from stockwidget.ui.history import HistoryDialog
@@ -32,6 +32,40 @@ class MenuBehaviorTests(PagingTestCase):
         menu = self.win.build_context_menu(surface)
         self.menus.append(menu)
         return menu
+
+    def test_windows_float_context_is_deferred_and_releases_submenus(self):
+        self.win.show()
+        self.app.processEvents()
+        point = self.win.rect().center()
+        with patch("sys.platform", "win32"), patch("stockwidget.ui.menus._QuoteMenu.exec") as execute:
+            for _ in range(3):
+                event = QContextMenuEvent(QContextMenuEvent.Mouse, point, self.win.mapToGlobal(point))
+                self.app.sendEvent(self.win, event)
+                self.assertTrue(event.isAccepted())
+                self.assertIsNone(getattr(self.win, "_context_menu", None))
+                self.app.processEvents()
+                menu = self.win._context_menu
+                self.assertTrue(menu.isVisible())
+                sub = actions(menu)["排序"].menu()
+                self.assertIs(menu.style(), sub.style())
+                sub.popup(menu.pos())
+                self.app.processEvents()
+                sub.close()
+                menu.close()
+                self.assertIsNone(self.win._context_menu)
+                self.app.sendPostedEvents(None, QEvent.DeferredDelete)
+                self.assertFalse(isValid(menu))
+                self.assertFalse(isValid(sub))
+            execute.assert_not_called()
+
+    def test_windows_hide_before_deferred_menu_suppresses_popup(self):
+        self.win.show()
+        point = self.win.rect().center()
+        with patch("sys.platform", "win32"), patch.object(self.win, "build_context_menu") as build:
+            self.win.contextMenuEvent(QContextMenuEvent(QContextMenuEvent.Mouse, point, self.win.mapToGlobal(point)))
+            self.win.hide()
+            self.app.processEvents()
+            build.assert_not_called()
 
     def test_sort_menu_follows_visible_column_order_and_omits_unavailable_fields(self):
         self.win.set_visible_metrics(["change_pct", "kline", "price"])

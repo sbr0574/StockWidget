@@ -22,6 +22,7 @@ from stockwidget.core.window_rules import best_screen
 from stockwidget.data.bar_cache import BarCache
 from stockwidget.data.code_lists import CODES_RETRY_SECONDS, CodeListManager
 from stockwidget.data.update_check import get_update_info
+from stockwidget.diagnostics import enable_windows_diagnostics
 from stockwidget.platform.autostart import set_start_on_boot
 from stockwidget.platform.capabilities import hide_tray_icon_supported, menubar_supported
 from stockwidget.platform.window import sync_macos_dock_icon
@@ -69,6 +70,7 @@ class App(QApplication):
         except OSError:
             QMessageBox.critical(None, "程序数据目录错误", "无法完成程序数据迁移或旧目录清理，请检查目录权限与可用性。迁移失败时不会删除旧目录。")
             raise SystemExit(1)
+        enable_windows_diagnostics(config_paths())
         self.code_manager = CodeListManager()
 
         self.setQuitOnLastWindowClosed(False)
