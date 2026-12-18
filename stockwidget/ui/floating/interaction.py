@@ -286,7 +286,7 @@ class PositionController(QObject):
         elif self.location_surface == "taskbar":
             self.taskbar_location_changed.emit()
 
-    def _bounded(self, rect):
+    def _bounded(self, rect, *, restoring=False):
         if self._drag_origin is not None:
             return rect, None
         if sys.platform == "darwin":
@@ -297,10 +297,11 @@ class PositionController(QObject):
             if area is None:
                 return rect, None
             bounded = self.source.boundary_check_enabled or self.source.edge_hide_enabled
-            visible = rect.intersected(QRect(*area))
-            if (bounded or rect.top() < area[1] or visible.width() < min(24, rect.width())
-                    or visible.height() < min(16, rect.height())):
+            if bounded or (restoring and not rect.intersects(QRect(*area))):
                 rect.moveTopLeft(QPoint(*clamp_point(rect.x(), rect.y(), area, rect.width(), rect.height())))
+            elif rect.top() < area[1]:
+                # 只避开菜单栏。关闭边界检查时，其他方向仍允许拖出屏幕。
+                rect.moveTop(area[1])
             return rect, QRect(*area) if bounded else None
         if not (self.source.boundary_check_enabled or self.source.edge_hide_enabled):
             return rect, None
@@ -397,7 +398,7 @@ class PositionController(QObject):
         self._restored = True
         rect = self.full_geometry()
         rect.moveTopLeft(point)
-        rect, _ = self._bounded(rect)
+        rect, _ = self._bounded(rect, restoring=True)
         self._apply(rect)
 
     def fit(self, size):

@@ -409,6 +409,18 @@ class MenuBarRenderAndControllerTests(QtTestCase):
                 self.assertEqual(win.pos(), QPoint(998, 30 if top == 0 else -75))
                 win.set_view_options(menubar_enabled=True)
 
+    def test_menu_inset_does_not_restrict_drag_past_right_and_bottom_edges(self):
+        self._setup_drag()
+        win = self.window
+        win.set_view_options(menubar_enabled=False)
+        win.move(100, 100)
+        edge = self.app.primaryScreen().availableGeometry().bottomRight()
+        offset = QPoint(3, 3)
+        win.begin_drag(win.pos() + offset)
+        win.finish_drag(global_pos=edge)
+        self.assertEqual(win.pos(), edge - offset)
+        self.assertFalse(win.view_options.menubar_enabled)
+
     def test_secondary_screen_top_uses_its_own_menu_inset(self):
         self._setup_drag()
         screen = Mock()
