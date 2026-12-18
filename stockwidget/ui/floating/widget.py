@@ -765,6 +765,8 @@ class FloatLabel(DragBehaviorMixin, QWidget):
         if (old["menubar_enabled"], old["menubar_dual_open"]) != (
                 options.menubar_enabled, options.menubar_dual_open):
             self.position_controller.set_locating(False)
+            if self._drag_pos is not None:
+                self.finish_drag(False)
         self.view_options = options
         if self.float_blur_active and self.click_through:
             self.click_through = False

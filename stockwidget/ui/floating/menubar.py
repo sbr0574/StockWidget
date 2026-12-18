@@ -245,6 +245,7 @@ class MenuBarController(QObject):
         self.source = source
         self.tray = tray
         self._pressed = None
+        self._preview = False
         source.set_open_settings_callback(open_settings)
         self.native = None
         self._active = False
@@ -264,6 +265,8 @@ class MenuBarController(QObject):
         source.menubar_options_changed.connect(self.apply_mode)
         source.widget_visibility_changed.connect(self.apply_mode)
         source.presentation_changed.connect(self.schedule_refresh)
+        source.drag_moved.connect(self._drag_moved)
+        source.drag_finished.connect(self._drag_finished)
         QGuiApplication.styleHints().colorSchemeChanged.connect(self.schedule_refresh)
         QApplication.instance().paletteChanged.connect(self.schedule_refresh)
 
@@ -276,7 +279,7 @@ class MenuBarController(QObject):
             menubar_supported()
             and self.source.view_options.menubar_enabled
             and self.source.widget_visible
-            and self.source.display_mode != "float"
+            and (self.source.display_mode != "float" or self._preview)
         )
 
     def _status(self, text: str):
@@ -318,7 +321,12 @@ class MenuBarController(QObject):
             self._pressed = None
             self._active = False
             self._sync_tray()
-            self._status("已隐藏" if not self.source.widget_visible else "菜单栏显示已关闭")
+            if not self.source.widget_visible:
+                self._status("已隐藏")
+            elif self.source.view_options.menubar_enabled:
+                self._status("浮窗显示中，可拖至屏幕顶部菜单栏")
+            else:
+                self._status("菜单栏显示已关闭")
         if not self.source.widget_visible or (self.source.display_mode == "menubar" and self._active):
             self.source.hide()
         else:
@@ -354,7 +362,7 @@ class MenuBarController(QObject):
 
     def refresh(self):
         self._refresh_pending = False
-        if self._closed or not self.enabled:
+        if self._closed or not self.enabled or self._pressed is not None:
             return
         was_active = self._active
         try:
@@ -407,19 +415,84 @@ class MenuBarController(QObject):
         # 保证在 AppKit 返回后才打开菜单或移除当前状态项。
         QTimer.singleShot(0, self, lambda: self._pointer(slot, kind, anchor, cursor))
 
+    def _over_bar(self, cursor):
+        screen = QApplication.screenAt(cursor)
+        if screen is None:
+            return False
+        top = screen.geometry().top()
+        inset = screen.availableGeometry().top() - top
+        # 刘海屏预留区域可能高于状态按钮。自动隐藏时仍保留顶部吸附区。
+        return 0 <= cursor.y() - top < (inset if 16 <= inset <= 64 else 22)
+
+    def _drag_moved(self):
+        source = self.source
+        options = source.view_options
+        if (self._closed or source._drag_surface != "float" or source.display_mode != "float"
+                or not options.menubar_enabled or options.menubar_dual_open):
+            return
+        over = self._over_bar(source._drag_global_pos)
+        if over != self._preview:
+            # 保留浮窗的鼠标捕获，松开时再隐藏它、写入显示位置。
+            self._preview = over
+            self.apply_mode()
+
+    def _drag_finished(self, accepted):
+        source = self.source
+        if self._closed:
+            return
+        if source._drag_surface == "menubar":
+            self._pressed = None
+            if accepted:
+                source.set_display_mode("float")
+            else:
+                self.apply_mode()
+        elif self._preview:
+            self._preview = False
+            if accepted and self._active:
+                source.move(source._drag_start_window_pos)
+                source.set_display_mode("menubar")
+            else:
+                self.apply_mode()
+
     def _pointer(self, slot, kind, anchor, cursor):
         if self._closed or not self._active:
             return
         if kind == "press":
             self._pressed = (slot, cursor)
             return
-        if kind == "move":
+        if kind not in ("move", "release"):
+            self._dispatch_click(slot, kind, anchor)
             return
-        if kind == "release":
-            pressed, self._pressed = self._pressed, None
-            if not pressed or pressed[0] != slot or not anchor.contains(cursor):
-                return
-        self._dispatch_click(slot, kind, anchor)
+        if self._pressed is None:
+            return
+        pressed_slot, start = self._pressed
+        source = self.source
+        moved = (cursor - start).manhattanLength() >= QApplication.startDragDistance()
+        releasing = kind == "release"
+        if not source._dragging and not moved:
+            if releasing:
+                self._pressed = None
+                if slot == pressed_slot and anchor.contains(cursor):
+                    self._dispatch_click(slot, "left", anchor)
+            return
+        if source.view_options.menubar_dual_open:
+            self._pressed = None
+            return
+        if not source._dragging:
+            self._close_context_menu()
+            size = source.position_controller.full_geometry().size()
+            source.begin_drag(start, surface="menubar", offset=QPoint(size.width() // 2, min(12, size.height() // 2)))
+        source.move_drag(cursor)
+        over = self._over_bar(cursor)
+        if releasing:
+            source.finish_drag(not over)
+        elif over:
+            source.hide()
+        elif not source.isVisible():
+            source.show()
+            source.raise_()
+            source.activateWindow()
+            source.setFocus(Qt.MouseFocusReason)
 
     def _dispatch_click(self, slot: int, button: str, anchor: QRect):
         if self._closed or not self._active:
@@ -482,6 +555,9 @@ class MenuBarController(QObject):
 
     def close(self):
         self._closed = True
+        if self._pressed is not None and self.source._dragging:
+            self.source.finish_drag(False)
+        self._pressed = None
         self.timer.stop()
         self._close_context_menu()
         self._active = False

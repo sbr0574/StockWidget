@@ -33,6 +33,7 @@ class DragBehaviorMixin:
     def _reset_drag(self):
         self._drag_pos = None
         self._drag_start_pos = None
+        self._drag_global_pos = None
         self._dragging = False
         self._drag_moves_float = True
         self._system_moving = False
@@ -44,7 +45,7 @@ class DragBehaviorMixin:
         """Shared pointer entry point for Qt and native taskbar adapters."""
         self._reset_drag()
         self._drag_surface = surface
-        self._drag_moves_float = surface == "float" or not self.view_options.taskbar_dual_open
+        self._drag_moves_float = surface != "taskbar" or not self.view_options.taskbar_dual_open
         if self._drag_moves_float:
             self.position_controller.prepare_drag()
         self._drag_start_pos = QPoint(global_pos)
@@ -67,6 +68,7 @@ class DragBehaviorMixin:
         global_pos = QPoint(global_pos)
         if not self._is_drag_position(global_pos):
             return
+        self._drag_global_pos = global_pos
         if not self._dragging:
             self._dragging = True
             self.drag_started.emit()
