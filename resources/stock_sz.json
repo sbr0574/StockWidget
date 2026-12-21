@@ -1,5 +1,5 @@
 {
-  "last_update": "2026-12-15",
+  "last_update": "2026-12-21",
   "codes": {
     "sz000001": {
       "code": "000001",
@@ -6530,10 +6530,10 @@
       "code": "002203",
       "market": "sz",
       "type": "深",
-      "name": "海亮股份",
+      "name": "海亮材料",
       "name_en": "",
-      "py": "hailianggufen",
-      "abbr": "hlgf"
+      "py": "hailiangcailiao",
+      "abbr": "hlcl"
     },
     "sz002204": {
       "code": "002204",

@@ -1,5 +1,5 @@
 {
-  "last_update": "2026-12-18",
+  "last_update": "2026-12-21",
   "codes": {
     "hk00001": {
       "code": "00001",
@@ -6279,7 +6279,7 @@
       "market": "hk",
       "type": "港",
       "name": "龙翼航空科技",
-      "name_en": "MAJESTIC DRAGON",
+      "name_en": "MAJESTIC-1000",
       "py": "longyihangkongkeji",
       "abbr": "lyhkkj"
     },
@@ -18316,6 +18316,15 @@
       "py": "zijinkuangye",
       "abbr": "zjky"
     },
+    "hk02900": {
+      "code": "02900",
+      "market": "hk",
+      "type": "港",
+      "name": "龙翼航空(六千)",
+      "name_en": "MAJESTIC-6000",
+      "py": "longyihangkong(liuqian)",
+      "abbr": "lyhk(lq)"
+    },
     "hk02931": {
       "code": "02931",
       "market": "hk",
@@ -18352,15 +18361,6 @@
       "py": "zhongguozhuchen81",
       "abbr": "zgzc81"
     },
-    "hk02975": {
-      "code": "02975",
-      "market": "hk",
-      "type": "港",
-      "name": "大洋集团股权",
-      "name_en": "TA YANG GP RTS",
-      "py": "dayangjituanguquan",
-      "abbr": "dyjtgq"
-    },
     "hk02976": {
       "code": "02976",
       "market": "hk",
@@ -18387,15 +18387,6 @@
       "name_en": "EXTRAWELL P-OLD",
       "py": "jingyouyaoye",
       "abbr": "jyyy"
-    },
-    "hk02980": {
-      "code": "02980",
-      "market": "hk",
-      "type": "港",
-      "name": "亚证地产股权",
-      "name_en": "ASIASEC PPT RTS",
-      "py": "yazhengdichanguquan",
-      "abbr": "yzdcgq"
     },
     "hk02983": {
       "code": "02983",
@@ -18432,6 +18423,15 @@
       "name_en": "MILAN STATION",
       "py": "milanzhan",
       "abbr": "mlz"
+    },
+    "hk02990": {
+      "code": "02990",
+      "market": "hk",
+      "type": "港",
+      "name": "雅高控股股权",
+      "name_en": "ARTGO HOLD RTS",
+      "py": "yagaokongguguquan",
+      "abbr": "ygkggq"
     },
     "hk03001": {
       "code": "03001",
@@ -18572,10 +18572,10 @@
       "code": "03029",
       "market": "hk",
       "type": "基",
-      "name": "GX恒生ESG",
-      "name_en": "GX HS ESG",
-      "py": "gxhengshengesg",
-      "abbr": "gxhsesg"
+      "name": "GX恒指",
+      "name_en": "GX HSI",
+      "py": "gxhengzhi",
+      "abbr": "gxhz"
     },
     "hk03030": {
       "code": "03030",
@@ -20660,10 +20660,10 @@
       "code": "03535",
       "market": "hk",
       "type": "基",
-      "name": "南方港日现金流",
-      "name_en": "CSOP HKJPCF",
-      "py": "nanfanggangrixianjinliu",
-      "abbr": "nfgrxjl"
+      "name": "南港日现金流股息",
+      "name_en": "CSOP HKJPCF&DIV",
+      "py": "nangangrixianjinliuguxi",
+      "abbr": "ngrxjlgx"
     },
     "hk03536": {
       "code": "03536",
@@ -25395,7 +25395,7 @@
       "market": "hk",
       "type": "港",
       "name": "海纳星空科技",
-      "name_en": "OCEAN STAR-NEW",
+      "name_en": "OCEAN STAR TECH",
       "py": "hainaxingkongkeji",
       "abbr": "hnxkkj"
     },
@@ -26488,15 +26488,6 @@
       "py": "jinyeguojijituan",
       "abbr": "jygjjt"
     },
-    "hk08561": {
-      "code": "08561",
-      "market": "hk",
-      "type": "港",
-      "name": "海纳星空科技",
-      "name_en": "OCEAN STAR-OLD",
-      "py": "hainaxingkongkeji",
-      "abbr": "hnxkkj"
-    },
     "hk08586": {
       "code": "08586",
       "market": "hk",
@@ -26505,15 +26496,6 @@
       "name_en": "HUA XIA-OLD",
       "py": "huaxiashuiwujituan",
       "abbr": "hxswjt"
-    },
-    "hk08588": {
-      "code": "08588",
-      "market": "hk",
-      "type": "港",
-      "name": "新达控股股权",
-      "name_en": "REACH NEW H RTS",
-      "py": "xindakongguguquan",
-      "abbr": "xdkggq"
     },
     "hk08589": {
       "code": "08589",

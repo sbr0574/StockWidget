@@ -1,5 +1,5 @@
 {
-  "last_update": "2026-12-18",
+  "last_update": "2026-12-21",
   "codes": {
     "sh600000": {
       "code": "600000",
@@ -887,10 +887,10 @@
       "code": "600132",
       "market": "sh",
       "type": "沪",
-      "name": "XD重庆啤",
+      "name": "重庆啤酒",
       "name_en": "",
-      "py": "xdchongqingpi",
-      "abbr": "xdcqp"
+      "py": "chongqingpijiu",
+      "abbr": "cqpj"
     },
     "sh600133": {
       "code": "600133",
@@ -3389,10 +3389,10 @@
       "code": "600519",
       "market": "sh",
       "type": "沪",
-      "name": "XD贵州茅",
+      "name": "贵州茅台",
       "name_en": "",
-      "py": "xdguizhoumao",
-      "abbr": "xdgzm"
+      "py": "guizhoumaotai",
+      "abbr": "gzmt"
     },
     "sh600520": {
       "code": "600520",
@@ -3695,10 +3695,10 @@
       "code": "600562",
       "market": "sh",
       "type": "沪",
-      "name": "国睿科技",
+      "name": "XD国睿科",
       "name_en": "",
-      "py": "guoruikeji",
-      "abbr": "grkj"
+      "py": "xdguoruike",
+      "abbr": "xdgrk"
     },
     "sh600563": {
       "code": "600563",
@@ -7952,10 +7952,10 @@
       "code": "601619",
       "market": "sh",
       "type": "沪",
-      "name": "嘉泽新能",
+      "name": "XD嘉泽新",
       "name_en": "",
-      "py": "jiazexinneng",
-      "abbr": "jzxn"
+      "py": "xdjiazexin",
+      "abbr": "xdjzx"
     },
     "sh601628": {
       "code": "601628",
@@ -11930,10 +11930,10 @@
       "code": "603508",
       "market": "sh",
       "type": "沪",
-      "name": "XD思维列",
+      "name": "思维列控",
       "name_en": "",
-      "py": "xdsiweilie",
-      "abbr": "xdswl"
+      "py": "siweiliekong",
+      "abbr": "swlk"
     },
     "sh603511": {
       "code": "603511",
@@ -13667,10 +13667,10 @@
       "code": "603883",
       "market": "sh",
       "type": "沪",
-      "name": "老百姓",
+      "name": "XD老百姓",
       "name_en": "",
-      "py": "laobaixing",
-      "abbr": "lbx"
+      "py": "xdlaobaixing",
+      "abbr": "xdlbx"
     },
     "sh603885": {
       "code": "603885",

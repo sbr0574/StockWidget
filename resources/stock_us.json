@@ -1,5 +1,5 @@
 {
-  "last_update": "2026-12-18",
+  "last_update": "2026-12-21",
   "codes": {
     "usa": {
       "code": "a",
@@ -9748,15 +9748,6 @@
       "py": "",
       "abbr": ""
     },
-    "usaytu": {
-      "code": "aytu",
-      "market": "us",
-      "type": "美",
-      "name": "Aytu BioPharma, Inc.  - Common Stock",
-      "name_en": "Aytu BioPharma, Inc.  - Common Stock",
-      "py": "",
-      "abbr": ""
-    },
     "usaz": {
       "code": "az",
       "market": "us",
@@ -11503,24 +11494,6 @@
       "py": "",
       "abbr": ""
     },
-    "usbdcx": {
-      "code": "bdcx",
-      "market": "us",
-      "type": "美",
-      "name": "美国发展1.5倍做多",
-      "name_en": "ETRACS Quarterly Pay 1.5x Leveraged MarketVector BDC Liquid Index ETN due June 10, 2050",
-      "py": "meiguofazhan1.5beizuoduo",
-      "abbr": "mgfz1.5bzd"
-    },
-    "usbdcz": {
-      "code": "bdcz",
-      "market": "us",
-      "type": "美",
-      "name": "ETRACS MarketVector Business Development Companies Liquid Index ETN due April 26, 2041",
-      "name_en": "ETRACS MarketVector Business Development Companies Liquid Index ETN due April 26, 2041",
-      "py": "",
-      "abbr": ""
-    },
     "usbdec": {
       "code": "bdec",
       "market": "us",
@@ -11842,6 +11815,15 @@
       "type": "美",
       "name": "Bel Fuse Inc. - Class B Common Stock",
       "name_en": "Bel Fuse Inc. - Class B Common Stock",
+      "py": "",
+      "abbr": ""
+    },
+    "usbelw": {
+      "code": "belw",
+      "market": "us",
+      "type": "美",
+      "name": "Airo Bellwether ETF",
+      "name_en": "Airo Bellwether ETF",
       "py": "",
       "abbr": ""
     },
@@ -15647,8 +15629,8 @@
       "code": "brsl",
       "market": "us",
       "type": "美",
-      "name": "Brightstar Lottery PLC Trading under the Legal Name to begin at the market open on July 21, 2025. Ordinary Shares",
-      "name_en": "Brightstar Lottery PLC Trading under the Legal Name to begin at the market open on July 21, 2025. Ordinary Shares",
+      "name": "Brightstar Lottery PLC",
+      "name_en": "Brightstar Lottery PLC",
       "py": "",
       "abbr": ""
     },
@@ -19476,15 +19458,6 @@
       "name_en": "Global X S&P Catholic Values Developed ex-U.S. ETF",
       "py": "",
       "abbr": ""
-    },
-    "uscefd": {
-      "code": "cefd",
-      "market": "us",
-      "type": "美",
-      "name": "基金指数1.5倍做多ETN",
-      "name_en": "ETRACS Monthly Pay 1.5X Leveraged Closed-End Fund Index ETN",
-      "py": "jijinzhishu1.5beizuoduoetn",
-      "abbr": "jjzs1.5bzdetn"
     },
     "uscefs": {
       "code": "cefs",
@@ -38161,6 +38134,15 @@
       "py": "",
       "abbr": ""
     },
+    "usffm": {
+      "code": "ffm",
+      "market": "us",
+      "type": "美",
+      "name": "Fairmount Biotech Opportunities Corp. - Class A Ordinary Shares",
+      "name_en": "Fairmount Biotech Opportunities Corp. - Class A Ordinary Shares",
+      "py": "",
+      "abbr": ""
+    },
     "usffnd": {
       "code": "ffnd",
       "market": "us",
@@ -53011,15 +52993,6 @@
       "py": "",
       "abbr": ""
     },
-    "usifed": {
-      "code": "ifed",
-      "market": "us",
-      "type": "美",
-      "name": "ETRACS IFED Invest with the Fed TR Index ETN",
-      "name_en": "ETRACS IFED Invest with the Fed TR Index ETN",
-      "py": "",
-      "abbr": ""
-    },
     "usiff": {
       "code": "iff",
       "market": "us",
@@ -55549,15 +55522,6 @@
       "py": "",
       "abbr": ""
     },
-    "usirdm": {
-      "code": "irdm",
-      "market": "us",
-      "type": "美",
-      "name": "铱星通讯",
-      "name_en": "Iridium Communications Inc - Common Stock",
-      "py": "yixingtongxun",
-      "abbr": "yxtx"
-    },
     "usire": {
       "code": "ire",
       "market": "us",
@@ -57542,8 +57506,8 @@
       "code": "jem",
       "market": "us",
       "type": "美",
-      "name": "707 Cayman Holdings Limited - Ordinary Shares",
-      "name_en": "707 Cayman Holdings Limited - Ordinary Shares",
+      "name": "707 Cayman Holdings Limited - Class A Ordinary Shares",
+      "name_en": "707 Cayman Holdings Limited - Class A Ordinary Shares",
       "py": "",
       "abbr": ""
     },
@@ -61605,6 +61569,15 @@
       "name_en": "Landmark Bancorp Inc. - Common Stock",
       "py": "landemakeyinhang",
       "abbr": "ldmkyh"
+    },
+    "uslarsu": {
+      "code": "larsu",
+      "market": "us",
+      "type": "美",
+      "name": "Laris Growth Acquisition Corp. - Units",
+      "name_en": "Laris Growth Acquisition Corp. - Units",
+      "py": "",
+      "abbr": ""
     },
     "uslasc": {
       "code": "lasc",
@@ -68059,15 +68032,6 @@
       "py": "",
       "abbr": ""
     },
-    "usmlpr": {
-      "code": "mlpr",
-      "market": "us",
-      "type": "美",
-      "name": "MLP指数1.5倍做多ETN",
-      "name_en": "ETRACS Quarterly Pay 1.5X Leveraged Alerian MLP Index ETN",
-      "py": "mlpzhishu1.5beizuoduoetn",
-      "abbr": "mlpzs1.5bzdetn"
-    },
     "usmlpx": {
       "code": "mlpx",
       "market": "us",
@@ -70785,15 +70749,6 @@
       "name_en": "Miller Value Partners Leverage ETF",
       "py": "",
       "abbr": ""
-    },
-    "usmvrl": {
-      "code": "mvrl",
-      "market": "us",
-      "type": "美",
-      "name": "房地产指数1.5倍做多ETN",
-      "name_en": "ETRACS Monthly Pay 1.5X Leveraged Mortgage REIT ETN",
-      "py": "fangdichanzhishu1.5beizuoduoetn",
-      "abbr": "fdczs1.5bzdetn"
     },
     "usmvst": {
       "code": "mvst",
@@ -105607,15 +105562,6 @@
       "py": "tangmuxun-lutou",
       "abbr": "tmx-lt"
     },
-    "ustrib": {
-      "code": "trib",
-      "market": "us",
-      "type": "美",
-      "name": "Trinity Biotech plc - American Depositary Shares",
-      "name_en": "Trinity Biotech plc - American Depositary Shares",
-      "py": "",
-      "abbr": ""
-    },
     "ustril": {
       "code": "tril",
       "market": "us",
@@ -107827,15 +107773,6 @@
       "type": "美",
       "name": "CN Healthy Food Tech Group Corp. - Warrant",
       "name_en": "CN Healthy Food Tech Group Corp. - Warrant",
-      "py": "",
-      "abbr": ""
-    },
-    "usucib": {
-      "code": "ucib",
-      "market": "us",
-      "type": "美",
-      "name": "ETRACS UBS Bloomberg Constant Maturity Commodity Index (CMCI) Total Return ETN Series B due April 5, 2038",
-      "name_en": "ETRACS UBS Bloomberg Constant Maturity Commodity Index (CMCI) Total Return ETN Series B due April 5, 2038",
       "py": "",
       "abbr": ""
     },

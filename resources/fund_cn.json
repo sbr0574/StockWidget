@@ -1,5 +1,5 @@
 {
-  "last_update": "2026-12-18",
+  "last_update": "2026-12-21",
   "codes": {
     "sh501001": {
       "code": "501001",
@@ -10252,6 +10252,15 @@
       "py": "kechuangzongzhietffuguo",
       "abbr": "kczzetffg"
     },
+    "sh589610": {
+      "code": "589610",
+      "market": "sh",
+      "type": "基",
+      "name": "科创芯片ETF华夏",
+      "name_en": "",
+      "py": "kechuangxinpianetfhuaxia",
+      "abbr": "kcxpetfhx"
+    },
     "sh589630": {
       "code": "589630",
       "market": "sh",
@@ -10377,6 +10386,15 @@
       "name_en": "",
       "py": "kechuangzongzhietfboshi",
       "abbr": "kczzetfbs"
+    },
+    "sh589910": {
+      "code": "589910",
+      "market": "sh",
+      "type": "基",
+      "name": "科创半导体ETF易方达",
+      "name_en": "",
+      "py": "kechuangbandaotietfyifangda",
+      "abbr": "kcbdtetfyfd"
     },
     "sh589950": {
       "code": "589950",
@@ -20025,294 +20043,6 @@
       "name_en": "",
       "py": "zheshangdingyinglof",
       "abbr": "zsdylof"
-    },
-    "sz180101": {
-      "code": "180101",
-      "market": "sz",
-      "type": "基",
-      "name": "博时蛇口产园REIT",
-      "name_en": "",
-      "py": "boshishekouchanyuanreit",
-      "abbr": "bsskcyreit"
-    },
-    "sz180102": {
-      "code": "180102",
-      "market": "sz",
-      "type": "基",
-      "name": "华夏合肥高新REIT",
-      "name_en": "",
-      "py": "huaxiahefeigaoxinreit",
-      "abbr": "hxhfgxreit"
-    },
-    "sz180103": {
-      "code": "180103",
-      "market": "sz",
-      "type": "基",
-      "name": "华夏和达高科REIT",
-      "name_en": "",
-      "py": "huaxiahedagaokereit",
-      "abbr": "hxhdgkreit"
-    },
-    "sz180105": {
-      "code": "180105",
-      "market": "sz",
-      "type": "基",
-      "name": "易方达广开产园REIT",
-      "name_en": "",
-      "py": "yifangdaguangkaichanyuanreit",
-      "abbr": "yfdgkcyreit"
-    },
-    "sz180106": {
-      "code": "180106",
-      "market": "sz",
-      "type": "基",
-      "name": "广发成都高投产业园REIT",
-      "name_en": "",
-      "py": "guangfachengdugaotouchanyeyuanreit",
-      "abbr": "gfcdgtcyyreit"
-    },
-    "sz180107": {
-      "code": "180107",
-      "market": "sz",
-      "type": "基",
-      "name": "平安西安高科产业园REIT",
-      "name_en": "",
-      "py": "pinganxiangaokechanyeyuanreit",
-      "abbr": "paxagkcyyreit"
-    },
-    "sz180201": {
-      "code": "180201",
-      "market": "sz",
-      "type": "基",
-      "name": "平安广州广河REIT",
-      "name_en": "",
-      "py": "pinganguangzhouguanghereit",
-      "abbr": "pagzghreit"
-    },
-    "sz180202": {
-      "code": "180202",
-      "market": "sz",
-      "type": "基",
-      "name": "华夏越秀高速REIT",
-      "name_en": "",
-      "py": "huaxiayuexiugaosureit",
-      "abbr": "hxyxgsreit"
-    },
-    "sz180203": {
-      "code": "180203",
-      "market": "sz",
-      "type": "基",
-      "name": "招商高速公路REIT",
-      "name_en": "",
-      "py": "zhaoshanggaosugonglureit",
-      "abbr": "zsgsglreit"
-    },
-    "sz180301": {
-      "code": "180301",
-      "market": "sz",
-      "type": "基",
-      "name": "红土创新盐田港REIT",
-      "name_en": "",
-      "py": "hongtuchuangxinyantiangangreit",
-      "abbr": "htcxytgreit"
-    },
-    "sz180302": {
-      "code": "180302",
-      "market": "sz",
-      "type": "基",
-      "name": "华夏深国际REIT",
-      "name_en": "",
-      "py": "huaxiashenguojireit",
-      "abbr": "hxsgjreit"
-    },
-    "sz180303": {
-      "code": "180303",
-      "market": "sz",
-      "type": "基",
-      "name": "华泰宝湾物流REIT",
-      "name_en": "",
-      "py": "huataibaowanwuliureit",
-      "abbr": "htbwwlreit"
-    },
-    "sz180305": {
-      "code": "180305",
-      "market": "sz",
-      "type": "基",
-      "name": "南方顺丰物流REIT",
-      "name_en": "",
-      "py": "nanfangshunfengwuliureit",
-      "abbr": "nfsfwlreit"
-    },
-    "sz180306": {
-      "code": "180306",
-      "market": "sz",
-      "type": "基",
-      "name": "华夏安博仓储REIT",
-      "name_en": "",
-      "py": "huaxiaanbocangchureit",
-      "abbr": "hxabccreit"
-    },
-    "sz180307": {
-      "code": "180307",
-      "market": "sz",
-      "type": "基",
-      "name": "中金菜鸟REIT",
-      "name_en": "",
-      "py": "zhongjincainiaoreit",
-      "abbr": "zjcnreit"
-    },
-    "sz180401": {
-      "code": "180401",
-      "market": "sz",
-      "type": "基",
-      "name": "鹏华深圳能源REIT",
-      "name_en": "",
-      "py": "penghuashenzhennengyuanreit",
-      "abbr": "phsznyreit"
-    },
-    "sz180402": {
-      "code": "180402",
-      "market": "sz",
-      "type": "基",
-      "name": "工银蒙能清洁能源REIT",
-      "name_en": "",
-      "py": "gongyinmengnengqingjienengyuanreit",
-      "abbr": "gymnqjnyreit"
-    },
-    "sz180501": {
-      "code": "180501",
-      "market": "sz",
-      "type": "基",
-      "name": "红土创新深圳安居REIT",
-      "name_en": "",
-      "py": "hongtuchuangxinshenzhenanjureit",
-      "abbr": "htcxszajreit"
-    },
-    "sz180502": {
-      "code": "180502",
-      "market": "sz",
-      "type": "基",
-      "name": "招商基金蛇口租赁住房REIT",
-      "name_en": "",
-      "py": "zhaoshangjijinshekouzulinzhufangreit",
-      "abbr": "zsjjskzlzfreit"
-    },
-    "sz180503": {
-      "code": "180503",
-      "market": "sz",
-      "type": "基",
-      "name": "中航北京昌保租赁住房REIT",
-      "name_en": "",
-      "py": "zhonghangbeijingchangbaozulinzhufangreit",
-      "abbr": "zhbjcbzlzfreit"
-    },
-    "sz180505": {
-      "code": "180505",
-      "market": "sz",
-      "type": "基",
-      "name": "中金杭州安居宁巢REIT",
-      "name_en": "",
-      "py": "zhongjinhangzhouanjuningchaoreit",
-      "abbr": "zjhzajncreit"
-    },
-    "sz180601": {
-      "code": "180601",
-      "market": "sz",
-      "type": "基",
-      "name": "华夏华润消费REIT",
-      "name_en": "",
-      "py": "huaxiahuarunxiaofeireit",
-      "abbr": "hxhrxfreit"
-    },
-    "sz180602": {
-      "code": "180602",
-      "market": "sz",
-      "type": "基",
-      "name": "中金印力消费REIT",
-      "name_en": "",
-      "py": "zhongjinyinlixiaofeireit",
-      "abbr": "zjylxfreit"
-    },
-    "sz180603": {
-      "code": "180603",
-      "market": "sz",
-      "type": "基",
-      "name": "华夏大悦城消费REIT",
-      "name_en": "",
-      "py": "huaxiadayuechengxiaofeireit",
-      "abbr": "hxdycxfreit"
-    },
-    "sz180605": {
-      "code": "180605",
-      "market": "sz",
-      "type": "基",
-      "name": "易方达华威市场REIT",
-      "name_en": "",
-      "py": "yifangdahuaweishichangreit",
-      "abbr": "yfdhwscreit"
-    },
-    "sz180606": {
-      "code": "180606",
-      "market": "sz",
-      "type": "基",
-      "name": "中金中国绿发消费REIT",
-      "name_en": "",
-      "py": "zhongjinzhongguolvfaxiaofeireit",
-      "abbr": "zjzglfxfreit"
-    },
-    "sz180607": {
-      "code": "180607",
-      "market": "sz",
-      "type": "基",
-      "name": "华夏中海消费REIT",
-      "name_en": "",
-      "py": "huaxiazhonghaixiaofeireit",
-      "abbr": "hxzhxfreit"
-    },
-    "sz180701": {
-      "code": "180701",
-      "market": "sz",
-      "type": "基",
-      "name": "银华绍兴原水水利REIT",
-      "name_en": "",
-      "py": "yinhuashaoxingyuanshuishuilireit",
-      "abbr": "yhsxysslreit"
-    },
-    "sz180702": {
-      "code": "180702",
-      "market": "sz",
-      "type": "基",
-      "name": "银华粤海水务水利REIT",
-      "name_en": "",
-      "py": "yinhuayuehaishuiwushuilireit",
-      "abbr": "yhyhswslreit"
-    },
-    "sz180801": {
-      "code": "180801",
-      "market": "sz",
-      "type": "基",
-      "name": "中航首钢绿能REIT",
-      "name_en": "",
-      "py": "zhonghangshouganglvnengreit",
-      "abbr": "zhsglnreit"
-    },
-    "sz180901": {
-      "code": "180901",
-      "market": "sz",
-      "type": "基",
-      "name": "南方润泽科技数据中心REIT",
-      "name_en": "",
-      "py": "nanfangrunzekejishujuzhongxinreit",
-      "abbr": "nfrzkjsjzxreit"
-    },
-    "sz181001": {
-      "code": "181001",
-      "market": "sz",
-      "type": "基",
-      "name": "创金合信北京国资公司REIT",
-      "name_en": "",
-      "py": "chuangjinhexinbeijingguozigongsireit",
-      "abbr": "cjhxbjgzgsreit"
     }
   }
 }

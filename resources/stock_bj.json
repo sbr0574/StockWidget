@@ -1,5 +1,5 @@
 {
-  "last_update": "2026-12-18",
+  "last_update": "2026-12-21",
   "codes": {
     "bj920000": {
       "code": "920000",
@@ -653,10 +653,10 @@
       "code": "920097",
       "market": "bj",
       "type": "京",
-      "name": "N泓毅",
+      "name": "泓毅股份",
       "name_en": "",
-      "py": "nhongyi",
-      "abbr": "nhy"
+      "py": "hongyigufen",
+      "abbr": "hygf"
     },
     "bj920098": {
       "code": "920098",
@@ -806,10 +806,10 @@
       "code": "920122",
       "market": "bj",
       "type": "京",
-      "name": "XD中纺标",
+      "name": "中纺标",
       "name_en": "CTTC",
-      "py": "xdzhongfangbiao",
-      "abbr": "xdzfb"
+      "py": "zhongfangbiao",
+      "abbr": "zfb"
     },
     "bj920123": {
       "code": "920123",
@@ -2300,10 +2300,10 @@
       "code": "920571",
       "market": "bj",
       "type": "京",
-      "name": "XD国航远",
+      "name": "国航远洋",
       "name_en": "GH SHIPPING",
-      "py": "xdguohangyuan",
-      "abbr": "xdghy"
+      "py": "guohangyuanyang",
+      "abbr": "ghyy"
     },
     "bj920575": {
       "code": "920575",
