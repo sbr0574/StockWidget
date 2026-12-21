@@ -358,8 +358,8 @@ QFrame#settings_sidebar {{
 }}
 QLabel#settings_sidebar_title {{
     background: transparent;
-    font-size: 16px;
-    font-weight: 600;
+    font-size: 20px;
+    font-weight: 700;
     padding-left: 8px;
 }}
 QListWidget#settings_navigation {{

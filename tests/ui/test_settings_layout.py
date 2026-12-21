@@ -336,6 +336,9 @@ class SettingsLayoutTests(SettingsTestCase):
         dialog, _window = self._make_dialog(menubar_enabled=True, menubar_sync_metrics=False)
         dialog.show()
         ui = dialog.ui
+        self.qt_app.processEvents()
+        self.assertGreaterEqual(ui.settings_sidebar_title.font().weight(), QFont.Weight.Bold)
+        self.assertEqual(ui.settings_sidebar_title.font().pixelSize(), ui.watchlist_title.font().pixelSize())
         pages = (
             (ui.watchlist, ui.watchlist_content, ui.watchlist_title),
             (ui.data, ui.data_content, ui.data_title),
