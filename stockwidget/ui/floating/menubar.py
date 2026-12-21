@@ -113,15 +113,45 @@ def _slot_tooltip(source, model, row: int) -> str:
     return " ".join(parts)
 
 
+_EDGE_PAD_PT = 2
+
+
+def _menubar_gap_parts(spacing_pt: int, show_separator: bool) -> tuple[int, int, int]:
+    """将相邻项间距拆分为左侧余量、右侧余量及可选分隔线槽宽（单位 pt）。"""
+    gap_pt = max(2, int(spacing_pt)) if show_separator else max(0, int(spacing_pt))
+    left_half = gap_pt // 2
+    right_half = gap_pt - left_half
+    return left_half, right_half, (1 if show_separator else 0)
+
+
+def _paint_separator(painter: QPainter, height_px: int, dpr: float, color: QColor, opacity: int) -> None:
+    sep_w = max(1, round(dpr * 0.5))
+    sep_strip_px = max(1, round(1 * dpr))
+    sep_x = (sep_strip_px - sep_w) // 2
+    margin_y = max(3, round(height_px * 0.22))
+    sep_h = max(4, height_px - margin_y * 2)
+    sep_color = QColor(color)
+    sep_color.setAlpha(max(24, round(255 * 0.32 * (opacity / 100))))
+    painter.save()
+    painter.setOpacity(1.0)
+    painter.setRenderHint(QPainter.Antialiasing, False)
+    painter.fillRect(sep_x, margin_y, sep_w, sep_h, sep_color)
+    painter.restore()
+
+
 def render_menubar_slots(source, height_pt: float = 22.0, dpr: float = 2.0, *,
-                         max_slot_width_pt: int = 180) -> list[tuple[QImage, str]]:
+                         max_slot_width_pt: int = 180,
+                         has_leading_icon: bool = False) -> list[tuple[QImage, str]]:
     """渲染 macOS 菜单栏的独立个股项图像列表（最多 4 只，每项返回 (QImage, tooltip)）。"""
     dpr = max(1.0, float(dpr))
     height_px = max(16, round(float(height_pt) * dpr))
-    pad_x = round(2 * dpr)
+    edge_pad_px = round(_EDGE_PAD_PT * dpr)
     col_gap = max(3, round(4 * dpr))
     max_width_px = max(round(60 * dpr), round(max_slot_width_pt * dpr))
     options = source.view_options
+    left_half_pt, right_half_pt, sep_pt = _menubar_gap_parts(
+        options.menubar_item_spacing, options.menubar_show_separator
+    )
     appearance_font, color, opacity, _unicolor = source.get_menubar_appearance()
 
     message = menubar_message(source)
@@ -129,19 +159,26 @@ def render_menubar_slots(source, height_pt: float = 22.0, dpr: float = 2.0, *,
         font = QFont(appearance_font)
         font.setPixelSize(menubar_font_pixels(height_px, dpr, 1, appearance_font.pointSizeF()))
         fm = QFontMetrics(font)
-        width_px = min(round(260 * dpr), max(round(64 * dpr), fm.horizontalAdvance(message) + pad_x * 2 + 2))
+        draw_sep = bool(options.menubar_show_separator and has_leading_icon)
+        sep_px = round(sep_pt * dpr) if draw_sep else 0
+        pad_left_px = round(right_half_pt * dpr) if has_leading_icon else edge_pad_px
+        pad_right_px = edge_pad_px
+        text_w = min(round(260 * dpr), max(round(60 * dpr), fm.horizontalAdvance(message) + 2))
+        width_px = sep_px + pad_left_px + text_w + pad_right_px
         image = QImage(width_px, height_px, QImage.Format_ARGB32_Premultiplied)
         image.fill(Qt.transparent)
         painter = QPainter(image)
         try:
+            if draw_sep:
+                _paint_separator(painter, height_px, dpr, color, opacity)
             painter.setOpacity(opacity / 100)
             painter.setFont(font)
             painter.setRenderHint(QPainter.TextAntialiasing)
             painter.setPen(QColor("#ff6666") if source.message_label.text() and source._message_kind is None else color)
             painter.drawText(
-                image.rect().adjusted(pad_x, 0, -pad_x, 0),
+                QRect(sep_px + pad_left_px, 0, text_w, height_px),
                 Qt.AlignCenter,
-                fm.elidedText(message, Qt.ElideRight, max(1, width_px - pad_x * 2)),
+                fm.elidedText(message, Qt.ElideRight, max(1, text_w)),
             )
         finally:
             painter.end()
@@ -170,10 +207,17 @@ def render_menubar_slots(source, height_pt: float = 22.0, dpr: float = 2.0, *,
     font.setPixelSize(px_size)
     fm = QFontMetrics(font)
     source.menubar_k_delegate.set_point_size(max(5, round(px_size / dpr)))
-    max_content_px = max(1, max_width_px - pad_x * 2)
+    max_content_px = max(1, max_width_px - edge_pad_px * 2)
 
     slots: list[tuple[QImage, str]] = []
     for row in range(rows):
+        has_left = row > 0 or has_leading_icon
+        has_right = row + 1 < rows
+        draw_sep = bool(options.menubar_show_separator and has_left)
+        sep_px = round(sep_pt * dpr) if draw_sep else 0
+        pad_left_px = round(right_half_pt * dpr) if has_left else edge_pad_px
+        pad_right_px = round(left_half_pt * dpr) if has_right else edge_pad_px
+
         top_raw = [_measure_cell_width(model, row, col, font, fm, dpr, options.mini_chart_type) for col in top_cols]
         bottom_raw = [
             _measure_cell_width(model, row, col, font, fm, dpr, options.mini_chart_type) for col in bottom_cols
@@ -184,21 +228,24 @@ def render_menubar_slots(source, height_pt: float = 22.0, dpr: float = 2.0, *,
         )
         top_line_w = sum(top_widths) + col_gap * max(0, len(top_widths) - 1)
         bottom_line_w = sum(bottom_widths) + col_gap * max(0, len(bottom_widths) - 1)
-        content_w = max(1, top_line_w, bottom_line_w)
-        width_px = max(round(24 * dpr), content_w + pad_x * 2)
+        content_w = max(round(20 * dpr), top_line_w, bottom_line_w)
+        width_px = sep_px + pad_left_px + content_w + pad_right_px
+        origin_x = sep_px + pad_left_px
 
         image = QImage(width_px, height_px, QImage.Format_ARGB32_Premultiplied)
         image.fill(Qt.transparent)
         painter = QPainter(image)
         try:
+            if draw_sep:
+                _paint_separator(painter, height_px, dpr, color, opacity)
             painter.setOpacity(opacity / 100)
             painter.setFont(font)
             painter.setRenderHint(QPainter.TextAntialiasing)
             painter.setRenderHint(QPainter.Antialiasing)
             if two_line:
                 half = height_px // 2
-                top_start_x = pad_x + (content_w - top_line_w) // 2
-                bottom_start_x = pad_x + (content_w - bottom_line_w) // 2
+                top_start_x = origin_x + (content_w - top_line_w) // 2
+                bottom_start_x = origin_x + (content_w - bottom_line_w) // 2
                 _paint_line(
                     painter, source, model, row, top_cols, top_widths,
                     top_start_x, height_px * 0.27, 1, max(1, half - 1),
@@ -210,7 +257,7 @@ def render_menubar_slots(source, height_pt: float = 22.0, dpr: float = 2.0, *,
                     font, fm, col_gap, dpr,
                 )
             else:
-                start_x = pad_x + (content_w - top_line_w) // 2
+                start_x = origin_x + (content_w - top_line_w) // 2
                 _paint_line(
                     painter, source, model, row, top_cols, top_widths,
                     start_x, height_px * 0.5, 2, max(1, height_px - 4),
@@ -226,14 +273,16 @@ def render_menubar_slots(source, height_pt: float = 22.0, dpr: float = 2.0, *,
 _ICON_SLOT = -1
 
 
-def _icon_image(icon, height_pt, dpr):
+def _icon_image(icon, height_pt, dpr, *, right_pad_pt: int = _EDGE_PAD_PT):
     size = min(18, round(height_pt) - 2)
-    image = QImage(round((size + 4) * dpr), round(height_pt * dpr), QImage.Format_ARGB32_Premultiplied)
+    left_pad = _EDGE_PAD_PT
+    right_pad = max(0, int(right_pad_pt))
+    image = QImage(round((left_pad + size + right_pad) * dpr), round(height_pt * dpr), QImage.Format_ARGB32_Premultiplied)
     image.setDevicePixelRatio(dpr)
     image.fill(Qt.transparent)
     with QPainter(image) as painter:
         pixmap = icon.pixmap(QSize(size, size), dpr)
-        painter.drawPixmap(QRect(2, round((height_pt - size) / 2), size, size), pixmap)
+        painter.drawPixmap(QRect(left_pad, round((height_pt - size) / 2), size, size), pixmap)
     return image
 
 
@@ -356,13 +405,24 @@ class MenuBarController(QObject):
             self.tray.setVisible(not self._active and not self.source.view_options.hide_tray_icon)
 
     def _present(self, height_pt, dpr):
-        slots = render_menubar_slots(self.source, height_pt=height_pt, dpr=dpr)
+        options = self.source.view_options
+        has_icon = self.tray is not None and not options.hide_tray_icon
+        slots = render_menubar_slots(
+            self.source, height_pt=height_pt, dpr=dpr, has_leading_icon=has_icon
+        )
         regions = list(enumerate(slots))
         template = False
-        if self.tray is not None and not self.source.view_options.hide_tray_icon:
+        if has_icon:
             icon = self.tray.icon()
             template = icon.isMask()
-            regions.insert(0, (_ICON_SLOT, (_icon_image(icon, height_pt, dpr), self.tray.toolTip())))
+            left_half_pt, _right_half_pt, _sep_pt = _menubar_gap_parts(
+                options.menubar_item_spacing, options.menubar_show_separator
+            )
+            icon_right_pad = left_half_pt if slots else _EDGE_PAD_PT
+            regions.insert(
+                0,
+                (_ICON_SLOT, (_icon_image(icon, height_pt, dpr, right_pad_pt=icon_right_pad), self.tray.toolTip())),
+            )
         self.native.present([
             (slot, image.width(), image.height(), image.bytesPerLine(), bytes(image.constBits()),
              image.width() / dpr, image.height() / dpr, tooltip, slot == _ICON_SLOT and template)

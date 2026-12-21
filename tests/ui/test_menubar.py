@@ -166,6 +166,32 @@ class MenuBarRenderAndControllerTests(QtTestCase):
         self.window.set_view_options(menubar_max_items=2)
         self.assertEqual(len(render_menubar_slots(self.window, height_pt=22.0, dpr=2.0)), 2)
 
+    def test_menubar_separator_and_item_spacing_rendering(self):
+        self._populate_quotes(3)
+        self.window.set_view_options(menubar_max_items=3, menubar_show_separator=False, menubar_item_spacing=0)
+        tight = render_menubar_slots(self.window, height_pt=22.0, dpr=2.0, has_leading_icon=True)
+        self.window.set_view_options(menubar_show_separator=False, menubar_item_spacing=12)
+        spaced = render_menubar_slots(self.window, height_pt=22.0, dpr=2.0, has_leading_icon=True)
+        # 增大间距会同步拓宽项图像宽度（每侧增加 6pt = 12px）
+        self.assertGreater(spaced[0][0].width(), tight[0][0].width())
+        self.assertGreater(spaced[1][0].width(), tight[1][0].width())
+        # 关闭分隔线时，最左侧像素列（分隔线槽位）应保持透明
+        self.assertEqual(spaced[0][0].pixelColor(0, spaced[0][0].height() // 2).alpha(), 0)
+        self.assertEqual(spaced[1][0].pixelColor(0, spaced[1][0].height() // 2).alpha(), 0)
+
+        # 开启分隔线且存在程序图标时：第 0 只和后续个股左侧均绘制竖向分隔线
+        self.window.set_view_options(menubar_show_separator=True, menubar_item_spacing=12)
+        with_icon_sep = render_menubar_slots(self.window, height_pt=22.0, dpr=2.0, has_leading_icon=True)
+        mid_y = with_icon_sep[0][0].height() // 2
+        self.assertGreater(with_icon_sep[0][0].pixelColor(0, mid_y).alpha(), 0)
+        self.assertGreater(with_icon_sep[1][0].pixelColor(0, mid_y).alpha(), 0)
+        self.assertEqual(with_icon_sep[0][0].pixelColor(0, 0).alpha(), 0)
+
+        # 隐藏程序图标时：第 0 只无左邻项不画分隔线，第 1 只仍画分隔线
+        no_icon_sep = render_menubar_slots(self.window, height_pt=22.0, dpr=2.0, has_leading_icon=False)
+        self.assertEqual(no_icon_sep[0][0].pixelColor(0, mid_y).alpha(), 0)
+        self.assertGreater(no_icon_sep[1][0].pixelColor(0, mid_y).alpha(), 0)
+
     def test_custom_two_row_assignment_and_sync_forces_single_line(self):
         self._populate_quotes(2)
         # 自定义上下两行：上行放「名称+现价」、下行放「涨幅」与默认「名称 / 现价+涨幅」绘制结果不同
@@ -727,12 +753,24 @@ class MenuBarSettingsTests(SettingsTestCase):
             dialog.ui.cb_hide_tray_icon.click()
             self.assertTrue(window.view_options.hide_tray_icon)
 
+            # 菜单栏外观中的分隔线开关与间距滑块同步并生效
+            self.assertFalse(dialog.ui.menubar_show_separator.isChecked())
+            self.assertEqual(dialog.ui.menubar_item_spacing.value(), 4)
+            self.assertEqual(dialog.ui.menubar_item_spacing_label.text(), "4 px")
+            dialog.ui.menubar_show_separator.click()
+            self.assertTrue(window.view_options.menubar_show_separator)
+            dialog.ui.menubar_item_spacing.setValue(14)
+            self.assertEqual(window.view_options.menubar_item_spacing, 14)
+            self.assertEqual(dialog.ui.menubar_item_spacing_label.text(), "14 px")
+
             # 恢复默认外观仅重置菜单栏外观项，恢复默认设置重置全部菜单栏功能项
             window.set_view_options(menubar_opacity_pct=40, menubar_auto_color=False, menubar_color="#123456")
             dialog.ui.btn_reset_appearance.click()
             self.assertEqual(window.view_options.menubar_opacity_pct, 100)
             self.assertEqual(window.view_options.menubar_font_size, 9)
             self.assertTrue(window.view_options.menubar_auto_color)
+            self.assertFalse(window.view_options.menubar_show_separator)
+            self.assertEqual(window.view_options.menubar_item_spacing, 4)
             self.assertEqual(window.view_options.menubar_max_items, 2)
 
             dialog.ui.btn_reset_settings.click()

@@ -16,8 +16,14 @@ MIN_BG_ALPHA_PCT = 1
 MIN_OPACITY_PCT = 10
 MIN_FONT_PT = 5
 MAX_FONT_PT = 15
+MIN_MENUBAR_ITEM_SPACING = 0
+MAX_MENUBAR_ITEM_SPACING = 20
+DEFAULT_MENUBAR_ITEM_SPACING = 4
 TASKBAR_STYLE_KEYS = ("taskbar_color", "taskbar_auto_color", "taskbar_opacity_pct", "taskbar_font_size")
-MENUBAR_STYLE_KEYS = ("menubar_color", "menubar_auto_color", "menubar_opacity_pct", "menubar_font_size")
+MENUBAR_STYLE_KEYS = (
+    "menubar_color", "menubar_auto_color", "menubar_opacity_pct", "menubar_font_size",
+    "menubar_show_separator", "menubar_item_spacing",
+)
 APPEARANCE_OPTION_KEYS = (
     "color_mode", "accent_follow_system", "accent_color",
     "float_bg_blur", "float_blur_mode", "chart_sync_opacity", "chart_bg_blur", "chart_blur_mode",
@@ -174,6 +180,8 @@ class ViewOptions:
     menubar_auto_color: bool = True
     menubar_opacity_pct: int = 100
     menubar_font_size: int = 9
+    menubar_show_separator: bool = False
+    menubar_item_spacing: int = DEFAULT_MENUBAR_ITEM_SPACING
 
     @classmethod
     def from_config(cls, cfg, metrics=None):
@@ -190,6 +198,7 @@ class ViewOptions:
             ("menubar_page_interval", 1, 3600),
             ("menubar_font_size", MIN_FONT_PT, MAX_FONT_PT),
             ("menubar_opacity_pct", MIN_OPACITY_PCT, 100),
+            ("menubar_item_spacing", MIN_MENUBAR_ITEM_SPACING, MAX_MENUBAR_ITEM_SPACING),
         ):
             setattr(result, key, bounded_int(getattr(result, key), getattr(defaults, key), low, high))
         for key in ("float_page_mode", "taskbar_page_mode"):
@@ -300,7 +309,8 @@ class ViewOptions:
                     "taskbar_sync_metrics", "taskbar_sync_paging", "taskbar_auto_color", "taskbar_dual_open",
                     "float_split_enabled", "float_split_separator", "taskbar_sync_split",
                     "taskbar_split_enabled", "taskbar_split_separator",
-                    "menubar_enabled", "menubar_dual_open", "menubar_sync_metrics", "menubar_auto_color"):
+                    "menubar_enabled", "menubar_dual_open", "menubar_sync_metrics", "menubar_auto_color",
+                    "menubar_show_separator"):
             setattr(result, key, bool(getattr(result, key)))
         if "taskbar_dual_open" not in cfg:
             result.taskbar_dual_open = cfg.get("display_mode") == "both"

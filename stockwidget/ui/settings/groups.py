@@ -366,6 +366,13 @@ class MenuBarStyleSettings(_SettingsGroup):
             opacity_label=self._control(QLabel, "menubar_opacity_pct_label"),
         )
         self.opacity.sliderMoved.connect(lambda value: self.opacity_label.setText(f"{value}%"))
+        self._publish(
+            item_spacing=self._value_control("menubar_item_spacing", QSlider),
+            item_spacing_label=self._control(QLabel, "menubar_item_spacing_label"),
+        )
+        self.item_spacing.sliderMoved.connect(lambda value: self.item_spacing_label.setText(f"{value} px"))
+        self._publish(show_separator=self._control(QCheckBox, "menubar_show_separator"))
+        self.show_separator.toggled.connect(lambda value: source.set_view_options(menubar_show_separator=value))
         self.sync()
 
     def _pick_color(self):
@@ -383,6 +390,9 @@ class MenuBarStyleSettings(_SettingsGroup):
         set_color_button(self.color, color, "菜单栏文字颜色")
         self.opacity.setValue(opacity)
         self.opacity_label.setText(f"{opacity}%")
+        self.item_spacing.setValue(options.menubar_item_spacing)
+        self.item_spacing_label.setText(f"{options.menubar_item_spacing} px")
+        self.show_separator.setChecked(options.menubar_show_separator)
         automatic = options.menubar_auto_color
         self.auto_color.setChecked(automatic)
         self.color.setEnabled(not automatic)

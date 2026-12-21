@@ -9162,7 +9162,193 @@
                            </property>
                           </widget>
                          </item>
+                         <item row="2" column="0">
+                          <widget class="QLabel" name="menubar_item_spacing_title">
+                           <property name="text">
+                            <string>间距</string>
+                           </property>
+                           <property name="minimumSize">
+                            <size>
+                             <width>100</width>
+                             <height>28</height>
+                            </size>
+                           </property>
+                           <property name="maximumSize">
+                            <size>
+                             <width>100</width>
+                             <height>28</height>
+                            </size>
+                           </property>
+                           <property name="settingTitle" stdset="0">
+                            <bool>true</bool>
+                           </property>
+                          </widget>
+                         </item>
+                         <item row="2" column="1">
+                          <widget class="QSlider" name="menubar_item_spacing">
+                           <property name="minimum">
+                            <number>0</number>
+                           </property>
+                           <property name="maximum">
+                            <number>20</number>
+                           </property>
+                           <property name="orientation">
+                            <enum>Qt::Orientation::Horizontal</enum>
+                           </property>
+                           <property name="value">
+                            <number>4</number>
+                           </property>
+                           <property name="toolTip">
+                            <string>程序图标与各个股之间的间距</string>
+                           </property>
+                           <property name="minimumSize">
+                            <size>
+                             <width>0</width>
+                             <height>28</height>
+                            </size>
+                           </property>
+                           <property name="maximumSize">
+                            <size>
+                             <width>16777215</width>
+                             <height>28</height>
+                            </size>
+                           </property>
+                           <property name="tracking">
+                            <bool>false</bool>
+                           </property>
+                          </widget>
+                         </item>
+                         <item row="2" column="2">
+                          <widget class="QLabel" name="menubar_item_spacing_label">
+                           <property name="alignment">
+                            <set>Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignVCenter</set>
+                           </property>
+                           <property name="text">
+                            <string>4 px</string>
+                           </property>
+                           <property name="minimumSize">
+                            <size>
+                             <width>60</width>
+                             <height>28</height>
+                            </size>
+                           </property>
+                           <property name="maximumSize">
+                            <size>
+                             <width>60</width>
+                             <height>28</height>
+                            </size>
+                           </property>
+                          </widget>
+                         </item>
                         </layout>
+                       </item>
+                       <item>
+                        <widget class="QWidget" name="menubar_show_separator_row">
+                         <property name="sizePolicy">
+                          <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
+                           <horstretch>0</horstretch>
+                           <verstretch>0</verstretch>
+                          </sizepolicy>
+                         </property>
+                         <layout class="QGridLayout" name="menubar_show_separator_row_layout">
+                          <property name="leftMargin">
+                           <number>0</number>
+                          </property>
+                          <property name="topMargin">
+                           <number>0</number>
+                          </property>
+                          <property name="rightMargin">
+                           <number>0</number>
+                          </property>
+                          <property name="bottomMargin">
+                           <number>0</number>
+                          </property>
+                          <property name="spacing">
+                           <number>5</number>
+                          </property>
+                          <property name="horizontalSpacing">
+                           <number>12</number>
+                          </property>
+                          <item row="0" column="0">
+                           <widget class="QLabel" name="menubar_show_separator_title">
+                            <property name="text">
+                             <string>显示分隔线</string>
+                            </property>
+                            <property name="minimumSize">
+                             <size>
+                              <width>0</width>
+                              <height>28</height>
+                             </size>
+                            </property>
+                            <property name="maximumSize">
+                             <size>
+                              <width>16777215</width>
+                              <height>28</height>
+                             </size>
+                            </property>
+                            <property name="settingTitle" stdset="0">
+                             <bool>true</bool>
+                            </property>
+                           </widget>
+                          </item>
+                          <item row="1" column="0">
+                           <widget class="QLabel" name="menubar_show_separator_description">
+                            <property name="text">
+                             <string>在程序图标与各个股之间显示竖向分隔线。</string>
+                            </property>
+                            <property name="wordWrap">
+                             <bool>true</bool>
+                            </property>
+                            <property name="settingDescription" stdset="0">
+                             <bool>true</bool>
+                            </property>
+                            <property name="maximumSize">
+                             <size>
+                              <width>310</width>
+                              <height>16777215</height>
+                             </size>
+                            </property>
+                            <property name="alignment">
+                             <set>Qt::AlignmentFlag::AlignLeft|Qt::AlignmentFlag::AlignTop</set>
+                            </property>
+                            <property name="minimumSize">
+                             <size>
+                              <width>310</width>
+                              <height>0</height>
+                             </size>
+                            </property>
+                           </widget>
+                          </item>
+                          <item row="0" column="1" alignment="Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignVCenter">
+                           <widget class="ToggleSwitch" name="menubar_show_separator">
+                            <property name="minimumSize">
+                             <size>
+                              <width>44</width>
+                              <height>26</height>
+                             </size>
+                            </property>
+                            <property name="maximumSize">
+                             <size>
+                              <width>44</width>
+                              <height>26</height>
+                             </size>
+                            </property>
+                            <property name="text">
+                             <string>显示分隔线</string>
+                            </property>
+                            <property name="accessibleName">
+                             <string>显示分隔线</string>
+                            </property>
+                            <property name="accessibleDescription">
+                             <string>在程序图标与各个股之间显示竖向分隔线。</string>
+                            </property>
+                            <property name="checked">
+                             <bool>false</bool>
+                            </property>
+                           </widget>
+                          </item>
+                         </layout>
+                        </widget>
                        </item>
                        <item>
                         <widget class="QWidget" name="menubar_auto_color_row">

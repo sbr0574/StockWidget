@@ -517,6 +517,8 @@ class PageMathTests(unittest.TestCase):
         self.assertTrue(defaults.menubar_auto_color)
         self.assertEqual(defaults.menubar_opacity_pct, 100)
         self.assertEqual(defaults.menubar_font_size, 9)
+        self.assertFalse(defaults.menubar_show_separator)
+        self.assertEqual(defaults.menubar_item_spacing, 4)
         self.assertEqual(defaults.split_settings("menubar"), (False, False))
         self.assertEqual(defaults.page_settings("menubar"), ("first", 5))
 
@@ -534,6 +536,8 @@ class PageMathTests(unittest.TestCase):
             "menubar_page_interval": 0,
             "menubar_font_size": 30,
             "menubar_opacity_pct": 1,
+            "menubar_show_separator": 1,
+            "menubar_item_spacing": 99,
             "menubar_metrics": ["price", "change_pct", "price"],
             "float_split_enabled": True,
         })
@@ -544,6 +548,8 @@ class PageMathTests(unittest.TestCase):
         self.assertEqual(clamped.menubar_page_interval, 1)
         self.assertEqual(clamped.menubar_font_size, 15)
         self.assertEqual(clamped.menubar_opacity_pct, 10)
+        self.assertTrue(clamped.menubar_show_separator)
+        self.assertEqual(clamped.menubar_item_spacing, 20)
         self.assertEqual(clamped.menubar_metrics, ["price", "change_pct"])
         # 旧配置不含上下行字段时自动迁移拆分
         self.assertEqual(clamped.menubar_top_metrics, ["price"])

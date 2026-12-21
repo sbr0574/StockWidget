@@ -3488,8 +3488,74 @@ class Ui_SettingDialog(object):
 
         self.menubarStyleValuesLayout.addWidget(self.menubar_opacity_pct_label, 1, 2, 1, 1)
 
+        self.menubar_item_spacing_title = QLabel(self.menubar_style_settings_body)
+        self.menubar_item_spacing_title.setObjectName(u"menubar_item_spacing_title")
+        self.menubar_item_spacing_title.setMinimumSize(QSize(100, 28))
+        self.menubar_item_spacing_title.setMaximumSize(QSize(100, 28))
+        self.menubar_item_spacing_title.setProperty(u"settingTitle", True)
+
+        self.menubarStyleValuesLayout.addWidget(self.menubar_item_spacing_title, 2, 0, 1, 1)
+
+        self.menubar_item_spacing = QSlider(self.menubar_style_settings_body)
+        self.menubar_item_spacing.setObjectName(u"menubar_item_spacing")
+        self.menubar_item_spacing.setMinimum(0)
+        self.menubar_item_spacing.setMaximum(20)
+        self.menubar_item_spacing.setOrientation(Qt.Orientation.Horizontal)
+        self.menubar_item_spacing.setValue(4)
+        self.menubar_item_spacing.setMinimumSize(QSize(0, 28))
+        self.menubar_item_spacing.setMaximumSize(QSize(16777215, 28))
+        self.menubar_item_spacing.setTracking(False)
+
+        self.menubarStyleValuesLayout.addWidget(self.menubar_item_spacing, 2, 1, 1, 1)
+
+        self.menubar_item_spacing_label = QLabel(self.menubar_style_settings_body)
+        self.menubar_item_spacing_label.setObjectName(u"menubar_item_spacing_label")
+        self.menubar_item_spacing_label.setAlignment(Qt.AlignmentFlag.AlignRight|Qt.AlignmentFlag.AlignVCenter)
+        self.menubar_item_spacing_label.setMinimumSize(QSize(60, 28))
+        self.menubar_item_spacing_label.setMaximumSize(QSize(60, 28))
+
+        self.menubarStyleValuesLayout.addWidget(self.menubar_item_spacing_label, 2, 2, 1, 1)
+
 
         self.menubar_style_settings_layout.addLayout(self.menubarStyleValuesLayout)
+
+        self.menubar_show_separator_row = QWidget(self.menubar_style_settings_body)
+        self.menubar_show_separator_row.setObjectName(u"menubar_show_separator_row")
+        sizePolicy3.setHeightForWidth(self.menubar_show_separator_row.sizePolicy().hasHeightForWidth())
+        self.menubar_show_separator_row.setSizePolicy(sizePolicy3)
+        self.menubar_show_separator_row_layout = QGridLayout(self.menubar_show_separator_row)
+        self.menubar_show_separator_row_layout.setSpacing(5)
+        self.menubar_show_separator_row_layout.setObjectName(u"menubar_show_separator_row_layout")
+        self.menubar_show_separator_row_layout.setHorizontalSpacing(12)
+        self.menubar_show_separator_row_layout.setContentsMargins(0, 0, 0, 0)
+        self.menubar_show_separator_title = QLabel(self.menubar_show_separator_row)
+        self.menubar_show_separator_title.setObjectName(u"menubar_show_separator_title")
+        self.menubar_show_separator_title.setMinimumSize(QSize(0, 28))
+        self.menubar_show_separator_title.setMaximumSize(QSize(16777215, 28))
+        self.menubar_show_separator_title.setProperty(u"settingTitle", True)
+
+        self.menubar_show_separator_row_layout.addWidget(self.menubar_show_separator_title, 0, 0, 1, 1)
+
+        self.menubar_show_separator_description = QLabel(self.menubar_show_separator_row)
+        self.menubar_show_separator_description.setObjectName(u"menubar_show_separator_description")
+        self.menubar_show_separator_description.setWordWrap(True)
+        self.menubar_show_separator_description.setProperty(u"settingDescription", True)
+        self.menubar_show_separator_description.setMaximumSize(QSize(310, 16777215))
+        self.menubar_show_separator_description.setAlignment(Qt.AlignmentFlag.AlignLeft|Qt.AlignmentFlag.AlignTop)
+        self.menubar_show_separator_description.setMinimumSize(QSize(310, 0))
+
+        self.menubar_show_separator_row_layout.addWidget(self.menubar_show_separator_description, 1, 0, 1, 1)
+
+        self.menubar_show_separator = ToggleSwitch(self.menubar_show_separator_row)
+        self.menubar_show_separator.setObjectName(u"menubar_show_separator")
+        self.menubar_show_separator.setMinimumSize(QSize(44, 26))
+        self.menubar_show_separator.setMaximumSize(QSize(44, 26))
+        self.menubar_show_separator.setChecked(False)
+
+        self.menubar_show_separator_row_layout.addWidget(self.menubar_show_separator, 0, 1, 1, 1, Qt.AlignmentFlag.AlignRight|Qt.AlignmentFlag.AlignVCenter)
+
+
+        self.menubar_style_settings_layout.addWidget(self.menubar_show_separator_row)
 
         self.menubar_auto_color_row = QWidget(self.menubar_style_settings_body)
         self.menubar_auto_color_row.setObjectName(u"menubar_auto_color_row")
@@ -4406,6 +4472,20 @@ class Ui_SettingDialog(object):
         self.menubar_opacity_pct.setToolTip(QCoreApplication.translate("SettingDialog", u"\u83dc\u5355\u680f\u6587\u5b57\u4e0d\u900f\u660e\u5ea6", None))
 #endif // QT_CONFIG(tooltip)
         self.menubar_opacity_pct_label.setText(QCoreApplication.translate("SettingDialog", u"100%", None))
+        self.menubar_item_spacing_title.setText(QCoreApplication.translate("SettingDialog", u"\u95f4\u8ddd", None))
+#if QT_CONFIG(tooltip)
+        self.menubar_item_spacing.setToolTip(QCoreApplication.translate("SettingDialog", u"\u7a0b\u5e8f\u56fe\u6807\u4e0e\u5404\u4e2a\u80a1\u4e4b\u95f4\u7684\u95f4\u8ddd", None))
+#endif // QT_CONFIG(tooltip)
+        self.menubar_item_spacing_label.setText(QCoreApplication.translate("SettingDialog", u"4 px", None))
+        self.menubar_show_separator_title.setText(QCoreApplication.translate("SettingDialog", u"\u663e\u793a\u5206\u9694\u7ebf", None))
+        self.menubar_show_separator_description.setText(QCoreApplication.translate("SettingDialog", u"\u5728\u7a0b\u5e8f\u56fe\u6807\u4e0e\u5404\u4e2a\u80a1\u4e4b\u95f4\u663e\u793a\u7ad6\u5411\u5206\u9694\u7ebf\u3002", None))
+        self.menubar_show_separator.setText(QCoreApplication.translate("SettingDialog", u"\u663e\u793a\u5206\u9694\u7ebf", None))
+#if QT_CONFIG(accessibility)
+        self.menubar_show_separator.setAccessibleName(QCoreApplication.translate("SettingDialog", u"\u663e\u793a\u5206\u9694\u7ebf", None))
+#endif // QT_CONFIG(accessibility)
+#if QT_CONFIG(accessibility)
+        self.menubar_show_separator.setAccessibleDescription(QCoreApplication.translate("SettingDialog", u"\u5728\u7a0b\u5e8f\u56fe\u6807\u4e0e\u5404\u4e2a\u80a1\u4e4b\u95f4\u663e\u793a\u7ad6\u5411\u5206\u9694\u7ebf\u3002", None))
+#endif // QT_CONFIG(accessibility)
         self.menubar_auto_color_title.setText(QCoreApplication.translate("SettingDialog", u"\u81ea\u52a8\u6587\u5b57\u989c\u8272", None))
         self.menubar_auto_color_description.setText(QCoreApplication.translate("SettingDialog", u"\u8ddf\u968f\u83dc\u5355\u680f\u5916\u89c2\uff1a\u6df1\u8272\u83dc\u5355\u680f\u4f7f\u7528\u767d\u8272\uff0c\u6d45\u8272\u83dc\u5355\u680f\u4f7f\u7528\u9ed1\u8272\u3002", None))
         self.menubar_auto_color.setText(QCoreApplication.translate("SettingDialog", u"\u81ea\u52a8\u6587\u5b57\u989c\u8272", None))

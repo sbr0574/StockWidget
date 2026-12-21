@@ -1209,6 +1209,24 @@ class CocoaMenuBarTests(QtTestCase):
                         window.set_view_options(chart_popup_pinned=False)
                         self.app.processEvents()
 
+                    # 开启分隔线并增大间距后，状态项总宽增加、各子视图保持连续且图标仍为模板图
+                    base_length = bridge["double"](item, sel(b"length"))
+                    window.set_view_options(menubar_show_separator=True, menubar_item_spacing=14)
+                    self.app.processEvents()
+                    wait_ms(40)
+                    spaced_length = bridge["double"](item, sel(b"length"))
+                    self.assertGreater(spaced_length, base_length)
+                    x = 0
+                    for idx, view in host._views.items():
+                        frame = bridge["rect"](view, sel(b"frame"))
+                        self.assertAlmostEqual(frame.origin.x, x, delta=1)
+                        x += frame.size.width
+                        image = bridge["ptr"](view, sel(b"image"))
+                        self.assertEqual(bridge["bool"](image, sel(b"isTemplate")), idx == -1)
+                    self.assertAlmostEqual(x, spaced_length, delta=1)
+                    window.set_view_options(menubar_show_separator=False, menubar_item_spacing=4)
+                    self.app.processEvents()
+
                     # 切换单行排布并关闭清理状态项
                     window.set_view_options(menubar_lines=1)
                     self.app.processEvents()
