@@ -13,7 +13,9 @@ from stockwidget.platform.capabilities import is_cocoa
 
 _NS_IMAGE_SCALE_NONE = 2
 _NS_EVENT_TYPE_LEFT_MOUSE_DOWN = 1
+_NS_EVENT_TYPE_LEFT_MOUSE_UP = 2
 _NS_EVENT_TYPE_RIGHT_MOUSE_DOWN = 3
+_NS_EVENT_TYPE_RIGHT_MOUSE_UP = 4
 _NS_EVENT_MODIFIER_CONTROL = 1 << 18
 _NS_EVENT_MODIFIER_COMMAND = 1 << 20
 _NS_BUTTON_ACTION_MASK = (1 << _NS_EVENT_TYPE_LEFT_MOUSE_DOWN) | (1 << _NS_EVENT_TYPE_RIGHT_MOUSE_DOWN)
@@ -265,8 +267,6 @@ class NativeMenuBarHost:
         self._item = bridge["ptr"](item, sel(b"retain"))
         # 使用独立名称，不与 Qt 托盘的 Item-0 共享显隐及位置记录。
         bridge["void_ptr"](item, sel(b"setAutosaveName:"), _ns_string(bridge, _AUTOSAVE_NAME))
-        if bridge["bool_sel"](item, sel(b"respondsToSelector:"), sel(b"setNeedsDirectEvents:")):
-            bridge["void_bool"](item, sel(b"setNeedsDirectEvents:"), True)
         self._button = bridge["ptr"](item, sel(b"button"))
         if not self._button:
             self.hide()
@@ -358,17 +358,21 @@ class NativeMenuBarHost:
             bridge["void_dbl"](self._item, sel(b"setLength:"), width)
         bridge["void_bool"](self._item, sel(b"setVisible:"), True)
         bounds = bridge["rect"](self._button, sel(b"bounds"))
-        x = max(0, (bounds.size.width - width) / 2)
+        bar_height = bounds.size.height
+        x = 0.0
+        ordered_views = {}
         for frame in frames:
             slot, w, h, stride, pixels, logical_w, logical_h, tooltip, template = frame
             view = self._views.get(slot) or self._add_view(slot)
-            rect = _NSRect(_NSPoint(x, 0), _NSSize(logical_w, bounds.size.height or logical_h))
+            ordered_views[slot] = view
+            rect = _NSRect(_NSPoint(x, 0), _NSSize(logical_w, bar_height or logical_h))
             bridge["void_rect"](view, sel(b"setFrame:"), rect)
             if self._last_frames.get(slot) != frame:
                 self._upload_image(view, w, h, stride, pixels, logical_w, logical_h, template=template)
                 bridge["void_ptr"](view, sel(b"setToolTip:"), _ns_string(bridge, tooltip) if tooltip else None)
                 self._last_frames[slot] = frame
             x += logical_w
+        self._views = ordered_views
 
     def active_rect(self):
         if not self._button:
@@ -434,6 +438,30 @@ class NativeMenuBarHost:
                 best = (dist, slot, anchor)
         return (best[1], best[2]) if best is not None else (None, None)
 
+    def _resolve_click_target(self, view, window, event, height: float):
+        """优先按实时屏幕光标横向位置匹配槽位，避免 macOS 26+ 远程状态项事件坐标居中导致误判。"""
+        bridge = self._bridge
+        sel = bridge["sel"]
+        bar = bridge["rect"](window, sel(b"frame"))
+        bar_rect = cocoa_rect_to_qt(bar.origin.x, bar.origin.y, bar.size.width, bar.size.height, height)
+        live_pos = self.cursor_pos()
+        if bar_rect is not None and live_pos is not None:
+            left, top, width, h = bar_rect
+            cx, cy = live_pos
+            if (left - 16) <= cx <= (left + width + 16) and (top - 12) <= cy <= (top + h + 12):
+                slot, anchor = self._slot_at_screen_x(float(cx), window, height)
+                if slot is not None:
+                    return slot, anchor
+        if view is not None:
+            slot = next((key for key, value in self._views.items() if value == view), None)
+            if slot is not None:
+                return slot, self._view_anchor(view, window, height)
+        if event:
+            location = bridge["point"](event, sel(b"locationInWindow"))
+            pos = bridge["screen_point"](window, sel(b"convertPointToScreen:"), location)
+            return self._slot_at_screen_x(float(pos.x), window, height)
+        return None, None
+
     def _event_key(self, event):
         if not event:
             return None
@@ -447,9 +475,6 @@ class NativeMenuBarHost:
     def _handle_mouse(self, view, selector, event):
         bridge = self._bridge
         sel = bridge["sel"]
-        slot = next((key for key, value in self._views.items() if value == view), None)
-        if slot is None:
-            return
         key = self._event_key(event)
         if key is not None and key == self._last_event_key:
             return
@@ -464,7 +489,11 @@ class NativeMenuBarHost:
         if not window:
             return
         height = _primary_screen_height(bridge)
-        anchor = self._view_anchor(view, window, height)
+        if height <= 0.0:
+            return
+        slot, anchor = self._resolve_click_target(view, window, event, height)
+        if slot is None:
+            return
         self._on_click(slot, kind, anchor)
 
     def _handle_button_action(self, sender):
@@ -483,11 +512,12 @@ class NativeMenuBarHost:
         self._last_event_key = key
         ev_type = int(bridge["ulong"](event, sel(b"type")))
         modifiers = int(bridge["ulong"](event, sel(b"modifierFlags")))
-        if ev_type == _NS_EVENT_TYPE_RIGHT_MOUSE_DOWN or (
-            ev_type == _NS_EVENT_TYPE_LEFT_MOUSE_DOWN and (modifiers & _NS_EVENT_MODIFIER_CONTROL)
+        if ev_type in (_NS_EVENT_TYPE_RIGHT_MOUSE_DOWN, _NS_EVENT_TYPE_RIGHT_MOUSE_UP) or (
+            ev_type in (_NS_EVENT_TYPE_LEFT_MOUSE_DOWN, _NS_EVENT_TYPE_LEFT_MOUSE_UP)
+            and (modifiers & _NS_EVENT_MODIFIER_CONTROL)
         ):
             kind = "right"
-        elif ev_type == _NS_EVENT_TYPE_LEFT_MOUSE_DOWN:
+        elif ev_type in (_NS_EVENT_TYPE_LEFT_MOUSE_DOWN, _NS_EVENT_TYPE_LEFT_MOUSE_UP):
             if modifiers & _NS_EVENT_MODIFIER_COMMAND:
                 return
             kind = "left"
@@ -499,14 +529,7 @@ class NativeMenuBarHost:
         height = _primary_screen_height(bridge)
         if height <= 0.0:
             return
-        live_pos = self.cursor_pos()
-        if live_pos is not None:
-            screen_x = float(live_pos[0])
-        else:
-            location = bridge["point"](event, sel(b"locationInWindow"))
-            pos = bridge["screen_point"](window, sel(b"convertPointToScreen:"), location)
-            screen_x = float(pos.x)
-        slot, anchor = self._slot_at_screen_x(screen_x, window, height)
+        slot, anchor = self._resolve_click_target(None, window, event, height)
         if slot is None:
             return
         self._on_click(slot, kind, anchor)

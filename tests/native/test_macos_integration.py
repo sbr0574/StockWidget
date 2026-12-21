@@ -1206,6 +1206,30 @@ class CocoaMenuBarTests(QtTestCase):
                         send(1, 1)
                         send(1, 2)
                         self.assertFalse(window.history.chart_visible)
+
+                        # 模拟 macOS 26+ 远程状态项事件始终落在居中子视图（slot 1）时，
+                        # 按实时屏幕光标位置仍可准确命中左侧图标以及左/中/右全部 3 只个股。
+                        primary_h = float(self.app.primaryScreen().geometry().height())
+                        slot_centers = {}
+                        for target_slot, view in host._views.items():
+                            rect = host._view_anchor(view, ns_window, primary_h)
+                            slot_centers[target_slot] = (rect[0] + rect[2] // 2, rect[1] + rect[3] // 2)
+
+                        with patch.object(host, "cursor_pos", return_value=slot_centers[-1]):
+                            send(1, 1)
+                            self.assertEqual(tray.show_cocoa_menu.call_count, 2)
+                        with patch.object(host, "cursor_pos", return_value=slot_centers[0]):
+                            send(1, 1)
+                            self.assertTrue(window.history.chart_visible)
+                            self.assertEqual(window.history.instrument["code"], "600519")
+                        with patch.object(host, "cursor_pos", return_value=slot_centers[2]):
+                            send(1, 1)
+                            self.assertTrue(window.history.chart_visible)
+                            self.assertEqual(window.history.instrument["code"], "00700")
+                        with patch.object(host, "cursor_pos", return_value=slot_centers[2]):
+                            send(1, 1)
+                            self.assertFalse(window.history.chart_visible)
+
                         window.set_view_options(chart_popup_pinned=False)
                         self.app.processEvents()
 
