@@ -571,6 +571,23 @@ class MenuBehaviorTests(PagingTestCase):
                 self.assertTrue(fallback_menu.isVisible())
                 fallback_menu.close()
 
+    def test_float_context_menu_event_cancels_active_drag(self):
+        self.win.move(100, 100)
+        self.win.show()
+        self.app.processEvents()
+        self.win.begin_drag(QPoint(120, 120))
+        self.win.move_drag(QPoint(150, 150))
+        self.assertIsNotNone(self.win._drag_pos)
+        self.assertEqual(self.win.pos(), QPoint(130, 130))
+
+        with patch.object(self.win, "show_context_menu") as show_menu:
+            ev = QContextMenuEvent(QContextMenuEvent.Mouse, QPoint(20, 20), QPoint(150, 150))
+            self.win.contextMenuEvent(ev)
+
+        self.assertIsNone(self.win._drag_pos)
+        self.assertEqual(self.win.pos(), QPoint(100, 100))
+        show_menu.assert_called_once()
+
 
 if __name__ == "__main__":
     import unittest

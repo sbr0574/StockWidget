@@ -1277,6 +1277,8 @@ class FloatLabel(DragBehaviorMixin, QWidget):
 
     # ----- 交互 -----
     def contextMenuEvent(self, event):
+        if self._drag_pos is not None:
+            self.finish_drag(False)
         pos = event.globalPos()
         event.accept()
         if sys.platform == "win32":

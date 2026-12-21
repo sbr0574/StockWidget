@@ -829,6 +829,197 @@ class CocoaBackgroundBlurTests(QtTestCase):
             dialog.close()
             self.app.processEvents()
 
+    def test_real_right_click_native_nsmenu_dismissed_while_dragging_keeps_float_draggable(self):
+        import ctypes
+        import time
+        from PySide6.QtCore import QEventLoop, QPoint, Qt, QTimer
+        from PySide6.QtWidgets import QApplication
+        from stockwidget.platform.macos_menu import _collect_qnsviews, _macos_menu_bridge
+        from stockwidget.platform.window import _NSPoint, _macos_blur_bridge
+        from tests.support import CODES
+
+        bridge = _macos_blur_bridge()
+        menu_bridge = _macos_menu_bridge()
+        self.assertIsNotNone(bridge)
+        self.assertIsNotNone(menu_bridge)
+        objc, sel = bridge["objc"], bridge["sel"]
+        make_mouse_event = ctypes.CFUNCTYPE(
+            ctypes.c_void_p,
+            ctypes.c_void_p,
+            ctypes.c_void_p,
+            ctypes.c_ulong,
+            _NSPoint,
+            ctypes.c_ulong,
+            ctypes.c_double,
+            ctypes.c_long,
+            ctypes.c_void_p,
+            ctypes.c_long,
+            ctypes.c_long,
+            ctypes.c_float,
+        )(("objc_msgSend", objc))
+        objc.class_getClassMethod.restype = ctypes.c_void_p
+        objc.class_getClassMethod.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
+        objc.method_getImplementation.restype = ctypes.c_void_p
+        objc.method_getImplementation.argtypes = [ctypes.c_void_p]
+        objc.method_setImplementation.restype = ctypes.c_void_p
+        objc.method_setImplementation.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
+
+        def wait_ms(ms):
+            loop = QEventLoop()
+            QTimer.singleShot(ms, loop.quit)
+            loop.exec()
+
+        def send_ns_mouse(widget, ev_type: int, local_qt_pt: QPoint, ev_num: int = 1):
+            ns_view = ctypes.c_void_p(int(widget.winId()))
+            ns_win = bridge["ptr"](ns_view, sel(b"window"))
+            wnum = bridge["long"](ns_win, sel(b"windowNumber"))
+            ev = make_mouse_event(
+                bridge["cls"](b"NSEvent"),
+                sel(
+                    b"mouseEventWithType:location:modifierFlags:timestamp:"
+                    b"windowNumber:context:eventNumber:clickCount:pressure:"
+                ),
+                ev_type,
+                _NSPoint(float(local_qt_pt.x()), float(widget.height() - local_qt_pt.y())),
+                0,
+                time.monotonic(),
+                wnum,
+                None,
+                ev_num,
+                1,
+                1.0,
+            )
+            bridge["void_ptr"](ns_win, sel(b"sendEvent:"), ev)
+
+        ns_event_cls = bridge["cls"](b"NSEvent")
+        pmb_method = objc.class_getClassMethod(ns_event_cls, sel(b"pressedMouseButtons"))
+        orig_pmb_imp = objc.method_getImplementation(pmb_method)
+        pmb_type = ctypes.CFUNCTYPE(ctypes.c_ulong, ctypes.c_void_p, ctypes.c_void_p)
+        orig_pmb_fn = pmb_type(orig_pmb_imp)
+        sim_hw = [None]
+
+        @pmb_type
+        def hooked_pmb(cls_ptr, cmd_ptr):
+            return sim_hw[0] if sim_hw[0] is not None else orig_pmb_fn(cls_ptr, cmd_ptr)
+
+        objc.method_setImplementation(pmb_method, ctypes.cast(hooked_pmb, ctypes.c_void_p))
+        try:
+            with patch.object(QuotePresenter, "refresh"), \
+                    patch("stockwidget.ui.floating.widget.GlobalHotkeyManager", return_value=Mock()):
+                window = FloatLabel(
+                    {
+                        "watchlist": {"sh600519": {"checked": True}},
+                        "float_bg_blur": True,
+                        "float_blur_mode": "glass",
+                    },
+                    dict(CODES),
+                )
+                self.addCleanup(delete, window)
+                window.quotes._last_keys = ["sh600519"]
+                window.quotes._last_full_rows = [{"名称": "贵州茅台", "现价": "1500.00", "涨幅": "+1.00%"}]
+                window.quotes._last_color_roles = [{"名称": "text", "现价": "up", "涨幅": "up"}]
+                window.quotes._last_sort_values = [{"名称": "贵州茅台", "现价": 1500.0, "涨幅": 1.0}]
+                window.quotes.project_rows(
+                    window.quotes._last_full_rows,
+                    window.quotes._last_color_roles,
+                    window.quotes._last_sort_values,
+                )
+                window._fit_to_contents()
+                window.move(220, 220)
+                window.show()
+                wait_ms(80)
+
+                # Opening HistoryDialog promotes FloatLabel's child `panel` to a native child QNSView.
+                window.history._open(CODES["sh600519"])
+                wait_ms(120)
+                window.history.dialog.close()
+                wait_ms(60)
+                ns_win = bridge["ptr"](ctypes.c_void_p(int(window.winId())), sel(b"window"))
+                root_view = bridge["ptr"](ns_win, sel(b"contentView"))
+                qnsviews = _collect_qnsviews(
+                    menu_bridge, root_view, sel(b"respondsToSelector:"), sel(b"resetMouseButtons")
+                )
+                self.assertGreaterEqual(len(qnsviews), 2)
+
+                pt = window.table.viewport().mapTo(window, QPoint(20, 10))
+                orig_build = window.build_context_menu
+
+                # Dismiss NSMenu while LeftButton (hw=1) or RightButton (hw=2) is physically held.
+                for idx, close_hw in enumerate((1, 2), start=1):
+                    def _wrapped_build(surface="float", hw=close_hw):
+                        built = orig_build(surface)
+
+                        def _close():
+                            sim_hw[0] = hw
+                            built.close()
+
+                        QTimer.singleShot(90, _close)
+                        return built
+
+                    sim_hw[0] = 2
+                    with patch.object(window, "build_context_menu", side_effect=_wrapped_build):
+                        send_ns_mouse(window, 3, pt, ev_num=10 * idx)
+                        wait_ms(220)
+                    self.assertEqual(QApplication.mouseButtons(), Qt.MouseButton.NoButton)
+
+                    # Stray drag + up from the dismissing drag gesture must not corrupt subsequent drags.
+                    sim_hw[0] = 1
+                    send_ns_mouse(window, 6, pt + QPoint(24, 10), ev_num=10 * idx + 1)
+                    wait_ms(10)
+                    sim_hw[0] = 0
+                    send_ns_mouse(window, 2, pt + QPoint(24, 10), ev_num=10 * idx + 1)
+                    wait_ms(20)
+                    self.assertEqual(QApplication.mouseButtons(), Qt.MouseButton.NoButton)
+
+                    before_pos = window.pos()
+                    sim_hw[0] = 1
+                    send_ns_mouse(window, 1, pt, ev_num=10 * idx + 2)
+                    wait_ms(10)
+                    send_ns_mouse(window, 6, pt + QPoint(30, 12), ev_num=10 * idx + 2)
+                    wait_ms(10)
+                    sim_hw[0] = 0
+                    send_ns_mouse(window, 2, pt + QPoint(30, 12), ev_num=10 * idx + 2)
+                    wait_ms(30)
+                    self.assertNotEqual(window.pos(), before_pos)
+                    self.assertEqual(QApplication.mouseButtons(), Qt.MouseButton.NoButton)
+
+                # Right-click arriving mid-drag cancels _drag_pos and keeps FloatLabel draggable after menu close.
+                sim_hw[0] = 1
+                send_ns_mouse(window, 1, pt, ev_num=90)
+                wait_ms(20)
+                self.assertIsNotNone(window._drag_pos)
+
+                def _wrapped_build_mid_drag(surface="float"):
+                    built = orig_build(surface)
+
+                    def _close():
+                        sim_hw[0] = 1
+                        built.close()
+
+                    QTimer.singleShot(90, _close)
+                    return built
+
+                sim_hw[0] = 3
+                with patch.object(window, "build_context_menu", side_effect=_wrapped_build_mid_drag):
+                    send_ns_mouse(window, 3, pt, ev_num=91)
+                    wait_ms(220)
+                self.assertIsNone(window._drag_pos)
+                self.assertEqual(QApplication.mouseButtons(), Qt.MouseButton.NoButton)
+
+                before_pos = window.pos()
+                sim_hw[0] = 1
+                send_ns_mouse(window, 1, pt, ev_num=92)
+                wait_ms(10)
+                send_ns_mouse(window, 6, pt + QPoint(28, 12), ev_num=92)
+                wait_ms(10)
+                sim_hw[0] = 0
+                send_ns_mouse(window, 2, pt + QPoint(28, 12), ev_num=92)
+                wait_ms(30)
+                self.assertNotEqual(window.pos(), before_pos)
+                self.assertEqual(QApplication.mouseButtons(), Qt.MouseButton.NoButton)
+        finally:
+            objc.method_setImplementation(pmb_method, orig_pmb_imp)
+
     def test_unfocused_history_dialog_retains_skylight_active_glass_and_shadow(self):
         import ctypes
         import tempfile
