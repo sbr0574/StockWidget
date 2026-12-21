@@ -1179,12 +1179,34 @@ class CocoaMenuBarTests(QtTestCase):
                         bridge["void_ptr"](ns_window, sel(b"sendEvent:"), event)
                         wait_ms(20)
 
+                    tray.show_cocoa_menu = Mock()
                     with patch.object(window.history, "_start"):
+                        # 点击合并在菜单栏的程序图标时在图标下方弹出菜单
+                        send(-1, 1)
+                        send(-1, 2)
+                        self.assertEqual(tray.show_cocoa_menu.call_count, 1)
+                        icon_anchor = tray.show_cocoa_menu.call_args[0][0]
+                        self.assertGreater(icon_anchor.width(), 0)
+
+                        # 固定图表面板时：点击个股显示在对应个股下方、点他股重定位、再点同股关闭
+                        window.set_view_options(chart_popup_pinned=True, chart_popup_pos=[40, 40])
+                        send(0, 1)
+                        send(0, 2)
+                        self.assertTrue(window.history.chart_visible)
+                        self.assertEqual(window.history.instrument["code"], "600519")
+                        x0 = window.history.dialog.x()
+                        self.assertNotEqual(x0, 40)
+
                         send(1, 1)
                         send(1, 2)
                         self.assertTrue(window.history.chart_visible)
                         self.assertEqual(window.history.instrument["code"], "000001")
-                        window.history.close_popup()
+                        self.assertGreaterEqual(window.history.dialog.x(), x0)
+
+                        send(1, 1)
+                        send(1, 2)
+                        self.assertFalse(window.history.chart_visible)
+                        window.set_view_options(chart_popup_pinned=False)
                         self.app.processEvents()
 
                     # 切换单行排布并关闭清理状态项

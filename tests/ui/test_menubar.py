@@ -249,6 +249,10 @@ class MenuBarRenderAndControllerTests(QtTestCase):
             self.controller._pointer(-1, "press", anchor, anchor.center())
             self.controller._pointer(-1, "release", anchor, anchor.center())
             tray.show_cocoa_menu.assert_called_once_with(anchor)
+            self.assertEqual(host.activated, 1)
+            self.controller._pointer(-1, "right", anchor, anchor.center())
+            self.assertEqual(tray.show_cocoa_menu.call_count, 2)
+            self.assertEqual(host.activated, 2)
             self.window.set_view_options(hide_tray_icon=True)
             self.assertEqual([frame[0] for frame in host.frames], [0, 1, 2, 3])
             tray.setVisible.assert_called_with(False)
@@ -513,6 +517,32 @@ class MenuBarRenderAndControllerTests(QtTestCase):
                 host.on_click(2, "left", (1290, 0, 80, 24))
                 self.app.processEvents()
                 self.assertFalse(self.window.history.chart_visible)
+
+                # 固定图表面板时：点击个股在对应槽位下方显示、点其他个股重新定位、再点同一个股关闭
+                self.window.set_view_options(chart_popup_pinned=True, chart_popup_pos=[10, 120])
+                screen_rect = self.app.primaryScreen().availableGeometry()
+                slot0_anchor = (screen_rect.left() + 260, 0, 80, 24)
+                slot1_anchor = (screen_rect.left() + 420, 0, 80, 24)
+
+                host.on_click(0, "left", slot0_anchor)
+                self.app.processEvents()
+                self.assertTrue(self.window.history.chart_visible)
+                self.assertEqual(self.window.history.instrument["code"], "600001")
+                x_slot0 = self.window.history.dialog.x()
+                self.assertNotEqual(x_slot0, 10)
+                self.assertLess(self.window.history.dialog.y(), 120)
+                self.assertGreaterEqual(self.window.history.dialog.y(), 24)
+
+                host.on_click(1, "left", slot1_anchor)
+                self.app.processEvents()
+                self.assertTrue(self.window.history.chart_visible)
+                self.assertEqual(self.window.history.instrument["code"], "600002")
+                self.assertGreater(self.window.history.dialog.x(), x_slot0)
+
+                host.on_click(1, "left", slot1_anchor)
+                self.app.processEvents()
+                self.assertFalse(self.window.history.chart_visible)
+                self.window.set_view_options(chart_popup_pinned=False)
 
             # 右键点击打开菜单栏专属右键菜单
             with patch.object(self.window, "build_context_menu", wraps=self.window.build_context_menu) as builder:

@@ -2,6 +2,7 @@
 
 import sys
 import threading
+import time
 
 from PySide6.QtCore import (
     QEvent, QKeyCombination, QObject, QPoint, QRect, QRectF, QSize, Qt, QTimer, QSignalBlocker, Signal,
@@ -193,6 +194,7 @@ class HistoryDialog(QDialog):
         self._save_timer.setSingleShot(True)
         self._save_timer.setInterval(200)
         self._save_timer.timeout.connect(self.save_size)
+        self._dismissed_by_deactivate = False
 
     @property
     def average_enabled(self) -> bool:
@@ -1047,7 +1049,11 @@ class HistoryDialog(QDialog):
             if self._gesture:
                 self._cancel_gesture(restore=False)
             if not self.pin_button.isChecked():
-                self.close()
+                self._dismissed_by_deactivate = True
+                try:
+                    self.close()
+                finally:
+                    self._dismissed_by_deactivate = False
         if (kind == QEvent.ContextMenu and obj is self.windowHandle()
                 and event.reason() == QContextMenuEvent.Mouse):
             # After a menu closes, Qt can still have another window as its last mouse receiver.
@@ -1068,7 +1074,11 @@ class HistoryDialog(QDialog):
                     return False
             if not inside or not over_chart:
                 if not self.pin_button.isChecked():
-                    self.close()
+                    self._dismissed_by_deactivate = True
+                    try:
+                        self.close()
+                    finally:
+                        self._dismissed_by_deactivate = False
                     return True
             elif event.button() == Qt.LeftButton and not (
                 sys.platform == "darwin" and bool(event.modifiers() & Qt.MetaModifier)
@@ -1164,6 +1174,8 @@ class HistoryController(QObject):
         self._surface = "float"
         self._taskbar_position = QPoint()
         self._bar_anchor = QRect()
+        self._has_explicit_bar_anchor = False
+        self._recent_auto_dismiss = None
         self._restore_pinned_chart = None
         self._hiding_with_widget = False
         self._clearing_cache = False
@@ -1238,30 +1250,37 @@ class HistoryController(QObject):
         self._open(instrument)
 
     def toggle_or_open_row(self, surface, row, block=0, *, global_pos=None, anchor_rect=None) -> bool:
-        """用于 macOS 菜单栏点击：点击不同标的切换图表，再次点击同一未固定标的则收起。"""
+        """用于 macOS 菜单栏点击：点击个股在槽位下方显示图表，再点同股关闭，点他股重新定位。"""
         if not self.window.view_options.chart_enabled:
             return False
         instrument = self.window.quotes.instrument_at(surface, row, block)
         if instrument is None:
             return False
         if (self.chart_visible and not self.dialog.overview_mode
-                and not self.window.view_options.chart_popup_pinned
                 and self._is_current_instrument(instrument)):
+            self._recent_auto_dismiss = None
             self.dialog.close()
             return False
+        if surface == "menubar" and not self.chart_visible and self._recent_auto_dismiss is not None:
+            dismissed_at, dismissed_key = self._recent_auto_dismiss
+            self._recent_auto_dismiss = None
+            if (time.monotonic() - dismissed_at < 0.4
+                    and dismissed_key == (instrument.get("market"), instrument.get("code"))):
+                return False
+        self._recent_auto_dismiss = None
         was_visible = self.chart_visible
         self._set_anchor(surface, global_pos, anchor_rect=anchor_rect)
-        self._open(instrument)
-        if was_visible and not self.window.view_options.chart_popup_pinned and anchor_rect is not None:
-            self._place_floating(restore=True)
+        self._open(instrument, reposition=was_visible and anchor_rect is not None)
         return True
 
     def _set_anchor(self, surface, global_pos, *, anchor_rect=None):
         self._surface = surface
+        self._has_explicit_bar_anchor = False
         if surface in ("taskbar", "menubar"):
             if anchor_rect is not None and anchor_rect.isValid():
                 self._bar_anchor = QRect(anchor_rect)
                 self._taskbar_position = QPoint(anchor_rect.center())
+                self._has_explicit_bar_anchor = True
             else:
                 pos = QPoint(global_pos if global_pos is not None else QCursor.pos())
                 self._taskbar_position = pos
@@ -1352,7 +1371,7 @@ class HistoryController(QObject):
                         return entry
         return checked[0] if (fallback and checked) else None
 
-    def _open(self, instrument, *, overview=False):
+    def _open(self, instrument, *, overview=False, reposition=False):
         if self.dialog is None:
             self.dialog = self._create_dialog()
         self.instrument = dict(instrument) if instrument else None
@@ -1360,7 +1379,7 @@ class HistoryController(QObject):
         self._sync_dialog_title()
         self._apply_theme()
         self._apply_chart_options()
-        self._show()
+        self._show(reposition=reposition)
         if overview:
             self._refresh_overview()
         else:
@@ -1418,6 +1437,15 @@ class HistoryController(QObject):
         self.dialog.save_position()
 
     def _on_dialog_dismissed(self):
+        if (self.dialog is not None and getattr(self.dialog, "_dismissed_by_deactivate", False)
+                and self._surface == "menubar" and not self.dialog.overview_mode
+                and self.instrument is not None):
+            self._recent_auto_dismiss = (
+                time.monotonic(),
+                (self.instrument.get("market"), self.instrument.get("code")),
+            )
+        else:
+            self._recent_auto_dismiss = None
         if not self._clearing_cache and self.instrument is not None:
             self._remember_instrument(self.instrument)
         if not self._hiding_with_widget:
@@ -1477,8 +1505,12 @@ class HistoryController(QObject):
                 or (self.needs_market_breadth() and self.window.quotes.market_breadth() is None)):
             self.window.quotes.refresh()
 
-    def _show(self):
-        self._place_floating(restore=not self.dialog.isVisible())
+    def _show(self, *, reposition=False):
+        prefer_anchor = self._surface == "menubar" and self._has_explicit_bar_anchor
+        self._place_floating(
+            restore=reposition or not self.dialog.isVisible(),
+            prefer_anchor=prefer_anchor,
+        )
         self.dialog.show()
         self.window.quotes.sync_market_overview(self.needs_market_overview())
         self.window.quotes.sync_market_breadth(self.needs_market_breadth())
@@ -1488,11 +1520,15 @@ class HistoryController(QObject):
         self.dialog.activateWindow()
         self.window.sync_refresh_timer()
 
-    def _place_floating(self, *, restore=False):
+    def _place_floating(self, *, restore=False, prefer_anchor=False):
         self.dialog.layout().activate()
         screens = [screen.availableGeometry().getRect() for screen in QApplication.screens()]
         options = self.window.view_options
-        saved_pos = options.chart_popup_pos if options.chart_popup_pinned else None
+        saved_pos = (
+            options.chart_popup_pos
+            if (options.chart_popup_pinned and not prefer_anchor)
+            else None
+        )
         if restore and saved_pos is not None:
             size = options.chart_popup_size
             bounds = best_screen(saved_pos[0], saved_pos[1], size[0], size[1], screens)
@@ -1519,6 +1555,7 @@ class HistoryController(QObject):
                 self.dialog.height(),
                 prefer_above=self._surface == "taskbar",
                 prefer_below=self._surface == "menubar",
+                center_horizontally=self._surface == "menubar",
             ))
 
     def _apply_theme(self):

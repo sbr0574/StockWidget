@@ -587,6 +587,11 @@ class PageMathTests(unittest.TestCase):
         )
         self.assertEqual(clamped_x, 1920 - 480)
         self.assertEqual(clamped_y, 36)
+        centered_x, centered_y = adjacent_popup_position(
+            (1000, 0, 80, 28), (0, 28, 1920, 1052), 480, 340, prefer_below=True, center_horizontally=True
+        )
+        self.assertEqual(centered_x, 1000 + (80 - 480) // 2)
+        self.assertEqual(centered_y, 36)
 
     def test_watchlist_holdings_normalization_pnl_currency_groups_and_cny_weight(self):
         from stockwidget.core.watchlist import (

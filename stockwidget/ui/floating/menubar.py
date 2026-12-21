@@ -574,6 +574,8 @@ class MenuBarController(QObject):
             return
         if slot == _ICON_SLOT and self.tray is not None:
             self._close_context_menu()
+            if self.native is not None:
+                self.native.activate_app()
             self.tray.show_cocoa_menu(anchor)
             return
         if button == "right":

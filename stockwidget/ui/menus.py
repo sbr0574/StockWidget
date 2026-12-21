@@ -473,7 +473,7 @@ class TrayIcon(QSystemTrayIcon):
         self.sync_settings()
         cursor = QCursor.pos()
         self._tray_click_rect = (
-            icon.adjusted(-4, -4, 4, 4)
+            icon.adjusted(-10, -6, 10, 6)
             if icon.isValid()
             else QRect(cursor.x() - 22, cursor.y() - 16, 44, 32)
         )
