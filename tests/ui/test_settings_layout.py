@@ -1,12 +1,16 @@
 """设置按操作顺序展示常用内容，滚动后仍能完整访问次要选项。"""
 
-from unittest.mock import patch
+import ctypes
+from ctypes import wintypes
+from unittest.mock import Mock, patch
 
 from PySide6.QtCore import QPoint, Qt
+from PySide6.QtGui import QFont
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QSlider, QStyle, QStyleOptionSlider, QStyleOptionSpinBox, QWidget
+from PySide6.QtWidgets import QCheckBox, QGroupBox, QLabel, QSlider, QStyle, QStyleOptionGroupBox, QStyleOptionSlider, QStyleOptionSpinBox, QWidget
 from shiboken6 import delete
 
+from stockwidget.platform import titlebar
 from stockwidget.ui.history import HistoryDialog
 
 from tests.support import SettingsTestCase
@@ -327,3 +331,117 @@ class SettingsLayoutTests(SettingsTestCase):
             bounds = control.rect().translated(control.mapTo(scroll.viewport(), QPoint()))
             self.assertTrue(scroll.viewport().rect().contains(bounds))
         self.assertEqual(scroll.horizontalScrollBar().maximum(), 0)
+
+    def test_page_titles_group_titles_and_setting_titles_align_left_and_titles_are_bold(self):
+        dialog, _window = self._make_dialog(menubar_enabled=True, menubar_sync_metrics=False)
+        dialog.show()
+        ui = dialog.ui
+        pages = (
+            (ui.watchlist, ui.watchlist_content, ui.watchlist_title),
+            (ui.data, ui.data_content, ui.data_title),
+            (ui.general, ui.general_content, ui.general_title),
+            (ui.shortcuts, ui.shortcuts_content, ui.shortcuts_title),
+            (ui.floating, ui.floating_content, ui.floating_title),
+            (ui.taskbar, ui.taskbar_content, ui.taskbar_title),
+            (ui.about, ui.about_content, ui.about_title),
+        )
+        for page, content, page_title in pages:
+            with self.subTest(page=page.objectName()):
+                ui.settings_pages.setCurrentWidget(page)
+                self.qt_app.processEvents()
+                self.assertEqual(page_title.indent(), 0)
+                self.assertGreaterEqual(page_title.font().weight(), QFont.Weight.Bold)
+                expected_left = page_title.mapTo(content, QPoint()).x() + 14
+                for group in page.findChildren(QGroupBox):
+                    if not group.isVisibleTo(page):
+                        continue
+                    opt = QStyleOptionGroupBox()
+                    group.initStyleOption(opt)
+                    gx = group.mapTo(content, QPoint()).x()
+                    part = QStyle.SC_GroupBoxCheckBox if group.isCheckable() else QStyle.SC_GroupBoxLabel
+                    sub_rect = group.style().subControlRect(QStyle.CC_GroupBox, opt, part, group)
+                    self.assertEqual(gx + sub_rect.left(), expected_left, group.objectName())
+                for child in content.findChildren(QWidget):
+                    if not isinstance(child, (QLabel, QCheckBox)) or not child.property("settingTitle"):
+                        continue
+                    if not child.isVisibleTo(content) or child.objectName() == "float_paging_settings_layout_label_1":
+                        continue
+                    self.assertEqual(child.mapTo(content, QPoint()).x(), expected_left, child.objectName())
+
+    def test_windows_integrated_titlebar_layout_nccalcsize_and_nchittest(self):
+        fake_user32 = Mock()
+        fake_user32.GetWindowLongW.return_value = 0
+        fake_user32.IsZoomed.return_value = 0
+        fake_user32.GetDpiForWindow.return_value = 144  # 150% DPI
+        fake_user32.GetSystemMetricsForDpi.side_effect = lambda metric, _dpi: 6 if metric != 92 else 4
+
+        def fake_get_window_rect(_hwnd, rect_ptr):
+            rect = ctypes.cast(rect_ptr, ctypes.POINTER(wintypes.RECT)).contents
+            rect.left, rect.top, rect.right, rect.bottom = -100, 50, 780, 630
+            return 1
+
+        fake_user32.GetWindowRect.side_effect = fake_get_window_rect
+        fake_dwmapi = Mock()
+        fake_dwmapi.DwmSetWindowAttribute.return_value = 0
+
+        with (
+            patch("stockwidget.ui.settings.dialog.integrated_titlebar_mode", return_value="windows"),
+            patch("stockwidget.platform.titlebar.integrated_titlebar_mode", return_value="windows"),
+            patch("stockwidget.platform.titlebar._get_windows_titlebar_apis", return_value=(fake_user32, fake_dwmapi)),
+            patch("stockwidget.platform.titlebar.is_windows_11", return_value=True),
+        ):
+            dialog, window = self._make_dialog()
+            dialog.show()
+            self.qt_app.processEvents()
+
+            self.assertEqual(dialog._titlebar_mode, "windows")
+            self.assertIsNotNone(dialog._caption_bar)
+            self.assertEqual(dialog.ui.settings_sidebar.geometry().top(), 0)
+            self.assertEqual(dialog._caption_bar.geometry().top(), 0)
+            self.assertGreaterEqual(fake_dwmapi.DwmExtendFrameIntoClientArea.call_count, 1)
+            self.assertGreaterEqual(fake_dwmapi.DwmSetWindowAttribute.call_count, 2)
+
+            window.set_view_options(color_mode="dark")
+            self.qt_app.processEvents()
+            self.assertTrue(dialog._caption_bar.btn_close._dark)
+
+            # WM_NCCALCSIZE: normal keeps rect unchanged; maximized insets by frame + padded border.
+            params = titlebar._NCCALCSIZE_PARAMS()
+            params.rgrc[0] = wintypes.RECT(0, 0, 1920, 1080)
+            msg = wintypes.MSG()
+            msg.hWnd = int(dialog.winId())
+            msg.message = titlebar.WM_NCCALCSIZE
+            msg.wParam = 1
+            msg.lParam = ctypes.addressof(params)
+            self.assertEqual(dialog.nativeEvent(b"windows_generic_MSG", ctypes.addressof(msg)), (True, 0))
+            self.assertEqual((params.rgrc[0].left, params.rgrc[0].top, params.rgrc[0].right, params.rgrc[0].bottom),
+                             (0, 0, 1920, 1080))
+
+            fake_user32.IsZoomed.return_value = 1
+            self.assertEqual(dialog.nativeEvent(b"windows_generic_MSG", ctypes.addressof(msg)), (True, 0))
+            self.assertEqual((params.rgrc[0].left, params.rgrc[0].top, params.rgrc[0].right, params.rgrc[0].bottom),
+                             (10, 10, 1910, 1070))
+
+            # WM_NCHITTEST: corners, edges, negative monitor coords, caption drag bar, and caption buttons.
+            fake_user32.IsZoomed.return_value = 0
+
+            def hit_test(gx: int, gy: int):
+                hit_msg = wintypes.MSG()
+                hit_msg.hWnd = int(dialog.winId())
+                hit_msg.message = titlebar.WM_NCHITTEST
+                hit_msg.lParam = ((gy & 0xFFFF) << 16) | (gx & 0xFFFF)
+                return titlebar.handle_windows_titlebar_event(
+                    dialog, b"windows_generic_MSG", ctypes.addressof(hit_msg),
+                    is_drag_pos=dialog._is_titlebar_drag_pos,
+                )
+
+            self.assertEqual(hit_test(-99, 51), (True, titlebar.HTTOPLEFT))
+            self.assertEqual(hit_test(779, 51), (True, titlebar.HTTOPRIGHT))
+            self.assertEqual(hit_test(300, 51), (True, titlebar.HTTOP))
+            self.assertEqual(hit_test(300, 629), (True, titlebar.HTBOTTOM))
+            # Empty caption strip returns HTCAPTION; close button returns None (handled by Qt as HTCLIENT).
+            self.assertEqual(hit_test(300, 66), (True, titlebar.HTCAPTION))
+            self.assertIsNone(hit_test(760, 66))
+            # Maximized disables resize borders so top-right corner clicks Close directly.
+            fake_user32.IsZoomed.return_value = 1
+            self.assertIsNone(hit_test(779, 51))

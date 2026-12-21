@@ -2,7 +2,7 @@
 
 from PySide6.QtCore import QEvent, Qt, QRect, QRectF, QPointF, QSize, Signal
 from PySide6.QtGui import QColor, QFont, QFontInfo, QFontMetrics, QPainter, QPainterPath, QPalette, QPen, QIcon
-from PySide6.QtWidgets import (QApplication, QCheckBox, QStyleOptionButton, QKeySequenceEdit, QListWidget, QStyle,
+from PySide6.QtWidgets import (QApplication, QCheckBox, QHBoxLayout, QStyleOptionButton, QKeySequenceEdit, QListWidget, QStyle,
                               QStyledItemDelegate, QStyleOptionViewItem, QWidget, QPushButton)
 
 
@@ -620,3 +620,128 @@ class CustomIconButton(QPushButton):
                 self.deleteRequested.emit()
             return
         super().mouseReleaseEvent(event)
+
+
+class _WindowCaptionButton(QPushButton):
+    """Windows 无顶栏窗口右上角最小化 / 最大化 / 关闭矢量按钮。"""
+
+    def __init__(self, role: str, parent=None):
+        super().__init__(parent)
+        self._role = role
+        self._dark = False
+        self._maximized = False
+        self._hovered = False
+        self.setFixedSize(46, 32)
+        self.setFlat(True)
+        self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.setAttribute(Qt.WidgetAttribute.WA_MacShowFocusRect, False)
+        self.setProperty("windowCaptionButton", True)
+
+    def set_theme(self, dark: bool):
+        self._dark = bool(dark)
+        self.update()
+
+    def set_maximized(self, maximized: bool):
+        self._maximized = bool(maximized)
+        self.setToolTip("还原" if self._maximized else "最大化")
+        self.update()
+
+    def enterEvent(self, event):
+        self._hovered = True
+        self.update()
+        super().enterEvent(event)
+
+    def leaveEvent(self, event):
+        self._hovered = False
+        self.update()
+        super().leaveEvent(event)
+
+    def paintEvent(self, event):
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        is_close = self._role == "close"
+        pressed = self.isDown()
+        if pressed:
+            bg = QColor("#b3271a") if is_close else (
+                QColor(255, 255, 255, 34) if self._dark else QColor(0, 0, 0, 24)
+            )
+            painter.fillRect(self.rect(), bg)
+        elif self._hovered:
+            bg = QColor("#c42b1c") if is_close else (
+                QColor(255, 255, 255, 22) if self._dark else QColor(0, 0, 0, 15)
+            )
+            painter.fillRect(self.rect(), bg)
+
+        if is_close and (self._hovered or pressed):
+            fg = QColor(255, 255, 255)
+        else:
+            fg = QColor(238, 238, 242) if self._dark else QColor(32, 32, 36)
+        painter.setPen(QPen(fg, 1.15, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+
+        cx = self.width() / 2.0
+        cy = self.height() / 2.0
+        if self._role == "minimize":
+            painter.drawLine(QPointF(cx - 5.0, cy), QPointF(cx + 5.0, cy))
+        elif self._role == "maximize":
+            if self._maximized:
+                front = QRectF(cx - 4.5, cy - 2.5, 7.5, 7.5)
+                painter.drawRect(front)
+                painter.drawLine(QPointF(cx - 2.5, cy - 4.5), QPointF(cx + 5.0, cy - 4.5))
+                painter.drawLine(QPointF(cx + 5.0, cy - 4.5), QPointF(cx + 5.0, cy + 3.0))
+                painter.drawLine(QPointF(cx - 2.5, cy - 4.5), QPointF(cx - 2.5, cy - 2.5))
+                painter.drawLine(QPointF(cx + 3.0, cy + 3.0), QPointF(cx + 5.0, cy + 3.0))
+            else:
+                painter.drawRect(QRectF(cx - 4.5, cy - 4.5, 9.0, 9.0))
+        elif self._role == "close":
+            painter.drawLine(QPointF(cx - 4.5, cy - 4.5), QPointF(cx + 4.5, cy + 4.5))
+            painter.drawLine(QPointF(cx + 4.5, cy - 4.5), QPointF(cx - 4.5, cy + 4.5))
+        painter.end()
+
+
+class WindowCaptionBar(QWidget):
+    """Windows 无顶栏设置窗口右侧顶部的极简窗口控制栏（与内容区同底色无分隔线）。"""
+
+    def __init__(self, target_window: QWidget, parent=None):
+        super().__init__(parent)
+        self.setObjectName("settings_window_caption_bar")
+        self.setFixedHeight(32)
+        self._target = target_window
+        layout = QHBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
+        layout.addStretch(1)
+
+        self.btn_minimize = _WindowCaptionButton("minimize", self)
+        self.btn_minimize.setObjectName("btn_window_minimize")
+        self.btn_minimize.setToolTip("最小化")
+        self.btn_minimize.clicked.connect(target_window.showMinimized)
+
+        self.btn_maximize = _WindowCaptionButton("maximize", self)
+        self.btn_maximize.setObjectName("btn_window_maximize")
+        self.btn_maximize.setToolTip("最大化")
+        self.btn_maximize.clicked.connect(self._toggle_maximize)
+
+        self.btn_close = _WindowCaptionButton("close", self)
+        self.btn_close.setObjectName("btn_window_close")
+        self.btn_close.setToolTip("关闭")
+        self.btn_close.clicked.connect(target_window.close)
+
+        for button in (self.btn_minimize, self.btn_maximize, self.btn_close):
+            layout.addWidget(button)
+
+    def _toggle_maximize(self):
+        if self._target.isMaximized():
+            self._target.showNormal()
+        else:
+            self._target.showMaximized()
+
+    def set_theme(self, dark: bool):
+        for button in (self.btn_minimize, self.btn_maximize, self.btn_close):
+            button.set_theme(dark)
+
+    def sync_window_state(self):
+        self.btn_maximize.set_maximized(self._target.isMaximized())
+
+    def contains_button_at(self, pos) -> bool:
+        return any(button.geometry().contains(pos) for button in (self.btn_minimize, self.btn_maximize, self.btn_close))

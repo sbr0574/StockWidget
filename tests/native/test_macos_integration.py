@@ -440,6 +440,49 @@ class CocoaBackgroundBlurTests(QtTestCase):
                     if kind == "glass_menu":
                         self.assertIsNone(bridge["ptr"](glass_win, sel(b"parentWindow")))
 
+    def test_settings_dialog_uses_full_size_content_view_without_top_titlebar_strip(self):
+        from PySide6.QtCore import QPoint, Qt
+        from stockwidget.platform.window import _macos_blur_bridge
+        from stockwidget.ui.settings.dialog import SettingsDialog
+
+        bridge = _macos_blur_bridge()
+        self.assertIsNotNone(bridge)
+        sel = bridge["sel"]
+        with patch.object(QuotePresenter, "refresh"), patch("stockwidget.ui.floating.widget.GlobalHotkeyManager"), \
+                patch.object(SettingsDialog, "_start_github_check"):
+            window = FloatLabel({}, {})
+            self.addCleanup(delete, window)
+            dialog = SettingsDialog(window)
+            self.addCleanup(delete, dialog)
+            dialog.show()
+            self.app.processEvents()
+
+            self.assertEqual(dialog._titlebar_mode, "macos")
+            self.assertTrue(bool(dialog.windowFlags() & Qt.WindowType.ExpandedClientAreaHint))
+            self.assertTrue(bool(dialog.windowFlags() & Qt.WindowType.NoTitleBarBackgroundHint))
+            self.assertEqual(dialog.ui.settings_sidebar.geometry().top(), 0)
+            self.assertEqual(dialog.ui.settings_pages.geometry().top(), 0)
+            self.assertGreaterEqual(dialog.ui.settings_sidebar_title.geometry().top(), 40)
+
+            ns_win = bridge["ptr"](int(dialog.winId()), sel(b"window"))
+            self.assertTrue(ns_win)
+            self.assertTrue(bool(bridge["ulong"](ns_win, sel(b"styleMask")) & (1 << 15)))
+            self.assertTrue(bridge["bool"](ns_win, sel(b"titlebarAppearsTransparent")))
+            self.assertEqual(bridge["long"](ns_win, sel(b"titleVisibility")), 1)
+
+            # Traffic light region & interactive header buttons are excluded from drag; empty header strip drags.
+            dialog.ui.settings_pages.setCurrentWidget(dialog.ui.floating)
+            self.app.processEvents()
+            self.assertFalse(dialog._is_titlebar_drag_pos(QPoint(24, 16)))
+            reset_center = dialog.ui.btn_reset_appearance.mapTo(dialog, dialog.ui.btn_reset_appearance.rect().center())
+            self.assertFalse(dialog._is_titlebar_drag_pos(reset_center, dialog.ui.btn_reset_appearance))
+            self.assertTrue(dialog._is_titlebar_drag_pos(QPoint(dialog.width() // 2, 14)))
+
+            for mode in ("dark", "light"):
+                window.set_view_options(color_mode=mode)
+                self.app.processEvents()
+                self.assertEqual(dialog.ui.settings_sidebar.geometry().top(), 0)
+
     def test_tray_repeatedly_opens_and_cancels_native_nsmenu(self):
         from PySide6.QtCore import QEventLoop, QTimer
         from PySide6.QtGui import QIcon

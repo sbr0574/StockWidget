@@ -301,6 +301,14 @@ QPushButton[maToggle="true"]:pressed,
 QPushButton[maToggle="true"]:checked:pressed {{
     background-color: {color_pressed_bg};
 }}
+QPushButton[windowCaptionButton="true"],
+QPushButton[windowCaptionButton="true"]:hover,
+QPushButton[windowCaptionButton="true"]:pressed {{
+    background: transparent;
+    border: none;
+    border-radius: 0px;
+    padding: 0px;
+}}
 """
 
     # Icon choices keep their original transparent tiles and selection outline.
@@ -338,6 +346,7 @@ QPushButton[miniChartOption="true"] {{
 
     return f"""
 {font_rules}
+QWidget#settings_right_pane, QWidget#settings_window_caption_bar,
 QStackedWidget#settings_pages, QWidget#watchlist_content, QWidget#data_content, QWidget#general_content,
 QWidget#shortcuts_content, QWidget#floating_content, QWidget#taskbar_content, QWidget#about_content {{
     background-color: {page_bg};
@@ -396,7 +405,9 @@ QAbstractItemView#settings_choices::item:selected {{
 QLabel#watchlist_title, QLabel#data_title, QLabel#general_title,
 QLabel#shortcuts_title, QLabel#floating_title, QLabel#taskbar_title, QLabel#about_title {{
     font-size: 20px;
-    font-weight: 600;
+    font-weight: 700;
+    margin-left: 14px;
+    padding-left: 0px;
 }}
 QLabel[settingTitle="true"], QCheckBox[settingTitle="true"] {{
     font-size: 13px;
@@ -649,9 +660,9 @@ class _SettingsStyle(QProxyStyle):
             if part == QStyle.SC_GroupBoxContents:
                 return rect.adjusted(4, height + 7, -4, 0)
             if part == QStyle.SC_GroupBoxCheckBox:
-                return QRect(12, (height - 15) // 2, 15, 15)
+                return QRect(14, (height - 15) // 2, 15, 15)
             if part == QStyle.SC_GroupBoxLabel:
-                left = 34 if option.subControls & QStyle.SC_GroupBoxCheckBox else 12
+                left = 36 if option.subControls & QStyle.SC_GroupBoxCheckBox else 14
                 return QRect(left, 0, QFontMetrics(self._title_font(widget)).horizontalAdvance(option.text) + 4, height)
         if control == QStyle.CC_ComboBox:
             if part == QStyle.SC_ComboBoxEditField:

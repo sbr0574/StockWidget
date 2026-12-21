@@ -6,9 +6,12 @@ from html import escape
 import sys
 import threading
 
-from PySide6.QtCore import Qt, QEvent, QSignalBlocker, Signal
+from PySide6.QtCore import Qt, QEvent, QPoint, QSignalBlocker, Signal
 from PySide6.QtGui import QColor, QGuiApplication, QIcon, QKeySequence, QWheelEvent
 from PySide6.QtWidgets import (
+    QAbstractButton,
+    QAbstractSlider,
+    QAbstractSpinBox,
     QApplication,
     QWidget,
     QDialog,
@@ -16,10 +19,18 @@ from PySide6.QtWidgets import (
     QColorDialog,
     QButtonGroup,
     QFileDialog,
+    QGroupBox,
+    QHeaderView,
+    QKeySequenceEdit,
+    QLabel,
+    QLineEdit,
+    QListWidget,
     QMessageBox,
     QScrollBar,
     QScrollArea,
     QSlider,
+    QTableWidget,
+    QVBoxLayout,
 )
 from shiboken6 import isValid
 
@@ -45,7 +56,13 @@ from stockwidget.platform.capabilities import (
     unsupported_tooltip,
 )
 from stockwidget.platform.hotkeys import HotkeyResult
+from stockwidget.platform.titlebar import (
+    apply_integrated_titlebar,
+    handle_windows_titlebar_event,
+    integrated_titlebar_mode,
+)
 from stockwidget.platform.window import sync_macos_dock_icon
+from stockwidget.ui.controls.settings_widgets import WindowCaptionBar
 from stockwidget.ui.controls.style import (
     LINUX_FONT_RULES,
     accent_color,
@@ -103,12 +120,32 @@ class SettingsDialog(QDialog):
     update_check_finished = Signal(object)
 
     def __init__(self, win: FloatLabel, app=None):
-        super().__init__(None, Qt.Window)
+        flags = Qt.Window | Qt.WindowMinMaxButtonsHint | Qt.WindowCloseButtonHint
+        titlebar_mode = integrated_titlebar_mode()
+        if titlebar_mode == "macos":
+            flags |= Qt.WindowType.ExpandedClientAreaHint | Qt.WindowType.NoTitleBarBackgroundHint
+        super().__init__(None, flags)
         self.win = win
         self.app = app
         self._use_gitee_links = False
+        self._applied_dark = False
+        self._titlebar_mode = titlebar_mode
+        self._caption_bar = None
         self.ui = Ui_SettingDialog()
         self.ui.setupUi(self)
+        if hasattr(Qt.WidgetAttribute, "WA_ContentsMarginsRespectsSafeArea"):
+            self.setAttribute(Qt.WidgetAttribute.WA_ContentsMarginsRespectsSafeArea, False)
+        for title in (
+            self.ui.watchlist_title,
+            self.ui.data_title,
+            self.ui.general_title,
+            self.ui.shortcuts_title,
+            self.ui.floating_title,
+            self.ui.taskbar_title,
+            self.ui.about_title,
+        ):
+            title.setIndent(0)
+        self._setup_integrated_titlebar()
         self._init_view_settings()
         if sys.platform == "linux":
             # 在指标池按文字宽度计算尺寸前应用字号，最终主题仍保留这些规则。
@@ -225,12 +262,90 @@ class SettingsDialog(QDialog):
         self._use_gitee_links = use_gitee
         self._setup_about()
 
+    def _setup_integrated_titlebar(self):
+        """macOS 与 Windows 去掉独立顶栏，保留原生窗口控制与无分隔感分栏外观。"""
+        if self._titlebar_mode == "macos":
+            # 左侧栏上边距避开原生红黄绿交通灯；右侧标题区直接顶到窗口顶部区域。
+            self.ui.settingsSidebarLayout.setContentsMargins(8, 42, 8, 16)
+        elif self._titlebar_mode == "windows":
+            right_pane = QWidget(self)
+            right_pane.setObjectName("settings_right_pane")
+            right_layout = QVBoxLayout(right_pane)
+            right_layout.setContentsMargins(0, 0, 0, 0)
+            right_layout.setSpacing(0)
+            self._caption_bar = WindowCaptionBar(self, right_pane)
+            right_layout.addWidget(self._caption_bar)
+            self.ui.settingsShellLayout.removeWidget(self.ui.settings_pages)
+            right_layout.addWidget(self.ui.settings_pages, 1)
+            self.ui.settingsShellLayout.addWidget(right_pane, 1)
+            for content in (
+                self.ui.watchlist_content,
+                self.ui.data_content,
+                self.ui.general_content,
+                self.ui.shortcuts_content,
+                self.ui.floating_content,
+                self.ui.taskbar_content,
+                self.ui.about_content,
+            ):
+                layout = content.layout()
+                if layout is not None:
+                    margins = layout.contentsMargins()
+                    layout.setContentsMargins(margins.left(), 4, margins.right(), margins.bottom())
+
+    def _is_titlebar_drag_pos(self, pos: QPoint, target: QWidget | None = None) -> bool:
+        if not self.rect().contains(pos):
+            return False
+        if self._caption_bar is not None and self._caption_bar.isVisible():
+            bar_pos = self._caption_bar.mapFrom(self, pos)
+            if self._caption_bar.rect().contains(bar_pos):
+                return not self._caption_bar.contains_button_at(bar_pos)
+        if self._titlebar_mode == "macos" and pos.x() < 78 and pos.y() < 34:
+            return False
+        child = target if isinstance(target, QWidget) else self.childAt(pos)
+        on_sidebar_title = child is self.ui.settings_sidebar_title
+        drag_height = 44 if self._titlebar_mode == "macos" else 36
+        if pos.y() > drag_height and not on_sidebar_title:
+            return False
+        interactive = (
+            QAbstractButton,
+            QAbstractSlider,
+            QAbstractSpinBox,
+            QComboBox,
+            QLineEdit,
+            QKeySequenceEdit,
+            QScrollBar,
+            QHeaderView,
+            QTableWidget,
+        )
+        w = child
+        while w is not None and w is not self:
+            if isinstance(w, interactive):
+                return False
+            if isinstance(w, QListWidget):
+                item_pos = w.viewport().mapFrom(self, pos)
+                if w.itemAt(item_pos) is not None:
+                    return False
+            if isinstance(w, QGroupBox) and w.isCheckable():
+                return False
+            if isinstance(w, QLabel) and (
+                w.openExternalLinks()
+                or bool(w.textInteractionFlags() & Qt.TextInteractionFlag.LinksAccessibleByMouse)
+            ):
+                return False
+            w = w.parentWidget()
+        return True
+
     def _apply_theme_stylesheet(self, *_args):
         mode = self.win.view_options.color_mode
         self._applied_color_mode = mode
         dark = mode == "dark" or (mode == "system" and is_dark_theme())
+        self._applied_dark = dark
         palette = QApplication.palette() if mode == "system" else theme_palette(dark, QApplication.palette())
         apply_settings_theme(self, dark, palette, linux_fonts=sys.platform == "linux")
+        if self._caption_bar is not None:
+            self._caption_bar.set_theme(dark)
+        if self.isVisible() and self._titlebar_mode:
+            apply_integrated_titlebar(self, dark)
         for component in (
             self.metric_pool,
             self.taskbar_settings.metric_pool,
@@ -749,6 +864,31 @@ class SettingsDialog(QDialog):
                 return True
         if ev.type() == QEvent.MouseButtonPress:
             self._handle_outside_press(obj)
+            if (
+                self._titlebar_mode == "macos"
+                and ev.button() == Qt.MouseButton.LeftButton
+                and isinstance(obj, QWidget)
+                and self._widget_in_dialog(obj)
+            ):
+                pos = obj.mapTo(self, ev.position().toPoint())
+                if self._is_titlebar_drag_pos(pos, obj):
+                    handle = self.windowHandle()
+                    if handle is not None and handle.startSystemMove():
+                        return True
+        if (
+            ev.type() == QEvent.MouseButtonDblClick
+            and self._titlebar_mode == "macos"
+            and ev.button() == Qt.MouseButton.LeftButton
+            and isinstance(obj, QWidget)
+            and self._widget_in_dialog(obj)
+        ):
+            pos = obj.mapTo(self, ev.position().toPoint())
+            if self._is_titlebar_drag_pos(pos, obj):
+                if self.isMaximized():
+                    self.showNormal()
+                else:
+                    self.showMaximized()
+                return True
         return super().eventFilter(obj, ev)
 
     def _widget_in_dialog(self, widget) -> bool:
@@ -1152,8 +1292,26 @@ class SettingsDialog(QDialog):
                 self, "检查更新", "检查更新失败。\n" + (error or "未获取到版本信息，请稍后重试。")
             )
 
+    def nativeEvent(self, eventType, message):
+        if self._titlebar_mode == "windows":
+            handled = handle_windows_titlebar_event(
+                self, eventType, message, is_drag_pos=self._is_titlebar_drag_pos
+            )
+            if handled is not None:
+                return handled
+        return super().nativeEvent(eventType, message)
+
+    def changeEvent(self, event):
+        super().changeEvent(event)
+        if event.type() == QEvent.WindowStateChange and self._caption_bar is not None:
+            self._caption_bar.sync_window_state()
+
     def showEvent(self, event):
         super().showEvent(event)
+        if self._titlebar_mode:
+            apply_integrated_titlebar(self, self._applied_dark)
+        if self._caption_bar is not None:
+            self._caption_bar.sync_window_state()
         sync_macos_dock_icon()
         self._sync_watchlist_page_visibility(self.ui.settings_pages.currentWidget() is self.ui.watchlist)
 

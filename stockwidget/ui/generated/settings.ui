@@ -495,13 +495,13 @@
                   <number>0</number>
                  </property>
                  <property name="leftMargin">
-                  <number>12</number>
+                  <number>14</number>
                  </property>
                  <property name="topMargin">
                   <number>8</number>
                  </property>
                  <property name="rightMargin">
-                  <number>12</number>
+                  <number>14</number>
                  </property>
                  <property name="bottomMargin">
                   <number>8</number>
@@ -7121,13 +7121,13 @@
                 </property>
                 <layout class="QGridLayout" name="taskbar_enabled_row_layout">
                  <property name="leftMargin">
-                  <number>0</number>
+                  <number>14</number>
                  </property>
                  <property name="topMargin">
                   <number>0</number>
                  </property>
                  <property name="rightMargin">
-                  <number>0</number>
+                  <number>14</number>
                  </property>
                  <property name="bottomMargin">
                   <number>0</number>
@@ -7247,13 +7247,13 @@
                    </property>
                    <layout class="QGridLayout" name="taskbar_dual_open_row_layout">
                     <property name="leftMargin">
-                     <number>0</number>
+                     <number>14</number>
                     </property>
                     <property name="topMargin">
                      <number>0</number>
                     </property>
                     <property name="rightMargin">
-                     <number>0</number>
+                     <number>14</number>
                     </property>
                     <property name="bottomMargin">
                      <number>0</number>
@@ -8652,13 +8652,13 @@
                 </property>
                 <layout class="QGridLayout" name="menubar_enabled_row_layout">
                  <property name="leftMargin">
-                  <number>0</number>
+                  <number>14</number>
                  </property>
                  <property name="topMargin">
                   <number>0</number>
                  </property>
                  <property name="rightMargin">
-                  <number>0</number>
+                  <number>14</number>
                  </property>
                  <property name="bottomMargin">
                   <number>0</number>
@@ -8778,13 +8778,13 @@
                    </property>
                    <layout class="QGridLayout" name="menubar_dual_open_row_layout">
                     <property name="leftMargin">
-                     <number>0</number>
+                     <number>14</number>
                     </property>
                     <property name="topMargin">
                      <number>0</number>
                     </property>
                     <property name="rightMargin">
-                     <number>0</number>
+                     <number>14</number>
                     </property>
                     <property name="bottomMargin">
                      <number>0</number>
@@ -9838,13 +9838,13 @@
              </property>
              <layout class="QGridLayout" name="cb_hide_tray_icon_row_layout">
               <property name="leftMargin">
-               <number>0</number>
+               <number>14</number>
               </property>
               <property name="topMargin">
                <number>0</number>
               </property>
               <property name="rightMargin">
-               <number>0</number>
+               <number>14</number>
               </property>
               <property name="bottomMargin">
                <number>0</number>
