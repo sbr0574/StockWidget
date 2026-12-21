@@ -32,6 +32,14 @@ class _FakeNativeHost:
         self.closed = False
         self.activated = 0
         self.fail_present = False
+        self.live_tracking = False
+        self.poll_queue = []
+
+    def stop_tracking(self):
+        self.live_tracking = False
+
+    def poll_pointer(self):
+        return self.poll_queue.pop(0) if self.poll_queue else None
 
     def thickness(self):
         return self._thickness
@@ -317,6 +325,40 @@ class MenuBarRenderAndControllerTests(QtTestCase):
             self.assertTrue(win.menubar_visible)
             self.assertEqual(win.display_mode, "both")
             chart.assert_not_called()
+
+    def test_live_poll_drag_out_restores_float_and_cancels_on_escape(self):
+        self._setup_drag()
+        win = self.window
+        host = self.controller.native
+        before = win.pos()
+
+        # Esc cancel via poll_pointer restores menubar without switching to float
+        host.live_tracking = True
+        self.controller._pointer(0, "press", self.anchor, self.down)
+        self.assertTrue(self.controller._drag_timer.isActive())
+        host.poll_queue = [("move", (self.outside.x(), self.outside.y())), ("cancel", (self.outside.x(), self.outside.y()))]
+        self.controller._poll_pointer()
+        self.assertTrue(win.isVisible())
+        self.assertTrue(win._dragging)
+        self.controller._poll_pointer()
+        self.assertFalse(self.controller._drag_timer.isActive())
+        self.assertFalse(win.isVisible())
+        self.assertEqual(win.pos(), before)
+        self.assertEqual(win.display_mode, "menubar")
+
+        # Drag out via poll_pointer even when AppKit sends no mouseDragged/mouseUp after leaving bar
+        host.live_tracking = True
+        self.controller._pointer(0, "press", self.anchor, self.down)
+        self.assertTrue(self.controller._drag_timer.isActive())
+        host.poll_queue = [("move", (self.outside.x(), self.outside.y())), ("release", (self.outside.x(), self.outside.y()))]
+        self.controller._poll_pointer()
+        self.assertTrue(win.isVisible())
+        self.assertTrue(win.frameGeometry().contains(self.outside))
+        self.controller._poll_pointer()
+        self.assertFalse(self.controller._drag_timer.isActive())
+        self.assertEqual(win.display_mode, "float")
+        self.assertTrue(win.isVisible())
+        self.assertTrue(host.hidden)
 
     def test_cancel_and_failed_preview_keep_float_at_original_position(self):
         self._setup_drag()

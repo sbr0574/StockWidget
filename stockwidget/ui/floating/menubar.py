@@ -262,6 +262,9 @@ class MenuBarController(QObject):
         self.timer = QTimer(self)
         self.timer.setInterval(1000)
         self.timer.timeout.connect(self.refresh)
+        self._drag_timer = QTimer(self)
+        self._drag_timer.setInterval(16)
+        self._drag_timer.timeout.connect(self._poll_pointer)
 
         source.menubar_options_changed.connect(self.apply_mode)
         source.widget_visibility_changed.connect(self.apply_mode)
@@ -317,6 +320,7 @@ class MenuBarController(QObject):
             self.refresh()
         else:
             self.timer.stop()
+            self._stop_pointer_tracking()
             self._waiting_since = None
             self._close_context_menu()
             if self.native:
@@ -462,9 +466,13 @@ class MenuBarController(QObject):
         if self._closed:
             return
         if source._drag_surface == "menubar":
+            self._stop_pointer_tracking()
             self._pressed = None
             if accepted:
                 source.set_display_mode("float")
+                if source.isVisible():
+                    source.raise_()
+                    source.activateWindow()
             else:
                 self.apply_mode()
         elif self._preview:
@@ -478,28 +486,74 @@ class MenuBarController(QObject):
             else:
                 source.set_view_options(menubar_enabled=True)
 
+    def _stop_pointer_tracking(self):
+        self._drag_timer.stop()
+        if self.native is not None and hasattr(self.native, "stop_tracking"):
+            self.native.stop_tracking()
+
+    def _poll_pointer(self):
+        if self._closed or self._pressed is None or self.native is None:
+            self._stop_pointer_tracking()
+            return
+        poll = getattr(self.native, "poll_pointer", None)
+        if not callable(poll):
+            self._drag_timer.stop()
+            return
+        sample = poll()
+        if not sample:
+            return
+        kind, pos = sample
+        slot, _start, anchor = self._pressed
+        cursor = QPoint(*pos) if pos is not None else QCursor.pos()
+        self._pointer(slot, kind, anchor, cursor)
+
+    def _show_drag_preview(self):
+        source = self.source
+        if source.isVisible():
+            return
+        # 拖动预览期间不抢占窗口激活，避免 AppKit 中断菜单栏拖出跟踪。
+        previous = source.testAttribute(Qt.WA_ShowWithoutActivating)
+        source.setAttribute(Qt.WA_ShowWithoutActivating, True)
+        try:
+            source.show()
+            source.raise_()
+        finally:
+            source.setAttribute(Qt.WA_ShowWithoutActivating, previous)
+
     def _pointer(self, slot, kind, anchor, cursor):
         if self._closed or not self._active:
             return
         if kind == "press":
-            self._pressed = (slot, cursor)
+            self._pressed = (slot, QPoint(cursor), QRect(anchor))
+            if self.native is not None and getattr(self.native, "live_tracking", False):
+                self._drag_timer.start()
+            return
+        if kind == "cancel":
+            self._stop_pointer_tracking()
+            self._pressed = None
+            if self.source._dragging:
+                self.source.finish_drag(False)
             return
         if kind not in ("move", "release"):
             self._dispatch_click(slot, kind, anchor)
             return
         if self._pressed is None:
             return
-        pressed_slot, start = self._pressed
+        pressed_slot, start, pressed_anchor = self._pressed
+        effective_anchor = anchor if anchor.isValid() else pressed_anchor
         source = self.source
         moved = (cursor - start).manhattanLength() >= QApplication.startDragDistance()
         releasing = kind == "release"
+        if releasing:
+            self._stop_pointer_tracking()
         if not source._dragging and not moved:
             if releasing:
                 self._pressed = None
-                if slot == pressed_slot and anchor.contains(cursor):
-                    self._dispatch_click(slot, "left", anchor)
+                if slot == pressed_slot and effective_anchor.adjusted(-10, -6, 10, 6).contains(cursor):
+                    self._dispatch_click(slot, "left", effective_anchor)
             return
         if source.view_options.menubar_dual_open:
+            self._stop_pointer_tracking()
             self._pressed = None
             return
         if not source._dragging:
@@ -513,10 +567,7 @@ class MenuBarController(QObject):
         elif over:
             source.hide()
         elif not source.isVisible():
-            source.show()
-            source.raise_()
-            source.activateWindow()
-            source.setFocus(Qt.MouseFocusReason)
+            self._show_drag_preview()
 
     def _dispatch_click(self, slot: int, button: str, anchor: QRect):
         if self._closed or not self._active:
@@ -579,6 +630,7 @@ class MenuBarController(QObject):
 
     def close(self):
         self._closed = True
+        self._stop_pointer_tracking()
         if self._pressed is not None and self.source._dragging:
             self.source.finish_drag(False)
         self._pressed = None
