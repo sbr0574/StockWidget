@@ -4442,7 +4442,7 @@ class Ui_SettingDialog(object):
         self.taskbar_split_separator.setAccessibleDescription(QCoreApplication.translate("SettingDialog", u"\u5728\u5de6\u53f3\u4e24\u680f\u4e4b\u95f4\u663e\u793a\u5206\u9694\u7ebf\u3002", None))
 #endif // QT_CONFIG(accessibility)
         self.menubar_enabled_title.setText(QCoreApplication.translate("SettingDialog", u"\u83dc\u5355\u680f\u884c\u60c5\u6a21\u5f0f", None))
-        self.menubar_enabled_description.setText(QCoreApplication.translate("SettingDialog", u"\u5c06\u4e3b\u6d6e\u7a97\u62d6\u5230\u5c4f\u5e55\u9876\u90e8\u4e5f\u53ef\u5f00\u542f\u3002\u70b9\u51fb\u4e2a\u80a1\u67e5\u770b\u56fe\u8868\uff0c\u53f3\u952e\u6253\u5f00\u83dc\u5355\uff0c\u5355\u5f00\u65f6\u5411\u4e0b\u62d6\u51fa\u53ef\u6062\u590d\u6d6e\u7a97\u3002", None))
+        self.menubar_enabled_description.setText(QCoreApplication.translate("SettingDialog", u"\u5728\u5c4f\u5e55\u9876\u90e8\u83dc\u5355\u680f\u663e\u793a\u884c\u60c5\uff0c\u53ef\u901a\u8fc7\u53f3\u952e\u83dc\u5355\u5207\u6362\u3002\u70b9\u51fb\u4e2a\u80a1\u67e5\u770b\u56fe\u8868\uff0c\u70b9\u51fb\u7a0b\u5e8f\u56fe\u6807\u6216\u53f3\u952e\u6253\u5f00\u83dc\u5355\u3002", None))
         self.menubar_enabled.setText(QCoreApplication.translate("SettingDialog", u"\u83dc\u5355\u680f\u884c\u60c5\u6a21\u5f0f", None))
 #if QT_CONFIG(accessibility)
         self.menubar_enabled.setAccessibleName(QCoreApplication.translate("SettingDialog", u"\u83dc\u5355\u680f\u884c\u60c5\u6a21\u5f0f", None))

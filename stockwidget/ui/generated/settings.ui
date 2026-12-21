@@ -8694,7 +8694,7 @@
                  <item row="1" column="0">
                   <widget class="QLabel" name="menubar_enabled_description">
                    <property name="text">
-                    <string>将主浮窗拖到屏幕顶部也可开启。点击个股查看图表，右键打开菜单，单开时向下拖出可恢复浮窗。</string>
+                    <string>在屏幕顶部菜单栏显示行情，可通过右键菜单切换。点击个股查看图表，点击程序图标或右键打开菜单。</string>
                    </property>
                    <property name="wordWrap">
                     <bool>true</bool>

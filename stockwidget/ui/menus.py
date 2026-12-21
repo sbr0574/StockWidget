@@ -37,7 +37,7 @@ def _sync_toggles(toggles):
             action.setChecked(bool(getter()))
 
 
-def _view_toggles(menu, source, surface="float", *, include_taskbar=False):
+def _view_toggles(menu, source, surface="float", *, include_taskbar=False, include_menubar=False):
     """Bind both menus to the same saved options as the settings page."""
     toggles = []
 
@@ -51,7 +51,7 @@ def _view_toggles(menu, source, surface="float", *, include_taskbar=False):
     if include_taskbar and taskbar_supported():
         add("任务栏行情", lambda: source.view_options.taskbar_enabled,
             lambda enabled: source.set_view_options(taskbar_enabled=enabled))
-    elif include_taskbar and menubar_supported():
+    elif (include_taskbar or include_menubar) and menubar_supported():
         add("菜单栏行情", lambda: source.view_options.menubar_enabled,
             lambda enabled: source.set_view_options(menubar_enabled=enabled))
 
@@ -577,7 +577,7 @@ def build_quote_menu(source, surface="float"):
 
         _add_opacity_menu(menu, source.opacity_pct, set_float_opacity,
                           blur_mode=source.view_options.float_blur_mode, blur_active=source.float_blur_active)
-        _view_toggles(menu, source, surface)
+        _view_toggles(menu, source, surface, include_menubar=True)
     elif surface == "taskbar":
         _add_opacity_menu(menu, source.view_options.taskbar_opacity_pct,
                           lambda percent: source.set_view_options(taskbar_opacity_pct=percent))

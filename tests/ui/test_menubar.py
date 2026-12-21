@@ -32,14 +32,6 @@ class _FakeNativeHost:
         self.closed = False
         self.activated = 0
         self.fail_present = False
-        self.live_tracking = False
-        self.poll_queue = []
-
-    def stop_tracking(self):
-        self.live_tracking = False
-
-    def poll_pointer(self):
-        return self.poll_queue.pop(0) if self.poll_queue else None
 
     def thickness(self):
         return self._thickness
@@ -272,11 +264,10 @@ class MenuBarRenderAndControllerTests(QtTestCase):
             self.assertEqual([frame[0] for frame in host.frames], [-1, 0, 1, 2, 3])
             self.assertTrue(any(host.frames[0][4]))
             anchor = QRect(100, 0, 22, 24)
-            self.controller._pointer(-1, "press", anchor, anchor.center())
-            self.controller._pointer(-1, "release", anchor, anchor.center())
+            self.controller._dispatch_click(-1, "left", anchor)
             tray.show_cocoa_menu.assert_called_once_with(anchor)
             self.assertEqual(host.activated, 1)
-            self.controller._pointer(-1, "right", anchor, anchor.center())
+            self.controller._dispatch_click(-1, "right", anchor)
             self.assertEqual(tray.show_cocoa_menu.call_count, 2)
             self.assertEqual(host.activated, 2)
             self.window.set_view_options(hide_tray_icon=True)
@@ -291,171 +282,55 @@ class MenuBarRenderAndControllerTests(QtTestCase):
             self.window.hide_widget()
             tray.setVisible.assert_called_with(True)
 
-    def _setup_drag(self):
+    def _setup_controller(self):
         self._populate_quotes()
         self.enterContext(patch("stockwidget.ui.floating.menubar.is_cocoa", return_value=True))
         self.enterContext(patch("stockwidget.ui.floating.menubar.NativeMenuBarHost", _FakeNativeHost))
         self.controller = MenuBarController(self.window, Mock())
         self.controller.apply_mode()
         self.app.processEvents()
-        self.anchor = QRect(200, 0, 80, 22)
-        self.down = self.anchor.center()
-        self.outside = QPoint(340, 220)
 
-    def test_drag_out_and_redock_preserve_enabled_preference_and_float_position(self):
-        self._setup_drag()
-        win = self.window
-        pointer = self.controller._pointer
-        with patch.object(win.history, "toggle_or_open_row") as chart:
-            pointer(0, "press", self.anchor, self.down)
-            pointer(0, "move", self.anchor, self.outside)
-            self.assertTrue(win.isVisible())
-            self.assertTrue(win.frameGeometry().contains(self.outside))
-            pointer(0, "release", self.anchor, self.outside)
-            chart.assert_not_called()
-        self.assertTrue(win.view_options.menubar_enabled)
-        self.assertEqual(win.current_config()["display_mode"], "float")
-        self.assertFalse(win.menubar_visible)
-        self.assertTrue(self.controller.native.hidden)
-        saved = win.pos()
-        win.begin_drag(self.outside)
-        win.move_drag(self.down)
-        self.assertFalse(self.controller.native.hidden)
-        self.assertTrue(win.isVisible())
-        self.assertEqual(win.display_mode, "float")
-        win.finish_drag(global_pos=self.down)
-        self.assertEqual(win.pos(), saved)
-        self.assertTrue(win.menubar_visible)
-        self.assertFalse(win.isVisible())
-        self.assertEqual(win.current_config()["display_mode"], "menubar")
-
-    def test_esc_return_to_bar_and_dual_open_never_trigger_click_or_change_mode(self):
-        self._setup_drag()
-        win = self.window
-        pointer = self.controller._pointer
-        before = win.pos()
-        with patch.object(win.history, "toggle_or_open_row") as chart:
-            for cancel in (True, False):
-                pointer(0, "press", self.anchor, self.down)
-                pointer(0, "move", self.anchor, self.outside)
-                if cancel:
-                    QTest.keyClick(win, Qt.Key_Escape)
-                pointer(0, "release", self.anchor, self.down)
-                self.assertFalse(win.isVisible())
-                self.assertEqual(win.pos(), before)
-                self.assertEqual(win.display_mode, "menubar")
-                self.assertIsNone(win._drag_pos)
-            win.set_view_options(menubar_dual_open=True)
-            pointer(0, "press", self.anchor, self.down)
-            pointer(0, "release", self.anchor, self.outside)
-            self.assertEqual(win.pos(), before)
-            win.begin_drag(before + QPoint(5, 5))
-            win.finish_drag(global_pos=self.down)
-            self.assertTrue(win.isVisible())
-            self.assertTrue(win.menubar_visible)
-            self.assertEqual(win.display_mode, "both")
-            chart.assert_not_called()
-
-    def test_live_poll_drag_out_restores_float_and_cancels_on_escape(self):
-        self._setup_drag()
-        win = self.window
-        host = self.controller.native
-        before = win.pos()
-
-        # Esc cancel via poll_pointer restores menubar without switching to float
-        host.live_tracking = True
-        self.controller._pointer(0, "press", self.anchor, self.down)
-        self.assertTrue(self.controller._drag_timer.isActive())
-        host.poll_queue = [("move", (self.outside.x(), self.outside.y())), ("cancel", (self.outside.x(), self.outside.y()))]
-        self.controller._poll_pointer()
-        self.assertTrue(win.isVisible())
-        self.assertTrue(win._dragging)
-        self.controller._poll_pointer()
-        self.assertFalse(self.controller._drag_timer.isActive())
-        self.assertFalse(win.isVisible())
-        self.assertEqual(win.pos(), before)
-        self.assertEqual(win.display_mode, "menubar")
-
-        # Drag out via poll_pointer even when AppKit sends no mouseDragged/mouseUp after leaving bar
-        host.live_tracking = True
-        self.controller._pointer(0, "press", self.anchor, self.down)
-        self.assertTrue(self.controller._drag_timer.isActive())
-        host.poll_queue = [("move", (self.outside.x(), self.outside.y())), ("release", (self.outside.x(), self.outside.y()))]
-        self.controller._poll_pointer()
-        self.assertTrue(win.isVisible())
-        self.assertTrue(win.frameGeometry().contains(self.outside))
-        self.controller._poll_pointer()
-        self.assertFalse(self.controller._drag_timer.isActive())
-        self.assertEqual(win.display_mode, "float")
-        self.assertTrue(win.isVisible())
-        self.assertTrue(host.hidden)
-
-    def test_cancel_and_failed_preview_keep_float_at_original_position(self):
-        self._setup_drag()
-        win = self.window
-        win.set_display_mode("float")
-        win.move(150, 150)
-        before = win.pos()
-        win.begin_drag(before + QPoint(5, 5))
-        win.move_drag(self.down)
-        QTest.keyClick(win, Qt.Key_Escape)
-        self.assertEqual(win.pos(), before)
-        self.assertTrue(self.controller.native.hidden)
-        self.controller.native.fail_present = True
-        win.begin_drag(before + QPoint(5, 5))
-        win.finish_drag(global_pos=self.down)
-        self.assertTrue(win.isVisible())
-        self.assertEqual(win.display_mode, "float")
-        self.assertEqual(win.pos(), before)
-
-    def test_first_drag_enables_mode_only_on_release_and_closing_restores_float(self):
-        self._setup_drag()
-        win = self.window
-        win.set_view_options(menubar_enabled=False)
-        win.move(150, 150)
-        saved = win.pos()
-        for cancel in (True, False):
-            win.begin_drag(saved + QPoint(10, win.height() - 2))
-            win.move_drag(self.down)
-            self.assertFalse(win.view_options.menubar_enabled)
-            self.assertFalse(self.controller.native.hidden)
-            win.finish_drag(not cancel, global_pos=self.down)
-            self.assertEqual(win.pos(), saved)
-            self.assertEqual(win.menubar_visible, not cancel)
-            self.assertEqual(win.isVisible(), cancel)
-            self.assertEqual(win.current_config()["menubar_enabled"], not cancel)
-        win.set_view_options(menubar_enabled=False)
-        self.assertTrue(win.isVisible())
-        self.assertEqual(win.pos(), saved)
-
-    def test_disabled_drag_away_or_failed_mount_does_not_enable(self):
-        self._setup_drag()
+    def test_dragging_float_to_top_does_not_enable_menubar_and_float_menu_toggles_mode(self):
+        self._setup_controller()
         win = self.window
         win.set_view_options(menubar_enabled=False)
         win.move(150, 150)
         win.begin_drag(win.pos() + QPoint(5, 5))
-        win.move_drag(self.down)
-        win.finish_drag(global_pos=self.outside)
-        self.assertEqual(win.pos(), self.outside - QPoint(5, 5))
-        before = win.pos()
-        self.controller.native.fail_present = True
-        win.begin_drag(before + QPoint(5, 5))
-        win.finish_drag(global_pos=self.down)
-        self.assertEqual(win.pos(), before)
+        win.move_drag(QPoint(240, 6))
+        self.assertTrue(self.controller.native.hidden)
         self.assertFalse(win.view_options.menubar_enabled)
+        win.finish_drag(global_pos=QPoint(240, 6))
+        self.assertFalse(win.view_options.menubar_enabled)
+        self.assertEqual(win.display_mode, "float")
         self.assertTrue(win.isVisible())
+        self.assertTrue(self.controller.native.hidden)
 
-    def test_drop_keeps_float_until_appkit_finishes_layout(self):
-        self._setup_drag()
+        # 通过浮窗右键菜单切换开启与关闭菜单栏模式
+        menu = build_quote_menu(win, "float")
+        try:
+            items = _menu_actions(menu)
+            self.assertIn("菜单栏行情", items)
+            self.assertFalse(items["菜单栏行情"].isChecked())
+            items["菜单栏行情"].trigger()
+            self.assertTrue(win.view_options.menubar_enabled)
+            self.assertEqual(win.display_mode, "menubar")
+            self.assertTrue(win.menubar_visible)
+            self.assertFalse(win.isVisible())
+        finally:
+            delete(menu)
+
+        win.set_view_options(menubar_enabled=False)
+        self.assertTrue(win.isVisible())
+        self.assertEqual(win.display_mode, "float")
+
+    def test_enabling_menubar_keeps_float_until_appkit_finishes_layout(self):
+        self._setup_controller()
         win = self.window
         win.set_view_options(menubar_enabled=False)
-        before = win.pos()
         rect = self.controller.native.active_rect = Mock(return_value=None)
-        win.begin_drag(before + QPoint(5, 5))
-        win.finish_drag(global_pos=self.down)
+        win.set_view_options(menubar_enabled=True)
         self.assertTrue(win.view_options.menubar_enabled)
         self.assertTrue(win.isVisible())
-        self.assertEqual(win.pos(), before)
         self.assertFalse(win.menubar_visible)
         rect.return_value = (0, 5000, 150, 30)
         self.controller.refresh()
@@ -467,7 +342,7 @@ class MenuBarRenderAndControllerTests(QtTestCase):
         self.assertEqual(self.controller.timer.interval(), 1000)
 
     def test_restore_inaccessible_saved_position_and_preserve_valid_upper_screen(self):
-        self._setup_drag()
+        self._setup_controller()
         win = self.window
         for top in (0, -900):
             screen = Mock()
@@ -482,7 +357,7 @@ class MenuBarRenderAndControllerTests(QtTestCase):
                 win.set_view_options(menubar_enabled=True)
 
     def test_menu_inset_does_not_restrict_drag_past_right_and_bottom_edges(self):
-        self._setup_drag()
+        self._setup_controller()
         win = self.window
         win.set_view_options(menubar_enabled=False)
         win.move(100, 100)
@@ -492,15 +367,6 @@ class MenuBarRenderAndControllerTests(QtTestCase):
         win.finish_drag(global_pos=edge)
         self.assertEqual(win.pos(), edge - offset)
         self.assertFalse(win.view_options.menubar_enabled)
-
-    def test_secondary_screen_top_uses_its_own_menu_inset(self):
-        self._setup_drag()
-        screen = Mock()
-        screen.geometry.return_value = QRect(-1000, -900, 1000, 900)
-        screen.availableGeometry.return_value = QRect(-1000, -866, 1000, 866)
-        with patch.object(self.app.__class__, "screenAt", return_value=screen):
-            self.assertTrue(self.controller._over_bar(QPoint(-120, -867)))
-            self.assertFalse(self.controller._over_bar(QPoint(-120, -866)))
 
     def test_controller_lifecycle_dual_open_click_chart_and_context_menu(self):
         self._populate_quotes(5)

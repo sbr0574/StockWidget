@@ -17,9 +17,6 @@ _NS_EVENT_TYPE_RIGHT_MOUSE_DOWN = 3
 _NS_EVENT_MODIFIER_CONTROL = 1 << 18
 _NS_EVENT_MODIFIER_COMMAND = 1 << 20
 _NS_BUTTON_ACTION_MASK = (1 << _NS_EVENT_TYPE_LEFT_MOUSE_DOWN) | (1 << _NS_EVENT_TYPE_RIGHT_MOUSE_DOWN)
-_CG_EVENT_SOURCE_COMBINED = 0
-_CG_MOUSE_BUTTON_LEFT = 0
-_VK_ESCAPE = 53
 # kCGBitmapByteOrder32Little (2 << 12) | kCGImageAlphaPremultipliedFirst (2)
 # 与小端平台上的 QImage.Format_ARGB32_Premultiplied 内存布局完全一致。
 _CG_BITMAP_BGRA_PREMULTIPLIED = 0x2002
@@ -106,15 +103,11 @@ def _macos_menubar_bridge():
         cg.CGContextRelease.restype = None
         cg.CGImageRelease.argtypes = [ctypes.c_void_p]
         cg.CGImageRelease.restype = None
-        cg.CGEventSourceButtonState.argtypes = [ctypes.c_uint32, ctypes.c_uint32]
-        cg.CGEventSourceButtonState.restype = ctypes.c_bool
-        cg.CGEventSourceKeyState.argtypes = [ctypes.c_uint32, ctypes.c_uint16]
-        cg.CGEventSourceKeyState.restype = ctypes.c_bool
 
         sel = objc.sel_registerName
         mouse_actions = {
-            sel(b"mouseDown:"): "press", sel(b"mouseDragged:"): "move",
-            sel(b"mouseUp:"): "release", sel(b"rightMouseDown:"): "right",
+            sel(b"mouseDown:"): "left",
+            sel(b"rightMouseDown:"): "right",
         }
         view_cls = objc.objc_getClass(b"StockWidgetMenuBarView")
         if not view_cls:
@@ -245,23 +238,7 @@ class NativeMenuBarHost:
         self._button_target = None
         self._views = {}
         self._last_frames = {}
-        self._live_tracking = False
-        self._last_poll_pos = None
         self._last_event_key = None
-
-    @property
-    def live_tracking(self) -> bool:
-        return self._live_tracking
-
-    def is_left_mouse_down(self) -> bool:
-        bridge = self._bridge
-        if bool(bridge["cg"].CGEventSourceButtonState(_CG_EVENT_SOURCE_COMBINED, _CG_MOUSE_BUTTON_LEFT)):
-            return True
-        ns_ev = bridge["cls"](b"NSEvent")
-        return bool(bridge["ulong"](ns_ev, bridge["sel"](b"pressedMouseButtons")) & 1)
-
-    def is_escape_pressed(self) -> bool:
-        return bool(self._bridge["cg"].CGEventSourceKeyState(_CG_EVENT_SOURCE_COMBINED, _VK_ESCAPE))
 
     def cursor_pos(self) -> tuple[int, int] | None:
         bridge = self._bridge
@@ -270,26 +247,6 @@ class NativeMenuBarHost:
             return None
         loc = bridge["point"](bridge["cls"](b"NSEvent"), bridge["sel"](b"mouseLocation"))
         return (round(loc.x), round(height - loc.y))
-
-    def stop_tracking(self) -> None:
-        self._live_tracking = False
-        self._last_poll_pos = None
-
-    def poll_pointer(self) -> tuple[str, tuple[int, int] | None] | None:
-        """在真实按键拖拽期间轮询硬件光标、左键释放与 Esc，解决离栏后丢失事件问题。"""
-        if not self._live_tracking:
-            return None
-        pos = self.cursor_pos()
-        if self.is_escape_pressed():
-            self.stop_tracking()
-            return ("cancel", pos)
-        if not self.is_left_mouse_down():
-            self.stop_tracking()
-            return ("release", pos)
-        if pos is not None and pos != self._last_poll_pos:
-            self._last_poll_pos = pos
-            return ("move", pos)
-        return None
 
     def thickness(self) -> float:
         value = float(self._bridge["double"](self._status_bar, self._bridge["sel"](b"thickness")))
@@ -483,30 +440,9 @@ class NativeMenuBarHost:
         bridge = self._bridge
         sel = bridge["sel"]
         return (
-            int(event),
             float(bridge["double"](event, sel(b"timestamp"))),
             int(bridge["ulong"](event, sel(b"type"))),
         )
-
-    def _dispatch_pointer_event(self, slot, kind: str, anchor, event_pos, *, modifiers: int = 0):
-        if kind == "press" and (modifiers & _NS_EVENT_MODIFIER_COMMAND):
-            self.stop_tracking()
-            return
-        if kind == "press":
-            self._live_tracking = self.is_left_mouse_down()
-            pos = (self.cursor_pos() or event_pos) if self._live_tracking else event_pos
-            self._last_poll_pos = pos if self._live_tracking else None
-        elif kind == "move":
-            pos = (self.cursor_pos() or event_pos) if self._live_tracking else event_pos
-            if self._live_tracking:
-                self._last_poll_pos = pos
-        elif kind == "release":
-            was_live = self._live_tracking
-            self.stop_tracking()
-            pos = (self.cursor_pos() or event_pos) if was_live else event_pos
-        else:
-            pos = event_pos
-        self._on_click(slot, kind, anchor, pos)
 
     def _handle_mouse(self, view, selector, event):
         bridge = self._bridge
@@ -515,21 +451,21 @@ class NativeMenuBarHost:
         if slot is None:
             return
         key = self._event_key(event)
-        if key is not None:
-            self._last_event_key = key
+        if key is not None and key == self._last_event_key:
+            return
+        self._last_event_key = key
         kind = bridge["mouse_actions"][selector]
         modifiers = int(bridge["ulong"](event, sel(b"modifierFlags")))
-        if kind == "press" and (modifiers & _NS_EVENT_MODIFIER_CONTROL):
+        if kind == "left" and (modifiers & _NS_EVENT_MODIFIER_COMMAND):
+            return
+        if kind == "left" and (modifiers & _NS_EVENT_MODIFIER_CONTROL):
             kind = "right"
         window = bridge["ptr"](view, sel(b"window"))
         if not window:
             return
-        location = bridge["point"](event, sel(b"locationInWindow"))
-        pos = bridge["screen_point"](window, sel(b"convertPointToScreen:"), location)
         height = _primary_screen_height(bridge)
         anchor = self._view_anchor(view, window, height)
-        event_pos = (round(pos.x), round(height - pos.y))
-        self._dispatch_pointer_event(slot, kind, anchor, event_pos, modifiers=modifiers)
+        self._on_click(slot, kind, anchor)
 
     def _handle_button_action(self, sender):
         """兜底处理落在 NSStatusBarWindow 外边距（按钮未覆盖区）的按下事件。"""
@@ -552,7 +488,9 @@ class NativeMenuBarHost:
         ):
             kind = "right"
         elif ev_type == _NS_EVENT_TYPE_LEFT_MOUSE_DOWN:
-            kind = "press"
+            if modifiers & _NS_EVENT_MODIFIER_COMMAND:
+                return
+            kind = "left"
         else:
             return
         window = bridge["ptr"](self._button, sel(b"window"))
@@ -564,22 +502,16 @@ class NativeMenuBarHost:
         live_pos = self.cursor_pos()
         if live_pos is not None:
             screen_x = float(live_pos[0])
-            event_pos = live_pos
         else:
             location = bridge["point"](event, sel(b"locationInWindow"))
             pos = bridge["screen_point"](window, sel(b"convertPointToScreen:"), location)
             screen_x = float(pos.x)
-            event_pos = (round(pos.x), round(height - pos.y))
         slot, anchor = self._slot_at_screen_x(screen_x, window, height)
         if slot is None:
             return
-        self._dispatch_pointer_event(slot, kind, anchor, event_pos, modifiers=modifiers)
-        # 触控板轻点落在按钮外边距时，物理按键可能已抬起且不会触发子视图 mouseUp:，立即补发释放以完成单击。
-        if kind == "press" and not (modifiers & _NS_EVENT_MODIFIER_COMMAND) and not self._live_tracking:
-            self._dispatch_pointer_event(slot, "release", anchor, event_pos, modifiers=modifiers)
+        self._on_click(slot, kind, anchor)
 
     def hide(self):
-        self.stop_tracking()
         self._last_event_key = None
         if not self._item:
             return

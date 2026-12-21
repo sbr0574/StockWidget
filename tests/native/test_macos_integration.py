@@ -1227,36 +1227,20 @@ class CocoaMenuBarTests(QtTestCase):
                     window.set_view_options(menubar_show_separator=False, menubar_item_spacing=4)
                     self.app.processEvents()
 
-                    # 切换单行排布并关闭清理状态项
+                    # 切换单行排布、关闭菜单栏模式并确认拖动浮窗至顶部不会开启菜单栏模式
                     window.set_view_options(menubar_lines=1)
                     self.app.processEvents()
                     window.set_view_options(hide_tray_icon=True, menubar_max_items=2)
                     self.app.processEvents()
                     self.assertEqual(host._item, item)
                     self.assertEqual(set(host._views), {0, 1})
-                    send(0, 1)
-                    send(0, 6, -160)
-                    self.assertTrue(window.isVisible())
-                    self.assertTrue(window._dragging)
-                    send(0, 2, -160)
-                    self.assertEqual(window.display_mode, "float")
-                    self.assertFalse(window.history.chart_visible)
-                    self.assertIsNone(host._item)
-                    saved = window.pos()
-                    window.begin_drag(saved + QPoint(8, 8))
-                    window.finish_drag(global_pos=QPoint(300, 3))
-                    wait_for_bar()
-                    self.assertEqual(window.display_mode, "menubar")
-                    self.assertFalse(window.isVisible())
-                    self.assertTrue(host._item)
-                    self.assertEqual(window.pos(), saved)
                     window.set_view_options(hide_tray_icon=False, menubar_enabled=False)
                     wait_ms(80)
                     self.assertIsNone(host._item)
                     self.assertGreater(tray.geometry().height(), 0)
                     self.assertTrue(window.isVisible())
 
-                    # 首次拖入前没有打开菜单栏开关，抓住表格下侧拖至屏幕顶部。
+                    # 拖动浮窗至屏幕顶部不再触发菜单栏模式
                     from PySide6.QtCore import QEvent, QPointF, Qt
                     from PySide6.QtGui import QMouseEvent
 
@@ -1264,7 +1248,6 @@ class CocoaMenuBarTests(QtTestCase):
                     screen = self.app.primaryScreen()
                     area = screen.availableGeometry()
                     window.move(area.topLeft() + QPoint(100, 120))
-                    saved = window.pos()
                     start = target.mapToGlobal(target.rect().bottomLeft() + QPoint(6, -3))
                     end = screen.geometry().topLeft() + QPoint(300, 3)
                     for kind, point, button, buttons in (
@@ -1276,17 +1259,10 @@ class CocoaMenuBarTests(QtTestCase):
                                             button, buttons, Qt.NoModifier)
                         self.app.sendEvent(target, event)
                         wait_ms(30)
-                    self.assertTrue(window.view_options.menubar_enabled)
-                    wait_for_bar()
-                    self.assertTrue(window.menubar_visible)
-                    self.assertTrue(host.active_rect())
-                    self.assertIn(0, host._views)
-                    self.assertFalse(window.isVisible())
-                    window.set_view_options(menubar_enabled=False)
-                    wait_ms(50)
+                    self.assertFalse(window.view_options.menubar_enabled)
+                    self.assertFalse(window.menubar_visible)
                     self.assertTrue(window.isVisible())
-                    self.assertEqual(window.pos(), saved)
-                    self.assertTrue(area.contains(window.geometry()))
+                    self.assertIsNone(host._item)
                 finally:
                     if tray is not None:
                         tray.setVisible(False)
