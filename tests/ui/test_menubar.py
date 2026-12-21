@@ -171,12 +171,14 @@ class MenuBarRenderAndControllerTests(QtTestCase):
         self.assertEqual(spaced[0][0].pixelColor(0, spaced[0][0].height() // 2).alpha(), 0)
         self.assertEqual(spaced[1][0].pixelColor(0, spaced[1][0].height() // 2).alpha(), 0)
 
-        # 开启分隔线且存在程序图标时：第 0 只和后续个股左侧均绘制竖向分隔线
+        # 开启分隔线且存在程序图标时：第 0 只和后续个股左侧均绘制加粗高亮的竖向分隔线（2x 下 2px 宽、占高约 77%）
         self.window.set_view_options(menubar_show_separator=True, menubar_item_spacing=12)
         with_icon_sep = render_menubar_slots(self.window, height_pt=22.0, dpr=2.0, has_leading_icon=True)
         mid_y = with_icon_sep[0][0].height() // 2
-        self.assertGreater(with_icon_sep[0][0].pixelColor(0, mid_y).alpha(), 0)
-        self.assertGreater(with_icon_sep[1][0].pixelColor(0, mid_y).alpha(), 0)
+        self.assertGreaterEqual(with_icon_sep[0][0].pixelColor(0, mid_y).alpha(), 200)
+        self.assertGreaterEqual(with_icon_sep[0][0].pixelColor(1, mid_y).alpha(), 200)
+        self.assertGreaterEqual(with_icon_sep[1][0].pixelColor(0, mid_y).alpha(), 200)
+        self.assertGreater(with_icon_sep[0][0].pixelColor(0, 6).alpha(), 0)
         self.assertEqual(with_icon_sep[0][0].pixelColor(0, 0).alpha(), 0)
 
         # 隐藏程序图标时：第 0 只无左邻项不画分隔线，第 1 只仍画分隔线

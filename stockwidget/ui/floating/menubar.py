@@ -125,13 +125,13 @@ def _menubar_gap_parts(spacing_pt: int, show_separator: bool) -> tuple[int, int,
 
 
 def _paint_separator(painter: QPainter, height_px: int, dpr: float, color: QColor, opacity: int) -> None:
-    sep_w = max(1, round(dpr * 0.5))
-    sep_strip_px = max(1, round(1 * dpr))
+    sep_w = max(1, round(1.0 * dpr))
+    sep_strip_px = max(sep_w, round(1.0 * dpr))
     sep_x = (sep_strip_px - sep_w) // 2
-    margin_y = max(3, round(height_px * 0.22))
+    margin_y = max(2, round(height_px * 0.11))
     sep_h = max(4, height_px - margin_y * 2)
     sep_color = QColor(color)
-    sep_color.setAlpha(max(24, round(255 * 0.32 * (opacity / 100))))
+    sep_color.setAlpha(max(24, round(255 * 0.92 * (opacity / 100))))
     painter.save()
     painter.setOpacity(1.0)
     painter.setRenderHint(QPainter.Antialiasing, False)
