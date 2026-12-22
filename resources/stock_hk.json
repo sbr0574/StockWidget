@@ -1,5 +1,5 @@
 {
-  "last_update": "2026-12-21",
+  "last_update": "2026-12-22",
   "codes": {
     "hk00001": {
       "code": "00001",
@@ -18406,6 +18406,15 @@
       "py": "alijiankang(erqian)",
       "abbr": "aljk(eq)"
     },
+    "hk02986": {
+      "code": "02986",
+      "market": "hk",
+      "type": "港",
+      "name": "上谕集团股权",
+      "name_en": "SHEUNG YUE RTS",
+      "py": "shangyujituanguquan",
+      "abbr": "syjtgq"
+    },
     "hk02987": {
       "code": "02987",
       "market": "hk",
@@ -18432,6 +18441,15 @@
       "name_en": "ARTGO HOLD RTS",
       "py": "yagaokongguguquan",
       "abbr": "ygkggq"
+    },
+    "hk02994": {
+      "code": "02994",
+      "market": "hk",
+      "type": "港",
+      "name": "澳门励骏",
+      "name_en": "MACAU LEGEND",
+      "py": "aomenlijun",
+      "abbr": "amlj"
     },
     "hk03001": {
       "code": "03001",
@@ -26514,6 +26532,15 @@
       "name_en": "SATU HOLDINGS",
       "py": "shetukonggu",
       "abbr": "stkg"
+    },
+    "hk08591": {
+      "code": "08591",
+      "market": "hk",
+      "type": "港",
+      "name": "礼建德集团",
+      "name_en": "LAI GROUP",
+      "py": "lijiandejituan",
+      "abbr": "ljdjt"
     },
     "hk08601": {
       "code": "08601",

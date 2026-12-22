@@ -1,5 +1,5 @@
 {
-  "last_update": "2026-12-21",
+  "last_update": "2026-12-22",
   "codes": {
     "sh501001": {
       "code": "501001",
@@ -16821,15 +16821,6 @@
       "name_en": "",
       "py": "hengshengyiyaoetfhuaxia",
       "abbr": "hsyyetfhx"
-    },
-    "sz159895": {
-      "code": "159895",
-      "market": "sz",
-      "type": "基",
-      "name": "物联网ETF易方达",
-      "name_en": "",
-      "py": "wulianwangetfyifangda",
-      "abbr": "wlwetfyfd"
     },
     "sz159896": {
       "code": "159896",

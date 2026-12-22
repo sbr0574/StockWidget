@@ -1,5 +1,5 @@
 {
-  "last_update": "2026-12-21",
+  "last_update": "2026-12-22",
   "codes": {
     "sh600000": {
       "code": "600000",
@@ -3695,10 +3695,10 @@
       "code": "600562",
       "market": "sh",
       "type": "沪",
-      "name": "XD国睿科",
+      "name": "国睿科技",
       "name_en": "",
-      "py": "xdguoruike",
-      "abbr": "xdgrk"
+      "py": "guoruikeji",
+      "abbr": "grkj"
     },
     "sh600563": {
       "code": "600563",
@@ -7952,10 +7952,10 @@
       "code": "601619",
       "market": "sh",
       "type": "沪",
-      "name": "XD嘉泽新",
+      "name": "嘉泽新能",
       "name_en": "",
-      "py": "xdjiazexin",
-      "abbr": "xdjzx"
+      "py": "jiazexinneng",
+      "abbr": "jzxn"
     },
     "sh601628": {
       "code": "601628",
@@ -13667,10 +13667,10 @@
       "code": "603883",
       "market": "sh",
       "type": "沪",
-      "name": "XD老百姓",
+      "name": "老百姓",
       "name_en": "",
-      "py": "xdlaobaixing",
-      "abbr": "xdlbx"
+      "py": "laobaixing",
+      "abbr": "lbx"
     },
     "sh603885": {
       "code": "603885",
