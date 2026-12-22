@@ -57,8 +57,8 @@ class _SettingsGroup(QObject):
             raise ValueError(f"settings.ui 缺少控件：{name}")
         return control
 
-    def _value_control(self, key, kind=QSpinBox):
-        control = self._control(kind, key)
+    def _value_control(self, key, kind=QSpinBox, widget_name=None):
+        control = self._control(kind, widget_name or key)
         control.valueChanged.connect(lambda value: self.source.set_view_options(**{key: value}))
         return control
 
@@ -260,11 +260,11 @@ class FloatLayoutSettings(_SettingsGroup):
         self._publish(
             limit_container=self._control(QWidget, "float_limit_container"),
             limit_enabled=self._control(QCheckBox, "cb_float_limit_enabled"),
-            max_items=self._value_control("sb_float_max_items"),
+            max_items=self._value_control("float_max_items", widget_name="sb_float_max_items"),
             max_items_label=self._control(QLabel, "sb_float_max_items_label"),
             matrix_container=self._control(QWidget, "float_matrix_container"),
-            matrix_rows=self._value_control("sb_float_matrix_rows"),
-            matrix_cols=self._value_control("sb_float_matrix_cols"),
+            matrix_rows=self._value_control("float_matrix_rows", widget_name="sb_float_matrix_rows"),
+            matrix_cols=self._value_control("float_matrix_cols", widget_name="sb_float_matrix_cols"),
             metric_dir_row=self._control(QWidget, "float_metric_dir_row"),
             dual_align_row=self._control(QWidget, "float_dual_align_row"),
         )

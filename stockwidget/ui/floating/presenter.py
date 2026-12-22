@@ -479,7 +479,7 @@ class QuotePresenter(QObject):
         card_view = self.window.card_view
         if is_table:
             transposed = options.float_layout_mode == "horizontal"
-            fixed_slots = options.float_max_items if options.float_limit_enabled else 0
+            fixed_slots = options.float_max_items if (options.float_limit_enabled and proj_rows) else 0
             self.window.model.set_align_right_cols(right_cols)
             self.window.model.set_rows_headers(
                 proj_rows, headers, projected_roles, transposed=transposed, fixed_slots=fixed_slots
@@ -523,7 +523,7 @@ class QuotePresenter(QObject):
                 mini_chart_type=options.mini_chart_type,
             )
             table.setVisible(False)
-            card_view.setVisible(bool(headers))
+            card_view.setVisible(bool(headers and proj_rows))
 
         self.window.k_delegate.set_point_size(self.window.font.pointSize())
         self.window.k_column_visible_index = headers.index("迷你图") if "迷你图" in headers else None

@@ -375,7 +375,9 @@ class FloatLabel(DragBehaviorMixin, QWidget):
         self.position_controller.set_locating(False)
         if self._drag_pos is not None:
             self.finish_drag(False)
+        previous = ViewOptions.from_config(self.view_options.to_config())
         self._load_settings_config({key: getattr(self.view_options, key) for key in APPEARANCE_OPTION_KEYS})
+        self._sync_float_headers()
         self.position_controller.recheck()
         self.position_options_changed.emit()
         self._apply_window_options()
@@ -383,7 +385,7 @@ class FloatLabel(DragBehaviorMixin, QWidget):
         self.quotes.invalidate(reset_pages=True)
         self.hide_controller.configure()
         self.hide_options_changed.emit()
-        self.quotes.reproject()
+        self.quotes.view_options_changed(previous)
         self.view_options_changed.emit()
         self.taskbar_options_changed.emit()
         self.menubar_options_changed.emit()
@@ -829,10 +831,13 @@ class FloatLabel(DragBehaviorMixin, QWidget):
         self._sync_chart_opacity(options)
         if options.to_config() == old and "float_top_metrics" not in changes and "float_bottom_metrics" not in changes:
             return
-        if (old["taskbar_enabled"], old["taskbar_dual_open"]) != (
-                options.taskbar_enabled, options.taskbar_dual_open):
+        if (old["taskbar_enabled"], old["taskbar_dual_open"], old["taskbar_drag_enable"]) != (
+                options.taskbar_enabled, options.taskbar_dual_open, options.taskbar_drag_enable):
             self.position_controller.set_locating(False)
-            if old["taskbar_enabled"]:
+            if self._drag_pos is not None and (
+                    old["taskbar_enabled"] != options.taskbar_enabled
+                    or old["taskbar_dual_open"] != options.taskbar_dual_open
+                    or (old["taskbar_drag_enable"] and not options.taskbar_drag_enable)):
                 self.finish_drag(False)
         if (old["menubar_enabled"], old["menubar_dual_open"]) != (
                 options.menubar_enabled, options.menubar_dual_open):
