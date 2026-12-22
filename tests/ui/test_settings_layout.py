@@ -128,7 +128,7 @@ class SettingsLayoutTests(SettingsTestCase):
         for slider in all_sliders:
             self.assertTrue(hasattr(slider, "_click_filter"), slider.objectName())
 
-    def test_appearance_reset_lives_in_header_and_update_actions_live_below_about_group(self):
+    def test_page_reset_actions_live_in_headers_and_update_check_lives_in_update_group(self):
         dialog, window = self._make_dialog()
         dialog.show()
         dialog.ui.settings_pages.setCurrentWidget(dialog.ui.floating)
@@ -155,10 +155,12 @@ class SettingsLayoutTests(SettingsTestCase):
         dialog.ui.settings_pages.setCurrentWidget(dialog.ui.about)
         dialog.ui.about_scroll.ensureWidgetVisible(dialog.ui.btn_reset_settings)
         self.qt_app.processEvents()
-        for button in (dialog.ui.btn_check_update, dialog.ui.btn_reset_settings):
-            self.assertIs(button.parentWidget(), dialog.ui.about_content)
-            self.assertFalse(dialog.ui.gb_about.isAncestorOf(button))
-            self.assertGreater(button.geometry().top(), dialog.ui.gb_about.geometry().bottom())
+        reset, title = dialog.ui.btn_reset_settings, dialog.ui.about_title
+        self.assertLessEqual(abs(reset.geometry().center().y() - title.geometry().center().y()), 2)
+        self.assertGreater(reset.geometry().left(), title.geometry().right())
+        self.assertTrue(dialog.ui.gb_update.isAncestorOf(dialog.ui.btn_check_update))
+        self.assertLess(reset.geometry().bottom(), dialog.ui.gb_update.geometry().top())
+        for button in (dialog.ui.btn_check_update, reset):
             self.assertTrue(dialog.ui.about_scroll.viewport().rect().contains(
                 button.mapTo(dialog.ui.about_scroll.viewport(), button.rect().bottomRight())))
         self.assertEqual(dialog.ui.about_scroll.horizontalScrollBar().maximum(), 0)

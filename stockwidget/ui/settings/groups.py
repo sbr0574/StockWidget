@@ -2,6 +2,7 @@
 
 from contextlib import ExitStack
 import os
+import sys
 
 from PySide6.QtCore import QObject, QSignalBlocker, QUrl
 from PySide6.QtGui import QColor, QDesktopServices
@@ -23,6 +24,7 @@ from PySide6.QtWidgets import (
 )
 
 from stockwidget.core.config_store import config_paths
+from stockwidget.core.updates import DEVELOPMENT, STABLE
 from stockwidget.core.view_options import (
     MAX_TASKBAR_ROWS,
     MAX_TASKBAR_TWO_LINE_ROWS,
@@ -90,6 +92,84 @@ class _SettingsGroup(QObject):
             for control in self.group.findChildren(QWidget):
                 stack.enter_context(QSignalBlocker(control))
             self._sync()
+
+
+class UpdateSettings(QObject):
+    """只同步更新选项和进度，后台任务的生命周期独立于对话框。"""
+
+    def __init__(self, ui, source, controller):
+        super().__init__(ui.gb_update)
+        self.ui = ui
+        self.source = source
+        self.controller = controller
+        ui.rb_update_stable.toggled.connect(
+            lambda checked: checked and source.set_update_options(channel=STABLE))
+        ui.rb_update_development.toggled.connect(
+            lambda checked: checked and source.set_update_options(channel=DEVELOPMENT))
+        ui.cb_auto_update.toggled.connect(lambda enabled: source.set_update_options(automatic=enabled))
+        ui.cb_auto_update_row.setVisible(sys.platform in ("win32", "darwin"))
+        if controller is not None:
+            controller.changed.connect(self.render)
+            ui.btn_update_action.clicked.connect(self._action)
+        if controller is None or not controller.supported:
+            ui.cb_auto_update.setEnabled(False)
+            ui.cb_auto_update_description.setText("自动安装仅适用于已安装的 Windows 和 macOS 发行包。")
+        source.configuration_changed.connect(self.sync)
+        self.sync()
+        self.render()
+
+    def sync(self):
+        ui = self.ui
+        with QSignalBlocker(ui.rb_update_stable), QSignalBlocker(ui.rb_update_development), QSignalBlocker(ui.cb_auto_update):
+            if self.source.update_channel == DEVELOPMENT:
+                ui.rb_update_development.setChecked(True)
+            else:
+                ui.rb_update_stable.setChecked(True)
+            ui.cb_auto_update.setChecked(self.source.auto_update)
+
+    def _action(self):
+        task = self.controller
+        if task.state == "downloading":
+            task.cancel()
+        elif task.state == "ready":
+            task.install()
+        else:
+            task.start_download()
+
+    def render(self):
+        ui, task = self.ui, self.controller
+        state = task.state if task else "idle"
+        ui.btn_check_update.setEnabled(state not in ("checking", "downloading", "preparing", "ready"))
+        ui.btn_check_update.setText("检查中…" if state == "checking" else "检查更新")
+        ui.update_channel_row.setEnabled(state != "preparing")
+        ui.btn_reset_settings.setEnabled(state != "preparing")
+        ui.cb_auto_update_row.setEnabled(state != "preparing")
+        ui.update_progress.setVisible(state == "downloading")
+        status = {
+            "current": "当前已是最新版本。",
+            "available": "发现新版本，可查看版本说明。",
+            "downloading": "正在验证发布清单…",
+            "preparing": "正在准备安装，完成后将自动重启…",
+            "ready": "更新包已验证，可以重启安装。",
+        }.get(state, "")
+        if state == "downloading":
+            progress = task.progress
+            ui.update_progress.setRange(0, 100 if progress else 0)
+            if progress:
+                percent = progress.received * 100 // progress.total
+                ui.update_progress.setValue(percent)
+                status = (f"{progress.source}  ·  {percent}%    "
+                          f"{progress.received / 1048576:.1f} / {progress.total / 1048576:.1f} MB"
+                          f"    {progress.speed / 1024:.0f} KB/s")
+        if task and task.error:
+            status = task.error
+        ui.label_update_status.setText(status)
+        ui.label_update_status.setVisible(bool(status))
+        action = {"available": "下载更新", "error": "重新下载", "downloading": "取消下载",
+                  "ready": "重启并更新"}.get(state)
+        ui.btn_update_action.setVisible(bool(task and task.supported and task.available and action))
+        if action:
+            ui.btn_update_action.setText(action)
 
 
 class BarModeSettings(_SettingsGroup):

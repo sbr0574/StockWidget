@@ -19,10 +19,10 @@ from PySide6.QtWidgets import (QAbstractItemView, QApplication, QCheckBox, QComb
     QDialog, QFontComboBox, QFrame, QGridLayout,
     QGroupBox, QHBoxLayout, QHeaderView, QLabel,
     QLineEdit, QListView, QListWidget, QListWidgetItem,
-    QPushButton, QRadioButton, QScrollArea, QSizePolicy,
-    QSlider, QSpacerItem, QSpinBox, QStackedWidget,
-    QTableWidget, QTableWidgetItem, QTimeEdit, QVBoxLayout,
-    QWidget)
+    QProgressBar, QPushButton, QRadioButton, QScrollArea,
+    QSizePolicy, QSlider, QSpacerItem, QSpinBox,
+    QStackedWidget, QTableWidget, QTableWidgetItem, QTimeEdit,
+    QVBoxLayout, QWidget)
 
 from stockwidget.ui.controls.metrics import MetricPoolWidget
 from stockwidget.ui.controls.mini_chart_preview import MiniChartOption
@@ -3762,28 +3762,47 @@ class Ui_SettingDialog(object):
         self.aboutContentLayout.setSpacing(14)
         self.aboutContentLayout.setObjectName(u"aboutContentLayout")
         self.aboutContentLayout.setContentsMargins(20, 20, 20, 20)
+        self.aboutHeaderLayout = QHBoxLayout()
+        self.aboutHeaderLayout.setObjectName(u"aboutHeaderLayout")
         self.about_title = QLabel(self.about_content)
         self.about_title.setObjectName(u"about_title")
         self.about_title.setMinimumSize(QSize(0, 30))
         self.about_title.setMaximumSize(QSize(16777215, 30))
 
-        self.aboutContentLayout.addWidget(self.about_title)
+        self.aboutHeaderLayout.addWidget(self.about_title)
 
-        self.gb_about = QGroupBox(self.about_content)
-        self.gb_about.setObjectName(u"gb_about")
-        self.gb_about.setAlignment(Qt.AlignmentFlag.AlignLeft)
-        sizePolicy1.setHeightForWidth(self.gb_about.sizePolicy().hasHeightForWidth())
-        self.gb_about.setSizePolicy(sizePolicy1)
-        self.gb_about.setFlat(False)
-        self.gb_aboutLayout = QVBoxLayout(self.gb_about)
-        self.gb_aboutLayout.setSpacing(10)
-        self.gb_aboutLayout.setObjectName(u"gb_aboutLayout")
-        self.gb_aboutLayout.setContentsMargins(10, 15, 10, 10)
+        self.aboutHeaderSpacer = QSpacerItem(0, 0, QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
+
+        self.aboutHeaderLayout.addItem(self.aboutHeaderSpacer)
+
+        self.btn_reset_settings = QPushButton(self.about_content)
+        self.btn_reset_settings.setObjectName(u"btn_reset_settings")
+        self.btn_reset_settings.setAutoDefault(False)
+        self.btn_reset_settings.setFlat(True)
+        self.btn_reset_settings.setMinimumSize(QSize(140, 28))
+        self.btn_reset_settings.setMaximumSize(QSize(140, 28))
+        self.btn_reset_settings.setProperty(u"destructive", True)
+
+        self.aboutHeaderLayout.addWidget(self.btn_reset_settings)
+
+
+        self.aboutContentLayout.addLayout(self.aboutHeaderLayout)
+
+        self.gb_update = QGroupBox(self.about_content)
+        self.gb_update.setObjectName(u"gb_update")
+        self.gb_update.setAlignment(Qt.AlignmentFlag.AlignLeft)
+        sizePolicy1.setHeightForWidth(self.gb_update.sizePolicy().hasHeightForWidth())
+        self.gb_update.setSizePolicy(sizePolicy1)
+        self.gb_update.setFlat(False)
+        self.gb_updateLayout = QVBoxLayout(self.gb_update)
+        self.gb_updateLayout.setSpacing(10)
+        self.gb_updateLayout.setObjectName(u"gb_updateLayout")
+        self.gb_updateLayout.setContentsMargins(10, 15, 10, 10)
         self.aboutVersionLayout = QHBoxLayout()
         self.aboutVersionLayout.setSpacing(10)
         self.aboutVersionLayout.setObjectName(u"aboutVersionLayout")
         self.aboutVersionLayout.setContentsMargins(0, 0, 0, 0)
-        self.label_version_state = QLabel(self.gb_about)
+        self.label_version_state = QLabel(self.gb_update)
         self.label_version_state.setObjectName(u"label_version_state")
         self.label_version_state.setTextFormat(Qt.TextFormat.RichText)
         self.label_version_state.setOpenExternalLinks(True)
@@ -3796,28 +3815,128 @@ class Ui_SettingDialog(object):
 
         self.aboutVersionLayout.addItem(self.aboutVersionSpacer)
 
+        self.btn_check_update = QPushButton(self.gb_update)
+        self.btn_check_update.setObjectName(u"btn_check_update")
+        self.btn_check_update.setAutoDefault(False)
+        self.btn_check_update.setFlat(True)
+        self.btn_check_update.setMinimumSize(QSize(116, 28))
+        self.btn_check_update.setMaximumSize(QSize(116, 28))
 
-        self.gb_aboutLayout.addLayout(self.aboutVersionLayout)
-
-        self.label_data_state = QLabel(self.gb_about)
-        self.label_data_state.setObjectName(u"label_data_state")
-        self.label_data_state.setMinimumSize(QSize(0, 28))
-        self.label_data_state.setMaximumSize(QSize(16777215, 28))
-
-        self.gb_aboutLayout.addWidget(self.label_data_state)
-
-        self.label_about_info = QLabel(self.gb_about)
-        self.label_about_info.setObjectName(u"label_about_info")
-        self.label_about_info.setTextFormat(Qt.TextFormat.RichText)
-        self.label_about_info.setAlignment(Qt.AlignmentFlag.AlignLeading|Qt.AlignmentFlag.AlignLeft|Qt.AlignmentFlag.AlignTop)
-        self.label_about_info.setOpenExternalLinks(True)
-        self.label_about_info.setMinimumSize(QSize(0, 190))
-        self.label_about_info.setWordWrap(True)
-
-        self.gb_aboutLayout.addWidget(self.label_about_info)
+        self.aboutVersionLayout.addWidget(self.btn_check_update)
 
 
-        self.aboutContentLayout.addWidget(self.gb_about)
+        self.gb_updateLayout.addLayout(self.aboutVersionLayout)
+
+        self.update_channel_row = QWidget(self.gb_update)
+        self.update_channel_row.setObjectName(u"update_channel_row")
+        sizePolicy3.setHeightForWidth(self.update_channel_row.sizePolicy().hasHeightForWidth())
+        self.update_channel_row.setSizePolicy(sizePolicy3)
+        self.update_channel_row_layout = QGridLayout(self.update_channel_row)
+        self.update_channel_row_layout.setSpacing(5)
+        self.update_channel_row_layout.setObjectName(u"update_channel_row_layout")
+        self.update_channel_row_layout.setHorizontalSpacing(12)
+        self.update_channel_row_layout.setContentsMargins(0, 0, 0, 0)
+        self.update_channel_title = QLabel(self.update_channel_row)
+        self.update_channel_title.setObjectName(u"update_channel_title")
+        self.update_channel_title.setProperty(u"settingTitle", True)
+        self.update_channel_title.setMinimumSize(QSize(0, 28))
+        self.update_channel_title.setMaximumSize(QSize(16777215, 28))
+
+        self.update_channel_row_layout.addWidget(self.update_channel_title, 0, 0, 1, 1)
+
+        self.update_channel_options = QWidget(self.update_channel_row)
+        self.update_channel_options.setObjectName(u"update_channel_options")
+        self.update_channel_options_layout = QHBoxLayout(self.update_channel_options)
+        self.update_channel_options_layout.setSpacing(2)
+        self.update_channel_options_layout.setObjectName(u"update_channel_options_layout")
+        self.update_channel_options_layout.setContentsMargins(0, 0, 0, 0)
+        self.rb_update_stable = QRadioButton(self.update_channel_options)
+        self.rb_update_stable.setObjectName(u"rb_update_stable")
+        self.rb_update_stable.setMinimumSize(QSize(68, 26))
+        self.rb_update_stable.setMaximumSize(QSize(16777215, 26))
+
+        self.update_channel_options_layout.addWidget(self.rb_update_stable)
+
+        self.rb_update_development = QRadioButton(self.update_channel_options)
+        self.rb_update_development.setObjectName(u"rb_update_development")
+        self.rb_update_development.setMinimumSize(QSize(68, 26))
+        self.rb_update_development.setMaximumSize(QSize(16777215, 26))
+
+        self.update_channel_options_layout.addWidget(self.rb_update_development)
+
+
+        self.update_channel_row_layout.addWidget(self.update_channel_options, 0, 1, 1, 1, Qt.AlignmentFlag.AlignRight|Qt.AlignmentFlag.AlignVCenter)
+
+
+        self.gb_updateLayout.addWidget(self.update_channel_row)
+
+        self.cb_auto_update_row = QWidget(self.gb_update)
+        self.cb_auto_update_row.setObjectName(u"cb_auto_update_row")
+        sizePolicy2.setHeightForWidth(self.cb_auto_update_row.sizePolicy().hasHeightForWidth())
+        self.cb_auto_update_row.setSizePolicy(sizePolicy2)
+        self.cb_auto_update_row_layout = QGridLayout(self.cb_auto_update_row)
+        self.cb_auto_update_row_layout.setSpacing(5)
+        self.cb_auto_update_row_layout.setObjectName(u"cb_auto_update_row_layout")
+        self.cb_auto_update_row_layout.setHorizontalSpacing(12)
+        self.cb_auto_update_row_layout.setContentsMargins(0, 0, 0, 0)
+        self.cb_auto_update_title = QLabel(self.cb_auto_update_row)
+        self.cb_auto_update_title.setObjectName(u"cb_auto_update_title")
+        self.cb_auto_update_title.setMinimumSize(QSize(0, 28))
+        self.cb_auto_update_title.setMaximumSize(QSize(16777215, 28))
+        self.cb_auto_update_title.setProperty(u"settingTitle", True)
+
+        self.cb_auto_update_row_layout.addWidget(self.cb_auto_update_title, 0, 0, 1, 1)
+
+        self.cb_auto_update_description = QLabel(self.cb_auto_update_row)
+        self.cb_auto_update_description.setObjectName(u"cb_auto_update_description")
+        self.cb_auto_update_description.setWordWrap(True)
+        self.cb_auto_update_description.setProperty(u"settingDescription", True)
+
+        self.cb_auto_update_row_layout.addWidget(self.cb_auto_update_description, 1, 0, 1, 2)
+
+        self.cb_auto_update = ToggleSwitch(self.cb_auto_update_row)
+        self.cb_auto_update.setObjectName(u"cb_auto_update")
+        self.cb_auto_update.setMinimumSize(QSize(44, 26))
+        self.cb_auto_update.setMaximumSize(QSize(44, 26))
+
+        self.cb_auto_update_row_layout.addWidget(self.cb_auto_update, 0, 1, 1, 1, Qt.AlignmentFlag.AlignRight|Qt.AlignmentFlag.AlignVCenter)
+
+
+        self.gb_updateLayout.addWidget(self.cb_auto_update_row)
+
+        self.update_progress = QProgressBar(self.gb_update)
+        self.update_progress.setObjectName(u"update_progress")
+        self.update_progress.setMinimumSize(QSize(0, 6))
+        self.update_progress.setMaximumSize(QSize(16777215, 6))
+        self.update_progress.setTextVisible(False)
+        self.update_progress.setValue(0)
+
+        self.gb_updateLayout.addWidget(self.update_progress)
+
+        self.updateStatusLayout = QHBoxLayout()
+        self.updateStatusLayout.setObjectName(u"updateStatusLayout")
+        self.label_update_status = QLabel(self.gb_update)
+        self.label_update_status.setObjectName(u"label_update_status")
+        self.label_update_status.setTextFormat(Qt.TextFormat.PlainText)
+        self.label_update_status.setWordWrap(True)
+        self.label_update_status.setProperty(u"settingDescription", True)
+
+        self.updateStatusLayout.addWidget(self.label_update_status)
+
+        self.btn_update_action = QPushButton(self.gb_update)
+        self.btn_update_action.setObjectName(u"btn_update_action")
+        self.btn_update_action.setAutoDefault(False)
+        self.btn_update_action.setFlat(True)
+        self.btn_update_action.setMinimumSize(QSize(116, 28))
+        self.btn_update_action.setMaximumSize(QSize(116, 28))
+
+        self.updateStatusLayout.addWidget(self.btn_update_action)
+
+
+        self.gb_updateLayout.addLayout(self.updateStatusLayout)
+
+
+        self.aboutContentLayout.addWidget(self.gb_update)
 
         self.gb_code_lists = QGroupBox(self.about_content)
         self.gb_code_lists.setObjectName(u"gb_code_lists")
@@ -3829,6 +3948,13 @@ class Ui_SettingDialog(object):
         self.gb_code_listsLayout.setSpacing(6)
         self.gb_code_listsLayout.setObjectName(u"gb_code_listsLayout")
         self.gb_code_listsLayout.setContentsMargins(10, 15, 10, 10)
+        self.label_data_state = QLabel(self.gb_code_lists)
+        self.label_data_state.setObjectName(u"label_data_state")
+        self.label_data_state.setMinimumSize(QSize(0, 28))
+        self.label_data_state.setMaximumSize(QSize(16777215, 28))
+
+        self.gb_code_listsLayout.addWidget(self.label_data_state)
+
         self.table_code_lists = QTableWidget(self.gb_code_lists)
         if (self.table_code_lists.columnCount() < 3):
             self.table_code_lists.setColumnCount(3)
@@ -3854,34 +3980,28 @@ class Ui_SettingDialog(object):
 
         self.aboutContentLayout.addWidget(self.gb_code_lists)
 
-        self.aboutActionsLayout = QHBoxLayout()
-        self.aboutActionsLayout.setSpacing(10)
-        self.aboutActionsLayout.setObjectName(u"aboutActionsLayout")
-        self.btn_check_update = QPushButton(self.about_content)
-        self.btn_check_update.setObjectName(u"btn_check_update")
-        self.btn_check_update.setAutoDefault(False)
-        self.btn_check_update.setFlat(True)
-        self.btn_check_update.setMinimumSize(QSize(140, 28))
-        self.btn_check_update.setMaximumSize(QSize(140, 28))
+        self.gb_about = QGroupBox(self.about_content)
+        self.gb_about.setObjectName(u"gb_about")
+        self.gb_about.setAlignment(Qt.AlignmentFlag.AlignLeft)
+        sizePolicy1.setHeightForWidth(self.gb_about.sizePolicy().hasHeightForWidth())
+        self.gb_about.setSizePolicy(sizePolicy1)
+        self.gb_about.setFlat(False)
+        self.gb_aboutLayout = QVBoxLayout(self.gb_about)
+        self.gb_aboutLayout.setSpacing(10)
+        self.gb_aboutLayout.setObjectName(u"gb_aboutLayout")
+        self.gb_aboutLayout.setContentsMargins(10, 15, 10, 10)
+        self.label_about_info = QLabel(self.gb_about)
+        self.label_about_info.setObjectName(u"label_about_info")
+        self.label_about_info.setTextFormat(Qt.TextFormat.RichText)
+        self.label_about_info.setAlignment(Qt.AlignmentFlag.AlignLeading|Qt.AlignmentFlag.AlignLeft|Qt.AlignmentFlag.AlignTop)
+        self.label_about_info.setOpenExternalLinks(True)
+        self.label_about_info.setMinimumSize(QSize(0, 86))
+        self.label_about_info.setWordWrap(True)
 
-        self.aboutActionsLayout.addWidget(self.btn_check_update)
-
-        self.btn_reset_settings = QPushButton(self.about_content)
-        self.btn_reset_settings.setObjectName(u"btn_reset_settings")
-        self.btn_reset_settings.setAutoDefault(False)
-        self.btn_reset_settings.setFlat(True)
-        self.btn_reset_settings.setMinimumSize(QSize(140, 28))
-        self.btn_reset_settings.setMaximumSize(QSize(140, 28))
-        self.btn_reset_settings.setProperty(u"destructive", True)
-
-        self.aboutActionsLayout.addWidget(self.btn_reset_settings)
-
-        self.aboutActionsLayoutSpacer = QSpacerItem(0, 0, QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
-
-        self.aboutActionsLayout.addItem(self.aboutActionsLayoutSpacer)
+        self.gb_aboutLayout.addWidget(self.label_about_info)
 
 
-        self.aboutContentLayout.addLayout(self.aboutActionsLayout)
+        self.aboutContentLayout.addWidget(self.gb_about)
 
         self.aboutBottomSpacer = QSpacerItem(0, 0, QSizePolicy.Policy.Minimum, QSizePolicy.Policy.Expanding)
 
@@ -4408,20 +4528,44 @@ class Ui_SettingDialog(object):
 #if QT_CONFIG(accessibility)
         self.about_title.setAccessibleName(QCoreApplication.translate("SettingDialog", u"\u5173\u4e8e\u8bbe\u7f6e", None))
 #endif // QT_CONFIG(accessibility)
-        self.gb_about.setTitle(QCoreApplication.translate("SettingDialog", u"StockWidget - \u6781\u7b80\u684c\u9762\u76ef\u76d8", None))
-        self.label_version_state.setText(QCoreApplication.translate("SettingDialog", u"\U0001f4e6 \U00005f53\U0000524d\U00007a0b\U00005e8f\U00007248\U0000672c", None))
+        self.btn_reset_settings.setText(QCoreApplication.translate("SettingDialog", u"\u6062\u590d\u6240\u6709\u8bbe\u7f6e", None))
+#if QT_CONFIG(tooltip)
+        self.btn_reset_settings.setToolTip(QCoreApplication.translate("SettingDialog", u"\u6062\u590d\u5e38\u89c4\u3001\u6570\u636e\u3001\u5feb\u6377\u952e\u548c\u66f4\u65b0\u8bbe\u7f6e\uff0c\u4fdd\u7559\u81ea\u9009\u3001\u5916\u89c2\u548c\u6570\u636e\u76ee\u5f55", None))
+#endif // QT_CONFIG(tooltip)
+        self.gb_update.setTitle(QCoreApplication.translate("SettingDialog", u"\u66f4\u65b0", None))
+        self.label_version_state.setText(QCoreApplication.translate("SettingDialog", u"\u5f53\u524d\u7248\u672c", None))
+        self.btn_check_update.setText(QCoreApplication.translate("SettingDialog", u"\u68c0\u67e5\u66f4\u65b0", None))
+        self.update_channel_title.setText(QCoreApplication.translate("SettingDialog", u"\u68c0\u67e5\u8303\u56f4", None))
+        self.rb_update_stable.setText(QCoreApplication.translate("SettingDialog", u"\u7a33\u5b9a\u7248", None))
+#if QT_CONFIG(tooltip)
+        self.rb_update_stable.setToolTip(QCoreApplication.translate("SettingDialog", u"\u4ec5\u68c0\u67e5\u6b63\u5f0f\u53d1\u5e03\u7684\u7a33\u5b9a\u7248\u672c", None))
+#endif // QT_CONFIG(tooltip)
+        self.rb_update_development.setText(QCoreApplication.translate("SettingDialog", u"\u5f00\u53d1\u7248", None))
+#if QT_CONFIG(tooltip)
+        self.rb_update_development.setToolTip(QCoreApplication.translate("SettingDialog", u"\u540c\u65f6\u68c0\u67e5\u7a33\u5b9a\u7248\u548c\u9884\u53d1\u5e03\u7248", None))
+#endif // QT_CONFIG(tooltip)
+        self.cb_auto_update_title.setText(QCoreApplication.translate("SettingDialog", u"\u81ea\u52a8\u66f4\u65b0", None))
+        self.cb_auto_update_description.setText(QCoreApplication.translate("SettingDialog", u"\u81ea\u52a8\u4e0b\u8f7d\u5e76\u6821\u9a8c\u65b0\u7248\u672c\uff0c\u786e\u8ba4\u540e\u518d\u91cd\u542f\u5b89\u88c5\u3002", None))
+        self.cb_auto_update.setText(QCoreApplication.translate("SettingDialog", u"\u81ea\u52a8\u66f4\u65b0", None))
+#if QT_CONFIG(accessibility)
+        self.cb_auto_update.setAccessibleName(QCoreApplication.translate("SettingDialog", u"\u81ea\u52a8\u66f4\u65b0", None))
+#endif // QT_CONFIG(accessibility)
+#if QT_CONFIG(accessibility)
+        self.cb_auto_update.setAccessibleDescription(QCoreApplication.translate("SettingDialog", u"\u81ea\u52a8\u4e0b\u8f7d\u5e76\u6821\u9a8c\u65b0\u7248\u672c\uff0c\u786e\u8ba4\u540e\u518d\u91cd\u542f\u5b89\u88c5\u3002", None))
+#endif // QT_CONFIG(accessibility)
+#if QT_CONFIG(accessibility)
+        self.update_progress.setAccessibleName(QCoreApplication.translate("SettingDialog", u"\u4e0b\u8f7d\u8fdb\u5ea6", None))
+#endif // QT_CONFIG(accessibility)
+        self.label_update_status.setText("")
+        self.btn_update_action.setText(QCoreApplication.translate("SettingDialog", u"\u4e0b\u8f7d\u66f4\u65b0", None))
+        self.gb_code_lists.setTitle(QCoreApplication.translate("SettingDialog", u"\u4ee3\u7801\u6570\u636e", None))
         self.label_data_state.setText(QCoreApplication.translate("SettingDialog", u"\u5e02\u573a\u4ee3\u7801\u6570\u636e", None))
-        self.label_about_info.setText("")
-        self.gb_code_lists.setTitle(QCoreApplication.translate("SettingDialog", u"\u5e02\u573a\u4ee3\u7801\u5217\u8868", None))
         ___qtablewidgetitem = self.table_code_lists.horizontalHeaderItem(0)
         ___qtablewidgetitem.setText(QCoreApplication.translate("SettingDialog", u"\u7c7b\u522b", None));
         ___qtablewidgetitem1 = self.table_code_lists.horizontalHeaderItem(1)
         ___qtablewidgetitem1.setText(QCoreApplication.translate("SettingDialog", u"\u8bc1\u5238\u6570\u91cf", None));
         ___qtablewidgetitem2 = self.table_code_lists.horizontalHeaderItem(2)
         ___qtablewidgetitem2.setText(QCoreApplication.translate("SettingDialog", u"\u66f4\u65b0\u65f6\u95f4", None));
-        self.btn_check_update.setText(QCoreApplication.translate("SettingDialog", u"\u68c0\u67e5\u7a0b\u5e8f\u66f4\u65b0", None))
-        self.btn_reset_settings.setText(QCoreApplication.translate("SettingDialog", u"\u6062\u590d\u9ed8\u8ba4\u8bbe\u7f6e", None))
-#if QT_CONFIG(tooltip)
-        self.btn_reset_settings.setToolTip(QCoreApplication.translate("SettingDialog", u"\u6062\u590d\u5237\u65b0\u95f4\u9694\u3001\u6307\u6807\u3001\u529f\u80fd\u5f00\u5173\u548c\u5feb\u6377\u952e", None))
-#endif // QT_CONFIG(tooltip)
+        self.gb_about.setTitle(QCoreApplication.translate("SettingDialog", u"\u9879\u76ee\u4fe1\u606f", None))
+        self.label_about_info.setText("")
     # retranslateUi

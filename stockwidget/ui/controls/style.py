@@ -377,6 +377,7 @@ QListWidget#settings_navigation::item:selected {{
     background-color: {nav_selected};
     color: {selected_text};
 }}
+QWidget#update_channel_options,
 QWidget#color_mode_options,
 QWidget#float_bg_style_options,
 QWidget#chart_bg_style_options,
@@ -468,10 +469,20 @@ QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {{
 QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical {{
     background: transparent;
 }}
+QProgressBar#update_progress {{
+    background-color: {slider_track};
+    border-radius: 3px;
+}}
+QProgressBar#update_progress::chunk {{
+    background-color: {accent_color().name()};
+    border-radius: 3px;
+}}
+QPushButton#btn_update_action:enabled,
 QPushButton#btn_add:enabled {{
     background-color: {nav_selected};
     color: {selected_text};
 }}
+QPushButton#btn_update_action:pressed,
 QPushButton#btn_add:pressed {{
     background-color: {accent_color().darker(112).name()};
 }}

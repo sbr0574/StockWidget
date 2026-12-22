@@ -21,7 +21,7 @@ from stockwidget.core.config_store import (
 from stockwidget.core.window_rules import best_screen
 from stockwidget.data.bar_cache import BarCache
 from stockwidget.data.code_lists import CODES_RETRY_SECONDS, CodeListManager
-from stockwidget.data.update_check import get_update_info
+from stockwidget.ui.updates import UpdateController
 from stockwidget.diagnostics import enable_windows_diagnostics
 from stockwidget.platform.autostart import set_start_on_boot
 from stockwidget.platform.capabilities import hide_tray_icon_supported, menubar_supported
@@ -83,7 +83,6 @@ def _load_custom_icon(path) -> tuple[str, QIcon]:
 
 
 class App(QApplication):
-    network_finished = Signal(object)
     codes_loaded = Signal(object)
     codes_refresh_finished = Signal(object)
     save_state_changed = Signal()
@@ -168,10 +167,12 @@ class App(QApplication):
         self._codes_retry_timer = QTimer(self)
         self._codes_retry_timer.setSingleShot(True)
         self._codes_retry_timer.timeout.connect(self._start_codes_refresh)
-        self.network_finished.connect(self._on_network_finished)
+        self.updates = UpdateController(self.win, self._restart_for_update, self)
+        self.updates.changed.connect(self._on_update_changed)
+        self.aboutToQuit.connect(self.updates.stop)
         self.codes_loaded.connect(self._on_codes_loaded)
         self.codes_refresh_finished.connect(self._on_codes_refresh_finished)
-        self._start_network_tasks()
+        self.updates.check()
         self._start_codes_initialization()
 
     def find_icon(self, choice: str) -> QIcon:
@@ -233,20 +234,20 @@ class App(QApplication):
         self.settings_dlg.raise_()
         self.settings_dlg.activateWindow()
 
-    def _start_network_tasks(self):
-        """后台按 GitHub、Gitee 顺序检查应用版本。"""
+    def _on_update_changed(self):
+        available = self.updates.available
+        version = self.updates.release.version if available else None
+        if (available, version) != (self._has_update, self._latest_version):
+            self._on_network_finished({"has_update": available, "latest_version": version})
 
-        def _worker():
-            try:
-                has_update, latest_version = get_update_info(self.app_version)
-            except Exception:
-                has_update, latest_version = False, None
-            self.network_finished.emit({
-                "has_update": bool(has_update),
-                "latest_version": latest_version,
-            })
-
-        threading.Thread(target=_worker, daemon=True).start()
+    def _restart_for_update(self, work):
+        self.win.history.flush_popup_state()
+        if not self.save_now():
+            return False
+        (work / "install").touch(exist_ok=False)
+        self.tray.hide()
+        self.quit()
+        return True
 
     def _start_codes_initialization(self):
         """浮窗显示后再从 qrc/缓存构建代码索引。"""

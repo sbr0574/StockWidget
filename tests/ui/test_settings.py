@@ -1162,31 +1162,27 @@ class SettingsDialogTests(SettingsTestCase):
             dialog._on_update_check_finished((False, None))
             warn.assert_called_once()
 
-    def test_about_footer_actions_share_a_row_and_remain_visible_when_scrolled(self):
+    def test_about_sections_are_ordered_and_reachable_in_both_themes(self):
         dialog, window = self._make_dialog()
         dialog.show()
-        dialog.ui.settings_pages.setCurrentWidget(dialog.ui.about)
+        ui = dialog.ui
+        ui.settings_pages.setCurrentWidget(ui.about)
         for mode in ("light", "dark"):
             window.set_view_options(color_mode=mode)
             self.qt_app.processEvents()
-            buttons = (dialog.ui.btn_check_update, dialog.ui.btn_reset_settings)
-            positions = [button.mapTo(dialog.ui.about_content, QPoint()) for button in buttons]
-            self.assertEqual(len({position.y() for position in positions}), 1)
-            self.assertGreater(positions[0].y(), dialog.ui.gb_about.geometry().bottom())
-            for index, button in enumerate(buttons):
-                self.assertTrue(dialog.ui.about_content.rect().contains(
-                    button.mapTo(dialog.ui.about_content, button.rect().bottomRight())))
-                self.assertEqual(button.size(), buttons[0].size())
-                if index:
-                    self.assertGreaterEqual(positions[index].x() - positions[index - 1].x()
-                                            - buttons[index - 1].width(), 5)
-            scroll = dialog.ui.about_scroll
-            scroll.ensureWidgetVisible(dialog.ui.btn_reset_settings)
-            self.qt_app.processEvents()
-            self.assertEqual(scroll.horizontalScrollBar().maximum(), 0)
-            for button in buttons:
-                self.assertTrue(scroll.viewport().rect().contains(
-                    button.mapTo(scroll.viewport(), button.rect().center())))
+            groups = (ui.gb_update, ui.gb_code_lists, ui.gb_about)
+            self.assertEqual([group.title() for group in groups], ["更新", "代码数据", "项目信息"])
+            for first, second in zip(groups, groups[1:]):
+                self.assertLess(first.geometry().bottom(), second.geometry().top())
+            for widget in (ui.btn_reset_settings, ui.rb_update_development, ui.btn_check_update,
+                           ui.label_data_state, ui.table_code_lists, ui.label_about_info):
+                ui.about_scroll.ensureWidgetVisible(widget)
+                self.qt_app.processEvents()
+                viewport = ui.about_scroll.viewport()
+                self.assertTrue(viewport.rect().contains(widget.mapTo(viewport, widget.rect().center())))
+                self.assertEqual(ui.about_scroll.horizontalScrollBar().maximum(), 0)
+            self.assertTrue(ui.gb_code_lists.isAncestorOf(ui.label_data_state))
+            self.assertTrue(ui.gb_about.isAncestorOf(ui.label_about_info))
 
     def test_macos_click_through_requires_cocoa_and_remains_available_from_settings_and_hotkey(self):
         from stockwidget.platform.capabilities import click_through_supported

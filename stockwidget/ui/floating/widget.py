@@ -6,6 +6,7 @@ from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtGui import QFont, QColor, QGuiApplication
 from PySide6.QtWidgets import QApplication, QWidget, QHeaderView
 
+from stockwidget.core.updates import DEVELOPMENT, STABLE
 from stockwidget.core.quote_presentation import (
     METRIC_BY_ID,
     legacy_visibility,
@@ -308,6 +309,8 @@ class FloatLabel(DragBehaviorMixin, QWidget):
             setattr(self, key, sequence if isinstance(sequence, str) else default)
             setattr(self, key + "_enabled", bool(cfg.get(key + "_enabled", key == "hotkey")))
         self.start_on_boot = bool(cfg.get("start_on_boot", False))
+        self.update_channel = DEVELOPMENT if cfg.get("update_channel") == DEVELOPMENT else STABLE
+        self.auto_update = cfg.get("auto_update") is True
         self.taskbar_screen = cfg.get("taskbar_screen", "") if isinstance(cfg.get("taskbar_screen", ""), str) else ""
         mode = cfg.get("display_mode", "float")
         if taskbar_supported():
@@ -363,6 +366,13 @@ class FloatLabel(DragBehaviorMixin, QWidget):
         self.view_options.chart_shortcuts_enabled = {key: True for key in CHART_SHORTCUT_DEFAULTS}
         self.view_options_changed.emit()
         self._notify_change()
+
+    def set_update_options(self, *, channel=None, automatic=None):
+        selected = self.update_channel if channel is None else (DEVELOPMENT if channel == DEVELOPMENT else STABLE)
+        enabled = self.auto_update if automatic is None else bool(automatic)
+        if (selected, enabled) != (self.update_channel, self.auto_update):
+            self.update_channel, self.auto_update = selected, enabled
+            self._notify_change()
 
     def set_has_update(self, available: bool):
         available = bool(available)
@@ -490,7 +500,7 @@ class FloatLabel(DragBehaviorMixin, QWidget):
                 "name_length", "unit_mode", "header_visible", "grid_visible", "opacity_pct", "unicolor",
                 "refresh_seconds", "hide_enabled", "scheduled_hide_enabled", "auto_hide_enabled",
                 "boundary_check_enabled", "edge_hide_enabled", "float_on_top", "force_top", "click_through",
-                "start_on_boot", "display_mode", "taskbar_x", "taskbar_screen",
+                "start_on_boot", "update_channel", "auto_update", "display_mode", "taskbar_x", "taskbar_screen",
             )},
             **{attr: getattr(self, attr) for key in HOTKEY_DEFAULTS for attr in (key, key + "_enabled")},
             **({"taskbar_offset": self._legacy_taskbar_offset}

@@ -83,7 +83,9 @@ from stockwidget.ui.settings.groups import (
     MenuBarStyleSettings,
     PagingSettings,
     TaskbarStyleSettings,
+    UpdateSettings,
 )
+from stockwidget.ui.updates import UpdateController
 from stockwidget.ui.watchlist.editor import WatchlistEditor
 
 
@@ -469,6 +471,11 @@ class SettingsDialog(QDialog):
             lambda _: self.win.set_view_options(average_period=self.ui.cmb_average_period.currentData()))
         self.win.view_options_changed.connect(self._sync_common_options)
 
+        controller = getattr(self.app, "updates", None)
+        self._updates = controller if isinstance(controller, UpdateController) else None
+        self._update_settings = UpdateSettings(self.ui, self.win, self._updates)
+        if self._updates:
+            self._updates.manual_result.connect(self._show_manual_result)
         self.ui.btn_check_update.clicked.connect(self._check_update_manually)
         self.ui.btn_clear_watchlist.clicked.connect(self.watchlist_editor.clear_watchlist)
         self.ui.btn_reset_shortcuts.clicked.connect(self._reset_shortcuts)
@@ -1007,11 +1014,11 @@ class SettingsDialog(QDialog):
             state, date = self.app.code_data_state()
         else:
             state, date = "cached", ""
-        d = str(date or "").replace("-", "")
+        date = str(date or "").strip()
         if state == "current":
-            text = f"✅ 市场代码数据：最新 ({d})"
+            text = f"已同步最新市场代码  ·  {date}" if date else "已同步最新市场代码"
         else:
-            text = f"⚠️ 市场代码数据：缓存 ({d})"
+            text = f"正在使用本地缓存  ·  {date}" if date else "正在使用本地缓存"
         self.ui.label_data_state.setText(text)
         error = self.app.code_data_error() if self.app is not None else ""
         self.ui.label_data_state.setToolTip(
@@ -1383,22 +1390,18 @@ class SettingsDialog(QDialog):
                 f'style="text-decoration:none; color:#4a90d9;">{escape(text)}</a>'
             )
 
-        version_line = "📦 当前程序版本："
+        version_line = f"当前版本　<b>v{escape(str(app_version))}</b>"
         if latest_version:
-            version_line += link(
-                github_links["releases"] + "/latest", f"有更新 (v{escape(str(app_version))} -> v{latest_version})"
-            )
-        else:
-            version_line += f"最新 (v{escape(str(app_version))})"
+            release = self._updates.release if self._updates else None
+            source = project_links(release.source == "Gitee") if release else links
+            url = source["releases"] + ("/tag/" + release.tag if release else "")
+            version_line += "&nbsp; · &nbsp;" + link(url, f"查看 v{latest_version} 更新说明")
         self.ui.label_version_state.setText(version_line)
         lines = [
-            f'本项目基于 {link(links["license"], "Apache-2.0 License")} 开源',
-            "Copyright 2026 sbr0574<br>",
-            f'仓库地址：{link(github_links["project"], github_links["project"])}',
-            f'镜像仓库：{link(gitee_links["project"], gitee_links["project"])}',
-            f'发行下载：{link(links["releases"], links["releases"])}',
-            f'使用帮助：{link(links["readme"], links["readme"])}',
-            f'问题反馈：{link(links["issues"], links["issues"])}',
+            "<b>StockWidget</b>　极简桌面盯盘",
+            f'{link(github_links["project"], "GitHub 仓库")}&nbsp; · &nbsp;{link(gitee_links["project"], "Gitee 镜像")}',
+            f'{link(links["releases"], "手动下载")}&nbsp; · &nbsp;{link(links["readme"], "使用帮助")}&nbsp; · &nbsp;{link(links["issues"], "问题反馈")}',
+            f'© 2026 sbr0574　{link(links["license"], "Apache-2.0 License")}',
         ]
         html = "".join(f'<p style="margin:2px 0;">{line}</p>' for line in lines)
         label.setTextFormat(Qt.RichText)
@@ -1410,8 +1413,16 @@ class SettingsDialog(QDialog):
     def refresh_about(self):
         self._setup_about()
 
+    def _show_manual_result(self, result):
+        if self.isVisible():
+            self._on_update_check_finished(result)
+
     def _check_update_manually(self):
         """后台检查更新，完成后弹窗提示结果。"""
+        if self._updates:
+            self._updates.check(manual=True)
+            return
+        channel = self.win.update_channel
         self.ui.btn_check_update.setEnabled(False)
         self.ui.btn_check_update.setText("检查中…")
 
@@ -1420,7 +1431,7 @@ class SettingsDialog(QDialog):
             try:
                 has_update, latest_version = get_update_info(
                     self.app.app_version if self.app is not None else APP_VERSION,
-                    errors=errors,
+                    errors=errors, channel=channel,
                 )
             except Exception:
                 has_update, latest_version = False, None
@@ -1435,7 +1446,7 @@ class SettingsDialog(QDialog):
 
     def _on_update_check_finished(self, result):
         self.ui.btn_check_update.setEnabled(True)
-        self.ui.btn_check_update.setText("检查程序更新")
+        self.ui.btn_check_update.setText("检查更新")
         has_update, latest_version = result[:2]
         error = result[2] if len(result) > 2 else ""
         if self.app is not None:
