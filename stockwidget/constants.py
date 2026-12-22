@@ -3,6 +3,7 @@
 
 APP_NAME = "StockWidget"
 APP_VERSION = "2.2"
+UPDATE_PUBLIC_KEY = "3b6697dbf076062c658f7f671827e8082be296353693236ab3d56764cb7819a3"
 DEFAULT_APP_ICON = "Light_Classic"
 CONFIG_FILE = "stock_widget_config.json"
 

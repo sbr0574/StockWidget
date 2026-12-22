@@ -1,11 +1,7 @@
-import re
-
 import requests
 
+from stockwidget.core.updates import DEVELOPMENT, REPOSITORY, STABLE, Release, select_release
 from stockwidget.data.network_errors import request_error_message
-
-
-REPOSITORY = "sbr0574/StockWidget"
 
 
 def project_links(use_gitee: bool = False) -> dict[str, str]:
@@ -41,63 +37,41 @@ def github_available(timeout=5) -> bool:
         return False
 
 
-def _version_tuple(version: str) -> tuple:
-    nums = [int(part) for part in re.findall(r"\d+", str(version or ""))][:3]
-    while len(nums) < 3:
-        nums.append(0)
-    return tuple(nums)
-
-
-def _release_version(api_url: str, *, errors: list[str] | None = None) -> str | None:
-    def failed(message):
+def find_release(channel=STABLE, *, errors: list[str] | None = None) -> Release | None:
+    """稳定版使用最新正式发布，开发版同时包含预发布。"""
+    sources = (("GitHub", "https://api.github.com"), ("Gitee", "https://gitee.com/api/v5"))
+    for source, base in sources:
+        url = f"{base}/repos/{REPOSITORY}/releases"
+        listing = channel == DEVELOPMENT
+        try:
+            response = requests.get(
+                url + ("?per_page=50" if listing else "/latest"),
+                timeout=(2.5, 5), headers={"User-Agent": "StockWidget"},
+            )
+            if response.status_code != 200:
+                raise requests.HTTPError(response=response)
+            data = response.json()
+            if isinstance(data, list if listing else dict):
+                release = select_release(data if listing else [data], channel, source)
+                if release:
+                    return release
+                message = "未找到符合检查范围的版本"
+            else:
+                message = "响应内容不是版本信息"
+        except requests.RequestException as exc:
+            message = request_error_message(exc)
+        except ValueError:
+            message = "响应不是有效 JSON"
         if errors is not None:
-            errors.append(message)
-        return None
-
-    try:
-        response = requests.get(
-            api_url,
-            timeout=(2.5, 3),
-            headers={"User-Agent": "StockWidget"},
-        )
-        if response.status_code != 200:
-            return failed(request_error_message(requests.HTTPError(response=response)))
-        data = response.json()
-        if not isinstance(data, dict):
-            return failed("响应内容不是版本信息")
-        tag = str(data.get("tag_name") or "").lstrip("vV")
-        if not tag:
-            return failed("响应中缺少版本号")
-        return tag
-    except requests.RequestException as exc:
-        return failed(request_error_message(exc))
-    except ValueError:
-        return failed("响应不是有效 JSON")
-
-
-def get_latest_release(*, errors: list[str] | None = None) -> str | None:
-    """按 GitHub、Gitee 顺序获取最新 Release。"""
-    api_urls = (
-        f"https://api.github.com/repos/{REPOSITORY}/releases/latest",
-        f"https://gitee.com/api/v5/repos/{REPOSITORY}/releases/latest",
-    )
-    for api_url in api_urls:
-        source_errors = []
-        version = (_release_version(api_url) if errors is None
-                   else _release_version(api_url, errors=source_errors))
-        if version is not None:
-            return version
-        if errors is not None:
-            source = "GitHub" if "api.github.com" in api_url else "Gitee"
-            errors.append(f"{source}：" + ("；".join(source_errors) or "未获取到版本信息"))
+            errors.append(f"{source}：{message}")
     return None
 
 
-def get_update_info(current_version, *, errors: list[str] | None = None) -> tuple[bool, str | None]:
-    """返回 (是否有更新, 最新版本号)。"""
-    latest_version = (get_latest_release() if errors is None
-                      else get_latest_release(errors=errors))
-    if not latest_version:
-        return False, None
-    has_update = _version_tuple(latest_version) > _version_tuple(current_version)
-    return has_update, latest_version
+def get_latest_release(*, errors: list[str] | None = None, channel=STABLE) -> str | None:
+    release = find_release(channel, errors=errors)
+    return release.version if release else None
+
+
+def get_update_info(current_version, *, errors: list[str] | None = None, channel=STABLE) -> tuple[bool, str | None]:
+    release = find_release(channel, errors=errors)
+    return (release.newer_than(current_version), release.version) if release else (False, None)
