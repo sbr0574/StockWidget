@@ -142,26 +142,35 @@ class WidgetPositionTests(unittest.TestCase):
                 window.set_position_options(edge_hide_enabled=False)
                 self.assertFalse(window.position_controller.collapsed)
     def test_quotes_resize_immediately_for_longer_shorter_content_and_row_counts(self):
-        for split in (False, True):
-            with self.subTest(split=split):
-                window = self.window(visible_metrics=["name", "price"], name_visible=True,
-                                     float_split_enabled=split)
+        for layout_mode in ("vertical", "matrix"):
+            with self.subTest(layout_mode=layout_mode):
+                window = self.window(
+                    visible_metrics=["name", "price"],
+                    name_visible=True,
+                    float_layout_mode=layout_mode,
+                    float_matrix_rows=3,
+                    float_matrix_cols=2,
+                )
                 window.watchlist = {str(i): {"checked": True} for i in range(6)}
+
                 def quotes(count, name, price):
                     rows = {str(i): {"name": name, "price": price} for i in range(count)}
                     with patch("stockwidget.ui.floating.presenter.format_quote", side_effect=lambda data, *args, **kwargs: (
                             {"名称": data["name"], "现价": data["price"]}, {}, {})):
                         window.quotes.accept_result((True, rows, None))
-                    for table in window.float_tables if split else (window.table,):
-                        bounds = table.rect().translated(table.mapTo(window, QPoint()))
-                        self.assertTrue(window.rect().contains(bounds))
+                    view = window.card_view if layout_mode == "matrix" else window.table
+                    bounds = view.rect().translated(view.mapTo(window, QPoint()))
+                    self.assertTrue(window.rect().contains(bounds))
                     return window.size()
 
-                # 不处理后续事件或等待下一次刷新，直接检查本轮内容对应的外框。
                 compact = quotes(1, "A", "1.23")
                 expanded = quotes(6, "A longer stock name", "123456.78")
                 self.assertGreater(expanded.width(), compact.width())
-                self.assertGreater(expanded.height(), compact.height())
+                if layout_mode == "vertical":
+                    self.assertGreater(expanded.height(), compact.height())
+                else:
+                    # Matrix mode reserves configured rows x cols capacity.
+                    self.assertEqual(expanded.height(), compact.height())
                 self.assertEqual(quotes(1, "A", "1.23"), compact)
 
     def test_error_and_recovery_resize_in_the_same_data_update(self):
@@ -625,6 +634,7 @@ class TaskbarDragTests(PagingTestCase):
     def test_legacy_taskbar_offset_is_kept_until_a_horizontal_drag_commits(self):
         controller = self.make_controller()
         self.win._load_settings_config({**self.win.current_config(), "taskbar_offset": -150})
+        self.win.set_view_options(taskbar_enabled=True)
         self.win.set_display_mode("taskbar")
         start_x = min(1280, 900 + 150) - controller._frame.width()
         self.assertEqual(self.native.present.call_args.kwargs["x"], start_x)
@@ -641,6 +651,7 @@ class TaskbarDragTests(PagingTestCase):
     def test_dual_mode_taskbar_drag_is_horizontal_and_escape_restores_position(self):
         controller = self.make_controller()
         self.win.taskbar_x = 210
+        self.win.set_view_options(taskbar_enabled=True)
         self.win.set_display_mode("both")
         origin = self.win.pos()
         press = QPoint(250, 760)
@@ -674,7 +685,7 @@ class TaskbarDragTests(PagingTestCase):
 
     def test_dual_preference_keeps_float_drag_free_in_both_and_float_locations(self):
         controller = self.make_controller()
-        self.win.set_view_options(taskbar_dual_open=True)
+        self.win.set_view_options(taskbar_enabled=True, taskbar_dual_open=True)
         for mode in ("both", "float"):
             with self.subTest(mode=mode):
                 self.win.set_display_mode(mode)

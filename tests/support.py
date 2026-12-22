@@ -139,8 +139,9 @@ class PagingTestCase(QtTestCase):
         self.enterContext(patch.object(QuotePresenter, "refresh"))
         self.enterContext(patch("stockwidget.ui.floating.widget.GlobalHotkeyManager"))
         self.enterContext(patch("stockwidget.ui.floating.widget.apply_click_through"))
-        self.win = FloatLabel({"taskbar_enabled": True, "taskbar_sync_metrics": False,
-                               "float_paging_enabled": True, "taskbar_sync_paging": False,
+        self.win = FloatLabel({"taskbar_enabled": False, "taskbar_drag_enable": True,
+                               "taskbar_sync_metrics": False,
+                               "float_limit_enabled": True, "taskbar_sync_paging": False,
                                "taskbar_rows": 2, "taskbar_auto_color": False}, {})
         self.win._clear_message()
         self.controller = None

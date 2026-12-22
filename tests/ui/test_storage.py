@@ -88,7 +88,7 @@ class StorageSettingsTests(SettingsTestCase):
         options = window.view_options
         self.assertEqual((options.taskbar_rows, options.taskbar_font_size, options.taskbar_opacity_pct), (3, 8, 50))
         self.assertTrue(options.taskbar_auto_color)
-        dialog.taskbar_settings.enabled.setChecked(True)
+        dialog.bar_mode_settings.enabled.setChecked(True)
         self.assertTrue(dialog.ui.taskbar_font_size.isEnabled())
         original = window.font.pointSize()
         dialog.ui.taskbar_font_size.setSliderDown(True)
@@ -138,7 +138,7 @@ class StorageSettingsTests(SettingsTestCase):
             owner.win = window
             window.set_on_change(owner.save_now)
             self.assertEqual(owner.save_error, "")
-            self.assertTrue(dialog.ui.btn_icon_default.isChecked())
+            self.assertTrue(dialog.ui.btn_icon_lightClassic.isChecked())
             dialog.show()
             window.set_font_size(12)
             self.qt_app.processEvents()
@@ -187,13 +187,13 @@ class StorageSettingsTests(SettingsTestCase):
         dialog.show()
         for mode in ("light", "dark"):
             window.set_view_options(color_mode=mode)
-            dialog.ui.settings_pages.setCurrentIndex(5)
+            dialog.ui.settings_pages.setCurrentWidget(dialog.ui.floating)
             self.qt_app.processEvents()
-            dialog.ui.taskbar_scroll.ensureWidgetVisible(dialog.ui.taskbar_font_size)
+            dialog.ui.floating_scroll.ensureWidgetVisible(dialog.ui.taskbar_font_size)
             self.qt_app.processEvents()
-            self.assertEqual(dialog.ui.taskbar_scroll.horizontalScrollBar().maximum(), 0)
-            self.assertTrue(dialog.ui.taskbar_scroll.viewport().rect().contains(
-                dialog.ui.taskbar_font_size.mapTo(dialog.ui.taskbar_scroll.viewport(),
+            self.assertEqual(dialog.ui.floating_scroll.horizontalScrollBar().maximum(), 0)
+            self.assertTrue(dialog.ui.floating_scroll.viewport().rect().contains(
+                dialog.ui.taskbar_font_size.mapTo(dialog.ui.floating_scroll.viewport(),
                                                  dialog.ui.taskbar_font_size.rect().bottomRight())))
             self.assertEqual(dialog.ui.taskbar_font_size.width(), dialog.ui.taskbar_opacity_pct.width())
             self.assertEqual(dialog.ui.taskbar_font_size.x(), dialog.ui.taskbar_opacity_pct.x())

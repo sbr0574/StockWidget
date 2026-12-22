@@ -76,28 +76,38 @@ class QuoteTableTests(QtTestCase):
 
     def test_grid_updates_after_color_header_and_page_changes_and_does_not_take_mouse_hits(self):
         w = self.window
-        for split in (False, True):
-            w.set_view_options(float_split_enabled=split)
-            for table in (w.float_tables if split else (w.table,)):
-                self.assertTrue(table.grid_layer.testAttribute(Qt.WA_TransparentForMouseEvents))
-                point = table.viewport().mapTo(table, QPoint(3, 3))
-                self.assertIs(table.childAt(point), table.viewport())
-                self.assertEqual(table.grid_layer.geometry(), table.rect())
+        for layout_mode in ("vertical", "matrix"):
+            w.set_view_options(float_layout_mode=layout_mode, float_matrix_rows=2, float_matrix_cols=2)
+            if layout_mode == "vertical":
+                self.assertTrue(w.table.grid_layer.testAttribute(Qt.WA_TransparentForMouseEvents))
+                point = w.table.viewport().mapTo(w.table, QPoint(3, 3))
+                self.assertIs(w.table.childAt(point), w.table.viewport())
+                self.assertEqual(w.table.grid_layer.geometry(), w.table.rect())
+            else:
+                self.assertFalse(w.card_view.isHidden())
+                self.assertTrue(w.table.isHidden())
             w.set_grid_visible(False)
-            self.assertTrue(all(table.grid_layer.isHidden() for table in w.float_tables))
+            if layout_mode == "vertical":
+                self.assertTrue(w.table.grid_layer.isHidden())
+            else:
+                self.assertFalse(w.card_view.grid_visible)
             w.set_fg_color(QColor("#123456"))
             w.set_header_visible(False)
             w.set_grid_visible(True)
             self.app.processEvents()
             expected = QColor("#123456")
             expected.setAlpha(80)
-            self.assertEqual(w.table.grid_layer.color, expected)
-            self.assertEqual(w.table.grid_layer.geometry(), w.table.rect())
-            w.set_view_options(float_paging_enabled=True, float_max_rows=1)
-            w.quotes.change_page("float", 1)
-            self.app.processEvents()
-            self.assertEqual(w.table.grid_layer.geometry(), w.table.rect())
-            w.set_view_options(float_paging_enabled=False)
+            if layout_mode == "vertical":
+                self.assertEqual(w.table.grid_layer.color, expected)
+                self.assertEqual(w.table.grid_layer.geometry(), w.table.rect())
+                w.set_view_options(float_limit_enabled=True, float_max_items=1)
+                w.quotes.change_page("float", 1)
+                self.app.processEvents()
+                self.assertEqual(w.table.grid_layer.geometry(), w.table.rect())
+                w.set_view_options(float_limit_enabled=False)
+            else:
+                self.assertTrue(w.card_view.grid_visible)
+                self.assertEqual(w.card_view.grid_color, expected)
 
     def test_one_bid_ask_column_keeps_colors_markers_and_a_fixed_axis_in_both_surfaces(self):
         w = self.window
@@ -150,10 +160,12 @@ class QuoteTableTests(QtTestCase):
         w.set_unicolor(True)
         self.assertEqual(w.model.color_for_role("up"), w.fg)
         self.assertEqual(w.taskbar_model.color_for_role("down"), w.get_taskbar_appearance()[1])
-        # Reordering the pair into the old candle column must restore this delegate.
+        # Reordering the pair keeps the unified QuoteItemDelegate handling both cell types.
         w.set_visible_metrics(["b1s1", "kline"])
+        self.assertEqual(w.k_column_visible_index, 1)
         w.set_visible_metrics(["kline", "b1s1"])
-        self.assertIs(w.table.itemDelegateForColumn(1), w._default_item_delegate)
+        self.assertEqual(w.k_column_visible_index, 0)
+        self.assertIs(w.table.itemDelegate(), w._default_item_delegate)
         self.assertEqual(w.model.index(0, 1).data(Qt.UserRole), cells[0])
 
     def test_taskbar_keeps_its_independent_colors_for_both_sides(self):

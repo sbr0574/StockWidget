@@ -88,6 +88,7 @@ class MultiscreenDockingTests(PagingTestCase):
         for mode in ("taskbar", "both"):
             with self.subTest(mode=mode):
                 self.win.taskbar_x = 600
+                self.win.set_view_options(taskbar_enabled=True)
                 self.win.set_display_mode(mode, taskbar_screen=PRIMARY)
                 origin = self.win.pos()
                 self.gesture(controller, mode, "cancel")
@@ -107,6 +108,7 @@ class MultiscreenDockingTests(PagingTestCase):
     def test_dual_mode_keeps_last_taskbar_across_gap_and_float_moves_independently(self):
         controller = self.multiscreen_controller()
         self.win.taskbar_x = 600
+        self.win.set_view_options(taskbar_enabled=True)
         self.win.set_display_mode("both")
         self.win.move(100, 100)
         origin = self.win.pos()
@@ -139,6 +141,7 @@ class MultiscreenDockingTests(PagingTestCase):
     def test_dual_mode_retains_active_bar_when_target_cannot_attach(self):
         controller = self.multiscreen_controller()
         self.win.taskbar_x = 600
+        self.win.set_view_options(taskbar_enabled=True)
         self.win.set_display_mode("both")
 
         def present(area, *_args, **_kwargs):
@@ -160,6 +163,7 @@ class MultiscreenDockingTests(PagingTestCase):
     def test_enable_from_float_selects_its_native_monitor_and_retains_saved_target_on_refresh(self):
         controller = self.multiscreen_controller()
         self.win.taskbar_screen = SECONDARY
+        self.win.set_view_options(taskbar_enabled=True)
         self.win.set_display_mode("taskbar")
         self.finder.assert_called_with(window=int(self.win.winId()), device_name="", hwnd=None)
         self.assertEqual(self.win.taskbar_screen, PRIMARY)

@@ -732,18 +732,28 @@ class HistoryUITests(HistoryTestCase):
         window.history.open_row("float", 1)
         self.assertEqual(window.history.cache.get.call_count, calls)
 
-    def test_sorted_paged_split_rows_keep_instrument_identity(self):
-        _, window = self.make_window(chart_enabled=True, float_paging_enabled=True, float_max_rows=2,
-                                     float_split_enabled=True, taskbar_rows=1, taskbar_sync_split=False,
-                                     taskbar_split_enabled=True, taskbar_sync_paging=False, taskbar_page_mode="manual")
+    def test_sorted_paged_matrix_and_taskbar_rows_keep_instrument_identity(self):
+        _, window = self.make_window(
+            chart_enabled=True,
+            float_layout_mode="matrix",
+            float_matrix_rows=2,
+            float_matrix_cols=2,
+            float_matrix_order="col_major",
+            taskbar_rows=2,
+            taskbar_sync_paging=False,
+            taskbar_page_mode="manual",
+        )
         window.quotes.set_sort("现价", Qt.DescendingOrder)
+        # col_major 2x2 page 0: [600006, 600005, 600004, 600003]
         self.assertEqual(window.quotes.instrument_at("float", 0)["code"], "600006")
-        self.assertEqual(window.quotes.instrument_at("float", 0, 1)["code"], "600004")
+        self.assertEqual(window.quotes.instrument_at("float", 2)["code"], "600004")
         window.quotes.change_page("float", 1)
-        self.assertEqual(window.quotes.instrument_at("float", 0, 1)["code"], "600000")
-        self.assertIsNone(window.quotes.instrument_at("float", 1, 1))
+        # page 1: [600002, 600001, 600000]
+        self.assertEqual(window.quotes.instrument_at("float", 2)["code"], "600000")
+        self.assertIsNone(window.quotes.instrument_at("float", 3))
         window.quotes.change_page("taskbar", 1)
-        self.assertEqual(window.quotes.instrument_at("taskbar", 0, 1)["code"], "600003")
+        self.assertEqual(window.quotes.instrument_at("taskbar", 0)["code"], "600004")
+        self.assertEqual(window.quotes.instrument_at("taskbar", 1)["code"], "600003")
         self.assertIsNone(window.quotes.instrument_at("float", -1))
 
     def test_click_opens_but_drag_and_double_click_do_not(self):
@@ -801,23 +811,23 @@ class HistoryUITests(HistoryTestCase):
             history._accept((history._generation, history.instrument, "daily", "2026-10-06", False, BarResult(sample_bars(), "sina")))
             self.assertFalse(history.dialog.isVisible())
 
-    def test_taskbar_hit_regions_match_split_rows_and_empty_states(self):
+    def test_taskbar_hit_regions_match_single_and_dual_rows_and_empty_states(self):
         _, window = self.make_window(chart_enabled=True, taskbar_rows=4,
-                                     taskbar_sync_split=False, taskbar_split_enabled=True)
+                                     taskbar_sync_metrics=False, taskbar_lines=2)
+        self.assertEqual(window.view_options.effective_taskbar_rows, 2)
         hits = []
         image = render_taskbar(window, 96, max_width=1500, hit_regions=hits)
         self.assertFalse(image.isNull())
-        right = [(rect, row) for rect, row, block in hits if block == 1]
-        self.assertTrue(right)
-        self.assertEqual(window.quotes.instrument_at("taskbar", right[0][1], 1)["code"], "600004")
+        self.assertEqual([(row, block) for _rect, row, block in hits], [(0, 0), (1, 0)])
+        self.assertEqual(window.quotes.instrument_at("taskbar", hits[1][1], hits[1][2])["code"], "600001")
         controller = SimpleNamespace(source=window, _pager_rect=QRect(), _hit_regions=hits)
-        point = right[0][0].center()
+        point = hits[1][0].center()
         with patch.object(window.history, "request_row") as request:
             TaskbarController._click(controller, point.x(), point.y())
-            request.assert_called_once_with("taskbar", right[0][1], 1, global_pos=None)
+            request.assert_called_once_with("taskbar", hits[1][1], 0, global_pos=None)
             request.reset_mock()
             TaskbarController._click(controller, point.x(), point.y(), QPoint(800, 1000))
-            request.assert_called_once_with("taskbar", right[0][1], 1, global_pos=QPoint(800, 1000))
+            request.assert_called_once_with("taskbar", hits[1][1], 0, global_pos=QPoint(800, 1000))
         window.history.cache.get.return_value = BarResult(message="暂无可用历史数据")
         window.history.cache.get.side_effect = None
         window.history.open_row("float", 0)

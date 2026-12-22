@@ -150,7 +150,7 @@ class SettingsLayoutTests(SettingsTestCase):
         window.set_has_update(True)
         self.qt_app.processEvents()
         nav = dialog.ui.settings_navigation
-        self.assertEqual(nav.item(6).text(), "关于（更新可用）")
+        self.assertEqual(nav.item(5).text(), "关于（更新可用）")
         self.assertLessEqual(nav.sizeHintForColumn(0), nav.viewport().width())
         dialog.ui.settings_pages.setCurrentWidget(dialog.ui.about)
         dialog.ui.about_scroll.ensureWidgetVisible(dialog.ui.btn_reset_settings)
@@ -217,12 +217,16 @@ class SettingsLayoutTests(SettingsTestCase):
         dialog.show()
         for group, controls in (
             (dialog.ui.gb_data_setting, (dialog.ui.sb_interval, dialog.ui.cb_chart_enabled)),
-            (dialog.ui.gb_data, (dialog.ui.float_metric_pool, dialog.ui.cb_head)),
+            (dialog.ui.gb_data, (dialog.ui.bar_sync_metrics, dialog.ui.float_metric_pool, dialog.ui.cb_head)),
             (dialog.ui.gb_metric_options, (dialog.ui.cmb_name_length, dialog.ui.cb_code_visible,
                                            dialog.ui.cb_type_visible, dialog.ui.cmb_unit_mode,
                                            dialog.ui.cmb_average_period, dialog.ui.mini_chart_options)),
-            (dialog.ui.general, (dialog.ui.gb_fcn, dialog.ui.float_row_settings, dialog.ui.float_split_settings)),
-            (dialog.ui.floating, (dialog.ui.gb_theme, dialog.ui.gb_text, dialog.ui.gb_background, dialog.ui.gb_icon)),
+            (dialog.ui.general, (dialog.ui.gb_bar_mode, dialog.ui.gb_fcn, dialog.ui.gb_paging,
+                                 dialog.ui.gb_scheduled_hide, dialog.ui.data_directory_settings)),
+            (dialog.ui.floating, (dialog.ui.gb_theme, dialog.ui.gb_layout, dialog.ui.gb_text,
+                                  dialog.ui.gb_background, dialog.ui.gb_icon)),
+            (dialog.ui.gb_layout, (dialog.ui.rb_layout_vertical, dialog.ui.rb_layout_horizontal,
+                                   dialog.ui.rb_layout_matrix, dialog.ui.cb_grid)),
             (dialog.ui.gb_theme, (dialog.ui.rb_color_system, dialog.ui.rb_color_light, dialog.ui.rb_color_dark,
                                   dialog.ui.cb_accent_follow_system, dialog.ui.btn_accent_color)),
             (dialog.ui.gb_text, (dialog.ui.cmb_font, dialog.ui.slider_font_size, dialog.ui.slider_line_interval,
@@ -239,7 +243,8 @@ class SettingsLayoutTests(SettingsTestCase):
                 self.assertTrue(group.isAncestorOf(control))
         dialog.ui.settings_pages.setCurrentWidget(dialog.ui.floating)
         self.qt_app.processEvents()
-        self.assertLess(dialog.ui.gb_theme.geometry().bottom(), dialog.ui.gb_text.geometry().top())
+        self.assertLess(dialog.ui.gb_theme.geometry().bottom(), dialog.ui.gb_layout.geometry().top())
+        self.assertLess(dialog.ui.gb_layout.geometry().bottom(), dialog.ui.gb_text.geometry().top())
         self.assertLess(dialog.ui.gb_text.geometry().bottom(), dialog.ui.gb_background.geometry().top())
         self.assertLess(dialog.ui.gb_background.geometry().bottom(), dialog.ui.gb_icon.geometry().top())
         for page, scroll in ((dialog.ui.data, dialog.ui.data_scroll), (dialog.ui.general, dialog.ui.general_scroll),
@@ -262,13 +267,23 @@ class SettingsLayoutTests(SettingsTestCase):
 
     def test_taskbar_settings_remain_accessible_without_an_offset_control(self):
         self.enable_windows_taskbar()
-        dialog, _ = self._make_dialog(taskbar_enabled=True, taskbar_offset=-80)
-        dialog.ui.settings_pages.setCurrentWidget(dialog.ui.taskbar)
+        dialog, _ = self._make_dialog(taskbar_enabled=False, taskbar_offset=-80)
         dialog.show()
+        dialog.ui.settings_pages.setCurrentWidget(dialog.ui.floating)
         self.qt_app.processEvents()
         self.assertIsNone(dialog.findChild(QWidget, "taskbar_offset_row"))
+        self.assertFalse(dialog.ui.taskbar_style_settings.isHidden())
+        dialog.ui.floating_scroll.ensureWidgetVisible(dialog.ui.btn_taskbar_color)
+        self.qt_app.processEvents()
         self.assertTrue(dialog.ui.btn_taskbar_color.isVisible())
-        self.assertEqual(dialog.ui.taskbar_scroll.horizontalScrollBar().maximum(), 0)
+        self.assertEqual(dialog.ui.floating_scroll.horizontalScrollBar().maximum(), 0)
+        dialog.ui.settings_pages.setCurrentWidget(dialog.ui.general)
+        self.qt_app.processEvents()
+        self.assertFalse(dialog.ui.gb_bar_mode.isHidden())
+        self.assertFalse(dialog.ui.taskbar_drag_enable_row.isHidden())
+        self.assertTrue(dialog.ui.cb_show_dock_icon_row.isHidden())
+        self.assertFalse(dialog.ui.taskbar_paging_settings.isHidden())
+        self.assertEqual(dialog.ui.general_scroll.horizontalScrollBar().maximum(), 0)
 
     def test_shortcut_labels_editors_and_status_fit_the_shortcuts_page(self):
         self.enable_windows_taskbar()
@@ -345,7 +360,6 @@ class SettingsLayoutTests(SettingsTestCase):
             (ui.general, ui.general_content, ui.general_title),
             (ui.shortcuts, ui.shortcuts_content, ui.shortcuts_title),
             (ui.floating, ui.floating_content, ui.floating_title),
-            (ui.taskbar, ui.taskbar_content, ui.taskbar_title),
             (ui.about, ui.about_content, ui.about_title),
         )
         for page, content, page_title in pages:
@@ -367,7 +381,10 @@ class SettingsLayoutTests(SettingsTestCase):
                 for child in content.findChildren(QWidget):
                     if not isinstance(child, (QLabel, QCheckBox)) or not child.property("settingTitle"):
                         continue
-                    if not child.isVisibleTo(content) or child.objectName() == "float_paging_settings_layout_label_1":
+                    if not child.isVisibleTo(content) or child.objectName() in (
+                        "float_paging_settings_layout_label_1",
+                        "bar_displayed_label",
+                    ):
                         continue
                     self.assertEqual(child.mapTo(content, QPoint()).x(), expected_left, child.objectName())
 

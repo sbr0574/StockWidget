@@ -408,7 +408,7 @@ class MarketOverviewTests(HistoryTestCase):
         overview = shortcuts["Ctrl+Alt+M"]
         taskbar()
         self.assertTrue(window.view_options.taskbar_enabled)
-        self.assertTrue(settings.taskbar_settings.enabled.isChecked())
+        self.assertTrue(settings.bar_mode_settings.enabled.isChecked())
         taskbar()
         self.assertFalse(window.view_options.taskbar_enabled)
         history = window.history

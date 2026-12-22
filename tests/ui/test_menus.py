@@ -75,7 +75,7 @@ class MenuBehaviorTests(PagingTestCase):
 
     def test_independent_taskbar_sort_changes_shared_rows_and_can_be_cleared_from_float(self):
         self.win.set_visible_metrics(["name"])
-        self.win.set_view_options(taskbar_sync_metrics=False, taskbar_metrics=["price"])
+        self.win.set_view_options(taskbar_enabled=True, taskbar_sync_metrics=False, taskbar_metrics=["price"])
         sort = actions(self.menu("taskbar"))["排序"].menu()
         actions(actions(sort)["现价"].menu())["降序"].trigger()
         self.assertEqual(self.win.quotes.sort_header, "现价")
@@ -94,6 +94,7 @@ class MenuBehaviorTests(PagingTestCase):
 
     def test_chart_only_surface_disables_sort_until_a_shared_sort_needs_clearing(self):
         self.win.set_visible_metrics(["kline"])
+        self.win.set_view_options(taskbar_enabled=True)
         self.assertFalse(actions(self.menu())["排序"].isEnabled())
         self.win.quotes.set_sort("现价", Qt.DescendingOrder)
         sort = actions(self.menu())["排序"]
@@ -104,7 +105,7 @@ class MenuBehaviorTests(PagingTestCase):
 
     def test_removing_sort_metric_from_one_surface_preserves_it_until_neither_uses_it(self):
         self.win.set_visible_metrics(["name", "price"])
-        self.win.set_view_options(taskbar_metrics=["price"])
+        self.win.set_view_options(taskbar_enabled=True, taskbar_metrics=["price"])
         self.win.quotes.set_sort("现价", Qt.DescendingOrder)
         self.win.set_visible_metrics(["name"])
         self.assertEqual(self.win.quotes.sort_header, "现价")
@@ -129,31 +130,42 @@ class MenuBehaviorTests(PagingTestCase):
                 self.assertIsNone(self.win.quotes.sort_header)
                 self.assertEqual(self.win.view_options.taskbar_metrics, ["price"])
 
-    def test_taskbar_metrics_and_split_respect_sync_while_color_mode_is_always_shared(self):
+    def test_taskbar_metrics_and_dual_row_respect_sync_while_separator_and_color_are_shared(self):
         self.win.set_visible_metrics(["name"])
         self.win.set_unicolor(False)
-        self.win.set_view_options(taskbar_sync_metrics=True, taskbar_metrics=["volume"],
-                                  taskbar_sync_split=True, float_split_enabled=False, taskbar_split_enabled=False)
+        self.win.set_grid_visible(False)
+        self.win.set_view_options(
+            taskbar_sync_metrics=True,
+            taskbar_metrics=["volume"],
+            float_lines=1,
+            taskbar_lines=1,
+        )
         menu = actions(self.menu("taskbar"))
         actions(menu["显示指标"].menu())["现价"].trigger()
-        menu["分栏"].trigger()
+        menu["双行显示"].trigger()
+        menu["显示分隔线"].trigger()
         menu["统一颜色"].trigger()
         self.assertEqual(self.win.visible_metrics, ["name", "price"])
-        self.assertTrue(self.win.view_options.float_split_enabled)
+        self.assertEqual(self.win.view_options.float_lines, 2)
+        self.assertTrue(self.win.grid_visible)
         self.assertTrue(self.win.unicolor)
         self.assertEqual(self.win.view_options.taskbar_metrics, ["volume"])
-        self.assertFalse(self.win.view_options.taskbar_split_enabled)
-        self.win.set_view_options(taskbar_sync_metrics=False, taskbar_sync_split=False)
+        self.assertEqual(self.win.view_options.taskbar_lines, 1)
+        self.win.set_view_options(taskbar_sync_metrics=False)
         menu = actions(self.menu("taskbar"))
         actions(menu["显示指标"].menu())["现价"].trigger()
-        menu["分栏"].trigger()
+        menu["双行显示"].trigger()
+        menu["显示分隔线"].trigger()
         menu["统一颜色"].trigger()
         self.assertEqual(self.win.view_options.taskbar_metrics, ["volume", "price"])
-        self.assertTrue(self.win.view_options.taskbar_split_enabled)
+        self.assertEqual(self.win.view_options.taskbar_lines, 2)
+        self.assertFalse(self.win.grid_visible)
         self.assertFalse(self.win.unicolor)
         self.assertFalse(self.win.get_taskbar_appearance()[3])
         self.assertEqual(self.win.visible_metrics, ["name", "price"])
-        self.assertTrue(self.win.view_options.float_split_enabled)
+        self.assertEqual(self.win.view_options.float_lines, 2)
+        # 开启双行后浮窗右键菜单中“显示表头”应置灰不可用。
+        self.assertFalse(actions(self.menu("float"))["显示表头"].isEnabled())
 
     def test_taskbar_auto_color_updates_saved_preference_without_changing_shared_color_mode(self):
         self.win.set_view_options(taskbar_auto_color=False)
@@ -299,6 +311,7 @@ class MenuBehaviorTests(PagingTestCase):
 
     def test_tray_locates_the_taskbar_in_place_and_disables_location_when_hidden(self):
         controller = self.make_controller()
+        self.win.set_view_options(taskbar_enabled=True)
         self.win.set_display_mode("taskbar")
         self.win.set_view_options(taskbar_opacity_pct=20)
         self.app.processEvents()
@@ -343,9 +356,13 @@ class MenuBehaviorTests(PagingTestCase):
             delete(tray.contextMenu())
             delete(tray)
 
-    def test_tray_visibility_label_and_split_follow_current_surface_each_time_it_opens(self):
-        self.win.set_view_options(taskbar_sync_split=False, float_split_enabled=False,
-                                  taskbar_split_enabled=True)
+    def test_tray_visibility_label_and_dual_row_follow_current_surface_each_time_it_opens(self):
+        self.win.set_view_options(
+            taskbar_enabled=True,
+            taskbar_sync_metrics=False,
+            float_lines=1,
+            taskbar_lines=2,
+        )
         with patch("sys.platform", "win32"):
             tray = TrayIcon(QIcon(), "Test", on_toggle=self.win.toggle_win,
                             on_open_settings=Mock(), on_quit=Mock(), source=self.win)
@@ -359,12 +376,11 @@ class MenuBehaviorTests(PagingTestCase):
                 self.assertTrue(self.win.widget_visible)
                 for mode, expected in (("float", False), ("taskbar", True)):
                     self.win.set_display_mode(mode)
-                    tray.contextMenu().aboutToShow.emit()
-                    split = actions(tray.contextMenu())["分栏"]
-                    self.assertEqual(split.isChecked(), expected)
-                    split.trigger()
-                    option = f"{mode}_split_enabled"
-                    self.assertEqual(getattr(self.win.view_options, option), not expected)
+                    dual = actions(self.menu(mode))["双行显示"]
+                    self.assertEqual(dual.isChecked(), expected)
+                    dual.trigger()
+                    option = f"{mode}_lines"
+                    self.assertEqual(getattr(self.win.view_options, option), 1 if expected else 2)
             finally:
                 delete(tray.contextMenu())
                 delete(tray)

@@ -65,8 +65,8 @@ class SettingsDialogTests(SettingsTestCase):
         dialog, window = self._make_dialog(taskbar_enabled=True)
         with patch.object(dialog, "_apply_theme_stylesheet", wraps=dialog._apply_theme_stylesheet) as restyle:
             for opacity in (90, 80, 70):
-                dialog.taskbar_settings.style.opacity.setValue(opacity)
-            dialog.taskbar_settings.rows.setValue(3)
+                dialog.ui.taskbar_opacity_pct.setValue(opacity)
+            dialog.ui.taskbar_rows.setValue(3)
             self.qt_app.processEvents()
             restyle.assert_not_called()
             self.assertEqual(window.view_options.taskbar_opacity_pct, 70)
@@ -100,10 +100,17 @@ class SettingsDialogTests(SettingsTestCase):
                     patch("stockwidget.platform.capabilities.session_type", return_value=session):
                 app = self._make_icon_app()
                 dialog, _ = self._make_dialog(app=app)
-                self.assertEqual(dialog.ui.settings_navigation.item(5).isHidden(), platform not in ("win32", "darwin"))
-                self.assertEqual(dialog.ui.settings_navigation.item(5).text(), "菜单栏" if platform == "darwin" else "任务栏")
-                self.assertEqual(dialog.ui.taskbar_settings.isHidden(), platform != "win32")
-                self.assertEqual(dialog.ui.menubar_settings.isHidden(), platform != "darwin")
+                self.assertEqual(dialog.ui.settings_navigation.count(), 6)
+                self.assertEqual(dialog.ui.settings_navigation.item(5).text(), "关于")
+                self.assertEqual(dialog.ui.bar_sync_metrics_row.isHidden(), platform not in ("win32", "darwin"))
+                self.assertEqual(dialog.ui.gb_bar_mode.isHidden(), platform not in ("win32", "darwin"))
+                self.assertEqual(dialog.ui.taskbar_style_settings.isHidden(), platform != "win32")
+                self.assertEqual(dialog.ui.menubar_style_settings.isHidden(), platform != "darwin")
+                self.assertEqual(dialog.ui.taskbar_paging_settings.isHidden(), platform != "win32")
+                self.assertEqual(dialog.ui.menubar_paging_settings.isHidden(), platform != "darwin")
+                if platform in ("win32", "darwin"):
+                    self.assertEqual(dialog.ui.taskbar_drag_enable_row.isHidden(), platform != "win32")
+                    self.assertEqual(dialog.ui.cb_show_dock_icon_row.isHidden(), platform != "darwin")
                 self.assertEqual(dialog.ui.cb_hide_tray_icon_row.isHidden(), platform not in ("win32", "darwin"))
                 self.assertEqual(dialog.ui.cb_hotkey_taskbar.isHidden(), platform not in ("win32", "darwin"))
                 self.assertEqual(dialog.ui.cb_force_top_row.isHidden(), platform != "win32")
@@ -531,7 +538,7 @@ class SettingsDialogTests(SettingsTestCase):
         app.code_data_state = Mock(return_value=("cached", "2026-09-30"))
         app.code_data_error = Mock(return_value="")
         dialog, window = self._make_dialog(app=app)
-        about_item = dialog.ui.settings_navigation.item(6)
+        about_item = dialog.ui.settings_navigation.item(5)
         self.assertEqual(about_item.text(), "关于")
 
         # Background/external update signal updates the sidebar label immediately.
@@ -835,206 +842,170 @@ class SettingsDialogTests(SettingsTestCase):
     def test_shared_paging_and_taskbar_style_groups_preserve_control_behavior(self):
         self.enable_windows_taskbar()
         dialog, window = self._make_dialog()
-        floating, taskbar, style = (dialog.float_row_settings,
-                                   dialog.taskbar_settings.paging, dialog.taskbar_settings.style)
-        row_limit = dialog.float_row_settings
-        self.assertFalse(floating.auto.isEnabled())
-        row_limit.setChecked(True)
-        dialog.taskbar_settings.enabled.setChecked(True)
-        dialog.taskbar_settings.metrics.sync_toggle.setChecked(False)
-        row_limit.rows.setValue(3)
-        floating.auto.setChecked(True)
-        floating.interval.setValue(10)
-        taskbar.sync_toggle.setChecked(False)
-        dialog.taskbar_settings.rows.setValue(1)
-        taskbar.mode.setCurrentIndex(taskbar.mode.findData("manual"))
-        self.assertEqual(window.view_options.float_max_rows, 3)
+        ui = dialog.ui
+        self.assertFalse(ui.float_page_mode.isEnabled())
+        ui.cb_float_limit_enabled.setChecked(True)
+        ui.bar_enabled.setChecked(True)
+        ui.bar_sync_metrics.setChecked(False)
+        ui.sb_float_max_items.setValue(3)
+        ui.float_page_mode.setCurrentIndex(ui.float_page_mode.findData("auto"))
+        ui.float_page_interval.setValue(10)
+        ui.taskbar_sync_paging.setChecked(False)
+        ui.taskbar_rows.setValue(1)
+        ui.taskbar_page_mode.setCurrentIndex(ui.taskbar_page_mode.findData("manual"))
+        self.assertEqual(window.view_options.float_max_items, 3)
         self.assertEqual(window.view_options.float_page_mode, "auto")
         self.assertEqual(window.view_options.float_page_interval, 10)
         self.assertEqual(window.view_options.taskbar_rows, 1)
-        self.assertTrue(floating.interval.isEnabled())
-        self.assertFalse(taskbar.interval.isEnabled())
-        self.assertEqual(dialog.taskbar_settings.rows.maximum(), 4)
-        self.assertEqual(dialog.taskbar_settings.rows.minimum(), 1)
-        dialog.ui.slider_font_size.setValue(14)
+        self.assertTrue(ui.float_page_interval.isEnabled())
+        self.assertFalse(ui.taskbar_page_interval.isEnabled())
+        self.assertEqual(ui.taskbar_rows.maximum(), 4)
+        self.assertEqual(ui.taskbar_rows.minimum(), 1)
+        ui.slider_font_size.setValue(14)
         self.assertEqual(window.get_taskbar_appearance()[0].pointSize(), 8)
         self.assertEqual(window.font.pointSize(), 14)
-        style.auto_color.setChecked(False)
-        self.assertTrue(style.color.isEnabled())
+        ui.taskbar_auto_color.setChecked(False)
+        self.assertTrue(ui.btn_taskbar_color.isEnabled())
         window.set_view_options(taskbar_color="#aabbcc", taskbar_metrics=["price", "volume"])
-        self.assertEqual(style.color.text().strip(), "#AABBCC")
-        self.assertIn("#AABBCC", style.color.toolTip())
-        self.assertEqual(dialog.taskbar_settings.metric_pool.visible_metrics, ["price", "volume"])
-        row_limit.setChecked(False)
-        self.assertFalse(row_limit.rows.isEnabled())
-        self.assertFalse(floating.auto.isEnabled())
-        self.assertFalse(floating.interval.isEnabled())
+        self.assertEqual(ui.btn_taskbar_color.text().strip(), "#AABBCC")
+        self.assertIn("#AABBCC", ui.btn_taskbar_color.toolTip())
+        self.assertEqual(dialog.metric_pool.bar_visible_metrics, ["price", "volume"])
+        ui.cb_float_limit_enabled.setChecked(False)
+        self.assertFalse(ui.sb_float_max_items.isEnabled())
+        self.assertFalse(ui.float_page_mode.isEnabled())
+        self.assertFalse(ui.float_page_interval.isEnabled())
 
     def test_row_limit_preserves_saved_paging_mode_and_interval_until_auto_is_changed(self):
         for mode in ("first", "manual", "auto"):
             with self.subTest(mode=mode):
-                dialog, window = self._make_dialog(float_paging_enabled=True,
-                                                   float_page_mode=mode, float_page_interval=17)
-                rows = dialog.float_row_settings
-                self.assertEqual(rows.paging.isChecked(), mode != "first")
-                self.assertEqual(rows.auto.isChecked(), mode == "auto")
-                self.assertEqual(rows.interval.isEnabled(), mode == "auto")
-                self.assertEqual(rows.interval.value(), 17)
-                rows.setChecked(False)
+                dialog, window = self._make_dialog(
+                    float_limit_enabled=True, float_page_mode=mode, float_page_interval=17
+                )
+                ui = dialog.ui
+                self.assertEqual(ui.float_page_mode.currentData(), mode)
+                self.assertEqual(ui.float_page_interval.isEnabled(), mode == "auto")
+                self.assertEqual(ui.float_page_interval.value(), 17)
+                ui.cb_float_limit_enabled.setChecked(False)
                 dialog._load_settings()
-                self.assertFalse(rows.auto.isEnabled())
+                self.assertFalse(ui.float_page_mode.isEnabled())
                 self.assertEqual(window.view_options.float_page_mode, mode)
                 self.assertEqual(window.view_options.float_page_interval, 17)
-                rows.setChecked(True)
-                rows.paging.setChecked(True)
-                rows.auto.setChecked(True)
+                ui.cb_float_limit_enabled.setChecked(True)
+                ui.float_page_mode.setCurrentIndex(ui.float_page_mode.findData("auto"))
                 self.assertEqual(window.view_options.float_page_mode, "auto")
-                self.assertTrue(rows.interval.isEnabled())
-                rows.auto.setChecked(False)
+                self.assertTrue(ui.float_page_interval.isEnabled())
+                ui.float_page_mode.setCurrentIndex(ui.float_page_mode.findData("manual"))
                 self.assertEqual(window.view_options.float_page_mode, "manual")
-                self.assertFalse(rows.interval.isEnabled())
+                self.assertFalse(ui.float_page_interval.isEnabled())
                 self.assertEqual(window.view_options.float_page_interval, 17)
 
-    def test_nested_paging_switch_controls_first_manual_auto_and_synced_taskbar(self):
-        dialog, window = self._make_dialog(float_paging_enabled=True, float_page_mode="first")
+    def test_paging_mode_combo_controls_first_manual_auto_and_synced_taskbar(self):
+        dialog, window = self._make_dialog(float_limit_enabled=True, float_page_mode="first")
         dialog.ui.settings_pages.setCurrentWidget(dialog.ui.general)
         dialog.show()
         self.qt_app.processEvents()
-        rows = dialog.float_row_settings
-        paging = rows.paging
-        dialog.ui.general_scroll.ensureWidgetVisible(paging)
-        self.assertTrue(rows.rows.isEnabled())
-        self.assertFalse(rows.auto.isEnabled())
+        ui = dialog.ui
+        self.assertTrue(ui.sb_float_max_items.isEnabled())
+        self.assertTrue(ui.float_page_mode.isEnabled())
+        self.assertFalse(ui.float_page_interval.isEnabled())
 
-        def click_paging():
-            dialog.ui.general_scroll.ensureWidgetVisible(paging)
-            QTest.mouseClick(paging, Qt.LeftButton)
-            self.qt_app.processEvents()
-
-        click_paging()
-        self.assertTrue(rows.auto.isEnabled())
-        self.assertFalse(rows.interval.isEnabled())
+        ui.float_page_mode.setCurrentIndex(ui.float_page_mode.findData("manual"))
+        self.assertFalse(ui.float_page_interval.isEnabled())
         self.assertEqual(window.view_options.page_settings("float")[0], "manual")
-        rows.auto.click()
-        rows.interval.setValue(60)
+        ui.float_page_mode.setCurrentIndex(ui.float_page_mode.findData("auto"))
+        ui.float_page_interval.setValue(60)
         self.assertEqual(window.view_options.page_settings("float"), ("auto", 60))
         self.assertEqual(window.view_options.page_settings("taskbar"), ("auto", 60))
-        click_paging()
-        self.assertTrue(rows.rows.isEnabled())
-        self.assertFalse(rows.auto.isEnabled())
-        self.assertFalse(rows.interval.isEnabled())
+        ui.float_page_mode.setCurrentIndex(ui.float_page_mode.findData("first"))
+        self.assertFalse(ui.float_page_interval.isEnabled())
         self.assertEqual(window.view_options.page_settings("float"), ("first", 60))
         self.assertEqual(window.view_options.page_settings("taskbar"), ("first", 60))
         dialog._apply_theme_stylesheet()
         self.qt_app.processEvents()
-        self.assertFalse(rows.auto.isEnabled())
-        click_paging()
-        self.assertTrue(rows.auto.isEnabled())
+        self.assertFalse(ui.float_page_interval.isEnabled())
+        ui.float_page_mode.setCurrentIndex(ui.float_page_mode.findData("manual"))
         self.assertEqual(window.view_options.page_settings("float"), ("manual", 60))
 
-    def test_taskbar_switches_hide_independent_settings_and_preserve_them_when_reopened(self):
+    def test_taskbar_switches_always_remain_visible_and_preserve_independent_values(self):
         self.enable_windows_taskbar()
-        dialog, window = self._make_dialog(taskbar_enabled=True, taskbar_sync_metrics=False,
-                                            taskbar_sync_paging=False,
-                                           taskbar_sync_split=False)
-        dialog.ui.settings_pages.setCurrentWidget(dialog.ui.taskbar)
+        dialog, window = self._make_dialog(
+            taskbar_enabled=False,
+            taskbar_sync_metrics=False,
+            taskbar_sync_paging=False,
+        )
+        ui = dialog.ui
         dialog.show()
+        dialog.ui.settings_pages.setCurrentWidget(ui.general)
         self.qt_app.processEvents()
-        groups = (dialog.taskbar_settings.metrics, dialog.taskbar_settings.paging, dialog.taskbar_settings.split)
-        for group in groups:
-            with self.subTest(group=group.title()):
-                self.assertTrue(group.body.isVisible())
-                dialog.ui.taskbar_scroll.ensureWidgetVisible(group.sync_toggle)
-                QTest.mouseClick(group.sync_toggle, Qt.LeftButton)
-                self.qt_app.processEvents()
-                self.assertTrue(group.body.isHidden())
-                self.assertTrue(dialog.taskbar_settings.rows.isVisible())
-                QTest.mouseClick(group.sync_toggle, Qt.LeftButton)
-                self.qt_app.processEvents()
-                self.assertTrue(group.body.isVisible())
-        style = dialog.taskbar_settings.style
-        style.opacity.setValue(43)
-        self.assertIsInstance(style.opacity, QSlider)
-        self.assertEqual(style.opacity_label.text(), "43%")
+        self.assertFalse(ui.gb_bar_mode.isHidden())
+        self.assertFalse(ui.taskbar_paging_settings.isHidden())
+        self.assertTrue(ui.taskbar_paging_settings_body.isVisible())
+        ui.taskbar_sync_paging.setChecked(True)
+        self.assertTrue(ui.taskbar_paging_settings_body.isHidden())
+        ui.taskbar_sync_paging.setChecked(False)
+        self.assertTrue(ui.taskbar_paging_settings_body.isVisible())
+
+        ui.settings_pages.setCurrentWidget(ui.floating)
+        self.qt_app.processEvents()
+        self.assertFalse(ui.taskbar_style_settings.isHidden())
+        ui.taskbar_opacity_pct.setValue(43)
+        self.assertIsInstance(ui.taskbar_opacity_pct, QSlider)
+        self.assertEqual(ui.taskbar_opacity_pct_label.text(), "43%")
         window.set_unicolor(False)
-        dialog.taskbar_settings.rows.setValue(4)
+        ui.taskbar_rows.setValue(4)
         self.assertEqual(window.view_options.taskbar_opacity_pct, 43)
         self.assertFalse(window.get_taskbar_appearance()[3])
         self.assertEqual(window.view_options.taskbar_rows, 4)
-        dialog.taskbar_settings.enabled.setChecked(False)
-        self.assertTrue(dialog.taskbar_settings.body.isHidden())
-        self.assertTrue(all(not group.isVisible() for group in groups))
-        dialog.taskbar_settings.enabled.setChecked(True)
-        self.assertTrue(all(group.body.isVisible() for group in groups))
-        self.assertEqual((style.opacity.value(), dialog.taskbar_settings.rows.value()), (43, 4))
-        self.assertFalse(window.get_taskbar_appearance()[3])
+        ui.bar_enabled.setChecked(True)
+        self.assertFalse(ui.taskbar_style_settings.isHidden())
+        ui.bar_enabled.setChecked(False)
+        self.assertFalse(ui.taskbar_style_settings.isHidden())
+        self.assertEqual((ui.taskbar_opacity_pct.value(), ui.taskbar_rows.value()), (43, 4))
 
     def test_taskbar_automatic_color_locks_manual_color_and_preserves_shared_color_mode(self):
         self.enable_windows_taskbar()
         dialog, window = self._make_dialog(taskbar_enabled=True, taskbar_color="#123456", unicolor=False)
-        style = dialog.taskbar_settings.style
-        style.auto_color.click()
+        ui = dialog.ui
+        ui.taskbar_auto_color.click()
         self.assertTrue(window.view_options.taskbar_auto_color)
-        self.assertFalse(style.color.isEnabled())
+        self.assertFalse(ui.btn_taskbar_color.isEnabled())
         self.assertEqual(window.view_options.taskbar_color, "#123456")
         for dark, color in ((True, "#FFFFFF"), (False, "#000000")):
             with patch("stockwidget.ui.floating.widget.is_dark_theme", return_value=dark):
                 dialog._apply_theme_stylesheet()
-                self.assertEqual(style.color.text().strip(), color)
+                self.assertEqual(ui.btn_taskbar_color.text().strip(), color)
                 self.assertEqual(window.view_options.taskbar_color, "#123456")
                 self.assertFalse(window.get_taskbar_appearance()[3])
-        style.auto_color.click()
-        self.assertTrue(style.color.isEnabled())
-        self.assertEqual(style.color.text().strip(), "#123456")
+        ui.taskbar_auto_color.click()
+        self.assertTrue(ui.btn_taskbar_color.isEnabled())
+        self.assertEqual(ui.btn_taskbar_color.text().strip(), "#123456")
         self.assertFalse(window.unicolor)
 
-    def test_split_controls_use_native_groups_and_preserve_independent_taskbar_settings(self):
+    def test_float_layout_controls_and_dock_icon_are_bound_in_native_groups(self):
         self.enable_windows_taskbar()
-        dialog, window = self._make_dialog(taskbar_enabled=True, taskbar_sync_split=False,
-                                           taskbar_split_enabled=True, taskbar_split_separator=False)
-        floating = dialog.float_split_settings
-        taskbar = dialog.taskbar_settings.split
-        for group in (dialog.float_row_settings, floating,
-                      dialog.taskbar_settings.metrics,
-                      dialog.taskbar_settings.style, dialog.taskbar_settings.paging, taskbar):
+        dialog, window = self._make_dialog(taskbar_enabled=False, taskbar_drag_enable=True)
+        ui = dialog.ui
+        for group in (ui.gb_bar_mode, ui.gb_paging, ui.gb_layout, ui.taskbar_style_settings):
             self.assertIs(type(group), QGroupBox)
-        self.assertFalse(floating.isChecked())
-        self.assertFalse(floating.separator.isEnabled())
-        floating.setChecked(True)
-        self.assertTrue(window.view_options.float_split_enabled)
-        floating.separator.setChecked(True)
-        self.assertTrue(taskbar.enabled.isEnabled())
-        self.assertTrue(taskbar.enabled.isChecked())
-        self.assertFalse(taskbar.separator.isChecked())
-        taskbar.sync_toggle.setChecked(True)
-        self.assertFalse(taskbar.enabled.isEnabled())
-        self.assertTrue(taskbar.separator.isChecked())
-        floating.setChecked(False)
-        self.assertFalse(taskbar.enabled.isChecked())
-        for _ in range(2):
-            dialog._apply_theme_stylesheet()
-            self.qt_app.processEvents()
-            self.assertFalse(taskbar.body.isEnabled())
-        dialog.taskbar_settings.enabled.setChecked(False)
-        dialog.taskbar_settings.enabled.setChecked(True)
-        self.assertFalse(taskbar.body.isEnabled())
-        taskbar.sync_toggle.setChecked(False)
-        self.assertTrue(taskbar.enabled.isEnabled())
-        self.assertTrue(taskbar.enabled.isChecked())
-        self.assertFalse(taskbar.separator.isChecked())
-        taskbar.enabled.setChecked(False)
-        self.assertFalse(taskbar.separator.isEnabled())
-        taskbar.enabled.setChecked(True)
-        self.assertTrue(taskbar.separator.isEnabled())
-        dialog.show()
-        for page, group in ((dialog.ui.general, floating), (dialog.ui.taskbar, taskbar)):
-            dialog.ui.settings_pages.setCurrentWidget(page)
-            self.qt_app.processEvents()
-            scroll = page.findChild(QScrollArea)
-            scroll.ensureWidgetVisible(group)
-            viewport = scroll.viewport()
-            bounds = group.rect().translated(group.mapTo(viewport, QPoint()))
-            self.assertTrue(viewport.rect().contains(bounds))
+        self.assertTrue(ui.taskbar_drag_enable.isChecked())
+        ui.taskbar_drag_enable.setChecked(False)
+        self.assertFalse(window.view_options.taskbar_drag_enable)
+        ui.rb_layout_matrix.setChecked(True)
+        self.assertEqual(window.view_options.float_layout_mode, "matrix")
+        self.assertFalse(ui.float_matrix_container.isHidden())
+        self.assertTrue(ui.float_limit_container.isHidden())
+        ui.sb_float_matrix_rows.setValue(4)
+        ui.sb_float_matrix_cols.setValue(3)
+        ui.rb_matrix_col_major.setChecked(True)
+        self.assertEqual(window.view_options.float_matrix_rows, 4)
+        self.assertEqual(window.view_options.float_matrix_cols, 3)
+        self.assertEqual(window.view_options.float_matrix_order, "col_major")
+        ui.rb_layout_vertical.setChecked(True)
+        self.assertTrue(ui.float_matrix_container.isHidden())
+        self.assertFalse(ui.float_limit_container.isHidden())
+        ui.cb_float_limit_enabled.setChecked(True)
+        ui.sb_float_max_items.setValue(6)
+        self.assertEqual(window.view_options.float_max_items, 6)
 
     def test_sidebar_navigation_preserves_edits_and_reaches_scrolled_settings(self):
         dialog, window = self._make_dialog()
@@ -1043,12 +1014,16 @@ class SettingsDialogTests(SettingsTestCase):
         self.qt_app.processEvents()
         navigation = dialog.ui.settings_navigation
         self.assertTrue(dialog.ui.watchlist.isVisible())
-        pages = (dialog.ui.watchlist, dialog.ui.data, dialog.ui.general, dialog.ui.shortcuts,
-                 dialog.ui.floating, dialog.ui.taskbar, dialog.ui.about)
+        pages = (
+            dialog.ui.watchlist,
+            dialog.ui.data,
+            dialog.ui.general,
+            dialog.ui.shortcuts,
+            dialog.ui.floating,
+            dialog.ui.about,
+        )
         for index, page in enumerate(pages):
             item = navigation.item(index)
-            if item.isHidden():
-                continue
             QTest.mouseClick(navigation.viewport(), Qt.LeftButton,
                              pos=navigation.visualItemRect(item).center())
             self.qt_app.processEvents()
@@ -1062,13 +1037,9 @@ class SettingsDialogTests(SettingsTestCase):
         self.qt_app.processEvents()
         scroll = dialog.ui.floating_scroll
         self.assertGreater(scroll.verticalScrollBar().maximum(), 0)
-        rows = dialog.float_row_settings
-        scroll.ensureWidgetVisible(rows)
-        rows.setChecked(True)
-        rows.rows.setValue(20)
-        rows.paging.setChecked(True)
-        rows.auto.setChecked(True)
-        rows.interval.setValue(60)
+        scroll.ensureWidgetVisible(dialog.ui.gb_layout)
+        dialog.ui.cb_float_limit_enabled.setChecked(True)
+        dialog.ui.sb_float_max_items.setValue(20)
         offset = scroll.verticalScrollBar().value()
         navigation.setCurrentRow(0)
         navigation.setFocus()
@@ -1078,8 +1049,7 @@ class SettingsDialogTests(SettingsTestCase):
         self.assertTrue(window.header_visible)
         navigation.setCurrentRow(4)
         self.assertEqual(scroll.verticalScrollBar().value(), offset)
-        self.assertEqual(window.view_options.float_max_rows, 20)
-        self.assertEqual(window.view_options.page_settings("float"), ("auto", 60))
+        self.assertEqual(window.view_options.float_max_items, 20)
 
     def test_header_switch_supports_the_whole_track_keyboard_and_disabled_state(self):
         dialog, window = self._make_dialog(header_visible=False)

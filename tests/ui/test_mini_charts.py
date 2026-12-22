@@ -54,27 +54,36 @@ class MiniChartTests(SettingsTestCase):
         column = model._headers.index("迷你图")
         return [model.index(row, column).data(Qt.UserRole) for row in range(model.rowCount())]
 
-    def test_amplitude_limits_follow_visible_page_split_and_numeric_sort(self):
-        _, window = self.make_window(mini_chart_type="amplitude", float_paging_enabled=True,
-                                     float_max_rows=2, float_split_enabled=True)
-        left, right = self.charts(window.model), self.charts(window.right_model)
-        for cells, expected in ((left, (-3, 4)), (right, (-5, 6))):
-            self.assertEqual(len(cells), 2)
-            for cell in cells:
-                self.assertIsInstance(cell, MiniChartCell)
-                for actual, limit in zip(cell.limits, expected):
-                    self.assertAlmostEqual(actual, limit)
+    def test_amplitude_limits_follow_visible_page_matrix_columns_and_numeric_sort(self):
+        _, window = self.make_window(
+            mini_chart_type="amplitude",
+            float_layout_mode="matrix",
+            float_matrix_rows=2,
+            float_matrix_cols=2,
+            float_matrix_order="col_major",
+        )
+        items = window.card_view._rows
+        header_col = window.card_view._headers.index("迷你图")
+        cells = [item[header_col] for item in items]
+        self.assertEqual(len(cells), 4)
+        # col_major 2x2: col 0 = indices 0,1 ((-3, 4)), col 1 = indices 2,3 ((-5, 6))
+        for cell, expected in ((cells[0], (-3, 4)), (cells[1], (-3, 4)), (cells[2], (-5, 6)), (cells[3], (-5, 6))):
+            self.assertIsInstance(cell, MiniChartCell)
+            for actual, limit in zip(cell.limits, expected):
+                self.assertAlmostEqual(actual, limit)
         window.quotes.change_page("float", 1)
-        for cell in self.charts(window.model):
-            self.assertAlmostEqual(cell.limits[0], -7)
-            self.assertAlmostEqual(cell.limits[1], 8)
-        self.assertEqual(len(self.charts(window.right_model)), 1)
-        self.assertAlmostEqual(self.charts(window.right_model)[0].limits[0], -8)
+        items = window.card_view._rows
+        cells = [item[header_col] for item in items]
+        self.assertEqual(len(cells), 3)
+        self.assertAlmostEqual(cells[0].limits[0], -7)
+        self.assertAlmostEqual(cells[1].limits[1], 8)
+        self.assertAlmostEqual(cells[2].limits[0], -8)
         window.quotes.set_sort("涨幅", Qt.DescendingOrder)
         self.assertEqual(window.quotes.float_page, 0)
         self.assertEqual(window.quotes.instrument_at("float", 0)["code"], "600006")
-        self.assertAlmostEqual(self.charts(window.model)[0].limits[0], -8)
-        self.assertAlmostEqual(self.charts(window.right_model)[0].limits[0], -6)
+        cells = [item[header_col] for item in window.card_view._rows]
+        self.assertAlmostEqual(cells[0].limits[0], -8)
+        self.assertAlmostEqual(cells[2].limits[0], -6)
         self.assertEqual(window.history.cache.get.call_count, 0)
 
     def test_mini_trend_bootstrap_shares_popup_and_live_updates_without_polling(self):
@@ -185,13 +194,13 @@ class MiniChartTests(SettingsTestCase):
         self.assertEqual(history.dialog.view, "five_day")
         self.assertEqual(history.dialog.chart.view, "five_day")
 
-    def test_taskbar_keeps_ten_character_width_and_its_own_split_ranges(self):
+    def test_taskbar_keeps_ten_character_width_and_single_column_amplitude_ranges(self):
         _, window = self.make_window(mini_chart_type="amplitude", taskbar_sync_metrics=False,
-                                     taskbar_metrics=["kline"], taskbar_sync_split=False,
-                                     taskbar_split_enabled=True, taskbar_sync_paging=False, taskbar_rows=2)
+                                     taskbar_metrics=["kline"], taskbar_sync_paging=False, taskbar_rows=2)
         cells = self.charts(window.taskbar_model)
+        self.assertEqual(len(cells), 2)
         self.assertAlmostEqual(cells[0].limits[0], -3)
-        self.assertAlmostEqual(cells[2].limits[0], -5)
+        self.assertAlmostEqual(cells[0].limits, cells[1].limits)
         font, *_ = window.get_taskbar_appearance()
         font = QFont(font)
         from stockwidget.core.view_options import taskbar_font_pixels
@@ -199,7 +208,7 @@ class MiniChartTests(SettingsTestCase):
             height = round(44 * dpi / 96)
             font.setPixelSize(taskbar_font_pixels(height, dpi, 2, window.view_options.taskbar_font_size))
             image = render_taskbar(window, height, dpi=dpi, max_width=80)
-            expected = QFontMetrics(font).horizontalAdvance("0" * 10) * 2 + round(9 * dpi / 96)
+            expected = QFontMetrics(font).horizontalAdvance("0" * 10)
             self.assertEqual(image.width(), expected)
 
     def test_accept_result_projects_once_and_coalesces_drag_deferred_history_reproject(self):

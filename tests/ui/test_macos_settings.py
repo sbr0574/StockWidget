@@ -25,8 +25,7 @@ class MacOSSettingsTests(SettingsTestCase):
                 window.set_view_options(color_mode=mode)
                 for page, scroll in ((dialog.ui.general, dialog.ui.general_scroll),
                                      (dialog.ui.data, dialog.ui.data_scroll),
-                                     (dialog.ui.floating, dialog.ui.floating_scroll),
-                                     (dialog.ui.taskbar, dialog.ui.taskbar_scroll)):
+                                     (dialog.ui.floating, dialog.ui.floating_scroll)):
                     dialog.ui.settings_pages.setCurrentWidget(page)
                     self.qt_app.processEvents()
                     groups = [group for group in page.findChildren(QGroupBox) if group.isVisibleTo(page)]
@@ -87,10 +86,14 @@ class MacOSSettingsTests(SettingsTestCase):
             auto_start_right = dialog.ui.cb_auto_start.mapTo(
                 general_content, QPoint(dialog.ui.cb_auto_start.width(), 0)
             ).x()
-            grid_right = dialog.ui.cb_grid.mapTo(
-                general_content, QPoint(dialog.ui.cb_grid.width(), 0)
+            float_top_right = dialog.ui.cb_float_on_top.mapTo(
+                general_content, QPoint(dialog.ui.cb_float_on_top.width(), 0)
             ).x()
-            self.assertLessEqual(abs(auto_start_right - grid_right), 1)
+            bar_enabled_right = dialog.ui.bar_enabled.mapTo(
+                general_content, QPoint(dialog.ui.bar_enabled.width(), 0)
+            ).x()
+            self.assertLessEqual(abs(auto_start_right - float_top_right), 1)
+            self.assertLessEqual(abs(auto_start_right - bar_enabled_right), 1)
 
             dialog.ui.settings_pages.setCurrentWidget(dialog.ui.floating)
             self.qt_app.processEvents()
@@ -99,6 +102,13 @@ class MacOSSettingsTests(SettingsTestCase):
             fg_right = dialog.ui.btn_fg_color.mapTo(
                 floating_content, QPoint(dialog.ui.btn_fg_color.width(), 0)
             ).x()
+            grid_right = dialog.ui.cb_grid.mapTo(
+                floating_content, QPoint(dialog.ui.cb_grid.width(), 0)
+            ).x()
+            unicolor_right = dialog.ui.cb_unicolor.mapTo(
+                floating_content, QPoint(dialog.ui.cb_unicolor.width(), 0)
+            ).x()
+            self.assertLessEqual(abs(grid_right - unicolor_right), 1)
             for label in (
                 dialog.ui.label_current_font_size,
                 dialog.ui.label_current_line_interval,

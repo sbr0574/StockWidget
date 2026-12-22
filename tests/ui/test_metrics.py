@@ -331,16 +331,16 @@ class FloatLabelMetricLayoutTests(QtTestCase):
         )
         row, roles = self._row_and_roles()
         window.quotes.project_rows([row], [roles])
-        self.assertIs(window.table.itemDelegateForColumn(0), window.k_delegate)
+        self.assertEqual(window.k_column_visible_index, 0)
+        self.assertIs(window.table.itemDelegate(), window._default_item_delegate)
+        self.assertEqual(window.model._headers[0], "迷你图")
 
         window.set_visible_metrics(["price", "kline"])
         window.quotes.project_rows([row], [roles])
 
-        self.assertIs(
-            window.table.itemDelegateForColumn(0),
-            window._default_item_delegate,
-        )
-        self.assertIs(window.table.itemDelegateForColumn(1), window.k_delegate)
+        self.assertEqual(window.k_column_visible_index, 1)
+        self.assertIs(window.table.itemDelegate(), window._default_item_delegate)
+        self.assertEqual(window.model._headers, ["现价", "迷你图"])
 
     def test_empty_layout_prompts_until_name_is_enabled(self):
         window = self._window(
@@ -442,51 +442,116 @@ class MetricSettingsTests(SettingsTestCase):
                 self.qt_app.setPalette(palette)
                 window.set_view_options(color_mode=mode)
                 self.qt_app.processEvents()
-                button = dialog.ui.btn_icon_default.grab().toImage()
+                button = dialog.ui.btn_icon_lightClassic.grab().toImage()
                 # 检查选中按钮实际绘制的边框，不依赖样式表中的透明度或格式。
                 border = [button.pixelColor(x, button.height() // 2).name()
                           for x in range(round(3 * button.devicePixelRatio()))]
                 self.assertIn(accent, border)
-                for pool in (dialog.metric_pool, dialog.taskbar_settings.metric_pool):
-                    for items in (pool.displayed_pool, pool.available_pool):
-                        self.assertEqual(items._drop_color, QColor(accent))
+                for items in dialog.metric_pool.metric_lists():
+                    self.assertEqual(items._drop_color, QColor(accent))
 
     def test_taskbar_metric_pool_reuses_selection_order_and_preserves_independent_metrics(self):
         self.enable_windows_taskbar()
         from stockwidget.core.quote_presentation import METRIC_SPECS
         dialog, window = self._make_dialog()
-        taskbar = dialog.taskbar_settings
-        self.assertFalse(taskbar.enabled.isChecked())
-        self.assertFalse(taskbar.body.isEnabled())
-        self.assertFalse(taskbar.metrics.isEnabled())
-        taskbar.enabled.setChecked(True)
+        pool = dialog.metric_pool
+        self.assertFalse(dialog.bar_mode_settings.enabled.isChecked())
+        self.assertTrue(dialog.ui.bar_sync_metrics.isChecked())
+        self.assertFalse(pool.split_mode)
+        self.assertTrue(pool.right_panel.isHidden())
+        dialog.bar_mode_settings.enabled.setChecked(True)
         self.assertTrue(window.view_options.taskbar_enabled)
-        self.assertTrue(taskbar.metrics.sync_toggle.isChecked())
-        self.assertFalse(taskbar.metric_pool.isEnabled())
         window.set_visible_metrics(["volume", "name", "price"])
-        self.assertEqual(taskbar.metric_pool.visible_metrics, ["volume", "name", "price"])
-        taskbar.metrics.sync_toggle.setChecked(False)
-        self.assertTrue(taskbar.metric_pool.isEnabled())
-        pool = taskbar.metric_pool
+        self.assertEqual(pool.visible_metrics, ["volume", "name", "price"])
+        dialog.ui.bar_sync_metrics.setChecked(False)
+        self.assertTrue(pool.split_mode)
+        self.assertFalse(pool.right_panel.isHidden())
+        self.assertEqual(pool.bar_displayed_label.text(), "任务栏显示指标")
         for spec in METRIC_SPECS:
-            if spec.metric_id not in pool.visible_metrics:
-                pool.move_metric("available", "displayed", spec.metric_id, len(pool.visible_metrics))
+            if spec.metric_id not in pool.bar_visible_metrics:
+                pool.move_metric("available", "bar_displayed", spec.metric_id, len(pool.bar_visible_metrics))
         self.assertEqual(len(window.view_options.taskbar_metrics), len(METRIC_SPECS))
-        pool.move_metric("displayed", "displayed", "kline", 0)
-        independent = pool.visible_metrics
+        pool.move_metric("bar_displayed", "bar_displayed", "kline", 0)
+        independent = pool.bar_visible_metrics
         self.assertEqual(independent[0], "kline")
         self.assertEqual(window.view_options.taskbar_metrics, independent)
         self.assertEqual(window.visible_metrics, ["volume", "name", "price"])
-        taskbar.metrics.sync_toggle.setChecked(True)
-        self.assertEqual(pool.visible_metrics, window.visible_metrics)
+        dialog.ui.bar_sync_metrics.setChecked(True)
+        self.assertFalse(pool.split_mode)
         window.set_visible_metrics(["price", "change"])
         self.assertEqual(pool.visible_metrics, ["price", "change"])
-        taskbar.metrics.sync_toggle.setChecked(False)
-        self.assertEqual(pool.visible_metrics, independent)
-        taskbar.enabled.setChecked(False)
-        self.assertFalse(taskbar.body.isEnabled())
-        self.assertFalse(pool.isEnabled())
+        dialog.ui.bar_sync_metrics.setChecked(False)
+        self.assertEqual(pool.bar_visible_metrics, independent)
+        dialog.bar_mode_settings.enabled.setChecked(False)
         self.assertEqual(window.display_mode, "float")
+        # 系统栏设置始终可见，关闭任务栏行情后仍可编辑独立指标。
+        self.assertTrue(pool.split_mode)
+        self.assertTrue(pool.isEnabled())
+
+    def test_split_metric_pool_catalog_duplicate_reorder_cross_side_and_double_click(self):
+        self.enable_windows_taskbar()
+        dialog, window = self._make_dialog(
+            taskbar_sync_metrics=False,
+            visible_metrics=["name", "price"],
+            taskbar_metrics=["name", "change_pct"],
+        )
+        pool = dialog.metric_pool
+        self.assertTrue(pool.split_mode)
+        # 可用指标目录在拆分模式下永不置灰。
+        for i in range(pool.available_pool.count()):
+            item = pool.available_pool.item(i)
+            self.assertTrue(bool(item.flags() & Qt.ItemIsEnabled))
+            self.assertTrue(bool(item.flags() & Qt.ItemIsDragEnabled))
+
+        # 从目录拖入已存在的指标直接重排到目标位置，无提示且不重复。
+        pool.move_metric("available", "displayed", "name", 2)
+        self.assertEqual(pool.visible_metrics, ["price", "name"])
+        pool.move_metric("available", "bar_displayed", "name", 2)
+        self.assertEqual(pool.bar_visible_metrics, ["change_pct", "name"])
+
+        # 跨侧拖动被忽略。
+        pool.move_metric("displayed", "bar_displayed", "price", 0)
+        pool.move_metric("bar_displayed", "displayed", "change_pct", 0)
+        self.assertEqual(pool.visible_metrics, ["price", "name"])
+        self.assertEqual(pool.bar_visible_metrics, ["change_pct", "name"])
+
+        # 双击可用指标按当前 display_mode 添加或移至末尾。
+        window.display_mode = "float"
+        pool._toggle_metric("available", "volume")
+        self.assertEqual(pool.visible_metrics, ["price", "name", "volume"])
+        self.assertEqual(pool.bar_visible_metrics, ["change_pct", "name"])
+
+        window.display_mode = "taskbar"
+        pool._toggle_metric("available", "amount")
+        self.assertEqual(pool.bar_visible_metrics, ["change_pct", "name", "amount"])
+        self.assertEqual(pool.visible_metrics, ["price", "name", "volume"])
+
+        window.display_mode = "both"
+        pool._toggle_metric("available", "commi")
+        self.assertEqual(pool.visible_metrics[-1], "commi")
+        self.assertNotIn("commi", pool.bar_visible_metrics)
+        pool._toggle_metric("available", "commi")
+        self.assertEqual(pool.bar_visible_metrics[-1], "commi")
+        # 两侧都已存在时，再双击将浮窗副本移至末尾。
+        pool._toggle_metric("available", "price")
+        self.assertEqual(pool.visible_metrics[-1], "price")
+
+        # 两侧独立双行切换，并动态约束 taskbar_rows 上限为 2。
+        pool.two_line_switch.click()
+        self.assertEqual(window.view_options.float_lines, 2)
+        self.assertEqual(window.view_options.taskbar_lines, 1)
+        self.assertEqual(dialog.ui.taskbar_rows.maximum(), 4)
+        pool.bar_two_line_switch.click()
+        self.assertEqual(window.view_options.taskbar_lines, 2)
+        self.assertEqual(dialog.ui.taskbar_rows.maximum(), 2)
+        # 双行模式下双击已存在项移至末行末尾。
+        window.display_mode = "float"
+        pool.set_metric_rows(["name"], ["price", "volume"])
+        pool._toggle_metric("available", "name")
+        self.assertEqual(pool.metric_rows, ([], ["price", "volume", "name"]))
+        pool.bar_two_line_switch.click()
+        self.assertEqual(window.view_options.taskbar_lines, 1)
+        self.assertEqual(dialog.ui.taskbar_rows.maximum(), 4)
 
     def test_metric_pool_controls_order_and_name_visibility(self):
         dialog, window = self._make_dialog()

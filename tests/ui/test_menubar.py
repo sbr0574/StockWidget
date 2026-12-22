@@ -160,9 +160,10 @@ class MenuBarRenderAndControllerTests(QtTestCase):
 
     def test_menubar_separator_and_item_spacing_rendering(self):
         self._populate_quotes(3)
-        self.window.set_view_options(menubar_max_items=3, menubar_show_separator=False, menubar_item_spacing=0)
+        self.window.set_grid_visible(False)
+        self.window.set_view_options(menubar_max_items=3, menubar_item_spacing=0)
         tight = render_menubar_slots(self.window, height_pt=22.0, dpr=2.0, has_leading_icon=True)
-        self.window.set_view_options(menubar_show_separator=False, menubar_item_spacing=12)
+        self.window.set_view_options(menubar_item_spacing=12)
         spaced = render_menubar_slots(self.window, height_pt=22.0, dpr=2.0, has_leading_icon=True)
         # 增大间距会同步拓宽项图像宽度（每侧增加 6pt = 12px）
         self.assertGreater(spaced[0][0].width(), tight[0][0].width())
@@ -171,8 +172,9 @@ class MenuBarRenderAndControllerTests(QtTestCase):
         self.assertEqual(spaced[0][0].pixelColor(0, spaced[0][0].height() // 2).alpha(), 0)
         self.assertEqual(spaced[1][0].pixelColor(0, spaced[1][0].height() // 2).alpha(), 0)
 
-        # 开启分隔线且存在程序图标时：第 0 只和后续个股左侧均绘制加粗高亮的竖向分隔线（2x 下 2px 宽、占高约 77%）
-        self.window.set_view_options(menubar_show_separator=True, menubar_item_spacing=12)
+        # 开启统一分隔线且存在程序图标时：第 0 只和后续个股左侧均绘制加粗高亮的竖向分隔线
+        self.window.set_grid_visible(True)
+        self.window.set_view_options(menubar_item_spacing=12)
         with_icon_sep = render_menubar_slots(self.window, height_pt=22.0, dpr=2.0, has_leading_icon=True)
         mid_y = with_icon_sep[0][0].height() // 2
         self.assertGreaterEqual(with_icon_sep[0][0].pixelColor(0, mid_y).alpha(), 200)
@@ -186,7 +188,7 @@ class MenuBarRenderAndControllerTests(QtTestCase):
         self.assertEqual(no_icon_sep[0][0].pixelColor(0, mid_y).alpha(), 0)
         self.assertGreater(no_icon_sep[1][0].pixelColor(0, mid_y).alpha(), 0)
 
-    def test_custom_two_row_assignment_and_sync_forces_single_line(self):
+    def test_custom_two_row_assignment_and_sync_follows_float_lines(self):
         self._populate_quotes(2)
         # 自定义上下两行：上行放「名称+现价」、下行放「涨幅」与默认「名称 / 现价+涨幅」绘制结果不同
         self.window.set_view_options(
@@ -213,13 +215,18 @@ class MenuBarRenderAndControllerTests(QtTestCase):
         self.assertEqual(len(bottom_only), 2)
         self.assertFalse(bottom_only[0][0].isNull())
 
-        # 开启同步浮窗指标后固定单行，字号上限随之恢复单行上限（15 pt）
+        # 开启同步指标后，菜单栏跟随浮窗单/双行设置（float_lines=1 -> 单行，float_lines=2 -> 双行）
         self.window.set_menubar_geometry(44, 2.0)
-        self.window.set_view_options(menubar_sync_metrics=True)
+        self.window.set_view_options(menubar_sync_metrics=True, float_lines=1)
         self.assertEqual(self.window.view_options.effective_menubar_lines, 1)
         self.assertEqual(self.window.menubar_font_size_limit(), 15)
-        synced_slots = render_menubar_slots(self.window, height_pt=22.0, dpr=2.0)
-        self.assertGreater(synced_slots[0][0].width(), default_split[0][0].width())
+        synced_one = render_menubar_slots(self.window, height_pt=22.0, dpr=2.0)
+        self.assertGreater(synced_one[0][0].width(), default_split[0][0].width())
+        self.window.set_view_options(float_lines=2)
+        self.assertEqual(self.window.view_options.effective_menubar_lines, 2)
+        self.assertEqual(self.window.menubar_font_size_limit(), 10)
+        synced_two = render_menubar_slots(self.window, height_pt=22.0, dpr=2.0)
+        self.assertLess(synced_two[0][0].width(), synced_one[0][0].width())
 
     def test_dark_provider_color_modes_mini_chart_and_bid_ask_render(self):
         dark_state = [True]
@@ -311,9 +318,9 @@ class MenuBarRenderAndControllerTests(QtTestCase):
         menu = build_quote_menu(win, "float")
         try:
             items = _menu_actions(menu)
-            self.assertIn("菜单栏行情", items)
-            self.assertFalse(items["菜单栏行情"].isChecked())
-            items["菜单栏行情"].trigger()
+            self.assertIn("在菜单栏中显示行情", items)
+            self.assertFalse(items["在菜单栏中显示行情"].isChecked())
+            items["在菜单栏中显示行情"].trigger()
             self.assertTrue(win.view_options.menubar_enabled)
             self.assertEqual(win.display_mode, "menubar")
             self.assertTrue(win.menubar_visible)
@@ -495,12 +502,12 @@ class MenuBarRenderAndControllerTests(QtTestCase):
         self.assertEqual(self.window.menubar_model.rowCount(), 2)
         self.assertEqual(self.window.menubar_model.index(0, 0).data(), "标的5")
 
-        # 右键菜单项：有双行/自动配色/统一颜色/不透明度/同时显示浮窗/关闭菜单栏模式，无分栏/网格/鼠标穿透
+        # 右键菜单项：有显示分隔线/双行/自动配色/统一颜色/不透明度/开启菜单栏行情时保留浮窗/关闭菜单栏模式
         menu = build_quote_menu(self.window, "menubar")
         try:
             items = _menu_actions(menu)
-            for label in ("显示指标", "排序", "双行显示", "自动配色", "统一颜色", "不透明度",
-                          "同时显示浮窗", "关闭菜单栏模式", "设置…", "隐藏", "退出"):
+            for label in ("显示指标", "排序", "显示分隔线", "双行显示", "自动配色", "统一颜色", "不透明度",
+                          "开启菜单栏行情时保留浮窗", "关闭菜单栏模式", "设置…", "隐藏", "退出"):
                 self.assertIn(label, items)
             for absent in ("显示表头", "显示网格", "分栏", "鼠标穿透"):
                 self.assertNotIn(absent, items)
@@ -511,36 +518,39 @@ class MenuBarRenderAndControllerTests(QtTestCase):
             self.assertEqual(self.window.view_options.menubar_lines, 2)
             items["双行显示"].trigger()
             self.assertEqual(self.window.view_options.menubar_lines, 1)
+            items["显示分隔线"].trigger()
+            self.assertTrue(self.window.grid_visible)
             items["自动配色"].trigger()
             self.assertFalse(self.window.view_options.menubar_auto_color)
             _menu_actions(items["不透明度"].menu())["60%"].trigger()
             self.assertEqual(self.window.view_options.menubar_opacity_pct, 60)
-            items["同时显示浮窗"].trigger()
+            items["开启菜单栏行情时保留浮窗"].trigger()
             self.assertTrue(self.window.view_options.menubar_dual_open)
             items["关闭菜单栏模式"].trigger()
             self.assertFalse(self.window.view_options.menubar_enabled)
         finally:
             delete(menu)
 
-        # 开启同步浮窗指标时，右键菜单“双行显示”置灰且未勾选
-        self.window.set_view_options(menubar_enabled=True, menubar_sync_metrics=True, menubar_lines=2)
+        # 开启同步指标时，右键菜单“双行显示”跟随浮窗（float_lines=2 -> 勾选）
+        self.window.set_view_options(menubar_enabled=True, menubar_sync_metrics=True, float_lines=2, menubar_lines=1)
         synced_menu = build_quote_menu(self.window, "menubar")
         try:
             synced_items = _menu_actions(synced_menu)
-            self.assertFalse(synced_items["双行显示"].isEnabled())
-            self.assertFalse(synced_items["双行显示"].isChecked())
+            self.assertTrue(synced_items["双行显示"].isChecked())
+            synced_items["双行显示"].trigger()
+            self.assertEqual(self.window.view_options.float_lines, 1)
         finally:
             delete(synced_menu)
         self.window.set_view_options(menubar_enabled=False)
 
-        # 托盘菜单在 macOS 显示「菜单栏行情」开关
+        # 托盘菜单在 macOS 显示「在菜单栏中显示行情」开关
         tray = TrayIcon(QIcon(), "Test", on_toggle=self.window.toggle_win,
                         on_open_settings=Mock(), on_quit=Mock(), source=self.window)
         try:
             tray_items = _menu_actions(tray._menu)
-            self.assertIn("菜单栏行情", tray_items)
-            self.assertNotIn("任务栏行情", tray_items)
-            tray_items["菜单栏行情"].trigger()
+            self.assertIn("在菜单栏中显示行情", tray_items)
+            self.assertNotIn("在任务栏中显示行情", tray_items)
+            tray_items["在菜单栏中显示行情"].trigger()
             self.assertTrue(self.window.view_options.menubar_enabled)
         finally:
             delete(tray._menu)
@@ -548,64 +558,85 @@ class MenuBarRenderAndControllerTests(QtTestCase):
 
 
 class MenuBarSettingsTests(SettingsTestCase):
-    def test_menubar_settings_controls_sync_font_limit_and_reset(self):
+    def test_menubar_settings_controls_sync_font_limit_dock_icon_and_reset(self):
         with patch("sys.platform", "darwin"):
             dialog, window = self._make_dialog(menubar_enabled=False, menubar_font_size=12, menubar_lines=1)
             dialog.show()
-            dialog.ui.settings_pages.setCurrentWidget(dialog.ui.taskbar)
+            dialog.ui.settings_pages.setCurrentWidget(dialog.ui.general)
             self.qt_app.processEvents()
 
-            self.assertEqual(dialog.ui.settings_navigation.item(5).text(), "菜单栏")
-            self.assertEqual(dialog.ui.taskbar_title.text(), "菜单栏")
+            self.assertEqual(dialog.ui.settings_navigation.count(), 6)
+            self.assertEqual(dialog.ui.settings_navigation.item(5).text(), "关于")
+            self.assertFalse(dialog.ui.gb_bar_mode.isHidden())
+            self.assertEqual(dialog.ui.gb_bar_mode.title(), "菜单栏")
             self.assertEqual(dialog.ui.cb_hide_tray_icon_title.text(), "隐藏程序菜单栏图标")
             self.assertEqual(dialog.ui.cb_hotkey_taskbar.text(), "切换菜单栏行情模式")
-            self.assertFalse(dialog.ui.menubar_settings.isHidden())
-            self.assertTrue(dialog.ui.taskbar_settings.isHidden())
-            self.assertTrue(dialog.ui.menubar_settings_body.isHidden())
+            self.assertTrue(dialog.ui.taskbar_drag_enable_row.isHidden())
+            self.assertFalse(dialog.ui.cb_show_dock_icon_row.isHidden())
+            self.assertFalse(dialog.ui.cb_show_dock_icon.isChecked())
+            self.assertTrue(dialog.ui.taskbar_style_settings.isHidden())
+            self.assertTrue(dialog.ui.taskbar_paging_settings.isHidden())
 
-            dialog.ui.menubar_enabled.click()
+            # 程序坞常驻图标开关
+            dialog.ui.cb_show_dock_icon.click()
+            self.assertTrue(window.view_options.show_dock_icon)
+            dialog.ui.cb_show_dock_icon.click()
+            self.assertFalse(window.view_options.show_dock_icon)
+
+            # 系统栏设置始终可见，即使菜单栏行情关闭
+            dialog.ui.settings_pages.setCurrentWidget(dialog.ui.floating)
+            self.qt_app.processEvents()
+            self.assertFalse(dialog.ui.menubar_style_settings.isHidden())
+            dialog.ui.settings_pages.setCurrentWidget(dialog.ui.general)
+            self.qt_app.processEvents()
+            self.assertFalse(dialog.ui.menubar_paging_settings.isHidden())
+
+            dialog.ui.bar_enabled.click()
             self.qt_app.processEvents()
             self.assertTrue(window.view_options.menubar_enabled)
             self.assertEqual(window.display_mode, "menubar")
-            self.assertFalse(dialog.ui.menubar_settings_body.isHidden())
 
-            # 文字排布移至指标区：同步浮窗指标开启时固定单行，关闭同步后可开启双行并拖动到任意行
-            self.assertFalse(hasattr(dialog.ui, "menubar_lines"))
-            self.assertTrue(dialog.ui.menubar_metric_settings.isAncestorOf(dialog.ui.menubar_two_lines))
-            self.assertTrue(dialog.ui.menubar_metric_settings_body.isHidden())
+            # 指标同步与双池拆分移至数据页
+            dialog.ui.settings_pages.setCurrentWidget(dialog.ui.data)
+            self.qt_app.processEvents()
+            pool = dialog.metric_pool
+            self.assertFalse(dialog.ui.bar_sync_metrics_row.isHidden())
+            self.assertTrue(dialog.ui.bar_sync_metrics.isChecked())
+            self.assertFalse(pool.split_mode)
             window.set_menubar_geometry(44, 2.0)
             self.assertEqual(dialog.ui.menubar_font_size.maximum(), 15)
             self.assertEqual(dialog.ui.menubar_font_size.value(), 12)
 
-            dialog.ui.menubar_sync_metrics.click()
+            dialog.ui.bar_sync_metrics.click()
             self.qt_app.processEvents()
             self.assertFalse(window.view_options.menubar_sync_metrics)
-            self.assertFalse(dialog.ui.menubar_metric_settings_body.isHidden())
-            self.assertFalse(dialog.ui.menubar_two_lines.isChecked())
-            self.assertFalse(dialog.ui.menubar_metric_pool.two_row_mode)
-            self.assertTrue(dialog.ui.menubar_metric_pool.rows_divider.isHidden())
+            self.assertTrue(pool.split_mode)
+            self.assertFalse(pool.right_panel.isHidden())
+            self.assertEqual(pool.bar_displayed_label.text(), "菜单栏显示指标")
+            self.assertFalse(pool.bar_two_row_mode)
+            self.assertTrue(pool.bar_rows_divider.isHidden())
 
-            dialog.ui.menubar_two_lines.click()
+            pool.bar_two_line_switch.click()
             self.qt_app.processEvents()
             self.assertEqual(window.view_options.menubar_lines, 2)
-            self.assertTrue(dialog.ui.menubar_metric_pool.two_row_mode)
-            self.assertFalse(dialog.ui.menubar_metric_pool.rows_divider.isHidden())
-            self.assertFalse(dialog.ui.menubar_metric_pool.displayed_bottom_pool.isHidden())
+            self.assertTrue(pool.bar_two_row_mode)
+            self.assertFalse(pool.bar_rows_divider.isHidden())
+            self.assertFalse(pool.bar_displayed_bottom_pool.isHidden())
             self.assertEqual(dialog.ui.menubar_font_size.maximum(), 10)
             self.assertEqual(dialog.ui.menubar_font_size.value(), 10)
             self.assertEqual(dialog.ui.menubar_font_size_label.text(), "10 pt")
             self.assertEqual(window.current_config()["menubar_font_size"], 12)
 
-            # 在双行指标池中将「现价」从下行拖到上行，配置立即同步保存
-            dialog.ui.menubar_metric_pool.move_metric("displayed_bottom", "displayed_top", "price", 1)
+            # 在右侧菜单栏双行指标池中将「现价」从下行拖到上行，配置立即同步保存
+            pool.move_metric("bar_displayed_bottom", "bar_displayed_top", "price", 1)
             self.assertEqual(window.view_options.menubar_top_metrics, ["name", "price"])
             self.assertEqual(window.view_options.menubar_bottom_metrics, ["change_pct"])
 
-            # 重新开启同步浮窗指标时，恢复单行字号上限且保留自定义双行配置
-            dialog.ui.menubar_sync_metrics.click()
+            # 重新开启同步指标时，跟随浮窗单行恢复上限且保留自定义双行配置
+            dialog.ui.bar_sync_metrics.click()
             self.qt_app.processEvents()
             self.assertTrue(window.view_options.menubar_sync_metrics)
-            self.assertTrue(dialog.ui.menubar_metric_settings_body.isHidden())
+            self.assertFalse(pool.split_mode)
             self.assertEqual(dialog.ui.menubar_font_size.maximum(), 15)
             self.assertEqual(window.view_options.menubar_top_metrics, ["name", "price"])
             self.assertEqual(window.view_options.menubar_bottom_metrics, ["change_pct"])
@@ -621,25 +652,25 @@ class MenuBarSettingsTests(SettingsTestCase):
             dialog.ui.cb_hide_tray_icon.click()
             self.assertTrue(window.view_options.hide_tray_icon)
 
-            # 菜单栏外观中的分隔线开关与间距滑块同步并生效
-            self.assertFalse(dialog.ui.menubar_show_separator.isChecked())
+            # 菜单栏外观间距滑块与统一分隔线开关
+            self.assertFalse(dialog.ui.cb_grid.isChecked())
             self.assertEqual(dialog.ui.menubar_item_spacing.value(), 4)
             self.assertEqual(dialog.ui.menubar_item_spacing_label.text(), "4 px")
-            dialog.ui.menubar_show_separator.click()
-            self.assertTrue(window.view_options.menubar_show_separator)
+            dialog.ui.cb_grid.click()
+            self.assertTrue(window.grid_visible)
             dialog.ui.menubar_item_spacing.setValue(14)
             self.assertEqual(window.view_options.menubar_item_spacing, 14)
             self.assertEqual(dialog.ui.menubar_item_spacing_label.text(), "14 px")
 
-            # 恢复默认外观仅重置菜单栏外观项，恢复默认设置重置全部菜单栏功能项
+            # 恢复默认外观重置菜单栏外观项（含显示数量）和分隔线，恢复默认设置重置全部功能项
             window.set_view_options(menubar_opacity_pct=40, menubar_auto_color=False, menubar_color="#123456")
             dialog.ui.btn_reset_appearance.click()
             self.assertEqual(window.view_options.menubar_opacity_pct, 100)
             self.assertEqual(window.view_options.menubar_font_size, 9)
             self.assertTrue(window.view_options.menubar_auto_color)
-            self.assertFalse(window.view_options.menubar_show_separator)
+            self.assertFalse(window.grid_visible)
             self.assertEqual(window.view_options.menubar_item_spacing, 4)
-            self.assertEqual(window.view_options.menubar_max_items, 2)
+            self.assertEqual(window.view_options.menubar_max_items, 4)
 
             dialog.ui.btn_reset_settings.click()
             self.assertFalse(window.view_options.menubar_enabled)
@@ -647,4 +678,6 @@ class MenuBarSettingsTests(SettingsTestCase):
             self.assertEqual(window.view_options.menubar_lines, 1)
             self.assertTrue(window.view_options.menubar_sync_metrics)
             self.assertEqual(window.display_mode, "float")
-            self.assertEqual(dialog.ui.taskbar_scroll.horizontalScrollBar().maximum(), 0)
+            self.assertEqual(dialog.ui.floating_scroll.horizontalScrollBar().maximum(), 0)
+            self.assertEqual(dialog.ui.general_scroll.horizontalScrollBar().maximum(), 0)
+            self.assertEqual(dialog.ui.data_scroll.horizontalScrollBar().maximum(), 0)

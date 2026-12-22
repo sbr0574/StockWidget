@@ -1424,9 +1424,10 @@ class CocoaMenuBarTests(QtTestCase):
                         window.set_view_options(chart_popup_pinned=False)
                         self.app.processEvents()
 
-                    # 开启分隔线并增大间距后，状态项总宽增加、各子视图保持连续且图标仍为模板图
+                    # 开启统一分隔线并增大间距后，状态项总宽增加、各子视图保持连续且图标仍为模板图
                     base_length = bridge["double"](item, sel(b"length"))
-                    window.set_view_options(menubar_show_separator=True, menubar_item_spacing=14)
+                    window.set_grid_visible(True)
+                    window.set_view_options(menubar_item_spacing=14)
                     self.app.processEvents()
                     wait_ms(40)
                     spaced_length = bridge["double"](item, sel(b"length"))
@@ -1439,7 +1440,8 @@ class CocoaMenuBarTests(QtTestCase):
                         image = bridge["ptr"](view, sel(b"image"))
                         self.assertEqual(bridge["bool"](image, sel(b"isTemplate")), idx == -1)
                     self.assertAlmostEqual(x, spaced_length, delta=1)
-                    window.set_view_options(menubar_show_separator=False, menubar_item_spacing=4)
+                    window.set_grid_visible(False)
+                    window.set_view_options(menubar_item_spacing=4)
                     self.app.processEvents()
 
                     # 切换单行排布、关闭菜单栏模式并确认拖动浮窗至顶部不会开启菜单栏模式
@@ -1454,6 +1456,14 @@ class CocoaMenuBarTests(QtTestCase):
                     self.assertIsNone(host._item)
                     self.assertGreater(tray.geometry().height(), 0)
                     self.assertTrue(window.isVisible())
+
+                    # 验证常驻程序坞图标切换与 Dock 点击回调安装不与 QCocoaApplicationDelegate 冲突
+                    from stockwidget.platform.window import install_macos_dock_reopen_handler, sync_macos_dock_icon
+                    reopen_mock = Mock()
+                    self.assertTrue(install_macos_dock_reopen_handler(reopen_mock))
+                    sync_macos_dock_icon(True)
+                    sync_macos_dock_icon(False)
+                    self.app.processEvents()
 
                     # 拖动浮窗至屏幕顶部不再触发菜单栏模式
                     from PySide6.QtCore import QEvent, QPointF, Qt

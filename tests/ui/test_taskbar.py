@@ -203,9 +203,10 @@ class TaskbarTests(QtTestCase):
                 menu = build_quote_menu(self.window)
                 try:
                     labels = [action.text() for action in menu.actions()]
-                    self.assertNotIn("任务栏行情", labels)
+                    self.assertNotIn("在任务栏中显示行情", labels)
                     self.assertNotIn("显示位置", labels)
-                    self.assertIn("分栏", labels)
+                    self.assertIn("显示分隔线", labels)
+                    self.assertIn("双行显示", labels)
                     self.assertEqual(self.window.display_mode, "float")
                 finally:
                     delete(menu)
@@ -253,42 +254,55 @@ class TaskbarTests(QtTestCase):
                             on_quit=Mock(), source=self.window)
             try:
                 actions = {action.text(): action for action in tray.contextMenu().actions()}
-                mode = actions["任务栏行情"]
+                mode = actions["在任务栏中显示行情"]
                 self.assertFalse(mode.isChecked())
-                dialog.taskbar_settings.enabled.setChecked(True)
+                dialog.bar_mode_settings.enabled.setChecked(True)
                 self.assertEqual(self.window.display_mode, "taskbar")
                 tray.sync_settings()
                 self.assertTrue(mode.isChecked())
                 mode.trigger()
-                self.assertFalse(dialog.taskbar_settings.enabled.isChecked())
+                self.assertFalse(dialog.bar_mode_settings.enabled.isChecked())
                 mode.trigger()
-                dialog.taskbar_settings.dual.setChecked(True)
+                dialog.bar_mode_settings.dual.setChecked(True)
                 self.window.set_display_mode("both")
-                self.assertTrue(dialog.taskbar_settings.dual.isChecked())
-                self.assertTrue(dialog.taskbar_settings.enabled.isChecked())
-                actions["分栏"].trigger()
-                self.assertTrue(dialog.float_split_settings.isChecked())
+                self.assertTrue(dialog.bar_mode_settings.dual.isChecked())
+                self.assertTrue(dialog.bar_mode_settings.enabled.isChecked())
+                float_menu = build_quote_menu(self.window, "float")
+                try:
+                    next(action for action in float_menu.actions() if action.text() == "显示分隔线").trigger()
+                finally:
+                    delete(float_menu)
+                self.assertTrue(dialog.ui.cb_grid.isChecked())
                 self.window.set_display_mode("float")
-                self.assertTrue(dialog.taskbar_settings.enabled.isChecked())
-                self.window.set_view_options(taskbar_dual_open=False, taskbar_sync_split=False,
-                                             float_split_enabled=False, taskbar_split_enabled=False)
+                self.assertTrue(dialog.bar_mode_settings.enabled.isChecked())
+                self.window.set_view_options(
+                    taskbar_dual_open=False,
+                    taskbar_sync_metrics=False,
+                    float_lines=1,
+                    taskbar_lines=1,
+                )
                 self.window.set_display_mode("taskbar")
                 tray.sync_settings()
-                self.assertFalse(actions["分栏"].isChecked())
-                actions["分栏"].trigger()
-                self.assertTrue(self.window.view_options.taskbar_split_enabled)
-                self.assertFalse(self.window.view_options.float_split_enabled)
                 menu = build_quote_menu(self.window, "taskbar")
                 try:
-                    split = next(action for action in menu.actions() if action.text() == "分栏")
-                    self.assertTrue(split.isChecked())
-                    split.trigger()
-                    self.assertFalse(self.window.view_options.taskbar_split_enabled)
-                    self.assertFalse(self.window.view_options.float_split_enabled)
+                    dual = next(action for action in menu.actions() if action.text() == "双行显示")
+                    self.assertFalse(dual.isChecked())
+                    dual.trigger()
+                    self.assertEqual(self.window.view_options.taskbar_lines, 2)
+                    self.assertEqual(self.window.view_options.float_lines, 1)
+                finally:
+                    delete(menu)
+                menu = build_quote_menu(self.window, "taskbar")
+                try:
+                    dual = next(action for action in menu.actions() if action.text() == "双行显示")
+                    self.assertTrue(dual.isChecked())
+                    dual.trigger()
+                    self.assertEqual(self.window.view_options.taskbar_lines, 1)
+                    self.assertEqual(self.window.view_options.float_lines, 1)
                 finally:
                     delete(menu)
                 self.window.reset_settings()
-                self.assertFalse(dialog.taskbar_settings.enabled.isChecked())
+                self.assertFalse(dialog.bar_mode_settings.enabled.isChecked())
                 tray.sync_settings()
                 self.assertFalse(mode.isChecked())
                 with patch("stockwidget.ui.menus.QDesktopServices.openUrl") as open_url:
@@ -617,6 +631,7 @@ class DockingInteractionTests(PagingTestCase):
         controller = self.make_controller()
         w.move(80, 80)
         w.set_position_options(boundary_check_enabled=True, edge_hide_enabled=True)
+        w.set_view_options(taskbar_enabled=True)
         w.set_display_mode("both")
         self.app.processEvents()
         screen = self.app.primaryScreen().geometry()
@@ -639,6 +654,7 @@ class DockingInteractionTests(PagingTestCase):
 
     def test_taskbar_double_click_hides_and_toggle_restores_the_same_location(self):
         controller = self.make_controller()
+        self.win.set_view_options(taskbar_enabled=True)
         self.win.set_display_mode("taskbar")
         controller._click(100, 20)
         self.app.processEvents()
@@ -662,9 +678,9 @@ class DockingInteractionTests(PagingTestCase):
         self.assertTrue(controller._active)
         self.assertFalse(self.win.isVisible())
 
-    def test_disabled_taskbar_prevents_docking_and_settings_can_restore_the_float(self):
+    def test_disabled_taskbar_drag_prevents_docking_and_settings_can_restore_the_float(self):
         controller = self.make_controller()
-        self.win.set_view_options(taskbar_enabled=False)
+        self.win.set_view_options(taskbar_enabled=False, taskbar_drag_enable=False)
         self.win.move(100, 100)
         target, origin = self.win.table.viewport(), self.win.pos()
         start = target.mapToGlobal(QPoint(5, 5))
@@ -684,10 +700,10 @@ class DockingInteractionTests(PagingTestCase):
         try:
             actions = {action.text(): action for action in menu.actions()}
             self.assertNotIn("显示位置", actions)
-            self.assertNotIn("任务栏行情", actions)
+            self.assertNotIn("分栏", actions)
             self.assertIn("显示表头", actions)
-            actions["分栏"].trigger()
-            self.assertTrue(self.win.view_options.float_split_enabled)
+            actions["显示分隔线"].trigger()
+            self.assertTrue(self.win.grid_visible)
             with patch("stockwidget.ui.floating.widget.apply_click_through"):
                 actions["鼠标穿透"].trigger()
                 self.assertTrue(self.win.click_through)
@@ -701,7 +717,7 @@ class DockingInteractionTests(PagingTestCase):
         self.assertTrue(self.win.isVisible())
         self.assertFalse(controller._active)
 
-    def test_disabling_taskbar_during_docking_cancels_preview_and_keeps_float(self):
+    def test_disabling_taskbar_drag_during_docking_cancels_preview_and_keeps_float(self):
         controller = self.make_controller()
         origin = self.win.pos()
         start = origin + QPoint(5, 5)
@@ -709,7 +725,7 @@ class DockingInteractionTests(PagingTestCase):
         self.win.begin_drag(start)
         self.win.move_drag(start + QPoint(0, 200))
         self.assertTrue(controller._active)
-        self.win.set_view_options(taskbar_enabled=False)
+        self.win.set_view_options(taskbar_drag_enable=False)
         self.win.finish_drag()
         self.assertFalse(controller._active)
         self.assertFalse(controller._dragging)
@@ -720,7 +736,7 @@ class DockingInteractionTests(PagingTestCase):
 
     def test_taskbar_page_click_only_changes_taskbar_page(self):
         controller = self.make_controller()
-        self.win.set_view_options(taskbar_rows=3, taskbar_page_mode="manual")
+        self.win.set_view_options(taskbar_enabled=True, taskbar_rows=3, taskbar_page_mode="manual")
         self.win.set_display_mode("taskbar")
         rect = controller._pager_rect
         controller._click(rect.center().x(), rect.bottom() - 2)
@@ -734,10 +750,15 @@ class DockingInteractionTests(PagingTestCase):
 
     def test_dual_mode_drag_never_checks_docking_or_hides_taskbar(self):
         controller = self.make_controller()
-        self.win.set_view_options(float_split_enabled=True)
+        self.win.set_view_options(
+            float_layout_mode="matrix",
+            float_matrix_rows=2,
+            float_matrix_cols=2,
+            taskbar_enabled=True,
+        )
         self.win.set_display_mode("both")
         self.win.move(100, 100)
-        target = self.win.right_table.viewport()
+        target = self.win.card_view
         origin = self.win.pos()
         start = target.mapToGlobal(QPoint(5, 5))
         self.over.reset_mock()
@@ -767,7 +788,7 @@ class DockingInteractionTests(PagingTestCase):
 
     def test_taskbar_pager_drag_uses_same_transition_without_flipping_page(self):
         controller = self.make_controller()
-        self.win.set_view_options(taskbar_page_mode="manual")
+        self.win.set_view_options(taskbar_enabled=True, taskbar_page_mode="manual")
         self.win.set_display_mode("taskbar")
         rect = controller._pager_rect
         press = QPoint(700, 760)
@@ -781,7 +802,7 @@ class DockingInteractionTests(PagingTestCase):
 
     def test_dual_mode_taskbar_keeps_clicks_but_suppresses_dragged_clicks(self):
         controller = self.make_controller()
-        self.win.set_view_options(taskbar_page_mode="manual")
+        self.win.set_view_options(taskbar_enabled=True, taskbar_page_mode="manual")
         self.win.set_display_mode("both")
         origin = self.win.pos()
         press = QPoint(700, 760)
@@ -807,6 +828,7 @@ class DockingInteractionTests(PagingTestCase):
 
     def test_dual_mode_double_click_hides_both_and_toggle_restores_both(self):
         controller = self.make_controller()
+        self.win.set_view_options(taskbar_enabled=True)
         self.win.set_display_mode("both")
         controller._double_click(100, 20)
         self.app.processEvents()
@@ -825,6 +847,7 @@ class DockingInteractionTests(PagingTestCase):
 
     def test_native_drag_out_uses_shared_drag_and_can_redock_or_cancel(self):
         controller = self.make_controller()
+        self.win.set_view_options(taskbar_enabled=True)
         self.win.set_display_mode("taskbar")
         original = self.win.pos()
         press, outside = QPoint(700, 760), QPoint(710, 500)
@@ -851,13 +874,14 @@ class DockingInteractionTests(PagingTestCase):
         self.native_mouse("move", 110, -245, outside)
         self.native_mouse("release", 110, -245, outside)
         self.assertEqual(self.win.display_mode, "float")
+        self.assertFalse(self.win.view_options.taskbar_enabled)
         self.assertTrue(self.win.isVisible())
         self.assertFalse(controller._active)
         self.assertIsNone(self.win._drag_pos)
 
     def test_native_small_movement_and_stationary_page_click_never_undock(self):
         controller = self.make_controller()
-        self.win.set_view_options(taskbar_rows=3, taskbar_page_mode="manual")
+        self.win.set_view_options(taskbar_enabled=True, taskbar_rows=3, taskbar_page_mode="manual")
         self.win.set_display_mode("taskbar")
         original = self.win.pos()
         press = QPoint(700, 760)
@@ -876,6 +900,7 @@ class DockingInteractionTests(PagingTestCase):
 
     def test_shared_menu_has_independent_metrics_and_common_sort_and_hide(self):
         self.make_controller()
+        self.win.set_view_options(taskbar_enabled=True)
         self.win.set_display_mode("taskbar")
         menu = self.win.build_context_menu("taskbar")
         try:
@@ -933,6 +958,11 @@ class DockingInteractionTests(PagingTestCase):
         self.assertIsNone(self.win._drag_pos)
         self.assertFalse(controller._dragging)
         self.assertFalse(self.win.taskbar_preview_active)
+        # 拖动预览期间 taskbar_enabled 尚未落盘，开启保留浮窗后取消预览并停留在浮窗；启用任务栏后再进入双开。
+        self.assertEqual(self.win.display_mode, "float")
+        self.assertTrue(self.win.isVisible())
+        self.assertFalse(controller._active)
+        self.win.set_view_options(taskbar_enabled=True)
         self.assertEqual(self.win.display_mode, "both")
         self.assertTrue(self.win.isVisible())
         self.assertTrue(controller._active)
