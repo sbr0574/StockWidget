@@ -791,7 +791,7 @@ class Ui_SettingDialog(object):
         self.cb_hide_tray_icon_row_layout.setSpacing(5)
         self.cb_hide_tray_icon_row_layout.setObjectName(u"cb_hide_tray_icon_row_layout")
         self.cb_hide_tray_icon_row_layout.setHorizontalSpacing(12)
-        self.cb_hide_tray_icon_row_layout.setContentsMargins(14, 0, 14, 0)
+        self.cb_hide_tray_icon_row_layout.setContentsMargins(0, 0, 0, 0)
         self.cb_hide_tray_icon_title = QLabel(self.cb_hide_tray_icon_row)
         self.cb_hide_tray_icon_title.setObjectName(u"cb_hide_tray_icon_title")
         self.cb_hide_tray_icon_title.setProperty(u"settingTitle", True)

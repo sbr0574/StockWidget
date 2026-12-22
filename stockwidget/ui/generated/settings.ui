@@ -2047,13 +2047,13 @@
                 </property>
                 <layout class="QGridLayout" name="cb_hide_tray_icon_row_layout">
                  <property name="leftMargin">
-                  <number>14</number>
+                  <number>0</number>
                  </property>
                  <property name="topMargin">
                   <number>0</number>
                  </property>
                  <property name="rightMargin">
-                  <number>14</number>
+                  <number>0</number>
                  </property>
                  <property name="bottomMargin">
                   <number>0</number>
