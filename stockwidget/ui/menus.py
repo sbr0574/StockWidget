@@ -49,10 +49,10 @@ def _view_toggles(menu, source, surface="float", *, include_taskbar=False, inclu
         return action
 
     if include_taskbar and taskbar_supported():
-        add("在任务栏中显示行情", lambda: source.view_options.taskbar_enabled,
+        add("任务栏行情", lambda: source.view_options.taskbar_enabled,
             lambda enabled: source.set_view_options(taskbar_enabled=enabled))
     elif (include_taskbar or include_menubar) and menubar_supported():
-        add("在菜单栏中显示行情", lambda: source.view_options.menubar_enabled,
+        add("菜单栏行情", lambda: source.view_options.menubar_enabled,
             lambda enabled: source.set_view_options(menubar_enabled=enabled))
 
     through = add("鼠标穿透", lambda: source.click_through, source.set_click_through)
@@ -533,7 +533,8 @@ def build_quote_menu(source, surface="float"):
     menu.addAction(act_grid)
 
     if surface == "float":
-        act_two_lines = QAction("双行显示", menu, checkable=True)
+        dual_label = "双列显示" if source.view_options.float_dual_direction == "column" else "双行显示"
+        act_two_lines = QAction(dual_label, menu, checkable=True)
         act_two_lines.setChecked(source.view_options.float_lines == 2)
         act_two_lines.toggled.connect(lambda enabled: source.set_view_options(float_lines=2 if enabled else 1))
         menu.addAction(act_two_lines)
@@ -596,12 +597,20 @@ def build_quote_menu(source, surface="float"):
     elif surface == "menubar":
         _add_opacity_menu(menu, source.view_options.menubar_opacity_pct,
                           lambda percent: source.set_view_options(menubar_opacity_pct=percent))
+        if source.quotes.get_page("menubar").controls:
+            menu.addSeparator()
+            prev_act = QAction("上一页", menu)
+            prev_act.triggered.connect(lambda: source.quotes.change_page("menubar", -1))
+            menu.addAction(prev_act)
+            next_act = QAction("下一页", menu)
+            next_act.triggered.connect(lambda: source.quotes.change_page("menubar", 1))
+            menu.addAction(next_act)
         menu.addSeparator()
-        dual_action = QAction("开启菜单栏行情时保留浮窗", menu, checkable=True)
+        dual_action = QAction("保留浮窗", menu, checkable=True)
         dual_action.setChecked(source.view_options.menubar_dual_open)
         dual_action.toggled.connect(lambda enabled: source.set_view_options(menubar_dual_open=enabled))
         menu.addAction(dual_action)
-        exit_menubar = QAction("关闭菜单栏模式", menu)
+        exit_menubar = QAction("关闭菜单栏", menu)
         exit_menubar.triggered.connect(lambda: source.set_view_options(menubar_enabled=False))
         menu.addAction(exit_menubar)
 

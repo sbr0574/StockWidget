@@ -7,8 +7,8 @@ import re
 from stockwidget.core.quote_presentation import DEFAULT_VISIBLE_METRICS, normalize_visible_metrics
 
 
-PAGE_MODES = (("first", "只显示前 N 行"), ("manual", "手动翻页"), ("auto", "自动翻页"))
-MENUBAR_PAGE_MODES = (("first", "只显示前 N 只"), ("auto", "自动翻页"))
+PAGE_MODES = (("first", "不翻页"), ("manual", "手动翻页"), ("auto", "自动翻页"))
+MENUBAR_PAGE_MODES = PAGE_MODES
 MENUBAR_LINE_MODES = ((1, "单行"), (2, "双行"))
 FLOAT_LAYOUT_MODES = (("vertical", "纵向"), ("horizontal", "横向"), ("matrix", "矩阵"))
 FLOAT_MATRIX_ORDERS = (("row_major", "行优先"), ("col_major", "列优先"))
@@ -29,7 +29,7 @@ DEFAULT_MENUBAR_ITEM_SPACING = 4
 FLOAT_LAYOUT_KEYS = (
     "float_layout_mode", "float_limit_enabled", "float_max_items",
     "float_matrix_rows", "float_matrix_cols", "float_matrix_order",
-    "float_metric_direction", "float_dual_row_align",
+    "float_metric_direction", "float_dual_direction", "float_dual_row_align",
 )
 TASKBAR_STYLE_KEYS = (
     "taskbar_rows", "taskbar_color", "taskbar_auto_color",
@@ -180,6 +180,7 @@ class ViewOptions:
     float_matrix_cols: int = 2
     float_matrix_order: str = "row_major"
     float_metric_direction: str = "column"
+    float_dual_direction: str = "row"
     float_dual_row_align: str = "left"
     float_lines: int = 1
     float_top_metrics: list[str] = field(default_factory=lambda: ["name"])
@@ -236,30 +237,30 @@ class ViewOptions:
             ("float_page_interval", 1, 60),
             ("taskbar_rows", 1, MAX_TASKBAR_ROWS),
             ("taskbar_lines", 1, 2),
-            ("taskbar_page_interval", 1, 3600),
+            ("taskbar_page_interval", 1, 60),
             ("taskbar_font_size", MIN_FONT_PT, MAX_FONT_PT),
             ("taskbar_opacity_pct", MIN_OPACITY_PCT, 100),
             ("chart_bg_alpha_pct", MIN_BG_ALPHA_PCT, 100),
             ("chart_opacity_pct", MIN_OPACITY_PCT, 100),
             ("menubar_max_items", 1, MAX_MENUBAR_ITEMS),
             ("menubar_lines", 1, 2),
-            ("menubar_page_interval", 1, 3600),
+            ("menubar_page_interval", 1, 60),
             ("menubar_font_size", MIN_FONT_PT, MAX_FONT_PT),
             ("menubar_opacity_pct", MIN_OPACITY_PCT, 100),
             ("menubar_item_spacing", MIN_MENUBAR_ITEM_SPACING, MAX_MENUBAR_ITEM_SPACING),
         ):
             setattr(result, key, bounded_int(getattr(result, key), getattr(defaults, key), low, high))
-        for key in ("float_page_mode", "taskbar_page_mode"):
+        for key in ("float_page_mode", "taskbar_page_mode", "menubar_page_mode"):
             if getattr(result, key) not in ("first", "manual", "auto"):
                 setattr(result, key, getattr(defaults, key))
-        if result.menubar_page_mode not in ("first", "auto"):
-            result.menubar_page_mode = defaults.menubar_page_mode
         if result.float_layout_mode not in ("vertical", "horizontal", "matrix"):
             result.float_layout_mode = defaults.float_layout_mode
         if result.float_matrix_order not in ("row_major", "col_major"):
             result.float_matrix_order = defaults.float_matrix_order
         if result.float_metric_direction not in ("column", "row"):
             result.float_metric_direction = defaults.float_metric_direction
+        if result.float_dual_direction not in ("row", "column"):
+            result.float_dual_direction = defaults.float_dual_direction
         if result.float_dual_row_align not in ("left", "center", "right"):
             result.float_dual_row_align = defaults.float_dual_row_align
         for key in ("float_blur_mode", "chart_blur_mode"):
@@ -431,6 +432,10 @@ class ViewOptions:
     @property
     def float_allows_header(self) -> bool:
         return self.float_is_table_mode
+
+    @property
+    def float_is_dual_column(self) -> bool:
+        return self.float_lines == 2 and self.float_dual_direction == "column"
 
     @property
     def float_page_capacity(self) -> int:

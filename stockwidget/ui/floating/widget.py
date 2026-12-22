@@ -559,7 +559,7 @@ class FloatLabel(DragBehaviorMixin, QWidget):
         self.table.verticalHeader().setFont(self.font)
         self.k_delegate.set_point_size(self.font.pointSize())
         self.card_k_delegate.set_point_size(self.font.pointSize())
-        self.card_view.set_font_metrics_options(self.font, self.line_extra_px)
+        self.card_view.set_font_metrics_options(self.font, self.line_extra_px, self.view_options.menubar_item_spacing)
         self.hide_notice.setFont(self.font)
         self.hide_notice.setStyleSheet(f"color: {self.fg.name(QColor.HexRgb)}; padding: 2px 4px;")
         r, g, b, a = self.bg.red(), self.bg.green(), self.bg.blue(), self.bg.alpha()
@@ -637,10 +637,11 @@ class FloatLabel(DragBehaviorMixin, QWidget):
             self._apply_row_heights(table)
             show_header = bool(self.header_visible and options.float_allows_header)
             frame = table.frameWidth()
+            extra_col = max(0, options.menubar_item_spacing)
             if transposed:
-                widths = [table.columnWidth(c) for c in range(self.model.columnCount())]
+                widths = [table.columnWidth(c) + extra_col for c in range(self.model.columnCount())]
                 occupied = len(self.model._rows)
-                fallback_w = max([36, table.fontMetrics().horizontalAdvance("—") + 12, *widths[:occupied]])
+                fallback_w = max([36, table.fontMetrics().horizontalAdvance("—") + 12 + extra_col, *widths[:occupied]])
                 for c in range(self.model.columnCount()):
                     w = widths[c] if c < occupied else fallback_w
                     widths[c] = w
@@ -658,7 +659,7 @@ class FloatLabel(DragBehaviorMixin, QWidget):
                 total_w = max(1, vh_w + sum(widths) + 2 * frame)
                 total_h = max(1, 2 * frame + self.model.rowCount() * row_h)
             else:
-                widths = [table.columnWidth(c) for c in range(self.model.columnCount())]
+                widths = [table.columnWidth(c) + extra_col for c in range(self.model.columnCount())]
                 vheader = table.verticalHeader()
                 if vheader.width() != 0 or vheader.minimumWidth() != 0 or vheader.maximumWidth() != 0:
                     vheader.setFixedWidth(0)
@@ -674,7 +675,7 @@ class FloatLabel(DragBehaviorMixin, QWidget):
                 table.setFixedSize(total_w, total_h)
             content_h = total_h
         else:
-            self.card_view.set_font_metrics_options(self.font, self.line_extra_px)
+            self.card_view.set_font_metrics_options(self.font, self.line_extra_px, self.view_options.menubar_item_spacing)
             hint = self.card_view.sizeHint()
             cw, ch = max(1, hint.width()), max(1, hint.height())
             if (self.card_view.minimumWidth() != cw or self.card_view.maximumWidth() != cw
@@ -701,6 +702,7 @@ class FloatLabel(DragBehaviorMixin, QWidget):
             self.table.minimumSize(),
             self.card_view.isHidden(),
             self.card_view.minimumSize(),
+            options.menubar_item_spacing,
         )
         if (signature == self._last_fit_signature
                 and self.panel.size() == self.position_controller.full_geometry().size()):
@@ -894,6 +896,9 @@ class FloatLabel(DragBehaviorMixin, QWidget):
                 self.taskbar_preview_active = False
         self._sync_float_headers()
         self.quotes.view_options_changed(previous)
+        if old["menubar_item_spacing"] != options.menubar_item_spacing:
+            self.card_view.set_font_metrics_options(self.font, self.line_extra_px, options.menubar_item_spacing)
+            self._defer_fit()
         self.view_options_changed.emit()
         self.taskbar_options_changed.emit()
         self.menubar_options_changed.emit()

@@ -516,6 +516,7 @@ class QuotePresenter(QObject):
                 lines=options.float_lines,
                 layout_mode=options.float_layout_mode,
                 metric_direction=options.float_metric_direction,
+                dual_direction=options.float_dual_direction,
                 matrix_order=options.float_matrix_order,
                 dual_row_align=options.float_dual_row_align,
                 grid_rows=grid_rows,
