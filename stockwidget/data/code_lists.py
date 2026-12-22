@@ -14,6 +14,7 @@ from stockwidget.constants import (
     CODES_SOURCE_URLS,
     CODES_STATUS_FILE,
     CODE_LIST_FILES,
+    CODE_LIST_LABELS,
 )
 from stockwidget.core.config_store import data_cache_dir, load_file, save_file
 from stockwidget.data.network_errors import request_error_message
@@ -185,6 +186,26 @@ class CodeListManager:
     def last_error(self) -> str:
         with self._lock:
             return self._last_error
+
+    def category_stats(self) -> list[dict]:
+        """按固定类别顺序返回每份代码列表的证券数量与更新时间。"""
+        with self._lock:
+            stats = []
+            for filename in CODE_LIST_FILES:
+                payload = self._payloads.get(filename)
+                if _valid_codes(payload):
+                    count = len(payload["codes"])
+                    last_update = str(payload.get("last_update") or "").strip()
+                else:
+                    count = 0
+                    last_update = ""
+                stats.append({
+                    "filename": filename,
+                    "label": CODE_LIST_LABELS.get(filename, filename),
+                    "count": count,
+                    "last_update": last_update,
+                })
+            return stats
 
     def begin_remote_check(self) -> None:
         """开始启动/定时检查时立即将界面状态置为缓存。"""

@@ -492,6 +492,26 @@ QTableWidget#list_codes QHeaderView::section {{
     padding: 6px 6px;
     font-weight: 600;
 }}
+QTableWidget#table_code_lists {{
+    background: transparent;
+    border: none;
+    color: {foreground};
+    outline: none;
+}}
+QTableWidget#table_code_lists QHeaderView, QTableWidget#table_code_lists QHeaderView::section {{
+    background: transparent;
+    border: none;
+}}
+QTableWidget#table_code_lists QHeaderView::section {{
+    color: {description};
+    border-bottom: 1px solid {surface_border};
+    padding: 4px 6px;
+    font-weight: 600;
+}}
+QTableWidget#table_code_lists::item {{
+    padding: 2px 6px;
+    border-bottom: 1px solid {surface_border};
+}}
 QFrame#watchlist_summary_bar {{
     background: {"#303033" if dark else "#f9f9fa"};
     border: 1px solid {surface_border};

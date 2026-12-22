@@ -1274,7 +1274,7 @@ class CocoaMenuBarTests(QtTestCase):
                     },
                     codes,
                 )
-                tray = QSystemTrayIcon(_tray_icon("Light_Default", QIcon()))
+                tray = QSystemTrayIcon(_tray_icon("Light_Classic", QIcon()))
                 controller = MenuBarController(window, Mock(), tray=tray)
                 def wait_for_bar():
                     for _ in range(50):
@@ -1329,7 +1329,7 @@ class CocoaMenuBarTests(QtTestCase):
                     owner = Mock(tray=tray, menubar=controller)
                     owner.find_icon = lambda key: App.find_icon(owner, key)
                     icons = set()
-                    for choice in ("Light_Default", "Dark_Focus", "Light_Classic"):
+                    for choice in ("Light_Classic", "Dark_Focus", "Light_Glass"):
                         App.set_app_icon(owner, choice)
                         self.assertTrue(tray.icon().isMask())
                         self.assertEqual(host._item, item)

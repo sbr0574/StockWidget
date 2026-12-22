@@ -34,7 +34,7 @@ topdir="$(mktemp -d)"
 trap 'rm -rf -- "$topdir"' EXIT
 mkdir -p "$topdir"/{BUILD,BUILDROOT,RPMS,SOURCES,SPECS,SRPMS}
 cp -a dist/StockWidget "$topdir/SOURCES/StockWidget"
-cp README.md LICENSE NOTICE resources/icons/Light_Default.png "$topdir/SOURCES/"
+cp README.md LICENSE NOTICE resources/icons/StockWidget.png "$topdir/SOURCES/"
 
 cat > "$topdir/SPECS/stockwidget.spec" <<'EOF'
 # Prevent RPM post-install hooks from stripping or altering bundled binaries.
@@ -71,7 +71,7 @@ mkdir -p "%{buildroot}/usr/share/applications" "%{buildroot}/usr/share/doc/stock
 cp -a "%{_sourcedir}/StockWidget" "%{buildroot}/opt/StockWidget"
 cp "%{_sourcedir}/README.md" "%{_sourcedir}/LICENSE" "%{_sourcedir}/NOTICE" "%{buildroot}/usr/share/doc/stockwidget/"
 ln -s /opt/StockWidget/StockWidget "%{buildroot}/usr/bin/stockwidget"
-install -Dm644 "%{_sourcedir}/Light_Default.png" \
+install -Dm644 "%{_sourcedir}/StockWidget.png" \
   "%{buildroot}/usr/share/pixmaps/stockwidget.png"
 cat > "%{buildroot}/usr/share/applications/stockwidget.desktop" <<'DESKTOP'
 [Desktop Entry]

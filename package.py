@@ -99,7 +99,7 @@ def build_nuitka_command(
         command.extend([
             "--windows-console-mode=disable",
             f"--file-description={FILE_DESCRIPTION}",
-            f"--windows-icon-from-ico={root / 'resources/icons/Light_Default.ico'}",
+            f"--windows-icon-from-ico={root / 'resources/icons/StockWidget.ico'}",
         ])
     elif system == "darwin":
         command.extend([
@@ -109,12 +109,12 @@ def build_nuitka_command(
             f"--macos-signed-app-name={BUNDLE_IDENTIFIER}",
             f"--macos-app-version={app_version}",
             "--macos-app-mode=ui-element",
-            f"--macos-app-icon={root / 'resources/icons/Light_Default.icns'}",
+            f"--macos-app-icon={root / 'resources/icons/StockWidget.icns'}",
         ])
     elif system.startswith("linux"):
         command.extend([
             "--include-qt-plugins=platforminputcontexts",
-            f"--linux-icon={root / 'resources/icons/Light_Default.png'}",
+            f"--linux-icon={root / 'resources/icons/StockWidget.png'}",
         ])
     else:
         raise ValueError(f"Unsupported platform for packaging: {system}")
@@ -193,7 +193,7 @@ def main(argv: list[str] | None = None) -> int:
         if not args.no_dmg:
             packager = run_path(str(ROOT / ".github" / "scripts" / "package-dmg.py"))
             dmg_path = dist_dir / f"{app_name}.dmg"
-            icon_path = ROOT / "resources" / "icons" / "Light_Default.icns"
+            icon_path = ROOT / "resources" / "icons" / "StockWidget.icns"
             packager["build_dmg_installer"](
                 target_bundle,
                 dmg_path,

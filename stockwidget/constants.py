@@ -3,7 +3,7 @@
 
 APP_NAME = "StockWidget"
 APP_VERSION = "2.2"
-DEFAULT_APP_ICON = "Light_Default"
+DEFAULT_APP_ICON = "Light_Classic"
 CONFIG_FILE = "stock_widget_config.json"
 
 # 分类代码列表（服务器更新到独立数据分支，客户端按状态清单整组同步）。
@@ -18,6 +18,17 @@ CODE_LIST_FILES = (
     "index_global.json",
     "futures_sh.json",
 )
+CODE_LIST_LABELS = {
+    "stock_sh.json": "沪市股票",
+    "stock_sz.json": "深市股票",
+    "stock_bj.json": "北交所股票",
+    "fund_cn.json": "国内基金",
+    "stock_hk.json": "港股",
+    "stock_us.json": "美股",
+    "index_cn.json": "国内指数",
+    "index_global.json": "国际指数",
+    "futures_sh.json": "上期所期货",
+}
 CODES_STATUS_FILE = "codes_update_status.json"
 CODES_SOURCE_URLS = (
     "https://raw.githubusercontent.com/sbr0574/StockWidget/codes-data/resources/{name}",

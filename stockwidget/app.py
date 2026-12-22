@@ -34,15 +34,20 @@ from stockwidget.ui.floating.widget import FloatLabel
 from stockwidget.ui.floating.taskbar import TaskbarController
 
 
-# 保留 Classic 的原始文件名和图像数据。配置用亮暗版本与系列名区分。
+# 保留各系列原始资源文件名。配置键用亮暗版本与系列名区分。
 _ICON_FILES = {
-    "Light_Default": "Light_Default", "Dark_Default": "Dark_Default",
-    "Light_Focus": "Light_Focus", "Dark_Focus": "Dark_Focus",
     "Light_Classic": "StockWidget", "Dark_Classic": "DarkSW",
+    "Light_Focus": "Light_Focus", "Dark_Focus": "Dark_Focus",
+    "Light_Glass": "Light_Default", "Dark_Glass": "Dark_Default",
+}
+_TRAY_TEMPLATE_FILES = {
+    "Classic": "ClassicTemplate",
+    "Focus": "FocusTemplate",
+    "Glass": "DefaultTemplate",
 }
 _LEGACY_ICONS = {
     "default": "Light_Classic", "dark": "Dark_Classic",
-    "lightG": "Light_Default", "darkG": "Dark_Default",
+    "lightG": "Light_Glass", "darkG": "Dark_Glass",
 }
 
 
@@ -56,9 +61,10 @@ def _normalize_icon_choice(value) -> str:
 def _tray_icon(choice: str, app_icon: QIcon) -> QIcon:
     if sys.platform != "darwin" or choice == "custom":
         return app_icon
-    family = choice.split("_", 1)[1]
-    mask = QIcon(f":/{family}Template.png")
-    mask.addFile(f":/{family}Template@2x.png")
+    family = choice.split("_", 1)[1] if "_" in choice else "Classic"
+    template = _TRAY_TEMPLATE_FILES.get(family, "ClassicTemplate")
+    mask = QIcon(f":/{template}.png")
+    mask.addFile(f":/{template}@2x.png")
     mask.setIsMask(True)
     return mask
 
@@ -172,7 +178,8 @@ class App(QApplication):
             if not icon.isNull():
                 return icon
         file_type = ".icns" if sys.platform == "darwin" else ".ico"
-        return QIcon(":/" + _ICON_FILES.get(choice, DEFAULT_APP_ICON) + file_type)
+        filename = _ICON_FILES.get(choice, _ICON_FILES[DEFAULT_APP_ICON])
+        return QIcon(":/" + filename + file_type)
 
     def toggle_win(self):
         self.win.toggle_win()
@@ -309,6 +316,10 @@ class App(QApplication):
 
     def code_data_error(self) -> str:
         return self.code_manager.last_error()
+
+    def code_data_stats(self) -> list[dict]:
+        """各分类代码列表的证券数量与更新时间。"""
+        return self.code_manager.category_stats()
 
     def quit_app(self):
         try:

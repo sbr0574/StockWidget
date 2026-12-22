@@ -101,8 +101,8 @@ class AppIconTests(QtTestCase):
         app = SimpleNamespace(_custom_icon_path="", setWindowIcon=Mock(), tray=Mock())
         app.find_icon = lambda choice: App.find_icon(app, choice)
         for platform in ("win32", "darwin", "linux"):
-            for choice in ("Light_Default", "Dark_Default", "Light_Focus", "Dark_Focus",
-                           "Light_Classic", "Dark_Classic"):
+            for choice in ("Light_Classic", "Dark_Classic", "Light_Focus", "Dark_Focus",
+                           "Light_Glass", "Dark_Glass"):
                 with self.subTest(platform=platform, choice=choice), patch("stockwidget.app.sys.platform", platform):
                     app.setWindowIcon.reset_mock()
                     app.tray.reset_mock()
@@ -122,17 +122,20 @@ class AppIconTests(QtTestCase):
 
     def test_icon_migration_preserves_classic_and_maps_legacy_glass(self):
         for old, new in (("default", "Light_Classic"), ("dark", "Dark_Classic"),
-                         ("lightG", "Light_Default"), ("darkG", "Dark_Default"),
-                         (None, "Light_Default"), ([], "Light_Default"), ("custom", "custom")):
+                         ("lightG", "Light_Glass"), ("darkG", "Dark_Glass"),
+                         (None, "Light_Classic"), ([], "Light_Classic"),
+                         ("Light_Default", "Light_Classic"), ("Dark_Default", "Light_Classic"),
+                         ("custom", "custom")):
             self.assertEqual(_normalize_icon_choice(old), new)
-            self.assertEqual(_normalize_icon_choice(new), new)
+            if new != "Light_Classic" or old in ("default", "Light_Classic"):
+                self.assertEqual(_normalize_icon_choice(new), new)
 
     def test_mac_template_alpha_and_family_are_independent_of_color_choice(self):
         with patch("sys.platform", "darwin"):
             signatures = set()
-            for family in ("Classic", "Default", "Focus"):
+            for family, template in (("Classic", "ClassicTemplate"), ("Glass", "DefaultTemplate"), ("Focus", "FocusTemplate")):
                 for scale in (1, 2):
-                    name = f":/{family}Template" + ("@2x" if scale == 2 else "") + ".png"
+                    name = f":/{template}" + ("@2x" if scale == 2 else "") + ".png"
                     im = QImage(name)
                     self.assertEqual(im.size(), QSize(18, 18) * scale)
                     colors = {im.pixel(x, y) for x in range(im.width()) for y in range(im.height())}
@@ -193,7 +196,7 @@ class AppIconTests(QtTestCase):
 
         App.set_app_icon(app, "custom")
 
-        self.assertEqual(app._icon_choice, "Light_Default")
+        self.assertEqual(app._icon_choice, "Light_Classic")
         self.assertEqual(app._custom_icon_path, "")
         app.setWindowIcon.assert_called_once()
         app.tray.setIcon.assert_called_once()

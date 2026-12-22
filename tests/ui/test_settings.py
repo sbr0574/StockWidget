@@ -12,6 +12,8 @@ from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QScrollArea, QGroupBox, QSlider, QWidget
 from shiboken6 import delete
 
+import resources.resources_rc  # noqa: F401
+
 from stockwidget.core.view_options import APPEARANCE_OPTION_KEYS, CHART_SHORTCUT_DEFAULTS
 from stockwidget.platform.hotkeys import HotkeyResult
 from stockwidget.ui.controls.style import COLOR_SWATCH_SIZE, color_swatch_icon
@@ -108,7 +110,7 @@ class SettingsDialogTests(SettingsTestCase):
                 self.assertEqual(dialog.ui.cb_boundary_check_row.isHidden(), platform != "win32")
                 self.assertFalse(dialog.ui.gb_icon.isHidden())
                 dialog.ui.btn_icon_dark.click()
-                app.set_app_icon.assert_called_once_with("Dark_Default")
+                app.set_app_icon.assert_called_once_with("Dark_Glass")
                 app.save_now.assert_called_once_with()
                 self.assertEqual(dialog.ui.cb_edge_hide.isEnabled(), edge_enabled)
                 if session == "wayland":
@@ -580,7 +582,7 @@ class SettingsDialogTests(SettingsTestCase):
                 warning.assert_not_called()
 
     def test_reset_appearance_preserves_settings_and_watchlist(self):
-        app = self._make_icon_app(choice="Dark_Default")
+        app = self._make_icon_app(choice="Dark_Glass")
         dialog, window = self._make_dialog(
             {"sh600519": {"checked": False, "cost": 100}}, app=app,
             fg="#123456", bg={"r": 30, "g": 40, "b": 50, "a": 100},
@@ -604,13 +606,13 @@ class SettingsDialogTests(SettingsTestCase):
         self.assertEqual(dialog.ui.slider_font_size.value(), 10)
         self.assertEqual(dialog.ui.slider_bg_alpha.value(), 75)
         self.assertEqual(dialog.ui.slider_all_alpha.value(), 90)
-        self.assertTrue(dialog.ui.btn_icon_default.isChecked())
-        self.assertEqual(app._icon_choice, "Light_Default")
+        self.assertTrue(dialog.ui.btn_icon_lightClassic.isChecked())
+        self.assertEqual(app._icon_choice, "Light_Classic")
         self.assertEqual(app._custom_icon_path, "")
         app.save_now.assert_called()
 
     def test_reset_settings_preserves_appearance_and_watchlist(self):
-        app = self._make_icon_app(choice="Dark_Default")
+        app = self._make_icon_app(choice="Dark_Glass")
         dialog, window = self._make_dialog(
             {"sh600519": {"checked": False, "cost": 100}}, app=app,
             fg="#123456", opacity_pct=45, font_size=14, header_visible=True,
@@ -649,7 +651,7 @@ class SettingsDialogTests(SettingsTestCase):
         self.assertFalse(dialog.ui.cb_auto_start.isChecked())
         self.assertNotIn("data_source", window.current_config())
         self.assertEqual(dialog.metric_pool.visible_metrics, list(defaults.visible_metrics))
-        self.assertEqual(app._icon_choice, "Dark_Default")
+        self.assertEqual(app._icon_choice, "Dark_Glass")
         unregister.assert_called_once()
         click_through.assert_called_once_with(window, False)
         app.set_start_on_boot.assert_called_once_with(False)
@@ -719,7 +721,7 @@ class SettingsDialogTests(SettingsTestCase):
         self.qt_app.processEvents()
         self.assertTrue(dialog.icon_buttons["Dark_Classic"].isChecked())
         previews = set()
-        for family in ("Default", "Focus", "Classic"):
+        for family in ("Classic", "Focus", "Glass"):
             for tone in ("Light", "Dark"):
                 key = f"{tone}_{family}"
                 button = dialog.icon_buttons[key]
@@ -733,7 +735,7 @@ class SettingsDialogTests(SettingsTestCase):
         self.assertEqual(app.save_now.call_count, 6)
         self.assertEqual(dialog.ui.floating_scroll.horizontalScrollBar().maximum(), 0)
 
-    def _make_icon_app(self, choice="Light_Default", custom_path=""):
+    def _make_icon_app(self, choice="Light_Classic", custom_path=""):
         app = Mock()
         app._icon_choice = choice
         app._custom_icon_path = custom_path
@@ -758,7 +760,7 @@ class SettingsDialogTests(SettingsTestCase):
 
         def clear_custom_icon():
             app._custom_icon_path = ""
-            app._icon_choice = "Light_Default"
+            app._icon_choice = "Light_Classic"
 
         app.set_app_icon.side_effect = set_app_icon
         app.set_custom_icon.side_effect = set_custom_icon
@@ -777,6 +779,46 @@ class SettingsDialogTests(SettingsTestCase):
         dialog.refresh_data_state()
         self.assertEqual(dialog.ui.label_data_state.toolTip(), "")
         self.assertIn("最新", dialog.ui.label_data_state.text())
+
+    def test_about_page_displays_code_list_category_stats_and_refreshes(self):
+        from stockwidget.constants import CODE_LIST_FILES, CODE_LIST_LABELS
+
+        app = self._make_icon_app()
+        stats = [
+            {
+                "filename": name,
+                "label": CODE_LIST_LABELS[name],
+                "count": idx + 1,
+                "last_update": "2026-10-27" if "index" in name else "2026-11-30",
+            }
+            for idx, name in enumerate(CODE_LIST_FILES)
+        ]
+        app.code_data_stats.return_value = stats
+        dialog, _window = self._make_dialog(app=app)
+        dialog.ui.settings_pages.setCurrentWidget(dialog.ui.about)
+        dialog.show()
+        self.qt_app.processEvents()
+
+        table = dialog.ui.table_code_lists
+        self.assertEqual(table.rowCount(), len(CODE_LIST_FILES) + 1)
+        self.assertEqual(table.item(0, 0).text(), "沪市股票")
+        self.assertEqual(table.item(0, 1).text(), "1")
+        self.assertEqual(table.item(0, 2).text(), "2026-11-30")
+        self.assertEqual(table.item(6, 0).text(), "国内指数")
+        self.assertEqual(table.item(6, 2).text(), "2026-10-27")
+        for row in range(len(CODE_LIST_FILES)):
+            self.assertNotIn(".json", table.item(row, 0).text())
+        total_row = len(CODE_LIST_FILES)
+        self.assertEqual(table.item(total_row, 0).text(), "合计")
+        self.assertEqual(table.item(total_row, 1).text(), f"{sum(range(1, len(CODE_LIST_FILES) + 1)):,}")
+        self.assertEqual(table.item(total_row, 2).text(), "2026-11-30")
+        self.assertEqual(table.horizontalScrollBar().maximum(), 0)
+        self.assertEqual(dialog.ui.about_scroll.horizontalScrollBar().maximum(), 0)
+
+        stats[0] = {**stats[0], "count": 2000, "last_update": "2026-12-01"}
+        dialog.refresh_data_state()
+        self.assertEqual(table.item(0, 1).text(), "2,000")
+        self.assertEqual(table.item(total_row, 2).text(), "2026-12-01")
 
     def test_color_swatch_renders_at_device_pixel_ratio(self):
         icon = color_swatch_icon(QColor("#123456"), 2.0)
@@ -1105,16 +1147,16 @@ class SettingsDialogTests(SettingsTestCase):
                 pos=QPoint(35, 5),
             )
 
-        self.assertEqual(app._icon_choice, "Light_Default")
+        self.assertEqual(app._icon_choice, "Light_Classic")
         self.assertEqual(app._custom_icon_path, "")
         self.assertFalse(dialog.ui.btn_icon_custom.has_custom_icon())
         self.assertEqual(dialog.ui.btn_icon_custom.text(), "+")
-        self.assertTrue(dialog.ui.btn_icon_default.isChecked())
+        self.assertTrue(dialog.ui.btn_icon_lightClassic.isChecked())
         app.clear_custom_icon.assert_called_once_with()
         self.assertEqual(app.save_now.call_count, 2)
 
     def test_cancelling_custom_icon_picker_restores_previous_choice(self):
-        app = self._make_icon_app(choice="Dark_Default")
+        app = self._make_icon_app(choice="Dark_Glass")
         dialog, _window = self._make_dialog(app=app)
 
         with patch(
@@ -1124,7 +1166,7 @@ class SettingsDialogTests(SettingsTestCase):
             dialog.ui.btn_icon_custom.click()
 
         self.assertTrue(dialog.ui.btn_icon_dark.isChecked())
-        self.assertEqual(app._icon_choice, "Dark_Default")
+        self.assertEqual(app._icon_choice, "Dark_Glass")
         app.set_custom_icon.assert_not_called()
         app.save_now.assert_not_called()
 

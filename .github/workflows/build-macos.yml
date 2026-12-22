@@ -60,7 +60,7 @@ jobs:
             --app dist/StockWidget.app \
             --output "$dmg" \
             --volname "StockWidget" \
-            --icon resources/icons/Light_Default.icns
+            --icon resources/icons/StockWidget.icns
           hdiutil verify "$dmg"
 
       - name: Upload artifact

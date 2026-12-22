@@ -30,11 +30,12 @@ from PySide6.QtWidgets import (
     QScrollArea,
     QSlider,
     QTableWidget,
+    QTableWidgetItem,
     QVBoxLayout,
 )
 from shiboken6 import isValid
 
-from stockwidget.constants import APP_VERSION, DEFAULT_APP_ICON
+from stockwidget.constants import APP_VERSION, CODE_LIST_FILES, CODE_LIST_LABELS, DEFAULT_APP_ICON
 from stockwidget.core.view_options import CHART_SHORTCUT_DEFAULTS
 from stockwidget.core.window_rules import MAX_HIDE_TIMES
 from stockwidget.data.update_check import get_update_info, github_available, project_links
@@ -163,6 +164,7 @@ class SettingsDialog(QDialog):
         self.win.configuration_changed.connect(self._sync_watchlist_colors)
         self._connect_controls()
         self._setup_icon_choices()
+        self._init_code_lists_table()
         self._load_settings()
         self.ui.settings_navigation.currentRowChanged.connect(self._on_settings_page_changed)
         self.ui.settings_pages.currentChanged.connect(self._on_settings_page_changed)
@@ -687,16 +689,19 @@ class SettingsDialog(QDialog):
 
     def _reset_shortcuts(self):
         self.win.reset_shortcuts()
+        self._init_code_lists_table()
         self._load_settings()
 
     def _reset_appearance(self):
         self.win.reset_appearance()
         self._clear_custom_icon()
+        self._init_code_lists_table()
         self._load_settings()
 
     def _reset_settings(self):
         self.win.reset_settings()
         self._on_start_on_boot_toggled(self.win.start_on_boot)
+        self._init_code_lists_table()
         self._load_settings()
 
     def _apply_platform_limits(self):
@@ -748,12 +753,12 @@ class SettingsDialog(QDialog):
 
     def _setup_icon_choices(self):
         self.icon_buttons = {
-            "Light_Default": self.ui.btn_icon_default,
-            "Dark_Default": self.ui.btn_icon_dark,
-            "Light_Focus": self.ui.btn_icon_lightG,
-            "Dark_Focus": self.ui.btn_icon_darkG,
             "Light_Classic": self.ui.btn_icon_lightClassic,
             "Dark_Classic": self.ui.btn_icon_darkClassic,
+            "Light_Focus": self.ui.btn_icon_lightG,
+            "Dark_Focus": self.ui.btn_icon_darkG,
+            "Light_Glass": self.ui.btn_icon_default,
+            "Dark_Glass": self.ui.btn_icon_dark,
             "custom": self.ui.btn_icon_custom,
         }
         custom_path = getattr(self.app, "_custom_icon_path", "") if self.app else ""
@@ -827,6 +832,77 @@ class SettingsDialog(QDialog):
             self.app.save_now()
 
 
+    def _init_code_lists_table(self):
+        table = self.ui.table_code_lists
+        table.verticalHeader().setVisible(False)
+        table.setRowCount(len(CODE_LIST_FILES) + 1)
+        table.setColumnCount(3)
+        header = table.horizontalHeader()
+        header.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
+        header.setSectionResizeMode(1, QHeaderView.ResizeMode.ResizeToContents)
+        header.setSectionResizeMode(2, QHeaderView.ResizeMode.ResizeToContents)
+        header.setHighlightSections(False)
+        header.setDefaultAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
+        for col, align in ((0, Qt.AlignmentFlag.AlignLeft), (1, Qt.AlignmentFlag.AlignRight), (2, Qt.AlignmentFlag.AlignRight)):
+            item = table.horizontalHeaderItem(col)
+            if item is not None:
+                item.setTextAlignment(align | Qt.AlignmentFlag.AlignVCenter)
+        row_height = max(24, table.fontMetrics().height() + 8)
+        table.verticalHeader().setDefaultSectionSize(row_height)
+        for row in range(table.rowCount()):
+            table.setRowHeight(row, row_height)
+        header_height = max(26, header.sizeHint().height())
+        table.setFixedHeight(header_height + row_height * table.rowCount() + 2)
+
+    def _refresh_code_lists_table(self):
+        table = self.ui.table_code_lists
+        raw_stats = None
+        if self.app is not None and hasattr(self.app, "code_data_stats"):
+            candidate = self.app.code_data_stats()
+            if isinstance(candidate, (list, tuple)):
+                raw_stats = list(candidate)
+        if raw_stats is None:
+            raw_stats = [
+                {"filename": name, "label": CODE_LIST_LABELS.get(name, name), "count": 0, "last_update": ""}
+                for name in CODE_LIST_FILES
+            ]
+        rows = list(raw_stats)
+        table.setRowCount(len(rows) + 1)
+        row_height = max(24, table.fontMetrics().height() + 8)
+        total_count = 0
+        latest_date = ""
+        for row, entry in enumerate(rows):
+            label = str(entry.get("label") or entry.get("filename") or "")
+            count = int(entry.get("count") or 0)
+            date_text = str(entry.get("last_update") or "").strip()
+            total_count += count
+            if date_text > latest_date:
+                latest_date = date_text
+            for col, text, align in (
+                (0, label, Qt.AlignmentFlag.AlignLeft),
+                (1, f"{count:,}", Qt.AlignmentFlag.AlignRight),
+                (2, date_text or "—", Qt.AlignmentFlag.AlignRight),
+            ):
+                item = QTableWidgetItem(text)
+                item.setTextAlignment(align | Qt.AlignmentFlag.AlignVCenter)
+                table.setItem(row, col, item)
+            table.setRowHeight(row, row_height)
+        total_row = len(rows)
+        for col, text, align in (
+            (0, "合计", Qt.AlignmentFlag.AlignLeft),
+            (1, f"{total_count:,}", Qt.AlignmentFlag.AlignRight),
+            (2, latest_date or "—", Qt.AlignmentFlag.AlignRight),
+        ):
+            item = QTableWidgetItem(text)
+            item.setTextAlignment(align | Qt.AlignmentFlag.AlignVCenter)
+            font = item.font()
+            font.setBold(True)
+            item.setFont(font)
+            table.setItem(total_row, col, item)
+        table.setRowHeight(total_row, row_height)
+        header_height = max(26, table.horizontalHeader().sizeHint().height())
+        table.setFixedHeight(header_height + row_height * table.rowCount() + 2)
+
     def refresh_data_state(self):
         """更新市场代码状态；qrc 与本地文件都属于缓存。"""
         if self.app is not None and hasattr(self.app, "code_data_state"):
@@ -843,6 +919,7 @@ class SettingsDialog(QDialog):
         self.ui.label_data_state.setToolTip(
             f"{error}\n继续使用本地缓存，30 分钟后自动重试。" if isinstance(error, str) and error else ""
         )
+        self._refresh_code_lists_table()
 
     def refresh_code_search(self):
         self.watchlist_editor.refresh_code_search(self.win.codes_list)

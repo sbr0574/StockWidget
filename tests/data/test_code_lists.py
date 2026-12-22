@@ -100,6 +100,30 @@ class CodeListManagerTests(unittest.TestCase):
         self.assertEqual(manager.state(), ("cached", self.local_date))
         self.assertEqual(len(manager.codes()), len(CODE_LIST_FILES))
 
+    def test_category_stats_returns_ordered_labels_counts_and_dates(self):
+        from stockwidget.constants import CODE_LIST_LABELS
+
+        resources = {
+            name: _payload(name, "2026-10-27" if "index" in name else self.local_date)
+            for name in CODE_LIST_FILES
+        }
+        resources["stock_sh.json"]["codes"]["sh600001"] = {
+            "code": "600001", "market": "sh", "type": "沪", "name": "邯郸钢铁",
+            "name_en": "", "py": "", "abbr": "",
+        }
+        resources.pop("futures_sh.json")
+        manager = _load_manager(resources, self.local_status, Mock())
+
+        stats = manager.category_stats()
+        self.assertEqual([item["filename"] for item in stats], list(CODE_LIST_FILES))
+        self.assertEqual([item["label"] for item in stats], [CODE_LIST_LABELS[name] for name in CODE_LIST_FILES])
+        by_name = {item["filename"]: item for item in stats}
+        self.assertEqual(by_name["stock_sh.json"]["count"], 2)
+        self.assertEqual(by_name["stock_sh.json"]["last_update"], self.local_date)
+        self.assertEqual(by_name["index_cn.json"]["last_update"], "2026-10-27")
+        self.assertEqual(by_name["futures_sh.json"]["count"], 0)
+        self.assertEqual(by_name["futures_sh.json"]["last_update"], "")
+
     def test_same_remote_run_time_marks_current_without_downloading_lists(self):
         fetched = []
 

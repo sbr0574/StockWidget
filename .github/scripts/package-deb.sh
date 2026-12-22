@@ -36,7 +36,7 @@ cp -a README.md LICENSE NOTICE "$PKG/usr/share/doc/stockwidget/"
 
 # 应用菜单入口
 # 桌面环境从系统图标主题读取菜单图标，不使用程序内嵌的 Qt 资源。
-install -Dm644 resources/icons/Light_Default.png \
+install -Dm644 resources/icons/StockWidget.png \
   "$PKG/usr/share/pixmaps/stockwidget.png"
 cat > "$PKG/usr/share/applications/stockwidget.desktop" <<'EOF'
 [Desktop Entry]
