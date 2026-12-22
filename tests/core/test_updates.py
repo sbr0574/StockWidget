@@ -88,3 +88,28 @@ class ReleaseTests(unittest.TestCase):
         data = json.dumps(invalid).encode()
         with self.assertRaises(UpdateError):
             verify_manifest(data, key.sign(data).hex().encode(), public, good, name)
+
+    def test_release_audit_downloads_both_sites_and_rejects_different_manifests(self):
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        key = Ed25519PrivateKey.generate()
+        public = key.public_key().public_bytes_raw().hex()
+        for system in ("darwin", "win32"):
+            for arch in ("x64", "arm64"):
+                (root / package_name(system, arch)).write_bytes(arch.encode())
+        SIGN["sign"](root, key, public, "3.0", prerelease=True)
+        verify = SIGN["verify_published"]
+
+        def copy(release, asset, target, source, *args, **kwargs):
+            target.write_bytes((root / asset.name).read_bytes())
+
+        def metadata(source, tag, name, cancel):
+            return (root / name).read_bytes()
+
+        with patch.dict(verify.__globals__, APP_VERSION="3.0", UPDATE_PUBLIC_KEY=public), patch(
+                "stockwidget.data.update_download._metadata", side_effect=metadata) as get, patch(
+                "stockwidget.data.update_download._transfer", side_effect=copy) as transfer, patch("builtins.print"):
+            verify(True)
+            self.assertEqual([c.args[3] for c in transfer.call_args_list], ["GitHub"] * 4 + ["Gitee"] * 4)
+            get.side_effect = lambda source, *args: metadata(source, *args) + (b" " if source == "Gitee" else b"")
+            with self.assertRaisesRegex(SystemExit, "清单不一致"):
+                verify(True)

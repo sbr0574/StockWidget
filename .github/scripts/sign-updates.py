@@ -6,13 +6,17 @@ import json
 import os
 from pathlib import Path
 import sys
+import tempfile
+import threading
 
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 from stockwidget.constants import APP_VERSION, UPDATE_PUBLIC_KEY
-from stockwidget.core.updates import MAX_PACKAGE_BYTES, REPOSITORY, is_preview, package_name
+from stockwidget.core.updates import (
+    MAX_PACKAGE_BYTES, REPOSITORY, Release, UpdateError, is_preview, package_name, verify_manifest,
+)
 
 
 KEY_PATH = Path.home() / ".stockwidget-signing" / "release.key"
@@ -26,7 +30,7 @@ def generate_key(path: Path):
     return key.public_key().public_bytes_raw().hex()
 
 
-def sign(directory, key, public_key, version):
+def sign(directory, key, public_key, version, prerelease=False):
     if key.public_key().public_bytes_raw().hex() != public_key:
         raise ValueError("签名私钥与客户端内置公钥不匹配")
     files = {}
@@ -40,10 +44,46 @@ def sign(directory, key, public_key, version):
             with path.open("rb") as file:
                 digest = hashlib.file_digest(file, "sha256").hexdigest()
             files[name] = {"size": size, "sha256": digest}
-    manifest = {"repository": REPOSITORY, "tag": f"v{version}", "preview": is_preview(version), "files": files}
+    manifest = {"repository": REPOSITORY, "tag": f"v{version}",
+                "preview": prerelease or is_preview(version), "files": files}
     body = (json.dumps(manifest, indent=2, sort_keys=True) + "\n").encode()
     (directory / "update.json").write_bytes(body)
     (directory / "update.json.sig").write_bytes(key.sign(body).hex().encode())
+
+
+def verify_published(prerelease):
+    """独立检查两站，验收时禁用客户端自动切源，防止漏掉单站缺失的附件。"""
+    import requests
+
+    from stockwidget.data.update_download import _metadata, _transfer
+    from stockwidget.data.network_errors import request_error_message
+
+    cancel = threading.Event()
+    failures = []
+    expected = None
+    for source in ("GitHub", "Gitee"):
+        release = Release(f"v{APP_VERSION}", source, prerelease or is_preview(APP_VERSION))
+        try:
+            body = _metadata(source, release.tag, "update.json", cancel)
+            signature = _metadata(source, release.tag, "update.json.sig", cancel)
+            if expected is not None and body != expected:
+                raise UpdateError("两站清单不一致，请检查发布包。")
+            expected = body
+            for system in ("win32", "darwin"):
+                for arch in ("x64", "arm64"):
+                    name = package_name(system, arch)
+                    asset = verify_manifest(body, signature, UPDATE_PUBLIC_KEY, release, name)
+                    with tempfile.TemporaryDirectory() as directory:
+                        target = Path(directory) / name
+                        _transfer(release, asset, target, source, cancel, lambda _: None, switch_on_slow=False)
+                        asset.check_file(target)
+                        print(source, name, "校验通过")
+        except requests.RequestException as exc:
+            failures.append(f"{source}：{request_error_message(exc)}")
+        except UpdateError as exc:
+            failures.append(f"{source}：{exc}")
+    if failures:
+        raise SystemExit("\n".join(failures))
 
 
 def main():
@@ -51,12 +91,16 @@ def main():
     action = parser.add_mutually_exclusive_group(required=True)
     action.add_argument("--generate-key", action="store_true")
     action.add_argument("--directory", type=Path, help="四个已审核、未重新打包的发布文件所在目录")
+    action.add_argument("--verify-published", action="store_true", help="逐一下载两站四个更新包并校验，约 350 MB")
+    parser.add_argument("--prerelease", action="store_true", help="纯数字版本标为预发布时使用")
     args = parser.parse_args()
     if args.generate_key:
         print("公钥", generate_key(KEY_PATH))
+    elif args.verify_published:
+        verify_published(args.prerelease)
     else:
         key = Ed25519PrivateKey.from_private_bytes(KEY_PATH.read_bytes())
-        sign(args.directory, key, UPDATE_PUBLIC_KEY, APP_VERSION)
+        sign(args.directory, key, UPDATE_PUBLIC_KEY, APP_VERSION, args.prerelease)
         print(f"已签名 v{APP_VERSION} 更新清单")
 
 
