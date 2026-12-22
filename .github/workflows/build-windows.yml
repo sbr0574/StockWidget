@@ -54,9 +54,8 @@ jobs:
           New-Item -ItemType Directory -Path $staging | Out-Null
 
           Copy-Item dist\StockWidget\* -Destination $staging -Recurse
-          Copy-Item README.md, LICENSE, NOTICE -Destination $staging
 
-          foreach ($required in @("LICENSE", "NOTICE", "README.md", "StockWidget.exe")) {
+          foreach ($required in @("LICENSE", "NOTICE", "README.md", "StockWidget.exe", "StockWidget.files.json")) {
             if (-not (Test-Path -LiteralPath (Join-Path $staging $required))) {
               throw "Missing required file in release staging directory: $required"
             }

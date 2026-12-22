@@ -19,9 +19,17 @@ Licensed under Apache License 2.0
 
 import sys
 
-from stockwidget.app import App
+from stockwidget.platform import updater
 
 if __name__ == "__main__":
+    if sys.argv[1:2] == [updater.APPLY]:
+        sys.exit(updater.run_helper(sys.argv[2:]))
 
+    from PySide6.QtCore import QTimer
+    from stockwidget.app import App
+
+    args = sys.argv[1:]
     app = App(sys.argv)
+    if args[:1] in ([updater.UPDATED], [updater.RESTORED]):
+        QTimer.singleShot(0, lambda: updater.confirm_start(app, args))
     sys.exit(app.exec())

@@ -213,6 +213,11 @@ def main(argv: list[str] | None = None) -> int:
         if target_folder.exists():
             shutil.rmtree(target_folder)
         os.replace(built_folder, target_folder)
+        if sys.platform == "win32":
+            from stockwidget.platform.update_windows import write_inventory
+            for name in ("README.md", "LICENSE", "NOTICE"):
+                shutil.copy2(ROOT / name, target_folder / name)
+            write_inventory(target_folder, app_version)
         print(f"Packaged standalone directory: {target_folder}")
 
     return 0
