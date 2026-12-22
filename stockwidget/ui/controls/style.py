@@ -116,9 +116,9 @@ QWidget { font-size: 12px; }
 _SETTINGS_ICON_PATHS = (
     'M8 5h11M8 12h11M8 19h11M4 5h.1M4 12h.1M4 19h.1',
     'M4 19V5m0 14h16M8 15l4-5 4 2 4-6',
+    'M3 4h18v16H3zM3 8h18M7 16l9-5m-5 0h5v5',
     'M4 6h16M4 12h16M4 18h16M8 3v6m8 0v6m-7 0v6',
     'M4 5h16v14H4zM7 9h.1m4 0h.1m4 0h.1M7 12h.1m4 0h.1m4 0h.1M8 16h8',
-    'M3 4h18v16H3zM3 8h18M7 16l9-5m-5 0h5v5',
     'M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18M12 11v6m0-10h.1',
 )
 
@@ -384,7 +384,10 @@ QWidget#chart_bg_style_options,
 QWidget#float_layout_options,
 QWidget#float_matrix_order_options,
 QWidget#float_metric_dir_options,
-QWidget#float_dual_align_options {{
+QWidget#float_dual_align_options,
+QWidget#float_page_mode_options,
+QWidget#menubar_page_mode_options,
+QWidget#taskbar_page_mode_options {{
     background: {field_bg};
     border-radius: 7px;
     padding: 2px;
@@ -584,6 +587,16 @@ def apply_popup_material(widget: QWidget, dark: bool, radius: int = POPUP_RADIUS
 def paint_popup_panel(widget: QWidget, dark: bool, *, native: bool) -> None:
     """macOS 26+ 原生液态玻璃自带边缘反射高光；旧系统毛玻璃绘圆角细边，非原生时补不透明底色。"""
     if native and macos_liquid_glass_supported():
+        with QPainter(widget) as painter:
+            painter.setRenderHint(QPainter.Antialiasing)
+            painter.setPen(Qt.NoPen)
+            # 1/255 alpha 视觉完全不可见，但确保 WindowServer 命中测试拦截点击而非穿透到底层窗口。
+            painter.setBrush(QColor(0, 0, 0, 1))
+            painter.drawRoundedRect(
+                QRectF(widget.rect()).adjusted(1.0, 1.0, -1.0, -1.0),
+                POPUP_RADIUS - 1.0,
+                POPUP_RADIUS - 1.0,
+            )
         return
     border = QColor(255, 255, 255, 66) if dark else QColor(0, 0, 0, 54)
     width = 1 / widget.devicePixelRatioF()
@@ -979,7 +992,7 @@ def apply_settings_theme(widget: QWidget, dark: bool, palette: QPalette, *,
     widgets = (widget, *widget.findChildren(QWidget))
     for control in widgets:
         control.setPalette(palette)
-        if isinstance(control, FilledCheckBox):
+        if isinstance(control, FilledCheckBox) or hasattr(control, "set_theme") and control.__class__.__name__ == "HideTimeChipBar":
             control.set_theme(dark)
     widget.setStyleSheet(build_settings_stylesheet(dark, linux_fonts=linux_fonts, palette=palette)
                         + "\n" + extra_stylesheet)

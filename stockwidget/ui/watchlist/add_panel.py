@@ -429,6 +429,11 @@ class AddCodePanel(QFrame):
         for control in self.findChildren(QWidget):
             if isinstance(control, (QLineEdit, QPushButton, QCheckBox)):
                 control.setAttribute(Qt.WidgetAttribute.WA_MacShowFocusRect, False)
+        for row in (self.category_filters, self.region_filters):
+            for checkbox in (row.all_checkbox, *row.option_checkboxes.values()):
+                checkbox.setFocusPolicy(Qt.FocusPolicy.TabFocus)
+        for button in (self.previous_button, self.next_button):
+            button.setFocusPolicy(Qt.FocusPolicy.TabFocus)
 
         self.search_input.textChanged.connect(
             lambda _text: self.refresh_results(reset_page=True)
