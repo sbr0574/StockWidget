@@ -85,7 +85,7 @@ def render_taskbar(source, height, dpi=96, max_width=480, hit_regions=None, *, o
     pager_rect = taskbar_pager_rect(source, height, dpi)
     content_width = max(1, max_width - pager_rect.width())
     if two_line:
-        top_metrics, bottom_metrics = source.get_taskbar_metric_rows()
+        top_metrics, bottom_metrics = source.quotes.effective_metric_rows("taskbar")
         header_to_col = {str(model.headerData(c, Qt.Horizontal) or ""): c for c in range(cols)}
         top_cols = [header_to_col[h] for h in metric_headers(top_metrics) if h in header_to_col]
         bottom_cols = [header_to_col[h] for h in metric_headers(bottom_metrics) if h in header_to_col]

@@ -193,7 +193,7 @@ def render_menubar_slots(source, height_pt: float = 22.0, dpr: float = 2.0, *,
         return []
 
     if options.effective_menubar_lines == 2:
-        top_metrics, bottom_metrics = source.get_menubar_metric_rows()
+        top_metrics, bottom_metrics = source.quotes.effective_metric_rows("menubar")
         header_to_col = {str(model.headerData(c, Qt.Horizontal) or ""): c for c in range(cols)}
         top_cols = [header_to_col[header] for header in metric_headers(top_metrics) if header in header_to_col]
         bottom_cols = [header_to_col[header] for header in metric_headers(bottom_metrics) if header in header_to_col]

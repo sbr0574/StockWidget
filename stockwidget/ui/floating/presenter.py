@@ -89,6 +89,19 @@ class QuotePresenter(QObject):
             top = [NAME_METRIC_ID, *top]
         return top, bottom
 
+    def effective_metric_rows(self, surface: str) -> tuple[list[str], list[str]]:
+        """返回指定显示面的有效双行指标（同步浮窗时保留排序补齐的名称）。"""
+        options = self.window.view_options
+        if surface == "float":
+            return self._effective_float_metric_rows()
+        if surface == "menubar":
+            if options.menubar_sync_metrics:
+                return self._effective_float_metric_rows()
+            return self.window.get_menubar_metric_rows()
+        if options.taskbar_sync_metrics:
+            return self._effective_float_metric_rows()
+        return self.window.get_taskbar_metric_rows()
+
     def _effective_visible_metrics(self):
         top, bottom = self._effective_float_metric_rows()
         return top + bottom

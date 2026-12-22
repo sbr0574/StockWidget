@@ -325,17 +325,18 @@ class FloatLabel(DragBehaviorMixin, QWidget):
         if taskbar_supported():
             if not self.view_options.taskbar_enabled:
                 self.display_mode = "float"
-            elif self.display_mode != "float":
+            else:
                 self.display_mode = "both" if self.view_options.taskbar_dual_open else "taskbar"
         elif menubar_supported():
             if not self.view_options.menubar_enabled:
                 self.display_mode = "float"
-            elif self.display_mode != "float":
+            else:
                 self.display_mode = "both" if self.view_options.menubar_dual_open else "menubar"
         else:
             self.display_mode = "float"
 
     def reset_appearance(self):
+        previous = ViewOptions.from_config(self.view_options.to_config())
         self._load_appearance_config({})
         defaults = ViewOptions.from_config({})
         for key in APPEARANCE_OPTION_KEYS:
@@ -348,7 +349,7 @@ class FloatLabel(DragBehaviorMixin, QWidget):
         self._sync_float_headers()
         self.apply_style()
         self.set_window_opacity_percent(self.opacity_pct)
-        self.quotes.view_options_changed(self.view_options)
+        self.quotes.view_options_changed(previous)
         self.taskbar_options_changed.emit()
         self.menubar_options_changed.emit()
         self.display_flags_changed.emit()
