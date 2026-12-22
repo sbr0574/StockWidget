@@ -5,9 +5,12 @@ import os
 from pathlib import Path
 import platform
 import re
+import shutil
 import struct
 import subprocess
 import sys
+import tempfile
+import uuid
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -78,6 +81,28 @@ def verify_macos_minimum(bundle, version):
             raise ValueError(f"{path.relative_to(bundle)} requires macOS {minimum}, above release baseline {version}")
 
 
+def verify_update_helper(product, system):
+    """Run the packaged helper in an isolated staging layout, cancelled before any install."""
+    from stockwidget.constants import APP_VERSION
+    from stockwidget.platform.updater import APPLY
+
+    with tempfile.TemporaryDirectory() as temp:
+        work = Path(temp) / (".stockwidget-update-" + uuid.uuid4().hex)
+        stage = work / "new"
+        if system == "darwin":
+            shutil.copytree(product, stage / "StockWidget.app", symlinks=True)
+            binary = stage / "StockWidget.app/Contents/MacOS/StockWidget"
+        else:
+            shutil.copytree(product, stage)
+            binary = stage / "StockWidget.exe"
+        (work / "cancel").touch()
+        subprocess.run([binary, APPLY, str(os.getpid()), "0"], timeout=30, capture_output=True)
+        ready = work / "ready"
+        if not ready.is_file() or ready.read_text() != APP_VERSION or (work / "install").exists():
+            raise RuntimeError("Packaged update helper failed its version handshake")
+    print("Verified packaged update helper startup and cancellation")
+
+
 def smoke_qt():
     os.environ["QT_QPA_PLATFORM"] = "offscreen"
     from PySide6.QtCore import qVersion
@@ -107,9 +132,12 @@ def main():
         binary = bundle / "Contents/MacOS/StockWidget"
         verify_binary(binary, sys.platform, args.arch)
         verify_macos_minimum(bundle, args.macos_minimum)
+        verify_update_helper(bundle, sys.platform)
     else:
         name = "StockWidget.exe" if sys.platform == "win32" else "StockWidget"
         verify_binary(ROOT / "dist/StockWidget" / name, sys.platform, args.arch)
+        if sys.platform == "win32":
+            verify_update_helper(ROOT / "dist/StockWidget", sys.platform)
     smoke_qt()
     print(f"Verified {sys.platform} {args.arch} build")
 

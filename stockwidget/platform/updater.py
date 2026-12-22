@@ -12,6 +12,7 @@ import uuid
 from stockwidget.constants import APP_VERSION
 from stockwidget.core.updates import Package, UpdateError, package_name, version_key
 from stockwidget.platform import update_macos, update_windows
+from stockwidget.platform.autostart import packaged_executable
 
 
 APPLY = "--stockwidget-apply-update"
@@ -21,9 +22,10 @@ _WORK = re.compile(r"\.stockwidget-update-[0-9a-f]{32}")
 
 
 def installation():
-    if globals().get("__compiled__") is None and not getattr(sys, "frozen", False):
+    binary = packaged_executable()
+    if not binary:
         return None
-    exe = Path(sys.executable).resolve()
+    exe = Path(binary).resolve()
     if sys.platform == "win32" and exe.name.lower() == "stockwidget.exe":
         return exe.parent
     if sys.platform == "darwin" and exe.as_posix().endswith("/StockWidget.app/" + update_macos.BINARY):
@@ -36,7 +38,10 @@ def _platform():
 
 
 def native_package():
-    return package_name(sys.platform, _platform().architecture(Path(sys.executable)))
+    binary = packaged_executable()
+    if not binary:
+        raise UpdateError("仅发行包支持自动安装。")
+    return package_name(sys.platform, _platform().architecture(Path(binary)))
 
 
 def _launch(binary, *args):

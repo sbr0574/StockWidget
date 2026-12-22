@@ -7,6 +7,9 @@ import struct
 import tempfile
 import unittest
 from unittest.mock import Mock, patch
+from types import SimpleNamespace
+
+from stockwidget.platform import autostart
 import zipfile
 
 from stockwidget.core.updates import UpdateError
@@ -98,6 +101,14 @@ class WindowsUpdateTests(unittest.TestCase):
         self.program.write_text("unexpected")
         with self.assertRaises(UpdateError):
             self.stage()
+
+    def test_nuitka_process_path_is_used_for_installer_and_autostart(self):
+        meta = SimpleNamespace(onefile=False, process_exe=str(self.program))
+        with patch.dict(autostart.__dict__, {"__compiled__": meta}), patch("sys.platform", "win32"), patch(
+                "sys.executable", str(self.root / "python.exe")):
+            self.assertEqual(updater.installation(), self.root.resolve())
+            self.assertEqual(updater.native_package(), "StockWidget-Windows-x64.zip")
+            self.assertEqual(autostart._launch_command(), f'"{self.program}"')
 
     def test_no_helper_for_source_or_arbitrary_directory(self):
         self.assertIsNone(updater.installation())
