@@ -59,21 +59,20 @@ class MacOSSettingsTests(SettingsTestCase):
             dialog.show()
             dialog.ui.settings_pages.setCurrentWidget(dialog.ui.general)
             group = dialog.ui.gb_scheduled_hide
+            self.assertFalse(group.isCheckable())
+            toggle = dialog.ui.cb_hide_enabled
             for mode in ("light", "dark"):
                 window.set_view_options(color_mode=mode)
                 dialog.ui.general_scroll.ensureWidgetVisible(group)
                 self.qt_app.processEvents()
-                option = QStyleOptionGroupBox()
-                group.initStyleOption(option)
-                for control in (QStyle.SC_GroupBoxLabel, QStyle.SC_GroupBoxCheckBox):
-                    hit = group.style().subControlRect(QStyle.CC_GroupBox, option, control, group)
-                    self.assertTrue(group.rect().contains(hit))
-                    before = window.hide_enabled
-                    QTest.mouseClick(group, Qt.LeftButton, pos=hit.center())
-                    self.qt_app.processEvents()
-                    self.assertEqual(window.hide_enabled, not before)
-                    self.assertEqual(group.isChecked(), window.hide_enabled)
-                    self.assertEqual(dialog.ui.btn_add_hide_time.isEnabled(), window.hide_enabled)
+                before = window.hide_enabled
+                QTest.mouseClick(toggle, Qt.LeftButton, pos=toggle.rect().center())
+                self.qt_app.processEvents()
+                self.assertEqual(window.hide_enabled, not before)
+                self.assertEqual(toggle.isChecked(), window.hide_enabled)
+                self.assertEqual(dialog.ui.btn_add_hide_time.isEnabled(), window.hide_enabled)
+                self.assertTrue(dialog.ui.cb_hide_enabled_row.isAncestorOf(dialog.ui.label_hide_status))
+                self.assertGreater(dialog.ui.label_hide_status.geometry().top(), dialog.ui.cb_hide_enabled_title.geometry().bottom())
 
     def test_settings_controls_align_edges_and_center_indicators(self):
         with patch("sys.platform", "darwin"):
@@ -95,6 +94,20 @@ class MacOSSettingsTests(SettingsTestCase):
             self.assertLessEqual(abs(auto_start_right - float_top_right), 1)
             self.assertLessEqual(abs(auto_start_right - bar_enabled_right), 1)
 
+            dialog.ui.settings_pages.setCurrentWidget(dialog.ui.data)
+            self.qt_app.processEvents()
+            data_content = dialog.ui.data_scroll.widget()
+            grid_right = dialog.ui.cb_grid.mapTo(
+                data_content, QPoint(dialog.ui.cb_grid.width(), 0)
+            ).x()
+            for label in (
+                dialog.ui.label_current_line_interval,
+                dialog.ui.menubar_item_spacing_label,
+            ):
+                self.assertTrue(bool(label.alignment() & Qt.AlignmentFlag.AlignRight))
+                label_right = label.mapTo(data_content, QPoint(label.width(), 0)).x()
+                self.assertLessEqual(abs(label_right - grid_right), 2)
+
             dialog.ui.settings_pages.setCurrentWidget(dialog.ui.floating)
             self.qt_app.processEvents()
             self.assertFalse(dialog.ui.cmb_font.isEditable())
@@ -102,20 +115,18 @@ class MacOSSettingsTests(SettingsTestCase):
             fg_right = dialog.ui.btn_fg_color.mapTo(
                 floating_content, QPoint(dialog.ui.btn_fg_color.width(), 0)
             ).x()
-            grid_right = dialog.ui.cb_grid.mapTo(
-                floating_content, QPoint(dialog.ui.cb_grid.width(), 0)
-            ).x()
             unicolor_right = dialog.ui.cb_unicolor.mapTo(
                 floating_content, QPoint(dialog.ui.cb_unicolor.width(), 0)
             ).x()
-            self.assertLessEqual(abs(grid_right - unicolor_right), 1)
+            self.assertLessEqual(abs(fg_right - unicolor_right), 2)
             for label in (
                 dialog.ui.label_current_font_size,
-                dialog.ui.label_current_line_interval,
+                dialog.ui.menubar_font_size_label,
                 dialog.ui.label_bg_alpha,
                 dialog.ui.label_all_alpha,
                 dialog.ui.label_chart_bg_alpha,
                 dialog.ui.label_chart_all_alpha,
+                dialog.ui.menubar_opacity_pct_label,
             ):
                 self.assertTrue(bool(label.alignment() & Qt.AlignmentFlag.AlignRight))
                 label_right = label.mapTo(floating_content, QPoint(label.width(), 0)).x()

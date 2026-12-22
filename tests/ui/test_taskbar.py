@@ -203,7 +203,7 @@ class TaskbarTests(QtTestCase):
                 menu = build_quote_menu(self.window)
                 try:
                     labels = [action.text() for action in menu.actions()]
-                    self.assertNotIn("在任务栏中显示行情", labels)
+                    self.assertNotIn("任务栏行情", labels)
                     self.assertNotIn("显示位置", labels)
                     self.assertIn("显示分隔线", labels)
                     self.assertIn("双行显示", labels)
@@ -254,7 +254,7 @@ class TaskbarTests(QtTestCase):
                             on_quit=Mock(), source=self.window)
             try:
                 actions = {action.text(): action for action in tray.contextMenu().actions()}
-                mode = actions["在任务栏中显示行情"]
+                mode = actions["任务栏行情"]
                 self.assertFalse(mode.isChecked())
                 dialog.bar_mode_settings.enabled.setChecked(True)
                 self.assertEqual(self.window.display_mode, "taskbar")

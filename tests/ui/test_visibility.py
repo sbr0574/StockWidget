@@ -287,7 +287,7 @@ class HideSettingsTests(SettingsTestCase):
         dialog, window = self._make_dialog(scheduled_hide_times=["15:00", "16:00"])
         dialog.show()
         dialog.ui.settings_pages.setCurrentWidget(dialog.ui.general)
-        dialog.ui.gb_scheduled_hide.setChecked(True)
+        dialog.ui.cb_hide_enabled.setChecked(True)
         for hour in (17, 18):
             dialog.ui.hide_time_edit.setTime(QTime(hour, 0))
             dialog.ui.btn_add_hide_time.click()
@@ -295,34 +295,38 @@ class HideSettingsTests(SettingsTestCase):
         self.assertEqual(window.scheduled_hide_times, expected)
         self.assertFalse(dialog.ui.btn_add_hide_time.isEnabled())
         dialog.ui.cb_auto_hide.setChecked(True)
-        times = dialog.ui.list_hide_times
+        bar = dialog.ui.hide_times_bar
         for mode in ("light", "dark"):
             window.set_view_options(color_mode=mode)
             for enabled in (False, True):
                 with self.subTest(mode=mode, enabled=enabled):
-                    dialog.ui.gb_scheduled_hide.setChecked(enabled)
+                    dialog.ui.cb_hide_enabled.setChecked(enabled)
                     self.qt_app.processEvents()
                     self.assertEqual(window.hide_enabled, enabled)
                     self.assertTrue(window.auto_hide_enabled)
                     self.assertEqual(window.scheduled_hide_times, expected)
-                    for control in (dialog.ui.hide_time_edit, times, dialog.ui.cb_auto_hide):
+                    for control in (dialog.ui.hide_time_edit, bar, dialog.ui.cb_auto_hide):
                         self.assertEqual(control.isEnabled(), enabled)
-                    for row in range(times.count()):
-                        self.assertTrue(times.viewport().rect().contains(times.visualItemRect(times.item(row))),
-                                        (row, times.visualItemRect(times.item(row)), times.viewport().rect()))
-                    self.assertEqual(times.verticalScrollBar().maximum(), 0)
-        dialog.ui.general_scroll.ensureWidgetVisible(times)
-        times.setCurrentRow(1)
-        rect = times.visualItemRect(times.currentItem())
-        point = times.itemDelegate().delete_rect(rect).center()
-        QTest.mouseClick(times.viewport(), Qt.LeftButton, pos=point)
+                    self.assertEqual(bar.times(), expected)
+                    self.assertEqual(len(bar.chips()), 3)
+                    for chip in bar.chips():
+                        self.assertEqual(chip.height(), 26)
+                        rect = chip.delete_rect()
+                        self.assertEqual(rect.width(), rect.height())
+                        # 右侧圆形叉号与右半圆同心（3px 边距）
+                        self.assertAlmostEqual(rect.center().x(), chip.width() - 13.0, places=1)
+                        self.assertAlmostEqual(rect.center().y(), 13.0, places=1)
+                        self.assertFalse(chip.grab().isNull())
+        dialog.ui.general_scroll.ensureWidgetVisible(bar)
+        second = bar.chips()[1]
+        QTest.mouseClick(second, Qt.LeftButton, pos=second.delete_rect().center().toPoint())
         self.assertEqual(window.scheduled_hide_times, ["15:00", "17:00"])
         self.assertTrue(dialog.ui.btn_add_hide_time.isEnabled())
         dialog.ui.hide_time_edit.setTime(QTime(15, 0))
         self.assertFalse(dialog.ui.btn_add_hide_time.isEnabled())
         for key, remaining in ((Qt.Key_Delete, ["17:00"]), (Qt.Key_Backspace, [])):
-            times.setCurrentRow(0)
-            QTest.keyClick(times, key)
+            chip = bar.chips()[0]
+            QTest.keyClick(chip, key)
             self.assertEqual(window.scheduled_hide_times, remaining)
 
 

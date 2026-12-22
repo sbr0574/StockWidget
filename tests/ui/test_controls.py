@@ -15,7 +15,7 @@ from shiboken6 import delete
 from stockwidget.ui.controls.settings_widgets import HotkeySequenceEdit
 from stockwidget.ui.floating.presenter import QuotePresenter
 from stockwidget.ui.floating.widget import FloatLabel
-from stockwidget.ui.settings.groups import TaskbarStyleSettings
+from stockwidget.ui.settings.groups import FloatLayoutSettings
 
 from tests.support import QtTestCase
 
@@ -98,21 +98,21 @@ class DesignerFormTests(QtTestCase):
 
     def test_designer_spacing_and_label_width_survive_binding_and_sync(self):
         tree = ET.parse(DIRECTORY / "settings.ui")
-        tree.find(".//layout[@name='taskbar_style_settings_layout']/property[@name='spacing']/number").text = "9"
-        tree.find(".//widget[@name='taskbar_opacity_pct_label']/property[@name='minimumSize']/size/width").text = "47"
+        tree.find(".//layout[@name='gb_layoutLayout']/property[@name='spacing']/number").text = "9"
+        tree.find(".//widget[@name='menubar_item_spacing_label']/property[@name='minimumSize']/size/width").text = "47"
         root = load_form(ET.tostring(tree.getroot()))
         with patch.object(QuotePresenter, "refresh"), patch("stockwidget.ui.floating.widget.GlobalHotkeyManager"), \
                 patch("sys.platform", "win32"):
             source = FloatLabel({}, {})
             try:
-                style = root.findChild(QWidget, "taskbar_style_settings")
-                binding = TaskbarStyleSettings(style)
+                layout_group = root.findChild(QWidget, "gb_layout")
+                binding = FloatLayoutSettings(layout_group)
                 binding.bind(source)
-                source.set_view_options(taskbar_enabled=True, taskbar_rows=1, taskbar_opacity_pct=43)
-                self.assertEqual(style.body.layout().spacing(), 9)
-                self.assertEqual(style.opacity_label.minimumWidth(), 47)
-                self.assertEqual(style.opacity_label.text(), "43%")
-                self.assertIs(style.opacity, root.findChild(QWidget, "taskbar_opacity_pct"))
+                source.set_view_options(menubar_item_spacing=12)
+                self.assertEqual(layout_group.layout().spacing(), 9)
+                self.assertEqual(layout_group.col_spacing_label.minimumWidth(), 47)
+                self.assertEqual(layout_group.col_spacing_label.text(), "12 px")
+                self.assertIs(layout_group.col_spacing, root.findChild(QWidget, "menubar_item_spacing"))
             finally:
                 delete(root)
                 delete(source)

@@ -318,9 +318,9 @@ class MenuBarRenderAndControllerTests(QtTestCase):
         menu = build_quote_menu(win, "float")
         try:
             items = _menu_actions(menu)
-            self.assertIn("在菜单栏中显示行情", items)
-            self.assertFalse(items["在菜单栏中显示行情"].isChecked())
-            items["在菜单栏中显示行情"].trigger()
+            self.assertIn("菜单栏行情", items)
+            self.assertFalse(items["菜单栏行情"].isChecked())
+            items["菜单栏行情"].trigger()
             self.assertTrue(win.view_options.menubar_enabled)
             self.assertEqual(win.display_mode, "menubar")
             self.assertTrue(win.menubar_visible)
@@ -502,14 +502,14 @@ class MenuBarRenderAndControllerTests(QtTestCase):
         self.assertEqual(self.window.menubar_model.rowCount(), 2)
         self.assertEqual(self.window.menubar_model.index(0, 0).data(), "标的5")
 
-        # 右键菜单项：有显示分隔线/双行/自动配色/统一颜色/不透明度/开启菜单栏行情时保留浮窗/关闭菜单栏模式
+        # 右键菜单项简化文案，并包含翻页按钮（自动/手动翻页时）
         menu = build_quote_menu(self.window, "menubar")
         try:
             items = _menu_actions(menu)
             for label in ("显示指标", "排序", "显示分隔线", "双行显示", "自动配色", "统一颜色", "不透明度",
-                          "开启菜单栏行情时保留浮窗", "关闭菜单栏模式", "设置…", "隐藏", "退出"):
+                          "上一页", "下一页", "保留浮窗", "关闭菜单栏", "设置…", "隐藏", "退出"):
                 self.assertIn(label, items)
-            for absent in ("显示表头", "显示网格", "分栏", "鼠标穿透"):
+            for absent in ("显示表头", "显示网格", "分栏", "鼠标穿透", "开启菜单栏行情时保留浮窗", "关闭菜单栏模式"):
                 self.assertNotIn(absent, items)
 
             self.assertTrue(items["双行显示"].isEnabled())
@@ -524,9 +524,13 @@ class MenuBarRenderAndControllerTests(QtTestCase):
             self.assertFalse(self.window.view_options.menubar_auto_color)
             _menu_actions(items["不透明度"].menu())["60%"].trigger()
             self.assertEqual(self.window.view_options.menubar_opacity_pct, 60)
-            items["开启菜单栏行情时保留浮窗"].trigger()
+            items["上一页"].trigger()
+            self.assertEqual(self.window.quotes.menubar_page, 0)
+            items["下一页"].trigger()
+            self.assertEqual(self.window.quotes.menubar_page, 1)
+            items["保留浮窗"].trigger()
             self.assertTrue(self.window.view_options.menubar_dual_open)
-            items["关闭菜单栏模式"].trigger()
+            items["关闭菜单栏"].trigger()
             self.assertFalse(self.window.view_options.menubar_enabled)
         finally:
             delete(menu)
@@ -543,14 +547,14 @@ class MenuBarRenderAndControllerTests(QtTestCase):
             delete(synced_menu)
         self.window.set_view_options(menubar_enabled=False)
 
-        # 托盘菜单在 macOS 显示「在菜单栏中显示行情」开关
+        # 托盘菜单在 macOS 显示「菜单栏行情」开关
         tray = TrayIcon(QIcon(), "Test", on_toggle=self.window.toggle_win,
                         on_open_settings=Mock(), on_quit=Mock(), source=self.window)
         try:
             tray_items = _menu_actions(tray._menu)
-            self.assertIn("在菜单栏中显示行情", tray_items)
-            self.assertNotIn("在任务栏中显示行情", tray_items)
-            tray_items["在菜单栏中显示行情"].trigger()
+            self.assertIn("菜单栏行情", tray_items)
+            self.assertNotIn("任务栏行情", tray_items)
+            tray_items["菜单栏行情"].trigger()
             self.assertTrue(self.window.view_options.menubar_enabled)
         finally:
             delete(tray._menu)
@@ -566,15 +570,24 @@ class MenuBarSettingsTests(SettingsTestCase):
             self.qt_app.processEvents()
 
             self.assertEqual(dialog.ui.settings_navigation.count(), 6)
+            self.assertEqual(dialog.ui.settings_navigation.item(1).text(), "数据与显示")
+            self.assertEqual(dialog.ui.settings_navigation.item(2).text(), "外观")
+            self.assertEqual(dialog.ui.settings_navigation.item(3).text(), "常规")
+            self.assertEqual(dialog.ui.settings_navigation.item(4).text(), "快捷键")
             self.assertEqual(dialog.ui.settings_navigation.item(5).text(), "关于")
+            self.assertFalse(dialog.ui.gb_app.isHidden())
+            self.assertTrue(dialog.ui.gb_app.isAncestorOf(dialog.ui.cb_auto_start))
+            self.assertTrue(dialog.ui.gb_app.isAncestorOf(dialog.ui.cb_show_dock_icon))
             self.assertFalse(dialog.ui.gb_bar_mode.isHidden())
             self.assertEqual(dialog.ui.gb_bar_mode.title(), "菜单栏")
-            self.assertEqual(dialog.ui.cb_hide_tray_icon_title.text(), "隐藏程序菜单栏图标")
+            self.assertEqual(dialog.ui.cb_hide_tray_icon_title.text(), "隐藏菜单栏图标")
             self.assertEqual(dialog.ui.cb_hotkey_taskbar.text(), "切换菜单栏行情模式")
             self.assertTrue(dialog.ui.taskbar_drag_enable_row.isHidden())
             self.assertFalse(dialog.ui.cb_show_dock_icon_row.isHidden())
             self.assertFalse(dialog.ui.cb_show_dock_icon.isChecked())
-            self.assertTrue(dialog.ui.taskbar_style_settings.isHidden())
+            self.assertTrue(dialog.ui.taskbar_font_size_row.isHidden())
+            self.assertTrue(dialog.ui.taskbar_opacity_row.isHidden())
+            self.assertTrue(dialog.ui.taskbar_rows_row.isHidden())
             self.assertTrue(dialog.ui.taskbar_paging_settings.isHidden())
 
             # 程序坞常驻图标开关
@@ -586,7 +599,8 @@ class MenuBarSettingsTests(SettingsTestCase):
             # 系统栏设置始终可见，即使菜单栏行情关闭
             dialog.ui.settings_pages.setCurrentWidget(dialog.ui.floating)
             self.qt_app.processEvents()
-            self.assertFalse(dialog.ui.menubar_style_settings.isHidden())
+            self.assertFalse(dialog.ui.menubar_font_size_row.isHidden())
+            self.assertFalse(dialog.ui.menubar_opacity_row.isHidden())
             dialog.ui.settings_pages.setCurrentWidget(dialog.ui.general)
             self.qt_app.processEvents()
             self.assertFalse(dialog.ui.menubar_paging_settings.isHidden())
@@ -643,11 +657,15 @@ class MenuBarSettingsTests(SettingsTestCase):
 
             dialog.ui.menubar_max_items.setValue(2)
             self.assertEqual(window.view_options.menubar_max_items, 2)
-            dialog.ui.menubar_page_mode.setCurrentIndex(dialog.ui.menubar_page_mode.findData("auto"))
+            dialog.ui.rb_menubar_page_manual.click()
+            self.assertEqual(window.view_options.menubar_page_mode, "manual")
+            self.assertFalse(dialog.ui.page_interval_row.isEnabled())
+            dialog.ui.rb_menubar_page_auto.click()
             self.assertEqual(window.view_options.menubar_page_mode, "auto")
-            self.assertTrue(dialog.ui.menubar_page_interval.isEnabled())
-            dialog.ui.menubar_page_interval.setValue(12)
+            self.assertTrue(dialog.ui.page_interval_row.isEnabled())
+            dialog.ui.slider_page_interval.setValue(12)
             self.assertEqual(window.view_options.menubar_page_interval, 12)
+            self.assertEqual(window.view_options.float_page_interval, 12)
 
             dialog.ui.cb_hide_tray_icon.click()
             self.assertTrue(window.view_options.hide_tray_icon)

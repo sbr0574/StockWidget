@@ -118,17 +118,50 @@ class FloatLayoutTests(SettingsTestCase):
                 self.assertEqual(window.card_view.stock_index_at(rect1.center()), 1)
                 self.assertEqual(window.quotes.instrument_at("float", 1)["code"], "600003")
 
-        # 双行模式禁用表头和指标方向，启用双行对齐并支持左/中/右绘制
-        window.set_view_options(float_lines=2, float_layout_mode="vertical")
+        # 双行模式禁用表头，保持指标方向可切换（按行=双行显示，按列=双列显示），并更新对齐文案
+        window.set_view_options(float_lines=2, float_layout_mode="vertical", float_metric_direction="column")
         self.qt_app.processEvents()
         self.assertFalse(dialog.ui.cb_head.isEnabled())
-        self.assertFalse(dialog.ui.float_metric_dir_row.isEnabled())
+        self.assertTrue(dialog.ui.float_metric_dir_row.isEnabled())
+        self.assertTrue(dialog.ui.rb_metric_row.isChecked())
+        self.assertEqual(dialog.ui.float_dual_align_row_title.text(), "双行对齐")
+        self.assertEqual(dialog.ui.rb_dual_align_left.text(), "左对齐")
+        self.assertEqual(dialog.ui.rb_dual_align_right.text(), "右对齐")
         self.assertTrue(dialog.ui.float_dual_align_row.isEnabled())
         self.assertFalse(window.card_view.isHidden())
         for align in ("left", "center", "right"):
             window.set_view_options(float_dual_row_align=align)
             self.qt_app.processEvents()
             self.assertFalse(window.card_view.grab().isNull())
+
+        # 切到「按列」进入双列显示，不覆盖单行 float_metric_direction，对齐切换为顶部/居中/底部
+        dialog.ui.rb_metric_col.click()
+        self.qt_app.processEvents()
+        self.assertEqual(window.view_options.float_dual_direction, "column")
+        self.assertEqual(window.view_options.float_metric_direction, "column")
+        self.assertTrue(window.view_options.float_is_dual_column)
+        self.assertEqual(dialog.ui.float_dual_align_row_title.text(), "双列对齐")
+        self.assertEqual(dialog.ui.rb_dual_align_left.text(), "顶部对齐")
+        self.assertEqual(dialog.ui.rb_dual_align_center.text(), "居中")
+        self.assertEqual(dialog.ui.rb_dual_align_right.text(), "底部对齐")
+        self.assertEqual(dialog.metric_pool.ui.float_two_line_label.text(), "双列显示")
+        for align in ("left", "center", "right"):
+            window.set_view_options(float_dual_row_align=align)
+            self.qt_app.processEvents()
+            self.assertFalse(window.card_view.grab().isNull())
+        self.assertEqual(window.card_view._dual_direction, "column")
+
+        # 统一列间距会同时增加表格与卡片宽度
+        base_card_w = window.card_view.sizeHint().width()
+        window.set_view_options(menubar_item_spacing=16)
+        self.qt_app.processEvents()
+        self.assertGreater(window.card_view.sizeHint().width(), base_card_w)
+        window.set_view_options(float_lines=1, float_layout_mode="vertical", float_metric_direction="column", menubar_item_spacing=4)
+        self.qt_app.processEvents()
+        base_table_w = window.table.width()
+        window.set_view_options(menubar_item_spacing=16)
+        self.qt_app.processEvents()
+        self.assertGreater(window.table.width(), base_table_w)
 
     def test_empty_watchlist_hides_table_and_card_view_without_blank_slots(self):
         _, window = self._make_dialog(

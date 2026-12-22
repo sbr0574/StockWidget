@@ -740,6 +740,29 @@ class WatchlistDialogTests(SettingsTestCase):
                 self.assertGreater(bg.alpha(), 230)
                 self.assertEqual(bg.lightness() < 128, mode == "dark")
 
+    def test_add_code_panel_filter_clicks_keep_panel_open_and_search_focus(self):
+        dialog, _window = self._make_dialog()
+        dialog.show()
+        self.qt_app.processEvents()
+        dialog.ui.btn_add.click()
+        self.qt_app.processEvents()
+        panel = dialog.watchlist_editor.add_code_panel
+        self.assertTrue(panel.isVisible())
+        panel.search_input.setFocus()
+        self.qt_app.processEvents()
+        for row in (panel.category_filters, panel.region_filters):
+            for checkbox in (row.all_checkbox, *row.option_checkboxes.values()):
+                self.assertEqual(checkbox.focusPolicy(), Qt.FocusPolicy.TabFocus)
+        stock_cb = panel.category_filters.option_checkboxes["stock"]
+        sh_cb = panel.region_filters.option_checkboxes["sh"]
+        QTest.mouseClick(stock_cb, Qt.MouseButton.LeftButton)
+        QTest.mouseClick(sh_cb, Qt.MouseButton.LeftButton)
+        self.qt_app.processEvents()
+        self.assertTrue(panel.isVisible())
+        self.assertFalse(stock_cb.isChecked())
+        self.assertFalse(sh_cb.isChecked())
+        self.assertTrue(panel.search_input.hasFocus())
+
     def test_duplicate_manual_commit_preserves_original_row(self):
         watchlist = {
             "sh600519": {

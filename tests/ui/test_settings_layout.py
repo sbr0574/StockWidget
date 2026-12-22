@@ -219,36 +219,47 @@ class SettingsLayoutTests(SettingsTestCase):
         dialog.show()
         for group, controls in (
             (dialog.ui.gb_data_setting, (dialog.ui.sb_interval, dialog.ui.cb_chart_enabled)),
-            (dialog.ui.gb_data, (dialog.ui.bar_sync_metrics, dialog.ui.float_metric_pool, dialog.ui.cb_head)),
+            (dialog.ui.gb_data, (dialog.ui.bar_sync_metrics, dialog.ui.float_metric_pool,
+                                 dialog.ui.float_dual_align_row, dialog.ui.cb_head)),
+            (dialog.ui.gb_layout, (dialog.ui.rb_layout_vertical, dialog.ui.rb_layout_horizontal,
+                                   dialog.ui.rb_layout_matrix, dialog.ui.slider_line_interval,
+                                   dialog.ui.menubar_item_spacing, dialog.ui.menubar_max_items,
+                                   dialog.ui.taskbar_rows, dialog.ui.cb_grid)),
             (dialog.ui.gb_metric_options, (dialog.ui.cmb_name_length, dialog.ui.cb_code_visible,
                                            dialog.ui.cb_type_visible, dialog.ui.cmb_unit_mode,
                                            dialog.ui.cmb_average_period, dialog.ui.mini_chart_options)),
-            (dialog.ui.general, (dialog.ui.gb_bar_mode, dialog.ui.gb_fcn, dialog.ui.gb_paging,
+            (dialog.ui.gb_app, (dialog.ui.cb_auto_start, dialog.ui.cb_show_dock_icon)),
+            (dialog.ui.general, (dialog.ui.gb_app, dialog.ui.gb_bar_mode, dialog.ui.gb_fcn, dialog.ui.gb_paging,
                                  dialog.ui.gb_scheduled_hide, dialog.ui.data_directory_settings)),
-            (dialog.ui.floating, (dialog.ui.gb_theme, dialog.ui.gb_layout, dialog.ui.gb_text,
+            (dialog.ui.floating, (dialog.ui.gb_theme, dialog.ui.gb_text,
                                   dialog.ui.gb_background, dialog.ui.gb_icon)),
-            (dialog.ui.gb_layout, (dialog.ui.rb_layout_vertical, dialog.ui.rb_layout_horizontal,
-                                   dialog.ui.rb_layout_matrix, dialog.ui.cb_grid)),
             (dialog.ui.gb_theme, (dialog.ui.rb_color_system, dialog.ui.rb_color_light, dialog.ui.rb_color_dark,
                                   dialog.ui.cb_accent_follow_system, dialog.ui.btn_accent_color)),
-            (dialog.ui.gb_text, (dialog.ui.cmb_font, dialog.ui.slider_font_size, dialog.ui.slider_line_interval,
-                                 dialog.ui.btn_fg_color, dialog.ui.cb_unicolor, dialog.ui.btn_up_color,
+            (dialog.ui.gb_text, (dialog.ui.cmb_font, dialog.ui.slider_font_size,
+                                 dialog.ui.menubar_font_size, dialog.ui.taskbar_font_size,
+                                 dialog.ui.btn_fg_color, dialog.ui.menubar_auto_color, dialog.ui.btn_menubar_color,
+                                 dialog.ui.taskbar_auto_color, dialog.ui.btn_taskbar_color,
+                                 dialog.ui.cb_unicolor, dialog.ui.btn_up_color,
                                  dialog.ui.btn_down_color, dialog.ui.btn_neutral_color)),
             (dialog.ui.gb_background, (dialog.ui.btn_bg_color, dialog.ui.rb_float_bg_transparent,
                                        dialog.ui.rb_float_bg_blur, dialog.ui.rb_float_bg_glass,
                                        dialog.ui.slider_bg_alpha, dialog.ui.slider_all_alpha,
                                        dialog.ui.cb_chart_sync_opacity, dialog.ui.rb_chart_bg_transparent,
                                        dialog.ui.rb_chart_bg_blur, dialog.ui.rb_chart_bg_glass,
-                                       dialog.ui.slider_chart_bg_alpha, dialog.ui.slider_chart_all_alpha)),
+                                       dialog.ui.slider_chart_bg_alpha, dialog.ui.slider_chart_all_alpha,
+                                       dialog.ui.menubar_opacity_pct, dialog.ui.taskbar_opacity_pct)),
         ):
             for control in controls:
-                self.assertTrue(group.isAncestorOf(control))
+                self.assertTrue(group.isAncestorOf(control), (group.objectName(), control.objectName()))
         dialog.ui.settings_pages.setCurrentWidget(dialog.ui.floating)
         self.qt_app.processEvents()
-        self.assertLess(dialog.ui.gb_theme.geometry().bottom(), dialog.ui.gb_layout.geometry().top())
-        self.assertLess(dialog.ui.gb_layout.geometry().bottom(), dialog.ui.gb_text.geometry().top())
+        self.assertLess(dialog.ui.gb_theme.geometry().bottom(), dialog.ui.gb_text.geometry().top())
         self.assertLess(dialog.ui.gb_text.geometry().bottom(), dialog.ui.gb_background.geometry().top())
         self.assertLess(dialog.ui.gb_background.geometry().bottom(), dialog.ui.gb_icon.geometry().top())
+        dialog.ui.settings_pages.setCurrentWidget(dialog.ui.data)
+        self.qt_app.processEvents()
+        self.assertLess(dialog.ui.gb_data.geometry().bottom(), dialog.ui.gb_layout.geometry().top())
+        self.assertLess(dialog.ui.gb_layout.geometry().bottom(), dialog.ui.gb_metric_options.geometry().top())
         for page, scroll in ((dialog.ui.data, dialog.ui.data_scroll), (dialog.ui.general, dialog.ui.general_scroll),
                              (dialog.ui.floating, dialog.ui.floating_scroll)):
             dialog.ui.settings_pages.setCurrentWidget(page)
@@ -274,11 +285,15 @@ class SettingsLayoutTests(SettingsTestCase):
         dialog.ui.settings_pages.setCurrentWidget(dialog.ui.floating)
         self.qt_app.processEvents()
         self.assertIsNone(dialog.findChild(QWidget, "taskbar_offset_row"))
-        self.assertFalse(dialog.ui.taskbar_style_settings.isHidden())
+        self.assertFalse(dialog.ui.taskbar_font_size_row.isHidden())
+        self.assertFalse(dialog.ui.taskbar_opacity_row.isHidden())
         dialog.ui.floating_scroll.ensureWidgetVisible(dialog.ui.btn_taskbar_color)
         self.qt_app.processEvents()
         self.assertTrue(dialog.ui.btn_taskbar_color.isVisible())
         self.assertEqual(dialog.ui.floating_scroll.horizontalScrollBar().maximum(), 0)
+        dialog.ui.settings_pages.setCurrentWidget(dialog.ui.data)
+        self.qt_app.processEvents()
+        self.assertFalse(dialog.ui.taskbar_rows_row.isHidden())
         dialog.ui.settings_pages.setCurrentWidget(dialog.ui.general)
         self.qt_app.processEvents()
         self.assertFalse(dialog.ui.gb_bar_mode.isHidden())
@@ -325,7 +340,7 @@ class SettingsLayoutTests(SettingsTestCase):
         dialog, _window = self._make_dialog()
         dialog.show()
         for page, scroll, control in (
-            (dialog.ui.data, dialog.ui.data_scroll, dialog.ui.float_metric_pool),
+            (dialog.ui.data, dialog.ui.data_scroll, dialog.ui.gb_data),
             (dialog.ui.general, dialog.ui.general_scroll, dialog.ui.gb_fcn),
         ):
             with self.subTest(page=page.objectName()):

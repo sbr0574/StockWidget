@@ -476,7 +476,8 @@ class MenuBehaviorTests(PagingTestCase):
             self.assertEqual(effective_blur_bg_alpha(215, True, "menu"), 215)
 
         with patch("stockwidget.ui.controls.style.is_cocoa", return_value=True), \
-                patch("stockwidget.ui.controls.style.apply_background_blur") as blur_call:
+                patch("stockwidget.ui.controls.style.apply_background_blur") as blur_call, \
+                patch("stockwidget.ui.controls.style.macos_liquid_glass_supported", return_value=True):
             menu = self.menu("float")
             menu.show()
             self.app.processEvents()
@@ -487,8 +488,9 @@ class MenuBehaviorTests(PagingTestCase):
                 self.assertIsNone(kwargs["tint"])
                 self.assertEqual(kwargs["corner_radius"], 12)
                 img = menu.grab().toImage()
-                # Native Regular glass renders the frosted body; Qt top layer paints transparent background.
-                self.assertEqual(img.pixelColor(img.width() // 2, 4).alpha(), 0)
+                # Liquid glass interior paints alpha=1 so WindowServer hit-tests the popup while corner remains 0.
+                self.assertEqual(img.pixelColor(0, 0).alpha(), 0)
+                self.assertEqual(img.pixelColor(img.width() // 2, 4).alpha(), 1)
             finally:
                 menu.close()
 

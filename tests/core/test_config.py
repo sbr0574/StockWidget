@@ -538,7 +538,7 @@ class PageMathTests(unittest.TestCase):
         self.assertEqual(clamped.menubar_max_items, 4)
         self.assertEqual(clamped.menubar_lines, 2)
         self.assertEqual(clamped.effective_menubar_lines, 2)
-        self.assertEqual(clamped.menubar_page_mode, "first")
+        self.assertEqual(clamped.menubar_page_mode, "manual")
         self.assertEqual(clamped.menubar_page_interval, 1)
         self.assertEqual(clamped.menubar_font_size, 15)
         self.assertEqual(clamped.menubar_opacity_pct, 10)

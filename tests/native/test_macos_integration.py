@@ -429,9 +429,24 @@ class CocoaBackgroundBlurTests(QtTestCase):
                         self.assertTrue(bridge["bool"](layer, sel(b"masksToBounds")))
                     overlay = popup.grab().toImage()
                     self.assertEqual(overlay.pixelColor(0, 0).alpha(), 0)
-                    self.assertEqual(overlay.pixelColor(overlay.width() // 2, 3).alpha(), 0)
+                    self.assertEqual(overlay.pixelColor(overlay.width() // 2, 3).alpha(), 1 if kind == "glass_menu" else 0)
                     if kind == "glass_menu":
                         self.assertEqual(overlay.pixelColor(overlay.width() // 2, 0).alpha(), 0)
+                        if combo is None:
+                            import ctypes
+                            from PySide6.QtCore import QEventLoop, QTimer
+                            from stockwidget.platform.window import _NSPoint
+                            loop = QEventLoop()
+                            QTimer.singleShot(80, loop.quit)
+                            loop.exec()
+                            win_at_pt = ctypes.CFUNCTYPE(
+                                ctypes.c_long, ctypes.c_void_p, ctypes.c_void_p, _NSPoint, ctypes.c_long
+                            )(("objc_msgSend", bridge["objc"]))
+                            wnum = bridge["long"](native, sel(b"windowNumber"))
+                            frame = bridge["rect"](native, sel(b"frame"))
+                            mid_pt = _NSPoint(frame.origin.x + frame.size.width / 2.0, frame.origin.y + frame.size.height / 2.0)
+                            hit_win = win_at_pt(bridge["cls"](b"NSWindow"), sel(b"windowNumberAtPoint:belowWindowWithWindowNumber:"), mid_pt, 0)
+                            self.assertEqual(hit_win, wnum)
                     if combo is None:
                         popup.hide()
                     else:
