@@ -25,7 +25,7 @@ from stockwidget.data.update_check import get_update_info
 from stockwidget.diagnostics import enable_windows_diagnostics
 from stockwidget.platform.autostart import set_start_on_boot
 from stockwidget.platform.capabilities import hide_tray_icon_supported, menubar_supported
-from stockwidget.platform.window import sync_macos_dock_icon
+from stockwidget.platform.window import install_macos_dock_reopen_handler, sync_macos_dock_icon
 from stockwidget.ui.settings.dialog import SettingsDialog
 from stockwidget.ui.controls.style import ApplicationTheme
 from stockwidget.ui.menus import TrayIcon
@@ -123,11 +123,13 @@ class App(QApplication):
 
         # 初始化浮窗
         self.win = FloatLabel(cfg, {})
+        self._last_dock_icon_pref = None
         self._start_on_boot = bool(cfg.get("start_on_boot", False))
         self.set_start_on_boot(self._start_on_boot)  # 应用配置中的开机自启
         self.win.set_on_change(self.save_now)
         self.win.set_open_settings_callback(self.open_settings)
         self.win.set_quit_callback(self.quit_app)
+        install_macos_dock_reopen_handler(self._on_dock_icon_clicked)
 
         # 初始化托盘（菜单与点击行为封装在 ui/menus.py，按平台区分）
         self.tray = TrayIcon(
@@ -184,11 +186,22 @@ class App(QApplication):
     def toggle_win(self):
         self.win.toggle_win()
 
+    def _on_dock_icon_clicked(self) -> bool:
+        win = getattr(self, "win", None)
+        if win is None or not win.view_options.show_dock_icon:
+            return False
+        self.toggle_win()
+        return True
+
     def _sync_application_options(self):
         options = self.win.view_options
         self.theme.set_mode(options.color_mode, accent=None if options.accent_follow_system else options.accent_color)
         if getattr(self, "menubar", None) is None:
             self.tray.setVisible(not (hide_tray_icon_supported() and options.hide_tray_icon))
+        dock_pref = bool(getattr(options, "show_dock_icon", False))
+        if dock_pref != getattr(self, "_last_dock_icon_pref", None):
+            self._last_dock_icon_pref = dock_pref
+            sync_macos_dock_icon(dock_pref)
 
     def open_settings(self):
         if not self.settings_dlg or not self.settings_dlg.isVisible():

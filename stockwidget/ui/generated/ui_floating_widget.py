@@ -3,7 +3,7 @@
 ################################################################################
 ## Form generated from reading UI file 'floating_widget.ui'
 ##
-## Created by: Qt User Interface Compiler version 6.11.3
+## Created by: Qt User Interface Compiler version 6.9.3
 ##
 ## WARNING! All changes made in this file will be lost when recompiling UI file!
 ################################################################################
@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QApplication, QFrame, QHBoxLay
     QHeaderView, QLabel, QSizePolicy, QVBoxLayout,
     QWidget)
 
+from stockwidget.ui.controls.quote_cards import QuoteCardView
 from stockwidget.ui.controls.quote_view import (PagerWidget, QuoteTableView)
 
 class Ui_FloatingWidget(object):
@@ -67,23 +68,11 @@ class Ui_FloatingWidget(object):
 
         self.data_layout.addWidget(self.table)
 
-        self.split_separator = QFrame(self.panel)
-        self.split_separator.setObjectName(u"split_separator")
-        self.split_separator.setFrameShape(QFrame.Shape.VLine)
-        self.split_separator.setFrameShadow(QFrame.Shadow.Plain)
-        self.split_separator.setLineWidth(1)
+        self.card_view = QuoteCardView(self.panel)
+        self.card_view.setObjectName(u"card_view")
+        self.card_view.setFocusPolicy(Qt.FocusPolicy.NoFocus)
 
-        self.data_layout.addWidget(self.split_separator)
-
-        self.right_table = QuoteTableView(self.panel)
-        self.right_table.setObjectName(u"right_table")
-        self.right_table.setShowGrid(False)
-        self.right_table.setFrameShape(QFrame.Shape.NoFrame)
-        self.right_table.setSelectionMode(QAbstractItemView.SelectionMode.NoSelection)
-        self.right_table.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        self.right_table.setTextElideMode(Qt.TextElideMode.ElideNone)
-
-        self.data_layout.addWidget(self.right_table)
+        self.data_layout.addWidget(self.card_view)
 
 
         self.vbox.addLayout(self.data_layout)

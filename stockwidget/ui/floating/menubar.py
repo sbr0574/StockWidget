@@ -149,8 +149,9 @@ def render_menubar_slots(source, height_pt: float = 22.0, dpr: float = 2.0, *,
     col_gap = max(3, round(4 * dpr))
     max_width_px = max(round(60 * dpr), round(max_slot_width_pt * dpr))
     options = source.view_options
+    show_separator = bool(source.grid_visible)
     left_half_pt, right_half_pt, sep_pt = _menubar_gap_parts(
-        options.menubar_item_spacing, options.menubar_show_separator
+        options.menubar_item_spacing, show_separator
     )
     appearance_font, color, opacity, _unicolor = source.get_menubar_appearance()
 
@@ -159,7 +160,7 @@ def render_menubar_slots(source, height_pt: float = 22.0, dpr: float = 2.0, *,
         font = QFont(appearance_font)
         font.setPixelSize(menubar_font_pixels(height_px, dpr, 1, appearance_font.pointSizeF()))
         fm = QFontMetrics(font)
-        draw_sep = bool(options.menubar_show_separator and has_leading_icon)
+        draw_sep = bool(show_separator and has_leading_icon)
         sep_px = round(sep_pt * dpr) if draw_sep else 0
         pad_left_px = round(right_half_pt * dpr) if has_leading_icon else edge_pad_px
         pad_right_px = edge_pad_px
@@ -213,7 +214,7 @@ def render_menubar_slots(source, height_pt: float = 22.0, dpr: float = 2.0, *,
     for row in range(rows):
         has_left = row > 0 or has_leading_icon
         has_right = row + 1 < rows
-        draw_sep = bool(options.menubar_show_separator and has_left)
+        draw_sep = bool(show_separator and has_left)
         sep_px = round(sep_pt * dpr) if draw_sep else 0
         pad_left_px = round(right_half_pt * dpr) if has_left else edge_pad_px
         pad_right_px = round(left_half_pt * dpr) if has_right else edge_pad_px
@@ -401,7 +402,7 @@ class MenuBarController(QObject):
             icon = self.tray.icon()
             template = icon.isMask()
             left_half_pt, _right_half_pt, _sep_pt = _menubar_gap_parts(
-                options.menubar_item_spacing, options.menubar_show_separator
+                options.menubar_item_spacing, bool(self.source.grid_visible)
             )
             icon_right_pad = left_half_pt if slots else _EDGE_PAD_PT
             regions.insert(

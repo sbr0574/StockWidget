@@ -1140,10 +1140,19 @@ class HistoryController(QObject):
     def __init__(self, window):
         super().__init__(window)
         self.window = window
-        for block, table in enumerate(window.float_tables):
-            window.register_drag_region(table.viewport(),
-                                        lambda pos, table=table, block=block: self.request_row(
-                                            "float", table.indexAt(pos).row(), block))
+        def _table_click(pos):
+            index = window.table.indexAt(pos)
+            if not index.isValid():
+                return
+            slot = index.column() if window.model.transposed else index.row()
+            self.request_row("float", slot)
+        window.register_drag_region(window.table.viewport(), _table_click)
+        if hasattr(window, "card_view") and window.card_view is not None:
+            def _card_click(pos):
+                slot = window.card_view.stock_index_at(pos)
+                if slot is not None:
+                    self.request_row("float", slot)
+            window.register_drag_region(window.card_view, _card_click)
         self.dialog = None
         self.instrument = None
         self.cache = BarCache(history_cache_dir())

@@ -14,8 +14,8 @@ from stockwidget.core.quote_presentation import (
 )
 from stockwidget.core.view_options import (
     APPEARANCE_OPTION_KEYS, CHART_SHORTCUT_DEFAULTS, MAX_FONT_PT, MIN_BG_ALPHA_PCT, MIN_FONT_PT, MIN_OPACITY_PCT,
-    ViewOptions, bounded_int, menubar_font_point_limit, normalize_menubar_metric_rows,
-    split_menubar_metric_ids, taskbar_font_point_limit,
+    ViewOptions, bounded_int, menubar_font_point_limit, normalize_metric_rows,
+    split_metric_ids, taskbar_font_point_limit,
 )
 from stockwidget.core.watchlist import normalize_watchlist
 from stockwidget.core.window_rules import normalize_hide_times
@@ -52,6 +52,7 @@ from stockwidget.ui.controls.quote_view import (
     QuoteItemDelegate,
     SimpleTableModel,
     SortIndicatorStyle,
+    pager_size,
 )
 from stockwidget.ui.controls.mini_chart import MiniChartDelegate
 from stockwidget.ui.controls.style import is_dark_theme
@@ -166,71 +167,71 @@ class FloatLabel(DragBehaviorMixin, QWidget):
         self.panel = self.ui.panel
         self.vbox = self.ui.vbox
         self.table = self.ui.table
-        self.right_table = self.ui.right_table
-        self.split_separator = self.ui.split_separator
-        self.float_tables = (self.table, self.right_table)
+        self.card_view = self.ui.card_view
+        self.float_tables = (self.table,)
         self.message_label = self.ui.message_label
         self.hide_notice = self.ui.hide_notice
         self.hide_notice.hide()
         self.data_layout = self.ui.data_layout
         self.pager = self.ui.pager
 
-        for table in self.float_tables:
-            table.verticalHeader().setVisible(False)
-            table.verticalHeader().setMinimumSectionSize(1)
-            table.verticalHeader().setDefaultSectionSize(1)
-            header = table.horizontalHeader()
-            header.setVisible(self.header_visible)
+        show_header = bool(self.header_visible and self.view_options.float_allows_header)
+        transposed = self.view_options.float_is_table_mode and self.view_options.float_layout_mode == "horizontal"
+        for header in (self.table.horizontalHeader(), self.table.verticalHeader()):
             header.setStretchLastSection(False)
             header.setSectionResizeMode(QHeaderView.Fixed)
             header.setStyle(SortIndicatorStyle(header))
             header.setSectionsClickable(True)
             header.setSortIndicatorShown(False)
             header.sectionClicked.connect(self.quotes.header_clicked)
-            table.setFont(self.font)
             header.setFont(self.font)
+        self.table.verticalHeader().setMinimumSectionSize(1)
+        self.table.verticalHeader().setDefaultSectionSize(1)
+        self.table.horizontalHeader().setVisible(show_header and not transposed)
+        self.table.verticalHeader().setVisible(show_header and transposed)
+        self.table.setFont(self.font)
+        self.card_view.setFont(self.font)
         self.message_label.setVisible(False)
         self._message_kind = None
 
         # 首次报价到达前只显示紧凑提示，避免所有列撑出临时长条。
         self.model = SimpleTableModel(headers=[], align_right_cols=[])
-        self.right_model = SimpleTableModel(parent=self)
         self.taskbar_model = SimpleTableModel(parent=self)
         self.menubar_model = SimpleTableModel(parent=self)
         self.table.setModel(self.model)
-        self.right_table.setModel(self.right_model)
 
         self.k_delegate = MiniChartDelegate(self.table, base_pt=12)
-        self.right_k_delegate = MiniChartDelegate(self.right_table, base_pt=12)
+        self.card_k_delegate = MiniChartDelegate(self.card_view, base_pt=12)
         self.taskbar_k_delegate = MiniChartDelegate(self, base_pt=12)
         self.menubar_k_delegate = MiniChartDelegate(self, base_pt=12)
-        self._default_item_delegate = QuoteItemDelegate(self.table)
-        self._right_default_delegate = QuoteItemDelegate(self.right_table)
+        self._default_item_delegate = QuoteItemDelegate(self.table, mini_chart_delegate=self.k_delegate)
         self.table.setItemDelegate(self._default_item_delegate)
-        self.right_table.setItemDelegate(self._right_default_delegate)
+        self.card_view.mini_chart_delegate = self.card_k_delegate
         self._sync_colors_to_views()
         QGuiApplication.styleHints().colorSchemeChanged.connect(self._sync_taskbar_theme)
         QApplication.instance().paletteChanged.connect(self._sync_taskbar_theme)
         self.k_delegate.set_point_size(self.font.pointSize())
+        self.card_k_delegate.set_point_size(self.font.pointSize())
         self.k_column_visible_index = None
 
         self.pager.page_requested.connect(lambda delta: self.quotes.change_page("float", delta))
         self.table.hide()
-        self.right_table.hide()
-        self.split_separator.hide()
+        self.card_view.hide()
         self._show_message("加载中…", kind="loading")
 
         # 点击与拖动统一判定，表头只有在未发生拖动时才触发排序。
-        header = self.table.horizontalHeader()
-        self._init_drag(header)
+        hheader = self.table.horizontalHeader()
+        vheader = self.table.verticalHeader()
+        self._init_drag(hheader)
         for w in (
             self.panel, self.message_label, self.hide_notice, self.table, self.table.viewport(),
-            header.viewport(), self.right_table, self.right_table.viewport(), self.split_separator,
+            hheader.viewport(),
         ):
             self.register_drag_region(w)
-        right_header = self.right_table.horizontalHeader()
-        self.register_drag_region(right_header.viewport(),
-                                  lambda pos: self.quotes.header_clicked(right_header.logicalIndexAt(pos)))
+        self.register_drag_region(
+            vheader.viewport(),
+            lambda pos: self.quotes.header_clicked(vheader.logicalIndexAt(pos)),
+        )
         self.register_drag_region(self.pager, self.pager.activate_at)
         self.position_controller = PositionController(self)
         self.history = HistoryController(self)
@@ -343,10 +344,11 @@ class FloatLabel(DragBehaviorMixin, QWidget):
         self.view_options_changed.emit()
         self._sync_colors_to_views()
         self.k_delegate.set_point_size(self.font.pointSize())
-        for table in self.float_tables:
-            table.horizontalHeader().setVisible(self.header_visible)
+        self.card_k_delegate.set_point_size(self.font.pointSize())
+        self._sync_float_headers()
         self.apply_style()
         self.set_window_opacity_percent(self.opacity_pct)
+        self.quotes.view_options_changed(self.view_options)
         self.taskbar_options_changed.emit()
         self.menubar_options_changed.emit()
         self.display_flags_changed.emit()
@@ -504,7 +506,7 @@ class FloatLabel(DragBehaviorMixin, QWidget):
             self.down_color,
             self.neutral_color,
         )
-        for target in (self.model, self.right_model, self.k_delegate, self.right_k_delegate):
+        for target in (self.model, self.k_delegate, self.card_view, self.card_k_delegate):
             target.set_colors(*colors)
         _font, color, _opacity, unicolor = self.get_taskbar_appearance()
         taskbar_colors = (unicolor, color, self.up_color, self.down_color, self.neutral_color)
@@ -515,7 +517,7 @@ class FloatLabel(DragBehaviorMixin, QWidget):
         self.menubar_model.set_colors(*menubar_colors)
         self.menubar_k_delegate.set_colors(*menubar_colors)
         if hasattr(self, "pager"):
-            self.pager.set_page(self.quotes.get_page("float"), self.fg, self.font)
+            self.pager.set_page(self.quotes.get_page("float"), self.fg, self.font, self.pager.orientation)
         signature = (
             self.unicolor,
             self.fg.rgba(),
@@ -525,17 +527,26 @@ class FloatLabel(DragBehaviorMixin, QWidget):
         )
         if signature != self._applied_float_colors:
             self._applied_float_colors = signature
-            for table in self.float_tables:
-                table.viewport().update()
-                table.horizontalHeader().viewport().update()
+            self.table.viewport().update()
+            self.table.horizontalHeader().viewport().update()
+            self.table.verticalHeader().viewport().update()
+            self.card_view.update()
+
+    def _sync_float_headers(self):
+        options = self.view_options
+        show_header = bool(self.header_visible and options.float_allows_header)
+        transposed = options.float_is_table_mode and options.float_layout_mode == "horizontal"
+        self.table.horizontalHeader().setVisible(show_header and not transposed)
+        self.table.verticalHeader().setVisible(show_header and transposed)
 
     def apply_style(self):
         # 先更新字体，再让样式表解析表头字重，避免尺寸计算与绘制使用不同字号。
-        for table in self.float_tables:
-            table.setFont(self.font)
-            table.horizontalHeader().setFont(self.font)
-        for delegate in (self.k_delegate, self.right_k_delegate):
-            delegate.set_point_size(self.font.pointSize())
+        self.table.setFont(self.font)
+        self.table.horizontalHeader().setFont(self.font)
+        self.table.verticalHeader().setFont(self.font)
+        self.k_delegate.set_point_size(self.font.pointSize())
+        self.card_k_delegate.set_point_size(self.font.pointSize())
+        self.card_view.set_font_metrics_options(self.font, self.line_extra_px)
         self.hide_notice.setFont(self.font)
         self.hide_notice.setStyleSheet(f"color: {self.fg.name(QColor.HexRgb)}; padding: 2px 4px;")
         r, g, b, a = self.bg.red(), self.bg.green(), self.bg.blue(), self.bg.alpha()
@@ -544,8 +555,8 @@ class FloatLabel(DragBehaviorMixin, QWidget):
         line_col = f"rgba({fg_r},{fg_g},{fg_b},80)"
         grid_color = QColor(self.fg)
         grid_color.setAlpha(80)
-        for table in self.float_tables:
-            table.set_grid_appearance(self.grid_visible, grid_color)
+        self.table.set_grid_appearance(self.grid_visible, grid_color)
+        self.card_view.set_grid_appearance(self.grid_visible, grid_color)
         radius = self._float_corner_radius()
         self.panel.setStyleSheet(f"""
             QWidget#panel {{
@@ -565,74 +576,118 @@ class FloatLabel(DragBehaviorMixin, QWidget):
             QHeaderView::section {{
                 background: transparent;
                 border: none;
-                border-bottom: 1px solid {"transparent" if self.grid_visible else line_col};
                 font-weight: 600;
                 color: {self.fg.name()};
                 padding: 2px 4px;
             }}
-            QFrame#split_separator {{
-                color: {line_col};
+            QHeaderView::section:horizontal {{
+                border-bottom: 1px solid {"transparent" if self.grid_visible else line_col};
+            }}
+            QHeaderView::section:vertical {{
+                border-right: 1px solid {"transparent" if self.grid_visible else line_col};
             }}
         """)
         self._last_fit_signature = None
         self._sync_background_blur()
         self._defer_fit()
 
-    def _apply_row_heights(self, tables=None):
-        fm = self.table.fontMetrics()
+    def _apply_row_heights(self, table=None):
+        target = self.table if table is None else table
+        fm = target.fontMetrics()
         h = fm.height() + max(0, self.line_extra_px)
-        for table in (self.float_tables if tables is None else tables):
-            vheader = table.verticalHeader()
-            if vheader.defaultSectionSize() != h:
-                vheader.setDefaultSectionSize(h)
-            for r in range(table.model().rowCount()):
-                if table.rowHeight(r) != h:
-                    table.setRowHeight(r, h)
+        vheader = target.verticalHeader()
+        if vheader.defaultSectionSize() != h:
+            vheader.setDefaultSectionSize(h)
+        for r in range(target.model().rowCount()):
+            if target.rowHeight(r) != h:
+                target.setRowHeight(r, h)
 
     def _fit_to_contents(self):
         if getattr(self, "_dragging", False):
             self._fit_deferred_during_drag = True
             return
         self._fit_deferred_during_drag = False
-        self.pager.set_page(self.quotes.get_page("float"), self.fg, self.font)
-        split, _separator = self.view_options.split_settings("float")
-        active_tables = self.float_tables if split else (self.table,)
-        for table in active_tables:
-            header = table.horizontalHeader()
-            if header.stretchLastSection():
-                header.setStretchLastSection(False)
+        options = self.view_options
+        page = self.quotes.get_page("float")
+        is_table = options.float_is_table_mode
+        if is_table:
+            table = self.table
+            transposed = self.model.transposed
+            for header in (table.horizontalHeader(), table.verticalHeader()):
+                if header.stretchLastSection():
+                    header.setStretchLastSection(False)
             if self._table_resize_mode.get(table) != QHeaderView.Fixed:
-                header.setSectionResizeMode(QHeaderView.Fixed)
+                table.horizontalHeader().setSectionResizeMode(QHeaderView.Fixed)
+                table.verticalHeader().setSectionResizeMode(QHeaderView.Fixed)
                 self._table_resize_mode[table] = QHeaderView.Fixed
             table.resizeColumnsToContents()
-        self._apply_row_heights(active_tables)
-        widths = [max(table.columnWidth(c) for table in active_tables)
-                  for c in range(self.model.columnCount())]
-        for table in active_tables:
-            vheader = table.verticalHeader()
-            if vheader.width() != 0 or vheader.minimumWidth() != 0 or vheader.maximumWidth() != 0:
-                vheader.setFixedWidth(0)
-            for c, width in enumerate(widths):
-                if table.columnWidth(c) != width:
-                    table.setColumnWidth(c, width)
-            hh = table.horizontalHeader().sizeHint().height() if self.header_visible else 0
-            rows = (self.view_options.float_max_rows if self.view_options.float_paging_enabled
-                    else self.model.rowCount())
-            total_w = max(1, sum(widths) + 2 * table.frameWidth())
-            total_h = max(1, hh + 2 * table.frameWidth() + rows * table.verticalHeader().defaultSectionSize())
+            self._apply_row_heights(table)
+            show_header = bool(self.header_visible and options.float_allows_header)
+            frame = table.frameWidth()
+            if transposed:
+                widths = [table.columnWidth(c) for c in range(self.model.columnCount())]
+                occupied = len(self.model._rows)
+                fallback_w = max([36, table.fontMetrics().horizontalAdvance("—") + 12, *widths[:occupied]])
+                for c in range(self.model.columnCount()):
+                    w = widths[c] if c < occupied else fallback_w
+                    widths[c] = w
+                    if table.columnWidth(c) != w:
+                        table.setColumnWidth(c, w)
+                vheader = table.verticalHeader()
+                if show_header:
+                    vh_w = max(1, vheader.sizeHint().width())
+                    vheader.setFixedWidth(vh_w)
+                else:
+                    vh_w = 0
+                    if vheader.width() != 0 or vheader.minimumWidth() != 0 or vheader.maximumWidth() != 0:
+                        vheader.setFixedWidth(0)
+                row_h = table.verticalHeader().defaultSectionSize()
+                total_w = max(1, vh_w + sum(widths) + 2 * frame)
+                total_h = max(1, 2 * frame + self.model.rowCount() * row_h)
+            else:
+                widths = [table.columnWidth(c) for c in range(self.model.columnCount())]
+                vheader = table.verticalHeader()
+                if vheader.width() != 0 or vheader.minimumWidth() != 0 or vheader.maximumWidth() != 0:
+                    vheader.setFixedWidth(0)
+                for c, width in enumerate(widths):
+                    if table.columnWidth(c) != width:
+                        table.setColumnWidth(c, width)
+                hh = table.horizontalHeader().sizeHint().height() if show_header else 0
+                rows = self.model.rowCount()
+                total_w = max(1, sum(widths) + 2 * frame)
+                total_h = max(1, hh + 2 * frame + rows * table.verticalHeader().defaultSectionSize())
             if (table.minimumWidth() != total_w or table.maximumWidth() != total_w
                     or table.minimumHeight() != total_h or table.maximumHeight() != total_h):
                 table.setFixedSize(total_w, total_h)
+            content_h = total_h
+        else:
+            self.card_view.set_font_metrics_options(self.font, self.line_extra_px)
+            hint = self.card_view.sizeHint()
+            cw, ch = max(1, hint.width()), max(1, hint.height())
+            if (self.card_view.minimumWidth() != cw or self.card_view.maximumWidth() != cw
+                    or self.card_view.minimumHeight() != ch or self.card_view.maximumHeight() != ch):
+                self.card_view.setFixedSize(cw, ch)
+            content_h = ch
+
+        vert_pager_h = pager_size(page, self.font, orientation=Qt.Vertical).height()
+        pager_orientation = Qt.Horizontal if (
+            options.float_layout_mode == "horizontal" or content_h < vert_pager_h
+        ) else Qt.Vertical
+        self.pager.set_page(page, self.fg, self.font, orientation=pager_orientation)
+
         signature = (
             self.message_label.isHidden(),
             self.message_label.text(),
             self.hide_notice.isHidden(),
             self.hide_notice.text(),
             self.pager.isHidden(),
+            self.pager.orientation,
             self.pager.minimumSize(),
-            split,
-            self.split_separator.isHidden(),
-            tuple((table.isHidden(), table.minimumSize()) for table in self.float_tables),
+            is_table,
+            self.table.isHidden(),
+            self.table.minimumSize(),
+            self.card_view.isHidden(),
+            self.card_view.minimumSize(),
         )
         if (signature == self._last_fit_signature
                 and self.panel.size() == self.position_controller.full_geometry().size()):
@@ -686,7 +741,8 @@ class FloatLabel(DragBehaviorMixin, QWidget):
     def taskbar_font_size_limit(self):
         scale = self.devicePixelRatioF()
         height, dpi = self._taskbar_geometry or (round(44 * scale), round(96 * scale))
-        return taskbar_font_point_limit(height, dpi, self.view_options.taskbar_rows)
+        visual_rows = self.view_options.effective_taskbar_rows * self.view_options.effective_taskbar_lines
+        return taskbar_font_point_limit(height, dpi, visual_rows)
 
     def get_menubar_appearance(self):
         options = self.view_options
@@ -721,41 +777,56 @@ class FloatLabel(DragBehaviorMixin, QWidget):
                 self.menubar_options_changed.emit()
             self.presentation_changed.emit()
 
+    @staticmethod
+    def _merge_single_into_rows(new_metrics, prev_top, prev_bottom):
+        new_metrics = normalize_visible_metrics(new_metrics)
+        top_set, bottom_set = set(prev_top), set(prev_bottom)
+        top = [m for m in new_metrics if m in top_set]
+        bottom = [m for m in new_metrics if m in bottom_set]
+        added = [m for m in new_metrics if m not in top_set and m not in bottom_set]
+        if added:
+            if top:
+                bottom.extend(added)
+            elif prev_bottom:
+                bottom.extend(added)
+            else:
+                top.extend(added)
+        if not prev_top and not prev_bottom and new_metrics:
+            top, bottom = split_metric_ids(new_metrics)
+        return new_metrics, top, bottom
+
     def set_view_options(self, **changes):
         previous = self.view_options
         old = previous.to_config()
         merged = {**old, **{key: value for key, value in changes.items() if key in old}}
-        if "menubar_top_metrics" in changes or "menubar_bottom_metrics" in changes:
-            top, bottom = normalize_menubar_metric_rows(
-                merged.get("menubar_top_metrics", []),
-                merged.get("menubar_bottom_metrics", []),
+        if "float_top_metrics" in changes or "float_bottom_metrics" in changes:
+            top, bottom = normalize_metric_rows(
+                merged.get("float_top_metrics", []),
+                merged.get("float_bottom_metrics", []),
             )
-            merged["menubar_top_metrics"] = top
-            merged["menubar_bottom_metrics"] = bottom
-            if "menubar_metrics" not in changes:
-                merged["menubar_metrics"] = top + bottom
-        elif "menubar_metrics" in changes:
-            new_metrics = normalize_visible_metrics(merged.get("menubar_metrics", []))
-            prev_top = set(previous.menubar_top_metrics)
-            prev_bottom = set(previous.menubar_bottom_metrics)
-            top = [metric for metric in new_metrics if metric in prev_top]
-            bottom = [metric for metric in new_metrics if metric in prev_bottom]
-            added = [metric for metric in new_metrics if metric not in prev_top and metric not in prev_bottom]
-            if added:
-                if top:
-                    bottom.extend(added)
-                elif prev_bottom:
-                    bottom.extend(added)
-                else:
-                    top.extend(added)
-            if not prev_top and not prev_bottom and new_metrics:
-                top, bottom = split_menubar_metric_ids(new_metrics)
-            merged["menubar_metrics"] = new_metrics
-            merged["menubar_top_metrics"] = top
-            merged["menubar_bottom_metrics"] = bottom
-        options = ViewOptions.from_config(merged)
+            merged["float_top_metrics"] = top
+            merged["float_bottom_metrics"] = bottom
+            self.visible_metrics = top + bottom
+        for prefix in ("taskbar", "menubar"):
+            top_key, bot_key, single_key = f"{prefix}_top_metrics", f"{prefix}_bottom_metrics", f"{prefix}_metrics"
+            if top_key in changes or bot_key in changes:
+                top, bottom = normalize_metric_rows(merged.get(top_key, []), merged.get(bot_key, []))
+                merged[top_key] = top
+                merged[bot_key] = bottom
+                if single_key not in changes:
+                    merged[single_key] = top + bottom
+            elif single_key in changes:
+                new_m, top, bottom = self._merge_single_into_rows(
+                    merged.get(single_key, []),
+                    getattr(previous, top_key),
+                    getattr(previous, bot_key),
+                )
+                merged[single_key] = new_m
+                merged[top_key] = top
+                merged[bot_key] = bottom
+        options = ViewOptions.from_config(merged, metrics=self.visible_metrics)
         self._sync_chart_opacity(options)
-        if options.to_config() == old:
+        if options.to_config() == old and "float_top_metrics" not in changes and "float_bottom_metrics" not in changes:
             return
         if (old["taskbar_enabled"], old["taskbar_dual_open"]) != (
                 options.taskbar_enabled, options.taskbar_dual_open):
@@ -776,7 +847,7 @@ class FloatLabel(DragBehaviorMixin, QWidget):
                 options.float_bg_blur, options.float_blur_mode):
             self._apply_window_opacity()
             self.apply_style()
-        if not old["taskbar_enabled"] and options.taskbar_enabled:
+        if not old["taskbar_enabled"] and options.taskbar_enabled and not self.taskbar_preview_active:
             self.taskbar_screen = ""
         if taskbar_supported():
             if not options.taskbar_enabled:
@@ -805,6 +876,7 @@ class FloatLabel(DragBehaviorMixin, QWidget):
             if not options.taskbar_enabled:
                 self.display_mode = "float"
                 self.taskbar_preview_active = False
+        self._sync_float_headers()
         self.quotes.view_options_changed(previous)
         self.view_options_changed.emit()
         self.taskbar_options_changed.emit()
@@ -853,6 +925,13 @@ class FloatLabel(DragBehaviorMixin, QWidget):
         if normalized == self.visible_metrics:
             return
         self.visible_metrics = normalized
+        _, top, bottom = self._merge_single_into_rows(
+            normalized,
+            self.view_options.float_top_metrics,
+            self.view_options.float_bottom_metrics,
+        )
+        self.view_options.float_top_metrics = top
+        self.view_options.float_bottom_metrics = bottom
         self.quotes.metrics_changed()
         self._notify_change()
         self.quotes.refresh()
@@ -886,8 +965,7 @@ class FloatLabel(DragBehaviorMixin, QWidget):
 
     def set_header_visible(self, vis: bool):
         self.header_visible = bool(vis)
-        for table in self.float_tables:
-            table.horizontalHeader().setVisible(self.header_visible)
+        self._sync_float_headers()
         self._notify_change()
         self._defer_fit()
         self.display_flags_changed.emit()
@@ -1004,9 +1082,11 @@ class FloatLabel(DragBehaviorMixin, QWidget):
         pt = max(MIN_FONT_PT, min(MAX_FONT_PT, int(pt)))
         self.font.setPointSize(pt)
         self.k_delegate.set_point_size(pt)
+        self.card_k_delegate.set_point_size(pt)
         self.apply_style()
         self._notify_change()
         self.table.viewport().update()
+        self.card_view.update()
         self._defer_fit()
 
     def set_font_family(self, family: str):
@@ -1291,29 +1371,30 @@ class FloatLabel(DragBehaviorMixin, QWidget):
     def build_context_menu(self, surface="float"):
         return build_quote_menu(self, surface)
 
+    def get_float_metric_rows(self) -> tuple[list[str], list[str]]:
+        return self.view_options.float_metric_rows(self.visible_metrics)
+
+    def get_taskbar_metric_rows(self) -> tuple[list[str], list[str]]:
+        return self.view_options.taskbar_metric_rows(self.visible_metrics)
+
     def get_menubar_metric_rows(self) -> tuple[list[str], list[str]]:
         return self.view_options.menubar_metric_rows(self.visible_metrics)
 
     def get_surface_metrics(self, surface):
         if surface == "float":
-            return list(self.visible_metrics)
+            top, bottom = self.get_float_metric_rows()
+            return top + bottom
         if surface == "menubar":
             top, bottom = self.get_menubar_metric_rows()
             return top + bottom
-        if self.view_options.taskbar_sync_metrics:
-            return list(self.visible_metrics)
-        return list(self.view_options.taskbar_metrics)
+        top, bottom = self.get_taskbar_metric_rows()
+        return top + bottom
 
     def set_surface_metric_visible(self, surface, metric_id, visible):
         if surface == "float":
-            self.set_metric_visible(metric_id, visible)
-            return
-        if surface == "menubar":
-            if self.view_options.menubar_sync_metrics:
-                self.set_metric_visible(metric_id, visible)
-            elif self.view_options.menubar_lines == 2:
-                top = list(self.view_options.menubar_top_metrics)
-                bottom = list(self.view_options.menubar_bottom_metrics)
+            if self.view_options.float_lines == 2:
+                top = list(self.view_options.float_top_metrics)
+                bottom = list(self.view_options.float_bottom_metrics)
                 if visible:
                     if metric_id not in top and metric_id not in bottom:
                         (bottom if top else top).append(metric_id)
@@ -1322,24 +1403,33 @@ class FloatLabel(DragBehaviorMixin, QWidget):
                         top.remove(metric_id)
                     if metric_id in bottom:
                         bottom.remove(metric_id)
-                self.set_view_options(menubar_top_metrics=top, menubar_bottom_metrics=bottom)
+                self.set_view_options(float_top_metrics=top, float_bottom_metrics=bottom)
             else:
-                metrics = list(self.view_options.menubar_metrics)
-                if visible and metric_id not in metrics:
-                    metrics.append(metric_id)
-                elif not visible and metric_id in metrics:
-                    metrics.remove(metric_id)
-                self.set_view_options(menubar_metrics=metrics)
+                self.set_metric_visible(metric_id, visible)
             return
-        if self.view_options.taskbar_sync_metrics:
-            self.set_metric_visible(metric_id, visible)
+        prefix = "menubar" if surface == "menubar" else "taskbar"
+        if getattr(self.view_options, f"{prefix}_sync_metrics"):
+            self.set_surface_metric_visible("float", metric_id, visible)
+            return
+        if getattr(self.view_options, f"{prefix}_lines") == 2:
+            top = list(getattr(self.view_options, f"{prefix}_top_metrics"))
+            bottom = list(getattr(self.view_options, f"{prefix}_bottom_metrics"))
+            if visible:
+                if metric_id not in top and metric_id not in bottom:
+                    (bottom if top else top).append(metric_id)
+            else:
+                if metric_id in top:
+                    top.remove(metric_id)
+                if metric_id in bottom:
+                    bottom.remove(metric_id)
+            self.set_view_options(**{f"{prefix}_top_metrics": top, f"{prefix}_bottom_metrics": bottom})
         else:
-            metrics = list(self.view_options.taskbar_metrics)
+            metrics = list(getattr(self.view_options, f"{prefix}_metrics"))
             if visible and metric_id not in metrics:
                 metrics.append(metric_id)
             elif not visible and metric_id in metrics:
                 metrics.remove(metric_id)
-            self.set_view_options(taskbar_metrics=metrics)
+            self.set_view_options(**{f"{prefix}_metrics": metrics})
 
     def show_context_menu(self, global_pos, surface="float"):
         active = getattr(self, "_context_menu", None)

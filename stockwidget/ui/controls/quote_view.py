@@ -57,7 +57,7 @@ _HANDLED_ROLES = frozenset((Qt.DisplayRole, Qt.UserRole, Qt.TextAlignmentRole, Q
 
 class SimpleTableModel(QAbstractTableModel):
     """
-    主浮窗表格数据与格式
+    主浮窗表格数据与格式（支持标准按行个股与转置按列个股两种正交表格）。
     """
     def __init__(self, rows=None, headers=None, align_right_cols=None, parent=None):
         super().__init__(parent)
@@ -68,8 +68,10 @@ class SimpleTableModel(QAbstractTableModel):
         self.neutral_color = QColor(DEFAULT_NEUTRAL_COLOR)
         self._rows = rows or []
         self._headers = headers or []
-        self._align_right = align_right_cols or []
+        self._align_right = set(align_right_cols or [])
         self._color_roles = []
+        self.transposed = False
+        self.fixed_slots = 0
 
     def set_colors(
         self,
@@ -97,22 +99,36 @@ class SimpleTableModel(QAbstractTableModel):
                 self.index(self.rowCount() - 1, self.columnCount() - 1),
                 [Qt.ItemDataRole.ForegroundRole],
             )
-        if self.columnCount():
-            self.headerDataChanged.emit(
-                Qt.Orientation.Horizontal, 0, self.columnCount() - 1
-            )
+        if self.transposed and self.rowCount():
+            self.headerDataChanged.emit(Qt.Orientation.Vertical, 0, self.rowCount() - 1)
+        elif not self.transposed and self.columnCount():
+            self.headerDataChanged.emit(Qt.Orientation.Horizontal, 0, self.columnCount() - 1)
+
+    def _slot_count(self):
+        return max(len(self._rows), self.fixed_slots) if self.fixed_slots > 0 else len(self._rows)
 
     def rowCount(self, parent=QModelIndex()):
-        return len(self._rows)
+        return len(self._headers) if self.transposed else self._slot_count()
 
     def columnCount(self, parent=QModelIndex()):
-        return len(self._headers)
+        return self._slot_count() if self.transposed else len(self._headers)
 
     def data(self, index, role=Qt.DisplayRole):
         if role not in _HANDLED_ROLES or not index.isValid():
             return None
-        r, c = index.row(), index.column()
-        cell = self._rows[r][c]
+        if self.transposed:
+            stock_idx, metric_idx = index.column(), index.row()
+        else:
+            stock_idx, metric_idx = index.row(), index.column()
+        if stock_idx >= len(self._rows) or metric_idx >= len(self._rows[stock_idx]):
+            if role == Qt.DisplayRole:
+                return ""
+            if role == Qt.ForegroundRole:
+                return self.text_color
+            if role == Qt.TextAlignmentRole:
+                return _ALIGN_RIGHT if metric_idx in self._align_right else _ALIGN_LEFT
+            return None
+        cell = self._rows[stock_idx][metric_idx]
 
         if role == Qt.DisplayRole:
             return "" if isinstance(cell, (dict, MiniChartCell)) else str(cell)
@@ -125,30 +141,36 @@ class SimpleTableModel(QAbstractTableModel):
             return None
 
         if role == Qt.ForegroundRole:
-            if r >= len(self._color_roles) or c >= len(self._color_roles[r]):
+            if stock_idx >= len(self._color_roles) or metric_idx >= len(self._color_roles[stock_idx]):
                 return self.text_color
-            return self.color_for_role(self._color_roles[r][c])
+            return self.color_for_role(self._color_roles[stock_idx][metric_idx])
 
         if isinstance(cell, BidAskCell):
             return Qt.AlignCenter
-        return _ALIGN_RIGHT if c in self._align_right else _ALIGN_LEFT
+        return _ALIGN_RIGHT if metric_idx in self._align_right else _ALIGN_LEFT
 
     def headerData(self, section, orientation, role=Qt.DisplayRole):
-        if orientation == Qt.Horizontal and 0 <= section < len(self._headers):
+        expected = Qt.Vertical if self.transposed else Qt.Horizontal
+        if orientation == expected and 0 <= section < len(self._headers):
             if role == Qt.DisplayRole:
                 return self._headers[section]
             if role == Qt.ForegroundRole:
                 return self.text_color
         return None
 
-    def set_rows_headers(self, rows, headers, color_roles):
-        if len(rows) == len(self._rows) and headers == self._headers:
+    def set_rows_headers(self, rows, headers, color_roles, *, transposed: bool | None = None, fixed_slots: int | None = None):
+        new_transposed = self.transposed if transposed is None else bool(transposed)
+        new_fixed = self.fixed_slots if fixed_slots is None else max(0, int(fixed_slots))
+        if (len(rows) == len(self._rows)
+                and headers == self._headers
+                and new_transposed == self.transposed
+                and new_fixed == self.fixed_slots):
             self._rows = rows
             self._color_roles = color_roles
-            if self._rows and self._headers:
+            if self.rowCount() and self.columnCount():
                 self.dataChanged.emit(
                     self.index(0, 0),
-                    self.index(len(self._rows) - 1, len(self._headers) - 1),
+                    self.index(self.rowCount() - 1, self.columnCount() - 1),
                     [
                         Qt.ItemDataRole.DisplayRole,
                         Qt.ItemDataRole.ForegroundRole,
@@ -161,6 +183,8 @@ class SimpleTableModel(QAbstractTableModel):
         self._rows = rows
         self._headers = headers
         self._color_roles = color_roles
+        self.transposed = new_transposed
+        self.fixed_slots = new_fixed
         self.endResetModel()
 
     def set_align_right_cols(self, cols_idx):
@@ -205,9 +229,16 @@ def paint_bid_ask(painter, rect, font, cell, model, padding=4):
 
 
 class QuoteItemDelegate(QStyledItemDelegate):
-    """Render the paired metric in one cell; ordinary metrics use Qt's delegate."""
+    """Render paired bid/ask and mini-chart cells consistently in normal and transposed tables."""
+
+    def __init__(self, parent=None, mini_chart_delegate=None):
+        super().__init__(parent)
+        self.mini_chart_delegate = mini_chart_delegate
+
     def sizeHint(self, option, index):
         cell = index.data(Qt.UserRole)
+        if isinstance(cell, MiniChartCell) and self.mini_chart_delegate is not None:
+            return self.mini_chart_delegate.sizeHint(option, index)
         if not isinstance(cell, BidAskCell):
             return super().sizeHint(option, index)
         styled = QStyleOptionViewItem(option)
@@ -216,6 +247,19 @@ class QuoteItemDelegate(QStyledItemDelegate):
 
     def paint(self, painter, option, index):
         cell = index.data(Qt.UserRole)
+        if isinstance(cell, MiniChartCell) and self.mini_chart_delegate is not None:
+            model = index.model()
+            transposed = bool(getattr(model, "transposed", False))
+            painter.save()
+            painter.setFont(option.font)
+            self.mini_chart_delegate.paint_cell(
+                painter,
+                option.rect,
+                cell,
+                draw_axis=transposed or not getattr(option.widget, "_shared_amplitude_axis", False),
+            )
+            painter.restore()
+            return
         if not isinstance(cell, BidAskCell):
             return super().paint(painter, option, index)
         styled = QStyleOptionViewItem(option)
@@ -433,6 +477,9 @@ class _TableGrid(QWidget):
         viewport = table.viewport()
         origin = viewport.mapTo(table, QPoint())
         header = table.horizontalHeader()
+        vheader = table.verticalHeader()
+        if vheader.isVisible() and bounds.left() < origin.x() - 0.5 < bounds.right():
+            column_edges.append(origin.x() - 0.5)
         for c in range(model.columnCount()):
             if table.isColumnHidden(c):
                 continue
@@ -490,7 +537,7 @@ class QuoteTableView(QTableView):
     def paintEvent(self, event):
         super().paintEvent(event)
         model = self.model()
-        if model is None:
+        if model is None or getattr(model, "transposed", False):
             return
         # Imported here because the chart delegate retains the original candle
         # renderer from this module.
@@ -540,15 +587,20 @@ class QuoteTableView(QTableView):
             painter.end()
 
 
-def pager_regions(rect):
+def pager_regions(rect, orientation=Qt.Vertical):
+    if orientation == Qt.Horizontal:
+        w = max(1, rect.width() // 3)
+        return (QRect(rect.x(), rect.y(), w, rect.height()),
+                QRect(rect.x() + w, rect.y(), rect.width() - 2 * w, rect.height()),
+                QRect(rect.right() - w + 1, rect.y(), w, rect.height()))
     h = max(1, rect.height() // 3)
     return (QRect(rect.x(), rect.y(), rect.width(), h),
             QRect(rect.x(), rect.y() + h, rect.width(), rect.height() - 2 * h),
             QRect(rect.x(), rect.bottom() - h + 1, rect.width(), h))
 
 
-def pager_hit(rect, x, y):
-    previous, _, following = pager_regions(rect)
+def pager_hit(rect, x, y, orientation=Qt.Vertical):
+    previous, _, following = pager_regions(rect, orientation)
     if previous.contains(x, y):
         return -1
     if following.contains(x, y):
@@ -556,31 +608,40 @@ def pager_hit(rect, x, y):
     return 0
 
 
-def pager_size(page, font, minimum_width=38):
+def pager_size(page, font, minimum_width=38, orientation=Qt.Vertical):
     fm = QFontMetrics(font)
     digits = len(str(page.count if page else 1))
     # Reserve the widest digits for both numbers, independent of the current page.
     digit_width = max(fm.horizontalAdvance(str(n)) for n in range(10))
-    width = max(minimum_width, 2 * digits * digit_width + fm.horizontalAdvance("/") + 8)
+    text_width = 2 * digits * digit_width + fm.horizontalAdvance("/") + 8
+    if orientation == Qt.Horizontal:
+        arrow_w = max(14, fm.height() + 2)
+        return QSize(max(minimum_width, text_width + arrow_w * 2), max(18, fm.height() + 4))
+    width = max(minimum_width, text_width)
     return QSize(width, max(14, fm.height() + 4) * 3)
 
 
-def paint_pager(painter, rect, page, color, font):
+def paint_pager(painter, rect, page, color, font, orientation=Qt.Vertical):
     painter.save()
     painter.setClipRect(rect)
     label = f"{page.index + 1}/{page.count}"
     painter.setFont(font)
     painter.setPen(color)
-    previous, middle, following = pager_regions(rect)
+    previous, middle, following = pager_regions(rect, orientation)
     painter.drawText(middle, Qt.AlignCenter, label)
     painter.setRenderHint(QPainter.Antialiasing)
     for area, direction in ((previous, -1), (following, 1)):
         center = QRectF(area).center()
-        half_width = min(QFontMetrics(font).height() / 4, area.width() / 4, area.height() / 3)
+        half = min(QFontMetrics(font).height() / 4, area.width() / 3, area.height() / 3)
         path = QPainterPath()
-        path.moveTo(center.x() - half_width, center.y() - direction * half_width / 2)
-        path.lineTo(center.x(), center.y() + direction * half_width / 2)
-        path.lineTo(center.x() + half_width, center.y() - direction * half_width / 2)
+        if orientation == Qt.Horizontal:
+            path.moveTo(center.x() - direction * half / 2, center.y() - half)
+            path.lineTo(center.x() + direction * half / 2, center.y())
+            path.lineTo(center.x() - direction * half / 2, center.y() + half)
+        else:
+            path.moveTo(center.x() - half, center.y() - direction * half / 2)
+            path.lineTo(center.x(), center.y() + direction * half / 2)
+            path.lineTo(center.x() + half, center.y() - direction * half / 2)
         painter.drawPath(path)
     painter.restore()
 
@@ -592,19 +653,21 @@ class PagerWidget(QWidget):
         super().__init__(parent)
         self.page = None
         self.color = QColor("white")
+        self.orientation = Qt.Vertical
         self.setCursor(Qt.PointingHandCursor)
-        self.setToolTip("单击上方 / 下方翻页；按住任意位置拖动；双击隐藏")
+        self.setToolTip("单击箭头翻页；按住任意位置拖动；双击隐藏")
         self.hide()
 
     def sizeHint(self):
-        return pager_size(self.page, self.font())
+        return pager_size(self.page, self.font(), orientation=self.orientation)
 
-    def set_page(self, page, color, font):
+    def set_page(self, page, color, font, orientation=Qt.Vertical):
         visible = bool(page.controls) if page is not None else False
         if (self.page == page and self.color == color and self.font() == font
+                and self.orientation == orientation
                 and (not self.isHidden()) == visible):
             return
-        self.page, self.color = page, QColor(color)
+        self.page, self.color, self.orientation = page, QColor(color), orientation
         self.setFont(font)
         self.setFixedSize(self.sizeHint())
         self.setVisible(visible)
@@ -613,10 +676,10 @@ class PagerWidget(QWidget):
     def paintEvent(self, event):
         if self.page:
             painter = QPainter(self)
-            paint_pager(painter, self.rect(), self.page, self.color, self.font())
+            paint_pager(painter, self.rect(), self.page, self.color, self.font(), self.orientation)
 
     def activate_at(self, position):
         """由宿主的共享拖拽过滤器确认未拖动后调用。"""
-        delta = pager_hit(self.rect(), position.x(), position.y())
+        delta = pager_hit(self.rect(), position.x(), position.y(), self.orientation)
         if delta:
             self.page_requested.emit(delta)

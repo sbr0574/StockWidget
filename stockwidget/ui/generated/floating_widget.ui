@@ -82,34 +82,9 @@
        </widget>
       </item>
       <item>
-       <widget class="QFrame" name="split_separator">
-        <property name="frameShape">
-         <enum>QFrame::Shape::VLine</enum>
-        </property>
-        <property name="frameShadow">
-         <enum>QFrame::Shadow::Plain</enum>
-        </property>
-        <property name="lineWidth">
-         <number>1</number>
-        </property>
-       </widget>
-      </item>
-      <item>
-       <widget class="QuoteTableView" name="right_table">
-        <property name="showGrid">
-         <bool>false</bool>
-        </property>
-        <property name="frameShape">
-         <enum>QFrame::Shape::NoFrame</enum>
-        </property>
-        <property name="selectionMode">
-         <enum>QAbstractItemView::SelectionMode::NoSelection</enum>
-        </property>
+       <widget class="QuoteCardView" name="card_view">
         <property name="focusPolicy">
          <enum>Qt::FocusPolicy::NoFocus</enum>
-        </property>
-        <property name="textElideMode">
-         <enum>Qt::TextElideMode::ElideNone</enum>
         </property>
        </widget>
       </item>
@@ -139,6 +114,11 @@
    <class>QuoteTableView</class>
    <extends>QTableView</extends>
    <header>stockwidget.ui.controls.quote_view</header>
+  </customwidget>
+  <customwidget>
+   <class>QuoteCardView</class>
+   <extends>QWidget</extends>
+   <header>stockwidget.ui.controls.quote_cards</header>
   </customwidget>
   <customwidget>
    <class>PagerWidget</class>

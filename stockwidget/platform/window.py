@@ -19,14 +19,91 @@ from stockwidget.platform.capabilities import (
 )
 
 
-def sync_macos_dock_icon():
-    """Normal visible windows have a Dock entry; the tray-only app does not."""
+_MACOS_DOCK_REOPEN_CALLBACK = None
+_MACOS_DOCK_REOPEN_INSTALLED = set()
+_MACOS_DOCK_REOPEN_TRAMPOLINES = []
+
+
+def sync_macos_dock_icon(always_show: bool | None = None):
+    """Normal visible windows or always_show preference keep a Dock entry."""
     if not is_cocoa():
         return
     from PySide6.QtWidgets import QApplication
+    if always_show is None:
+        app = QApplication.instance()
+        win = getattr(app, "win", None) if app is not None else None
+        options = getattr(win, "view_options", None) if win is not None else None
+        always_show = bool(getattr(options, "show_dock_icon", False))
+    if always_show:
+        _set_macos_activation_policy(0)
+        return
     visible = any(window.isVisible() and window.windowType() == Qt.Window
                   for window in QApplication.topLevelWidgets())
     _set_macos_activation_policy(0 if visible else 1)
+
+
+def install_macos_dock_reopen_handler(callback):
+    """在 macOS 上响应程序坞图标点击（保留原委托实现）。"""
+    global _MACOS_DOCK_REOPEN_CALLBACK
+    _MACOS_DOCK_REOPEN_CALLBACK = callback
+    if not is_cocoa():
+        return False
+    try:
+        objc = ctypes.CDLL(ctypes.util.find_library("objc"))
+        objc.objc_getClass.argtypes = [ctypes.c_char_p]
+        objc.objc_getClass.restype = ctypes.c_void_p
+        objc.object_getClass.argtypes = [ctypes.c_void_p]
+        objc.object_getClass.restype = ctypes.c_void_p
+        objc.sel_registerName.argtypes = [ctypes.c_char_p]
+        objc.sel_registerName.restype = ctypes.c_void_p
+        objc.class_getInstanceMethod.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
+        objc.class_getInstanceMethod.restype = ctypes.c_void_p
+        objc.method_getImplementation.argtypes = [ctypes.c_void_p]
+        objc.method_getImplementation.restype = ctypes.c_void_p
+        objc.method_getTypeEncoding.argtypes = [ctypes.c_void_p]
+        objc.method_getTypeEncoding.restype = ctypes.c_char_p
+        objc.class_addMethod.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_char_p]
+        objc.class_addMethod.restype = ctypes.c_bool
+        objc.class_replaceMethod.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_char_p]
+        objc.class_replaceMethod.restype = ctypes.c_void_p
+
+        send_ptr = ctypes.CFUNCTYPE(ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p)(("objc_msgSend", objc))
+        ns_app = send_ptr(objc.objc_getClass(b"NSApplication"), objc.sel_registerName(b"sharedApplication"))
+        delegate = send_ptr(ns_app, objc.sel_registerName(b"delegate")) if ns_app else None
+        if not delegate:
+            return False
+        delegate_cls = objc.object_getClass(delegate)
+        if not delegate_cls or delegate_cls in _MACOS_DOCK_REOPEN_INSTALLED:
+            return bool(delegate_cls)
+        selector = objc.sel_registerName(b"applicationShouldHandleReopen:hasVisibleWindows:")
+        signature = ctypes.CFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_bool)
+        method = objc.class_getInstanceMethod(delegate_cls, selector)
+        original = signature(objc.method_getImplementation(method)) if method else None
+        encoding = objc.method_getTypeEncoding(method) if method else b"B@:@B"
+
+        @signature
+        def _reopen(self_obj, cmd, app_obj, has_visible):
+            try:
+                cb = _MACOS_DOCK_REOPEN_CALLBACK
+                if callable(cb) and cb():
+                    return False
+            except Exception:
+                logging.getLogger(__name__).debug("程序坞点击回调失败", exc_info=True)
+            if original is not None:
+                return bool(original(self_obj, cmd, app_obj, has_visible))
+            return True
+
+        _MACOS_DOCK_REOPEN_TRAMPOLINES.append(_reopen)
+        func_ptr = ctypes.cast(_reopen, ctypes.c_void_p)
+        if method:
+            objc.class_replaceMethod(delegate_cls, selector, func_ptr, encoding)
+        else:
+            objc.class_addMethod(delegate_cls, selector, func_ptr, encoding)
+        _MACOS_DOCK_REOPEN_INSTALLED.add(delegate_cls)
+        return True
+    except Exception:
+        logging.getLogger(__name__).debug("安装程序坞点击监听失败", exc_info=True)
+        return False
 
 
 def _set_macos_activation_policy(policy):

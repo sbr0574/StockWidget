@@ -49,20 +49,12 @@ def _view_toggles(menu, source, surface="float", *, include_taskbar=False, inclu
         return action
 
     if include_taskbar and taskbar_supported():
-        add("任务栏行情", lambda: source.view_options.taskbar_enabled,
+        add("在任务栏中显示行情", lambda: source.view_options.taskbar_enabled,
             lambda enabled: source.set_view_options(taskbar_enabled=enabled))
     elif (include_taskbar or include_menubar) and menubar_supported():
-        add("菜单栏行情", lambda: source.view_options.menubar_enabled,
+        add("在菜单栏中显示行情", lambda: source.view_options.menubar_enabled,
             lambda enabled: source.set_view_options(menubar_enabled=enabled))
 
-    def split_key():
-        current = surface() if callable(surface) else surface
-        return ("float_split_enabled"
-                if current in ("float", "menubar") or source.view_options.taskbar_sync_split
-                else "taskbar_split_enabled")
-
-    add("分栏", lambda: getattr(source.view_options, split_key()),
-        lambda enabled: source.set_view_options(**{split_key(): enabled}))
     through = add("鼠标穿透", lambda: source.click_through, source.set_click_through)
     if not click_through_supported():
         through.setEnabled(False)
@@ -529,22 +521,41 @@ def build_quote_menu(source, surface="float"):
 
     if surface == "float":
         act_header = QAction("显示表头", menu, checkable=True)
-        act_header.setChecked(source.header_visible)
+        allows_header = source.view_options.float_allows_header
+        act_header.setChecked(source.header_visible and allows_header)
+        act_header.setEnabled(allows_header)
         act_header.toggled.connect(source.set_header_visible)
         menu.addAction(act_header)
 
-    if surface != "menubar":
-        act_grid = QAction("显示网格", menu, checkable=True)
-        act_grid.setChecked(source.grid_visible)
-        act_grid.toggled.connect(source.set_grid_visible)
-        menu.addAction(act_grid)
+    act_grid = QAction("显示分隔线", menu, checkable=True)
+    act_grid.setChecked(source.grid_visible)
+    act_grid.toggled.connect(source.set_grid_visible)
+    menu.addAction(act_grid)
 
-    if surface == "menubar":
+    if surface == "float":
+        act_two_lines = QAction("双行显示", menu, checkable=True)
+        act_two_lines.setChecked(source.view_options.float_lines == 2)
+        act_two_lines.toggled.connect(lambda enabled: source.set_view_options(float_lines=2 if enabled else 1))
+        menu.addAction(act_two_lines)
+    elif surface == "taskbar":
+        act_two_lines = QAction("双行显示", menu, checkable=True)
+        synced = source.view_options.taskbar_sync_metrics
+        act_two_lines.setChecked(source.view_options.effective_taskbar_lines == 2)
+        act_two_lines.toggled.connect(
+            lambda enabled: source.set_view_options(
+                **({"float_lines": 2 if enabled else 1} if synced else {"taskbar_lines": 2 if enabled else 1})
+            )
+        )
+        menu.addAction(act_two_lines)
+    elif surface == "menubar":
         act_two_lines = QAction("双行显示", menu, checkable=True)
         synced = source.view_options.menubar_sync_metrics
         act_two_lines.setChecked(source.view_options.effective_menubar_lines == 2)
-        act_two_lines.setEnabled(not synced)
-        act_two_lines.toggled.connect(lambda enabled: source.set_view_options(menubar_lines=2 if enabled else 1))
+        act_two_lines.toggled.connect(
+            lambda enabled: source.set_view_options(
+                **({"float_lines": 2 if enabled else 1} if synced else {"menubar_lines": 2 if enabled else 1})
+            )
+        )
         menu.addAction(act_two_lines)
 
     act_color = QAction("统一颜色", menu, checkable=True)
@@ -586,7 +597,7 @@ def build_quote_menu(source, surface="float"):
         _add_opacity_menu(menu, source.view_options.menubar_opacity_pct,
                           lambda percent: source.set_view_options(menubar_opacity_pct=percent))
         menu.addSeparator()
-        dual_action = QAction("同时显示浮窗", menu, checkable=True)
+        dual_action = QAction("开启菜单栏行情时保留浮窗", menu, checkable=True)
         dual_action.setChecked(source.view_options.menubar_dual_open)
         dual_action.toggled.connect(lambda enabled: source.set_view_options(menubar_dual_open=enabled))
         menu.addAction(dual_action)

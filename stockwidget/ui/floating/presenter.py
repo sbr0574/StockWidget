@@ -22,7 +22,7 @@ from stockwidget.core.quote_presentation import (
     sorted_quote_indices,
     project_quote_columns,
 )
-from stockwidget.core.view_options import column_ranges, page_slice
+from stockwidget.core.view_options import matrix_slot, page_slice
 from stockwidget.core.window_rules import quote_timestamp
 from stockwidget.data.quotes import MARKET_BREADTH_KEY, fetch_quote_result, request_quote_details
 
@@ -82,19 +82,23 @@ class QuotePresenter(QObject):
             timer.timeout.connect(partial(self.change_page, surface, 1, automatic=True))
             self.page_timers[surface] = timer
 
+    def _effective_float_metric_rows(self) -> tuple[list[str], list[str]]:
+        """排序期间临时补上名称，但不改写用户保存的指标显示配置。"""
+        top, bottom = self.window.view_options.float_metric_rows(self.window.visible_metrics)
+        if self.sort_header is not None and NAME_METRIC_ID not in top and NAME_METRIC_ID not in bottom:
+            top = [NAME_METRIC_ID, *top]
+        return top, bottom
+
     def _effective_visible_metrics(self):
-        """排序期间强制显示名称，但不改写用户保存的指标显示配置。"""
-        metrics = list(self.window.visible_metrics)
-        if self.sort_header is not None and NAME_METRIC_ID not in metrics:
-            metrics.insert(0, NAME_METRIC_ID)
-        return metrics
+        top, bottom = self._effective_float_metric_rows()
+        return top + bottom
 
     def _available_sort_headers(self):
-        """Shared sorting can use either enabled surface's effective metrics."""
-        headers = set(metric_headers(self.window.visible_metrics))
+        """Shared sorting can use any enabled surface's effective metrics."""
+        headers = set(metric_headers(self.window.get_surface_metrics("float")))
         options = self.window.view_options
         if options.taskbar_enabled and not options.taskbar_sync_metrics:
-            headers.update(metric_headers(options.taskbar_metrics))
+            headers.update(metric_headers(self.window.get_surface_metrics("taskbar")))
         if options.menubar_enabled and not options.menubar_sync_metrics:
             headers.update(metric_headers(self.window.get_surface_metrics("menubar")))
         return headers
@@ -115,22 +119,28 @@ class QuotePresenter(QObject):
     def view_options_changed(self, previous):
         """同步设置只改变有效视图；各显示面的页码仍独立维护。"""
         options = self.window.view_options
-        limit_keys = {"float": "float_max_rows", "taskbar": "taskbar_rows", "menubar": "menubar_max_items"}
-        for surface, limit in limit_keys.items():
-            if (getattr(previous, limit) != getattr(options, limit)
-                    or previous.page_settings(surface)[0] != options.page_settings(surface)[0]
-                    or getattr(previous, f"{surface}_page_mode") != getattr(options, f"{surface}_page_mode")
-                    or previous.split_settings(surface)[0] != options.split_settings(surface)[0]
-                    or (surface == "float" and previous.float_paging_enabled != options.float_paging_enabled)):
-                setattr(self, f"{surface}_page", 0)
+        if (previous.float_page_capacity != options.float_page_capacity
+                or previous.float_layout_mode != options.float_layout_mode
+                or previous.page_settings("float")[0] != options.page_settings("float")[0]
+                or previous.float_page_mode != options.float_page_mode):
+            self.float_page = 0
+        if (previous.effective_taskbar_rows != options.effective_taskbar_rows
+                or previous.page_settings("taskbar")[0] != options.page_settings("taskbar")[0]
+                or previous.taskbar_page_mode != options.taskbar_page_mode):
+            self.taskbar_page = 0
+        if (previous.menubar_max_items != options.menubar_max_items
+                or previous.page_settings("menubar")[0] != options.page_settings("menubar")[0]
+                or previous.menubar_page_mode != options.menubar_page_mode):
+            self.menubar_page = 0
         self.metrics_changed()
 
     def metrics_changed(self):
-        """两处均不再使用当前排序指标时恢复自选顺序。"""
+        """各显示面均不再使用当前排序指标时恢复自选顺序。"""
         if self.sort_header is not None and self.sort_header not in self._available_sort_headers():
             self.sort_header = None
             self.float_page = self.taskbar_page = self.menubar_page = 0
             self.window.table.horizontalHeader().setSortIndicatorShown(False)
+            self.window.table.verticalHeader().setSortIndicatorShown(False)
         self.reproject()
 
     def project_rows(self, full_rows: list[dict], color_roles: list[dict], sort_values=None):
@@ -149,27 +159,21 @@ class QuotePresenter(QObject):
     def get_page(self, surface):
         options = self.window.view_options
         if surface == "float":
-            limit = options.float_max_rows if options.float_paging_enabled else 0
+            limit = options.float_page_capacity
         elif surface == "menubar":
             limit = options.menubar_max_items
         else:
-            limit = options.taskbar_rows
-        if options.split_settings(surface)[0]:
-            limit *= 2
+            limit = options.effective_taskbar_rows
         mode, _interval = options.page_settings(surface)
         return page_slice(len(self._ordered_rows), limit, mode,
                           getattr(self, f"{surface}_page"))
 
     def instrument_at(self, surface, row, block=0):
-        """Resolve identity through sorting, independent pages and split columns."""
+        """Resolve identity through sorting and independent pages."""
         page = self.get_page(surface)
-        ranges = column_ranges(page.stop - page.start, self.window.view_options.split_settings(surface)[0])
-        if not 0 <= block < len(ranges):
+        if not 0 <= row < page.stop - page.start:
             return None
-        start, stop = ranges[block]
-        if not 0 <= row < stop - start:
-            return None
-        offset = page.start + start + row
+        offset = page.start + row
         key = self._ordered_keys[offset] if offset < len(self._ordered_keys) else None
         return self.window.checked_codes.get(key)
 
@@ -409,7 +413,7 @@ class QuotePresenter(QObject):
                     result[key] = instrument
         return result
 
-    def _mini_cells(self, rows, headers, keys, split=False):
+    def _mini_cells(self, rows, headers, keys, *, column_groups=None):
         if "迷你图" not in headers:
             return rows
         column = headers.index("迷你图")
@@ -426,10 +430,12 @@ class QuotePresenter(QObject):
                     candle = (*candle[:4], reference or 0)
             row[column] = MiniChartCell(kind, candle, points)
         if kind == "amplitude":
-            for start, stop in column_ranges(len(rows), split):
-                limits = amplitude_limits(row[column] for row in rows[start:stop])
-                for row in rows[start:stop]:
-                    row[column] = replace(row[column], limits=limits)
+            groups = [list(range(len(rows)))] if column_groups is None else column_groups
+            for indices in groups:
+                limits = amplitude_limits(rows[i][column] for i in indices if 0 <= i < len(rows))
+                for i in indices:
+                    if 0 <= i < len(rows):
+                        rows[i][column] = replace(rows[i][column], limits=limits)
         return rows
 
     def _project_float_page(self):
@@ -437,40 +443,78 @@ class QuotePresenter(QObject):
         self.float_page = page.index
         full_rows = self._ordered_rows[page.start:page.stop]
         color_roles = self._ordered_color_roles[page.start:page.stop]
+        options = self.window.view_options
 
-        # 名称与其余指标统一按用户配置顺序展开；排序期间名称被临时补到首列。
-        headers = metric_headers(self._effective_visible_metrics())
-
+        top_metrics, bottom_metrics = self._effective_float_metric_rows()
+        headers = metric_headers(top_metrics + bottom_metrics)
         proj_rows, projected_roles, right_cols = project_quote_columns(full_rows, color_roles, headers)
-        split, separator = self.window.view_options.split_settings("float")
-        self._mini_cells(proj_rows, headers, self._ordered_keys[page.start:page.stop], split)
-        ranges = column_ranges(len(proj_rows), split)
-        for model, (start, stop) in zip((self.window.model, self.window.right_model), ranges):
-            model.set_align_right_cols(right_cols)
-            model.set_rows_headers(proj_rows[start:stop], headers, projected_roles[start:stop])
-        if not split:
-            self.window.right_model.set_rows_headers([], headers, [])
-        self.window.table.setVisible(bool(headers))
-        self.window.right_table.setVisible(bool(headers) and split)
-        self.window.split_separator.setVisible(bool(headers) and split and separator)
-        self.window._sync_colors_to_views()
+        grid_rows, grid_cols = options.float_grid_dimensions(len(proj_rows))
+        if options.float_lines == 1 and options.float_layout_mode == "matrix" and options.float_metric_direction == "column":
+            grouped: dict[int, list[int]] = {}
+            for i in range(len(proj_rows)):
+                _r, c = matrix_slot(i, grid_rows, grid_cols, options.float_matrix_order)
+                grouped.setdefault(c, []).append(i)
+            column_groups = list(grouped.values())
+        elif options.float_lines == 2 or options.float_metric_direction == "row" or options.float_layout_mode == "horizontal":
+            column_groups = [[i] for i in range(len(proj_rows))]
+        else:
+            column_groups = [list(range(len(proj_rows)))]
+        self._mini_cells(proj_rows, headers, self._ordered_keys[page.start:page.stop], column_groups=column_groups)
 
-        old_kline_col = self.window.k_column_visible_index
-        new_kline_col = headers.index("迷你图") if "迷你图" in headers else None
-        for table, delegate, default in ((self.window.table, self.window.k_delegate, self.window._default_item_delegate),
-                                         (self.window.right_table, self.window.right_k_delegate, self.window._right_default_delegate)):
-            if old_kline_col is not None and old_kline_col != new_kline_col:
-                table.setItemDelegateForColumn(old_kline_col, default)
-            if new_kline_col is not None:
-                delegate.set_point_size(self.window.font.pointSize())
-                table.setItemDelegateForColumn(new_kline_col, delegate)
-            header = table.horizontalHeader()
+        is_table = options.float_is_table_mode
+        table = self.window.table
+        card_view = self.window.card_view
+        if is_table:
+            transposed = options.float_layout_mode == "horizontal"
+            fixed_slots = options.float_max_items if options.float_limit_enabled else 0
+            self.window.model.set_align_right_cols(right_cols)
+            self.window.model.set_rows_headers(
+                proj_rows, headers, projected_roles, transposed=transposed, fixed_slots=fixed_slots
+            )
+            show_header = bool(self.window.header_visible and options.float_allows_header)
+            hheader = table.horizontalHeader()
+            vheader = table.verticalHeader()
+            hheader.setVisible(show_header and not transposed)
+            vheader.setVisible(show_header and transposed)
+            active_header = vheader if transposed else hheader
+            inactive_header = hheader if transposed else vheader
+            inactive_header.setSortIndicatorShown(False)
             if self.sort_header in headers:
-                header.setSortIndicator(headers.index(self.sort_header), self.sort_order)
-                header.setSortIndicatorShown(True)
+                active_header.setSortIndicator(headers.index(self.sort_header), self.sort_order)
+                active_header.setSortIndicatorShown(True)
             else:
-                header.setSortIndicatorShown(False)
-        self.window.k_column_visible_index = new_kline_col
+                active_header.setSortIndicatorShown(False)
+            table.setVisible(bool(headers))
+            card_view.setVisible(False)
+        else:
+            header_to_col = {header: idx for idx, header in enumerate(headers)}
+            top_cols = [header_to_col[h] for h in metric_headers(top_metrics) if h in header_to_col]
+            bottom_cols = [header_to_col[h] for h in metric_headers(bottom_metrics) if h in header_to_col]
+            self.window.model.set_rows_headers([], headers, [], transposed=False, fixed_slots=0)
+            table.horizontalHeader().setSortIndicatorShown(False)
+            table.verticalHeader().setSortIndicatorShown(False)
+            card_view.set_data(
+                rows=proj_rows,
+                headers=headers,
+                color_roles=projected_roles,
+                right_cols=right_cols,
+                top_cols=top_cols,
+                bottom_cols=bottom_cols,
+                lines=options.float_lines,
+                layout_mode=options.float_layout_mode,
+                metric_direction=options.float_metric_direction,
+                matrix_order=options.float_matrix_order,
+                dual_row_align=options.float_dual_row_align,
+                grid_rows=grid_rows,
+                grid_cols=grid_cols,
+                mini_chart_type=options.mini_chart_type,
+            )
+            table.setVisible(False)
+            card_view.setVisible(bool(headers))
+
+        self.window.k_delegate.set_point_size(self.window.font.pointSize())
+        self.window.k_column_visible_index = headers.index("迷你图") if "迷你图" in headers else None
+        self.window._sync_colors_to_views()
 
         if not headers:
             self.window._show_message(
@@ -486,12 +530,17 @@ class QuotePresenter(QObject):
     def _project_taskbar_page(self):
         page = self.get_page("taskbar")
         self.taskbar_page = page.index
-        metrics = self._effective_visible_metrics() if self.window.view_options.taskbar_sync_metrics else self.window.view_options.taskbar_metrics
+        if self.window.view_options.taskbar_sync_metrics:
+            top, bottom = self._effective_float_metric_rows()
+            metrics = top + bottom
+        else:
+            metrics = self.window.get_surface_metrics("taskbar")
         headers = metric_headers(metrics)
         rows, roles, right_cols = project_quote_columns(
             self._ordered_rows[page.start:page.stop], self._ordered_color_roles[page.start:page.stop], headers)
-        self._mini_cells(rows, headers, self._ordered_keys[page.start:page.stop],
-                         self.window.view_options.split_settings("taskbar")[0])
+        groups = ([[i] for i in range(len(rows))]
+                  if self.window.view_options.effective_taskbar_lines == 2 else None)
+        self._mini_cells(rows, headers, self._ordered_keys[page.start:page.stop], column_groups=groups)
         self.window.taskbar_model.set_align_right_cols(right_cols)
         self.window.taskbar_model.set_rows_headers(rows, headers, roles)
         self.window._sync_colors_to_views()
@@ -499,13 +548,15 @@ class QuotePresenter(QObject):
     def _project_menubar_page(self):
         page = self.get_page("menubar")
         self.menubar_page = page.index
-        metrics = (self._effective_visible_metrics()
-                   if self.window.view_options.menubar_sync_metrics
-                   else self.window.get_surface_metrics("menubar"))
+        if self.window.view_options.menubar_sync_metrics:
+            top, bottom = self._effective_float_metric_rows()
+            metrics = top + bottom
+        else:
+            metrics = self.window.get_surface_metrics("menubar")
         headers = metric_headers(metrics)
         rows, roles, right_cols = project_quote_columns(
             self._ordered_rows[page.start:page.stop], self._ordered_color_roles[page.start:page.stop], headers)
-        self._mini_cells(rows, headers, self._ordered_keys[page.start:page.stop], False)
+        self._mini_cells(rows, headers, self._ordered_keys[page.start:page.stop], column_groups=[[i] for i in range(len(rows))])
         self.window.menubar_model.set_align_right_cols(right_cols)
         self.window.menubar_model.set_rows_headers(rows, headers, roles)
         self.window._sync_colors_to_views()
@@ -736,11 +787,13 @@ class QuotePresenter(QObject):
         self.sort_header = None
         self.float_page = self.taskbar_page = self.menubar_page = 0
         self.window.table.horizontalHeader().setSortIndicatorShown(False)
+        self.window.table.verticalHeader().setSortIndicatorShown(False)
         self.reproject()
 
     def header_clicked(self, section: int):
+        orientation = Qt.Orientation.Vertical if self.window.model.transposed else Qt.Orientation.Horizontal
         header_name = self.window.model.headerData(
-            section, Qt.Orientation.Horizontal, Qt.ItemDataRole.DisplayRole
+            section, orientation, Qt.ItemDataRole.DisplayRole
         )
         if header_name not in SORTABLE_HEADERS:
             return

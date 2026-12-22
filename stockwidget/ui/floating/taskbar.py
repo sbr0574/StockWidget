@@ -6,8 +6,8 @@ from PySide6.QtCore import QObject, QPoint, QRect, QRectF, Qt, QTimer
 from PySide6.QtGui import QColor, QCursor, QFont, QFontMetrics, QImage, QPainter
 from PySide6.QtWidgets import QApplication
 
-from stockwidget.core.quote_presentation import BidAskCell, MiniChartCell
-from stockwidget.core.view_options import column_ranges, taskbar_content_height, taskbar_font_pixels
+from stockwidget.core.quote_presentation import BidAskCell, MiniChartCell, metric_headers
+from stockwidget.core.view_options import taskbar_content_height, taskbar_font_pixels
 from stockwidget.platform.taskbar import NativeTaskbarWindow, find_taskbar, taskbar_pointer
 from stockwidget.ui.controls.quote_view import bid_ask_width, paint_bid_ask, paint_pager, paint_quote_grid, pager_hit, pager_size
 from stockwidget.ui.controls.mini_chart import mini_chart_width, paint_amplitude_axis
@@ -28,27 +28,43 @@ def taskbar_message(source):
 def taskbar_pager_rect(source, height, dpi):
     page = source.quotes.get_page("taskbar")
     if page.controls and not taskbar_message(source):
+        options = source.view_options
+        visual_rows = options.effective_taskbar_rows * options.effective_taskbar_lines
         appearance_font, *_ = source.get_taskbar_appearance()
         font = QFont(appearance_font)
-        font.setPixelSize(taskbar_font_pixels(height, dpi, source.view_options.taskbar_rows, font.pointSizeF()))
+        font.setPixelSize(taskbar_font_pixels(height, dpi, visual_rows, font.pointSizeF()))
         width = pager_size(page, font, round(38 * dpi / 96)).width()
         return QRect(0, 0, width, height)
     return QRect()
 
 
+def _taskbar_measure_cell(model, row, col, font, fm, scale, mini_chart_type, padding):
+    header = model.headerData(col, Qt.Horizontal)
+    if header == "迷你图":
+        return round(30 * scale) if mini_chart_type == "kline" else mini_chart_width(font, mini_chart_type)
+    index = model.index(row, col)
+    cell = index.data(Qt.UserRole)
+    if isinstance(cell, BidAskCell):
+        return bid_ask_width(cell, font, padding)
+    return fm.horizontalAdvance(str(index.data())) + padding * 2 + 2
+
+
 def render_taskbar(source, height, dpi=96, max_width=480, hit_regions=None, *, opacity_override=None):
-    """Render independent metrics/style at physical taskbar DPI."""
+    """Render independent metrics/style (single or dual row) at physical taskbar DPI."""
     scale = dpi / 96
     if hit_regions is not None:
         hit_regions.clear()
     padding = max(2, round(5 * scale))
     options = source.view_options
-    row_height = max(1, (height - 4) // options.taskbar_rows)
+    stock_rows = options.effective_taskbar_rows
+    two_line = options.effective_taskbar_lines == 2
+    visual_rows = stock_rows * (2 if two_line else 1)
+    row_height = max(1, (height - 4) // stock_rows)
     appearance_font, color, opacity, _unicolor = source.get_taskbar_appearance()
     if opacity_override is not None:
         opacity = opacity_override
     font = QFont(appearance_font)
-    font.setPixelSize(taskbar_font_pixels(height, dpi, options.taskbar_rows, font.pointSizeF()))
+    font.setPixelSize(taskbar_font_pixels(height, dpi, visual_rows, font.pointSizeF()))
     fm = QFontMetrics(font)
     model = source.taskbar_model
     rows, cols = model.rowCount(), model.columnCount()
@@ -67,18 +83,86 @@ def render_taskbar(source, height, dpi=96, max_width=480, hit_regions=None, *, o
         painter.end()
         return image
     pager_rect = taskbar_pager_rect(source, height, dpi)
-    split, separator = source.view_options.split_settings("taskbar")
-    ranges = column_ranges(rows, split)
-    gap = round(9 * scale) if split else 0
-    content_width = max(1, max_width - pager_rect.width() - gap)
+    content_width = max(1, max_width - pager_rect.width())
+    if two_line:
+        top_metrics, bottom_metrics = source.get_taskbar_metric_rows()
+        header_to_col = {str(model.headerData(c, Qt.Horizontal) or ""): c for c in range(cols)}
+        top_cols = [header_to_col[h] for h in metric_headers(top_metrics) if h in header_to_col]
+        bottom_cols = [header_to_col[h] for h in metric_headers(bottom_metrics) if h in header_to_col]
+        if not top_cols and bottom_cols:
+            top_cols, bottom_cols = bottom_cols, []
+        col_gap = max(2, round(4 * scale))
+        card_w = 0
+        for r in range(rows):
+            top_raw = [_taskbar_measure_cell(model, r, c, font, fm, scale, options.mini_chart_type, 2) for c in top_cols]
+            bot_raw = [_taskbar_measure_cell(model, r, c, font, fm, scale, options.mini_chart_type, 2) for c in bottom_cols]
+            top_w = sum(top_raw) + col_gap * max(0, len(top_raw) - 1)
+            bot_w = sum(bot_raw) + col_gap * max(0, len(bot_raw) - 1)
+            card_w = max(card_w, top_w, bot_w)
+        total_w = min(content_width, max(round(60 * scale), card_w + padding * 2))
+        image = QImage(max(1, total_w + pager_rect.width()), height, QImage.Format_ARGB32_Premultiplied)
+        image.fill(QColor(0, 0, 0, 1))
+        painter = QPainter(image)
+        painter.setOpacity(opacity / 100)
+        painter.setFont(font)
+        painter.setRenderHint(QPainter.TextAntialiasing)
+        try:
+            if not pager_rect.isEmpty():
+                paint_pager(painter, pager_rect, source.quotes.get_page("taskbar"), color, font)
+            x0 = pager_rect.width()
+            source.taskbar_k_delegate.set_point_size(max(5, round(font.pixelSize() * 72 / dpi)))
+            sub_h = max(1, row_height // 2)
+            inner_w = max(1, total_w - padding * 2)
+            for r in range(rows):
+                top = 2 + r * row_height
+                bottom = height - 2 if r == stock_rows - 1 else top + row_height
+                slot_rect = QRect(x0, top, total_w, bottom - top)
+                if hit_regions is not None:
+                    hit_regions.append((slot_rect, r, 0))
+                lines = ((top_cols, top, sub_h), (bottom_cols, top + sub_h, max(1, slot_rect.bottom() - (top + sub_h) + 1))) if bottom_cols else ((top_cols, top, slot_rect.height()),)
+                for line_cols, line_y, line_h in lines:
+                    if not line_cols:
+                        continue
+                    raw_w = [_taskbar_measure_cell(model, r, c, font, fm, scale, options.mini_chart_type, 2) for c in line_cols]
+                    available = max(1, inner_w - col_gap * max(0, len(line_cols) - 1))
+                    if sum(raw_w) > available:
+                        scale_ratio = available / max(1, sum(raw_w))
+                        line_w = [max(1, int(w * scale_ratio)) for w in raw_w]
+                    else:
+                        line_w = raw_w
+                    cx = x0 + padding
+                    for i, (c, w) in enumerate(zip(line_cols, line_w)):
+                        rect = QRect(cx, line_y, w, line_h)
+                        index = model.index(r, c)
+                        cell = model.data(index, Qt.UserRole)
+                        painter.save()
+                        painter.setClipRect(rect)
+                        if isinstance(cell, BidAskCell):
+                            paint_bid_ask(painter, rect, font, cell, model, 2)
+                        elif isinstance(cell, MiniChartCell):
+                            source.taskbar_k_delegate.paint_cell(painter, rect, cell, draw_axis=True)
+                        else:
+                            painter.setPen(model.data(index, Qt.ForegroundRole))
+                            text = fm.elidedText(str(model.data(index, Qt.DisplayRole)), Qt.ElideRight, max(1, w))
+                            painter.drawText(rect, Qt.AlignLeft | Qt.AlignVCenter, text)
+                        painter.restore()
+                        cx += w + (col_gap if i + 1 < len(line_cols) else 0)
+            if source.grid_visible:
+                grid_color = QColor(color)
+                grid_color.setAlpha(80)
+                bounds = QRectF(x0, 2, total_w, height - 4).adjusted(0.5, 0.5, -0.5, -0.5)
+                row_edges = (2 + r * row_height - 0.5 for r in range(1, min(rows + 1, stock_rows)))
+                paint_quote_grid(painter, bounds, grid_color, (), row_edges, radius=3 * scale)
+        finally:
+            painter.end()
+        return image
+
     widths = []
     for c in range(cols):
         if model.headerData(c, Qt.Horizontal) == "迷你图":
             widths.append(round(30 * scale) if options.mini_chart_type == "kline"
                           else mini_chart_width(font, options.mini_chart_type))
         else:
-            # Integer font metrics can round down; elidedText uses fractional
-            # advances internally, so allow two pixels for the final glyph.
             sizes = []
             for r in range(rows):
                 index = model.index(r, c)
@@ -87,16 +171,16 @@ def render_taskbar(source, height, dpi=96, max_width=480, hit_regions=None, *, o
                              else fm.horizontalAdvance(str(index.data())) + padding * 2 + 2)
             maximum = 360 if model.headerData(c, Qt.Horizontal) == "买一/卖一" else 180
             widths.append(min(round(maximum * scale), max(sizes)))
-    total = sum(widths) * len(ranges)
+    total = sum(widths)
     if total > content_width:
         fixed = {c for c in range(cols) if model.headerData(c, Qt.Horizontal) == "迷你图"
                  and options.mini_chart_type != "kline"}
         fixed_width = sum(widths[c] for c in fixed)
         variable_width = sum(width for c, width in enumerate(widths) if c not in fixed)
-        available = max(0, content_width / len(ranges) - fixed_width)
+        available = max(0, content_width - fixed_width)
         widths = [width if c in fixed else max(1, int(width * available / max(1, variable_width)))
                   for c, width in enumerate(widths)]
-    image = QImage(max(1, sum(widths) * len(ranges) + gap + pager_rect.width()), height, QImage.Format_ARGB32_Premultiplied)
+    image = QImage(max(1, sum(widths) + pager_rect.width()), height, QImage.Format_ARGB32_Premultiplied)
     # Alpha 1 is visually transparent but retains clicks between text glyphs.
     image.fill(QColor(0, 0, 0, 1))
     painter = QPainter(image)
@@ -107,53 +191,46 @@ def render_taskbar(source, height, dpi=96, max_width=480, hit_regions=None, *, o
         if not pager_rect.isEmpty():
             paint_pager(painter, pager_rect, source.quotes.get_page("taskbar"), color, font)
         x = pager_rect.width()
+        block_left = x
         source.taskbar_k_delegate.set_point_size(max(5, round(font.pixelSize() * 72 / dpi)))
-        for block, (start, stop) in enumerate(ranges):
-            if block:
-                if separator:
-                    painter.setPen(color)
-                    painter.drawLine(x + gap // 2, 2, x + gap // 2, height - 3)
-                x += gap
-            block_left = x
-            for c, width in enumerate(widths):
-                if start < stop:
-                    cell = model.index(start, c).data(Qt.UserRole)
-                    if isinstance(cell, MiniChartCell) and cell.kind == "amplitude":
-                        paint_amplitude_axis(painter, QRect(x, 2, width, (stop - start) * row_height), cell.limits)
-                for r in range(start, stop):
-                    row = r - start
-                    top = 2 + row * row_height
-                    bottom = height - 2 if row == options.taskbar_rows - 1 else top + row_height
-                    rect = QRect(x, top, width, bottom - top)
-                    if hit_regions is not None:
-                        hit_regions.append((rect, r - start, block))
-                    index = model.index(r, c)
-                    cell = model.data(index, Qt.UserRole)
-                    painter.save()
-                    painter.setClipRect(rect)
-                    if isinstance(cell, BidAskCell):
-                        paint_bid_ask(painter, rect, font, cell, model, padding)
-                    elif isinstance(cell, MiniChartCell):
-                        source.taskbar_k_delegate.paint_cell(painter, rect, cell, draw_axis=False)
-                    else:
-                        painter.setPen(model.data(index, Qt.ForegroundRole))
-                        text = fm.elidedText(str(model.data(index, Qt.DisplayRole)), Qt.ElideRight,
-                                             max(0, width - padding * 2))
-                        painter.drawText(rect.adjusted(padding, 0, -padding, 0),
-                                         int(model.data(index, Qt.TextAlignmentRole)), text)
-                    painter.restore()
-                x += width
-            if source.grid_visible:
-                grid_color = QColor(color)
-                grid_color.setAlpha(80)
-                bounds = QRectF(block_left, 2, sum(widths), height - 4).adjusted(0.5, 0.5, -0.5, -0.5)
-                edges, edge = [], block_left
-                for width in widths:
-                    edge += width
-                    edges.append(edge - 0.5)
-                row_edges = (2 + row * row_height - 0.5
-                             for row in range(1, min(stop - start + 1, options.taskbar_rows)))
-                paint_quote_grid(painter, bounds, grid_color, edges, row_edges, radius=3 * scale)
+        for c, width in enumerate(widths):
+            if rows > 0:
+                cell = model.index(0, c).data(Qt.UserRole)
+                if isinstance(cell, MiniChartCell) and cell.kind == "amplitude":
+                    paint_amplitude_axis(painter, QRect(x, 2, width, rows * row_height), cell.limits)
+            for r in range(rows):
+                top = 2 + r * row_height
+                bottom = height - 2 if r == stock_rows - 1 else top + row_height
+                rect = QRect(x, top, width, bottom - top)
+                if hit_regions is not None:
+                    hit_regions.append((rect, r, 0))
+                index = model.index(r, c)
+                cell = model.data(index, Qt.UserRole)
+                painter.save()
+                painter.setClipRect(rect)
+                if isinstance(cell, BidAskCell):
+                    paint_bid_ask(painter, rect, font, cell, model, padding)
+                elif isinstance(cell, MiniChartCell):
+                    source.taskbar_k_delegate.paint_cell(painter, rect, cell, draw_axis=False)
+                else:
+                    painter.setPen(model.data(index, Qt.ForegroundRole))
+                    text = fm.elidedText(str(model.data(index, Qt.DisplayRole)), Qt.ElideRight,
+                                         max(0, width - padding * 2))
+                    painter.drawText(rect.adjusted(padding, 0, -padding, 0),
+                                     int(model.data(index, Qt.TextAlignmentRole)), text)
+                painter.restore()
+            x += width
+        if source.grid_visible:
+            grid_color = QColor(color)
+            grid_color.setAlpha(80)
+            bounds = QRectF(block_left, 2, sum(widths), height - 4).adjusted(0.5, 0.5, -0.5, -0.5)
+            edges, edge = [], block_left
+            for width in widths:
+                edge += width
+                edges.append(edge - 0.5)
+            row_edges = (2 + r * row_height - 0.5
+                         for r in range(1, min(rows + 1, stock_rows)))
+            paint_quote_grid(painter, bounds, grid_color, edges, row_edges, radius=3 * scale)
     finally:
         painter.end()
     return image
@@ -196,10 +273,11 @@ class TaskbarController(QObject):
 
     @property
     def enabled(self):
-        visible = self.source.display_mode != "float"
+        if not self.source.widget_visible:
+            return False
         if self._dragging and not self.source.view_options.taskbar_dual_open:
-            visible = self._drag_over is not None
-        return self.source.view_options.taskbar_enabled and self.source.widget_visible and visible
+            return self._drag_over is not None
+        return self.source.view_options.taskbar_enabled and self.source.display_mode != "float"
 
     def _status(self, text):
         if self.source.taskbar_status != text:
@@ -394,10 +472,16 @@ class TaskbarController(QObject):
 
     def drag_started(self):
         options = self.source.view_options
-        if (not options.taskbar_enabled
-                or (options.taskbar_dual_open and self.source._drag_surface == "float")
-                or QApplication.platformName() != "windows"):
+        if QApplication.platformName() != "windows":
             return
+        surface = self.source._drag_surface
+        # 从任务栏拖动（移动或拖回桌面）始终允许；从浮窗拖入任务栏受 taskbar_drag_enable 控制。
+        if surface == "taskbar":
+            if not self._active and not options.taskbar_enabled:
+                return
+        else:
+            if not options.taskbar_drag_enable or options.taskbar_dual_open or options.taskbar_enabled:
+                return
         self._dragging = True
         if self._active:
             self._drag_over = self._area.hwnd
@@ -472,15 +556,26 @@ class TaskbarController(QObject):
                 self.source.taskbar_screen = self._area.device_name
         self._dragging = False
         self._drag_over = self._drag_screen_x = None
-        self.source.taskbar_preview_active = False
         if accepted and not dual:
             if docked:
                 # Remember a usable position for a later drag out of the bar.
                 self.source.move(self._drag_origin_position)
+                if not self.source.view_options.taskbar_enabled:
+                    try:
+                        self.source.set_view_options(taskbar_enabled=True)
+                    finally:
+                        self.source.taskbar_preview_active = False
+                    return
+            elif self.source.view_options.taskbar_enabled:
+                self.source.taskbar_preview_active = False
+                self.source.set_view_options(taskbar_enabled=False)
+                return
+            self.source.taskbar_preview_active = False
             mode = "taskbar" if docked else "float"
             if mode != self.source.display_mode:
                 self.source.set_display_mode(mode, taskbar_screen=self.source.taskbar_screen)
                 return
+        self.source.taskbar_preview_active = False
         self.apply_mode()
 
     def _context_menu(self):
