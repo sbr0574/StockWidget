@@ -77,11 +77,12 @@ from stockwidget.ui.controls.style import (
 from stockwidget.ui.floating.widget import HOTKEY_DEFAULTS, FloatLabel
 from stockwidget.ui.generated.ui_settings import Ui_SettingDialog
 from stockwidget.ui.settings.groups import (
+    BarModeSettings,
     DataDirectorySettings,
-    FloatRowSettings,
-    FloatSplitSettings,
-    MenuBarSettings,
-    TaskbarSettings,
+    FloatLayoutSettings,
+    MenuBarStyleSettings,
+    PagingSettings,
+    TaskbarStyleSettings,
 )
 from stockwidget.ui.watchlist.editor import WatchlistEditor
 
@@ -142,7 +143,6 @@ class SettingsDialog(QDialog):
             self.ui.general_title,
             self.ui.shortcuts_title,
             self.ui.floating_title,
-            self.ui.taskbar_title,
             self.ui.about_title,
         ):
             title.setIndent(0)
@@ -153,6 +153,8 @@ class SettingsDialog(QDialog):
             self.setStyleSheet(LINUX_FONT_RULES)
         self._init_hotkey_status()
         self.metric_pool = self.ui.float_metric_pool
+        self.metric_pool.set_display_mode_provider(lambda: self.win.display_mode)
+        self.metric_pool.set_bar_title("菜单栏显示指标" if menubar_supported() else "任务栏显示指标")
         self.setModal(False)
         self.watchlist_editor = WatchlistEditor(
             self.ui.list_codes, self.ui.btn_add, self.ui.btn_del, self.ui.btn_top,
@@ -286,7 +288,6 @@ class SettingsDialog(QDialog):
                 self.ui.general_content,
                 self.ui.shortcuts_content,
                 self.ui.floating_content,
-                self.ui.taskbar_content,
                 self.ui.about_content,
             ):
                 layout = content.layout()
@@ -350,8 +351,6 @@ class SettingsDialog(QDialog):
             apply_integrated_titlebar(self, dark)
         for component in (
             self.metric_pool,
-            self.taskbar_settings.metric_pool,
-            self.menubar_settings.metric_pool,
             self.watchlist_editor,
         ):
             component.set_theme(dark)
@@ -422,9 +421,15 @@ class SettingsDialog(QDialog):
 
         self.ui.sb_interval.valueChanged.connect(self.win.set_refresh_interval)
 
-        self.metric_pool.visible_metrics_changed.connect(
-            self.win.set_visible_metrics
+        self.ui.bar_sync_metrics.toggled.connect(self._on_bar_sync_metrics_toggled)
+        self.metric_pool.visible_metrics_changed.connect(self._on_float_metrics_changed)
+        self.metric_pool.metric_rows_changed.connect(self._on_float_metric_rows_changed)
+        self.metric_pool.two_row_mode_changed.connect(
+            lambda checked: self.win.set_view_options(float_lines=2 if checked else 1)
         )
+        self.metric_pool.bar_visible_metrics_changed.connect(self._on_bar_metrics_changed)
+        self.metric_pool.bar_metric_rows_changed.connect(self._on_bar_metric_rows_changed)
+        self.metric_pool.bar_two_row_mode_changed.connect(self._on_bar_two_row_toggled)
         self.ui.cmb_name_length.currentIndexChanged.connect(
             lambda _: self.win.set_name_length(self.ui.cmb_name_length.currentData()))
         self.ui.cb_code_visible.toggled.connect(self.win.set_code_visible)
@@ -563,20 +568,106 @@ class SettingsDialog(QDialog):
         self.win.position_options_changed.connect(self._sync_position_settings)
 
     def _init_view_settings(self):
-        self.float_row_settings = self.ui.float_row_settings
-        self.float_split_settings = self.ui.float_split_settings
-        self.taskbar_settings = self.ui.taskbar_settings
-        self.menubar_settings = self.ui.menubar_settings
+        self.bar_mode_settings = self.ui.gb_bar_mode
+        self.paging_settings = self.ui.gb_paging
+        self.float_layout_settings = self.ui.gb_layout
+        self.taskbar_style_settings = self.ui.taskbar_style_settings
+        self.menubar_style_settings = self.ui.menubar_style_settings
         self._view_bindings = []
-        for group, kind in ((self.float_row_settings, FloatRowSettings),
-                            (self.float_split_settings, FloatSplitSettings),
-                            (self.taskbar_settings, TaskbarSettings),
-                            (self.menubar_settings, MenuBarSettings)):
+        for group, kind in (
+            (self.bar_mode_settings, BarModeSettings),
+            (self.paging_settings, PagingSettings),
+            (self.float_layout_settings, FloatLayoutSettings),
+            (self.taskbar_style_settings, TaskbarStyleSettings),
+            (self.menubar_style_settings, MenuBarStyleSettings),
+        ):
             binding = kind(group)
             binding.bind(self.win)
             self._view_bindings.append(binding)
         self.data_directory_settings = DataDirectorySettings(self.ui.data_directory_settings)
         self.data_directory_settings.bind(self.win, self.app)
+
+    def _on_bar_sync_metrics_toggled(self, checked: bool):
+        if menubar_supported():
+            self.win.set_view_options(menubar_sync_metrics=bool(checked))
+        elif taskbar_supported():
+            self.win.set_view_options(taskbar_sync_metrics=bool(checked))
+
+    def _on_float_metrics_changed(self, metrics):
+        if self.win.view_options.float_lines == 1:
+            self.win.set_visible_metrics(metrics)
+
+    def _on_float_metric_rows_changed(self, top_metrics, bottom_metrics):
+        if self.win.view_options.float_lines == 2:
+            self.win.set_view_options(
+                float_top_metrics=top_metrics,
+                float_bottom_metrics=bottom_metrics,
+            )
+
+    def _on_bar_metrics_changed(self, metrics):
+        options = self.win.view_options
+        if menubar_supported() and not options.menubar_sync_metrics and options.menubar_lines < 2:
+            self.win.set_view_options(menubar_metrics=metrics)
+        elif taskbar_supported() and not options.taskbar_sync_metrics and options.taskbar_lines < 2:
+            self.win.set_view_options(taskbar_metrics=metrics)
+
+    def _on_bar_metric_rows_changed(self, top_metrics, bottom_metrics):
+        options = self.win.view_options
+        if menubar_supported() and not options.menubar_sync_metrics and options.menubar_lines == 2:
+            self.win.set_view_options(
+                menubar_top_metrics=top_metrics,
+                menubar_bottom_metrics=bottom_metrics,
+            )
+        elif taskbar_supported() and not options.taskbar_sync_metrics and options.taskbar_lines == 2:
+            self.win.set_view_options(
+                taskbar_top_metrics=top_metrics,
+                taskbar_bottom_metrics=bottom_metrics,
+            )
+
+    def _on_bar_two_row_toggled(self, checked: bool):
+        options = self.win.view_options
+        lines = 2 if checked else 1
+        if menubar_supported() and not options.menubar_sync_metrics:
+            self.win.set_view_options(menubar_lines=lines)
+        elif taskbar_supported() and not options.taskbar_sync_metrics:
+            self.win.set_view_options(taskbar_lines=lines)
+
+    def _sync_metric_pool(self):
+        options = self.win.view_options
+        is_mac = menubar_supported()
+        is_win = taskbar_supported()
+        has_bar = is_mac or is_win
+        sync = (options.menubar_sync_metrics if is_mac
+                else options.taskbar_sync_metrics if is_win
+                else True)
+        self._set_checked_blocked(self.ui.bar_sync_metrics, sync)
+        self.metric_pool.set_split_mode(has_bar and not sync)
+        float_two_row = options.float_lines == 2
+        self.metric_pool.set_two_row_mode(float_two_row)
+        if float_two_row:
+            self.metric_pool.set_metric_rows(options.float_top_metrics, options.float_bottom_metrics)
+        else:
+            self.metric_pool.set_visible_metrics(self.win.visible_metrics)
+        if has_bar and not sync:
+            if is_mac:
+                bar_two_row = options.menubar_lines == 2
+                self.metric_pool.set_bar_two_row_mode(bar_two_row)
+                if bar_two_row:
+                    self.metric_pool.set_bar_metric_rows(options.menubar_top_metrics, options.menubar_bottom_metrics)
+                else:
+                    self.metric_pool.set_bar_visible_metrics(options.menubar_metrics)
+            else:
+                bar_two_row = options.taskbar_lines == 2
+                self.metric_pool.set_bar_two_row_mode(bar_two_row)
+                if bar_two_row:
+                    self.metric_pool.set_bar_metric_rows(options.taskbar_top_metrics, options.taskbar_bottom_metrics)
+                else:
+                    self.metric_pool.set_bar_visible_metrics(options.taskbar_metrics)
+
+    def _sync_header_enabled(self):
+        allowed = self.win.view_options.float_allows_header
+        self.ui.cb_head.setEnabled(allowed)
+        self.ui.cb_head.setToolTip("" if allowed else "仅单行且个股与指标方向正交时可显示表头")
 
     def _sync_view_settings(self):
         for binding in self._view_bindings:
@@ -587,7 +678,7 @@ class SettingsDialog(QDialog):
             for widget in self.findChildren(QWidget):
                 stack.enter_context(QSignalBlocker(widget))
             self.ui.sb_interval.setValue(self.win.refresh_seconds)
-            self.metric_pool.set_visible_metrics(self.win.visible_metrics)
+            self._sync_metric_pool()
             self._sync_metric_options()
             self._sync_common_options()
 
@@ -611,6 +702,7 @@ class SettingsDialog(QDialog):
             self.ui.cb_click_through.setChecked(self.win.click_through)
             self.ui.cb_head.setChecked(self.win.header_visible)
             self.ui.cb_grid.setChecked(self.win.grid_visible)
+            self._sync_header_enabled()
             self._sync_hide_settings()
             self._sync_position_settings()
 
@@ -707,13 +799,19 @@ class SettingsDialog(QDialog):
     def _apply_platform_limits(self):
         """隐藏其他平台的专属设置；受会话限制的通用功能保留说明。"""
         is_mac = menubar_supported()
-        nav_item = self.ui.settings_navigation.item(5)
-        nav_item.setHidden(not bar_mode_supported())
-        nav_item.setText("菜单栏" if is_mac else "任务栏")
-        self.ui.taskbar_title.setText("菜单栏" if is_mac else "任务栏")
-        self.ui.taskbar_title.setAccessibleName("菜单栏设置" if is_mac else "任务栏设置")
-        self.ui.taskbar_settings.setVisible(taskbar_supported())
-        self.ui.menubar_settings.setVisible(is_mac)
+        has_bar = bar_mode_supported()
+        self.ui.bar_sync_metrics_row.setVisible(has_bar)
+        if has_bar:
+            bar_label = "菜单栏" if is_mac else "任务栏"
+            sync_desc = f"开启后浮窗与{bar_label}共用同一套显示指标和单/双行排布。"
+            self.ui.bar_sync_metrics_description.setText(sync_desc)
+            self.ui.bar_sync_metrics.setAccessibleDescription(sync_desc)
+            self.metric_pool.set_bar_title(f"{bar_label}显示指标")
+        self.ui.gb_bar_mode.setVisible(has_bar)
+        self.ui.taskbar_style_settings.setVisible(taskbar_supported())
+        self.ui.menubar_style_settings.setVisible(is_mac)
+        self.ui.taskbar_paging_settings.setVisible(taskbar_supported())
+        self.ui.menubar_paging_settings.setVisible(is_mac)
         self.ui.cb_hide_tray_icon_row.setVisible(hide_tray_icon_supported())
         if is_mac:
             hide_title = "隐藏程序菜单栏图标"
@@ -997,11 +1095,7 @@ class SettingsDialog(QDialog):
         return None
 
     def _metric_lists(self):
-        return (
-            *self.metric_pool.metric_lists(),
-            *self.taskbar_settings.metric_pool.metric_lists(),
-            *self.menubar_settings.metric_pool.metric_lists(),
-        )
+        return self.metric_pool.metric_lists()
 
     def _clear_metric_selections(self, keep=None):
         for pool in self._metric_lists():
@@ -1064,6 +1158,8 @@ class SettingsDialog(QDialog):
         self._sync_accent_controls()
         self._sync_opacity_settings()
         self._sync_chart_shortcuts()
+        self._sync_metric_pool()
+        self._sync_header_enabled()
         if self.win.view_options.color_mode != getattr(self, "_applied_color_mode", None):
             self._apply_theme_stylesheet()
 
@@ -1249,8 +1345,9 @@ class SettingsDialog(QDialog):
 
     def _sync_display_flags_from_win(self):
         """浮窗右键菜单等外部途径修改显示状态时，同步指标池。"""
-        self.metric_pool.set_visible_metrics(self.win.visible_metrics)
+        self._sync_metric_pool()
         self._sync_metric_options()
+        self._sync_header_enabled()
         self._set_checked_blocked(self.ui.cb_head, self.win.header_visible)
         self._set_checked_blocked(self.ui.cb_grid, self.win.grid_visible)
         self._set_checked_blocked(self.ui.cb_unicolor, self.win.unicolor)
@@ -1263,7 +1360,7 @@ class SettingsDialog(QDialog):
         )
 
     def _sync_about_navigation(self, *_args):
-        about_item = self.ui.settings_navigation.item(6)
+        about_item = self.ui.settings_navigation.item(5)
         if about_item is not None:
             about_item.setText("关于（更新可用）" if self._has_update_available() else "关于")
 

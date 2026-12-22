@@ -12,7 +12,7 @@ from PySide6.QtWidgets import (
     QProxyStyle, QPushButton, QRadioButton, QSlider, QStyle, QStyledItemDelegate, QStyleOptionSlider, QWidget,
 )
 
-from stockwidget.platform.capabilities import is_cocoa, macos_liquid_glass_supported, menubar_supported
+from stockwidget.platform.capabilities import is_cocoa, macos_liquid_glass_supported
 from stockwidget.platform.window import apply_background_blur
 from stockwidget.ui.controls.settings_widgets import FilledCheckBox, ToggleSwitch
 
@@ -119,17 +119,13 @@ _SETTINGS_ICON_PATHS = (
     'M4 6h16M4 12h16M4 18h16M8 3v6m8 0v6m-7 0v6',
     'M4 5h16v14H4zM7 9h.1m4 0h.1m4 0h.1M7 12h.1m4 0h.1m4 0h.1M8 16h8',
     'M3 4h18v16H3zM3 8h18M7 16l9-5m-5 0h5v5',
-    'M3 4h18v16H3zM3 15h18M7 17.5h2m2 0h2m2 0h2',
     'M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18M12 11v6m0-10h.1',
 )
 
 
-_MENUBAR_NAV_ICON_PATH = 'M3 4h18v16H3zM3 9h18M11 6.5h2m2 0h2'
-
-
 def settings_navigation_icon(index: int, device_pixel_ratio: float = 1.0, palette=None) -> QIcon:
     """Render the sidebar's line icons with the settings text color."""
-    path = _MENUBAR_NAV_ICON_PATH if index == 5 and menubar_supported() else _SETTINGS_ICON_PATHS[index]
+    path = _SETTINGS_ICON_PATHS[index]
     icon = _line_icon(path, 20, device_pixel_ratio, palette)
     selected = QPalette(palette or QApplication.palette())
     selected.setColor(QPalette.WindowText, contrast_text(accent_color()))
@@ -348,7 +344,7 @@ QPushButton[miniChartOption="true"] {{
 {font_rules}
 QWidget#settings_right_pane, QWidget#settings_window_caption_bar,
 QStackedWidget#settings_pages, QWidget#watchlist_content, QWidget#data_content, QWidget#general_content,
-QWidget#shortcuts_content, QWidget#floating_content, QWidget#taskbar_content, QWidget#about_content {{
+QWidget#shortcuts_content, QWidget#floating_content, QWidget#about_content {{
     background-color: {page_bg};
 }}
 QFrame#settings_sidebar {{
@@ -383,7 +379,11 @@ QListWidget#settings_navigation::item:selected {{
 }}
 QWidget#color_mode_options,
 QWidget#float_bg_style_options,
-QWidget#chart_bg_style_options {{
+QWidget#chart_bg_style_options,
+QWidget#float_layout_options,
+QWidget#float_matrix_order_options,
+QWidget#float_metric_dir_options,
+QWidget#float_dual_align_options {{
     background: {field_bg};
     border-radius: 7px;
     padding: 2px;
@@ -403,7 +403,7 @@ QAbstractItemView#settings_choices::item:selected {{
     color: {selected_text};
 }}
 QLabel#watchlist_title, QLabel#data_title, QLabel#general_title,
-QLabel#shortcuts_title, QLabel#floating_title, QLabel#taskbar_title, QLabel#about_title {{
+QLabel#shortcuts_title, QLabel#floating_title, QLabel#about_title {{
     font-size: 20px;
     font-weight: 700;
     margin-left: 14px;
