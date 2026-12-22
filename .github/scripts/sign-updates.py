@@ -1,6 +1,7 @@
-"""本地签名发布清单。私钥只存放在发布者用户目录，永不写入产物目录。"""
+"""使用 GitHub Actions 环境密钥或本机私钥签名更新清单，校验两站发布包。"""
 
 import argparse
+import base64
 import hashlib
 import json
 import os
@@ -30,9 +31,26 @@ def generate_key(path: Path):
     return key.public_key().public_bytes_raw().hex()
 
 
+def github_signing_key():
+    """只接受指定仓库的发行标签和手动发布分支，缺少 Secret 时禁止读取本地密钥。"""
+    encoded = os.environ.pop("STOCKWIDGET_UPDATE_PRIVATE_KEY", "")
+    if os.environ.get("GITHUB_REPOSITORY") != REPOSITORY:
+        raise SystemExit("签名仓库与客户端更新源不匹配")
+    ref = os.environ.get("GITHUB_REF")
+    if ref not in ("refs/heads/main", "refs/heads/dev", f"refs/tags/v{APP_VERSION}"):
+        raise SystemExit(f"签名仅允许 main、dev 或与 APP_VERSION 一致的标签 v{APP_VERSION}")
+    if not encoded:
+        raise SystemExit("update-signing 环境缺少 STOCKWIDGET_UPDATE_PRIVATE_KEY")
+    try:
+        return Ed25519PrivateKey.from_private_bytes(base64.b64decode(encoded, validate=True))
+    except ValueError:
+        raise SystemExit("签名密钥格式错误，请使用 32 字节 Ed25519 私钥的 Base64 编码") from None
+
+
 def sign(directory, key, public_key, version, prerelease=False):
     if key.public_key().public_bytes_raw().hex() != public_key:
         raise ValueError("签名私钥与客户端内置公钥不匹配")
+    release = Release(f"v{version}", "GitHub", is_preview(version) or prerelease)
     files = {}
     for system in ("win32", "darwin"):
         for arch in ("x64", "arm64"):
@@ -44,11 +62,13 @@ def sign(directory, key, public_key, version, prerelease=False):
             with path.open("rb") as file:
                 digest = hashlib.file_digest(file, "sha256").hexdigest()
             files[name] = {"size": size, "sha256": digest}
-    manifest = {"repository": REPOSITORY, "tag": f"v{version}",
-                "preview": prerelease or is_preview(version), "files": files}
+    manifest = {"repository": REPOSITORY, "tag": release.tag, "preview": release.preview, "files": files}
     body = (json.dumps(manifest, indent=2, sort_keys=True) + "\n").encode()
+    signature = key.sign(body).hex().encode()
+    for name in files:
+        verify_manifest(body, signature, public_key, release, name).check_file(directory / name)
     (directory / "update.json").write_bytes(body)
-    (directory / "update.json.sig").write_bytes(key.sign(body).hex().encode())
+    (directory / "update.json.sig").write_bytes(signature)
 
 
 def verify_published(prerelease):
@@ -93,15 +113,24 @@ def main():
     action.add_argument("--directory", type=Path, help="四个已审核、未重新打包的发布文件所在目录")
     action.add_argument("--verify-published", action="store_true", help="逐一下载两站四个更新包并校验，约 350 MB")
     parser.add_argument("--prerelease", action="store_true", help="纯数字版本标为预发布时使用")
+    parser.add_argument("--github-actions", action="store_true", help="从 update-signing 环境读取签名密钥")
     args = parser.parse_args()
+    if args.github_actions and args.directory is None:
+        parser.error("--github-actions 仅适用于 --directory")
     if args.generate_key:
         print("公钥", generate_key(KEY_PATH))
     elif args.verify_published:
         verify_published(args.prerelease)
     else:
-        key = Ed25519PrivateKey.from_private_bytes(KEY_PATH.read_bytes())
-        sign(args.directory, key, UPDATE_PUBLIC_KEY, APP_VERSION, args.prerelease)
-        print(f"已签名 v{APP_VERSION} 更新清单")
+        try:
+            if args.github_actions:
+                key = github_signing_key()
+            else:
+                key = Ed25519PrivateKey.from_private_bytes(KEY_PATH.read_bytes())
+            sign(args.directory, key, UPDATE_PUBLIC_KEY, APP_VERSION, args.prerelease)
+        except (OSError, ValueError, UpdateError) as exc:
+            raise SystemExit(f"更新清单签名失败：{exc}") from None
+        print(f"已签名并校验 v{APP_VERSION} 更新清单")
 
 
 if __name__ == "__main__":

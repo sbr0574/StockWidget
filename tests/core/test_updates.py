@@ -1,4 +1,7 @@
+import base64
+import io
 import json
+import os
 from pathlib import Path
 import runpy
 import tempfile
@@ -9,7 +12,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 import package
 from stockwidget.core.updates import (
-    DEVELOPMENT, STABLE, Release, UpdateError, package_name, select_release, verify_manifest, version_key,
+    DEVELOPMENT, REPOSITORY, STABLE, Release, UpdateError, package_name, select_release, verify_manifest, version_key,
 )
 from stockwidget.data.update_check import find_release
 
@@ -113,3 +116,78 @@ class ReleaseTests(unittest.TestCase):
             get.side_effect = lambda source, *args: metadata(source, *args) + (b" " if source == "Gitee" else b"")
             with self.assertRaisesRegex(SystemExit, "清单不一致"):
                 verify(True)
+
+
+class ActionsSigningTests(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.files = [package_name(system, arch) for system in ("darwin", "win32") for arch in ("x64", "arm64")]
+        for name in self.files:
+            (self.root / name).write_bytes(name.encode())
+        self.key = Ed25519PrivateKey.generate()
+        self.public = self.key.public_key().public_bytes_raw().hex()
+        self.env = {
+            "GITHUB_REPOSITORY": REPOSITORY,
+            "GITHUB_REF": "refs/tags/v2.3",
+            "STOCKWIDGET_UPDATE_PRIVATE_KEY": base64.b64encode(self.key.private_bytes_raw()).decode(),
+        }
+
+    def run_signer(self, version="2.3", *options):
+        main = SIGN["main"]
+        argv = ["sign-updates.py", "--github-actions", "--directory", str(self.root), *options]
+        output = io.StringIO()
+        with (
+            patch.dict(main.__globals__, APP_VERSION=version, UPDATE_PUBLIC_KEY=self.public,
+                       KEY_PATH=self.root / "local.key"),
+            patch.dict(os.environ, self.env),
+            patch("sys.argv", argv),
+            patch("sys.stdout", output),
+            patch("sys.stderr", output),
+        ):
+            try:
+                main()
+            finally:
+                self.assertNotIn("STOCKWIDGET_UPDATE_PRIVATE_KEY", os.environ)
+                if secret := self.env["STOCKWIDGET_UPDATE_PRIVATE_KEY"]:
+                    self.assertNotIn(secret, output.getvalue())
+
+    def test_release_artifacts_verify_with_the_client(self):
+        for version, ref, options, preview in (
+            ("2.3", "refs/tags/v2.3", [], False),
+            ("2.4-beta.1", "refs/tags/v2.4-beta.1", [], True),
+            ("2.4", "refs/heads/dev", ["--prerelease"], True),
+            ("2.4", "refs/heads/main", [], False),
+        ):
+            with self.subTest(ref=ref):
+                self.env["GITHUB_REF"] = ref
+                self.run_signer(version, *options)
+                self.assertCountEqual([p.name for p in self.root.iterdir()],
+                                      self.files + ["update.json", "update.json.sig"])
+                body = (self.root / "update.json").read_bytes()
+                signature = (self.root / "update.json.sig").read_bytes()
+                release = Release(f"v{version}", "Gitee", preview)
+                for name in self.files:
+                    verify_manifest(body, signature, self.public, release, name).check_file(self.root / name)
+
+    def test_invalid_secret_never_uses_local_key_or_exposes_value(self):
+        (self.root / "local.key").write_bytes(self.key.private_bytes_raw())
+        wrong = Ed25519PrivateKey.generate().private_bytes_raw()
+        for value, message in (("", "缺少"), ("invalid!", "格式错误"), ("AA==", "格式错误"),
+                               (base64.b64encode(wrong).decode(), "不匹配")):
+            with self.subTest(message=message):
+                self.env["STOCKWIDGET_UPDATE_PRIVATE_KEY"] = value
+                with self.assertRaisesRegex(SystemExit, message) as failure:
+                    self.run_signer()
+                if value:
+                    self.assertNotIn(value, str(failure.exception))
+                self.assertFalse(list(self.root.glob("update.json*")))
+
+    def test_wrong_repository_ref_or_incomplete_packages_fail_before_writing(self):
+        for field, value in (("GITHUB_REPOSITORY", "fork/StockWidget"), ("GITHUB_REF", "refs/tags/v2.4"),
+                             ("GITHUB_REF", "refs/heads/feature")):
+            with self.subTest(value=value), patch.dict(self.env, {field: value}), self.assertRaises(SystemExit):
+                self.run_signer()
+        (self.root / self.files[0]).unlink()
+        with self.assertRaisesRegex(SystemExit, self.files[0]):
+            self.run_signer()
+        self.assertFalse(list(self.root.glob("update.json*")))

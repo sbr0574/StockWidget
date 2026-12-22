@@ -1,29 +1,28 @@
 # Windows 和 macOS 更新包发布
 
-在本地发布机上使用项目虚拟环境，从仓库根目录运行命令。签名工具不会上传文件。
+## 自动打包与签名
 
-## 版本与构建
-
-1. 在 `stockwidget/constants.py` 设置 `APP_VERSION`，标签使用 `v` 加相同版本号。正式版例如 `2.3`，开发版例如 `2.4-dev.1`、`2.4-beta.2`、`2.4-rc.1`。每次构建使用新版本号，不覆盖已发布的包。
-2. 运行 Windows 与 macOS 构建工作流，确认架构、最低系统版本、更新助手和 Qt 检查通过。Windows ZIP 应包含 `StockWidget.files.json`。macOS 应用使用 `com.sbr0574.StockWidget`，DMG 内需有 `StockWidget.app`。
-3. 在签名前核对构建提交、产物来源和测试结果。将同一版本的四个原始附件放到一个目录。以下示例使用 `dist/release`。
+1. 在 `stockwidget/constants.py` 设置 `APP_VERSION`，每次发布使用新版本号。正式版例如 `2.3`，开发版例如 `2.4-dev.1`、`2.4-beta.2`、`2.4-rc.1`。
+2. 给已审核的提交推送同名版本标签，例如 `v2.3`。GitHub Actions 的 [Build and sign updates](workflows/build-release.yml) 会并行构建 Windows 和 macOS 的 x64、arm64 包。标签必须与 `v` 加 `APP_VERSION` 完全一致。
+3. 四个包全部通过平台检查后，签名任务从同一次运行下载原始文件，核对私钥与客户端公钥，生成清单并用客户端逻辑验签、复核每个包的大小和 SHA-256。任一环节失败都不要发布。
+4. 从成功运行的 **Artifacts** 下载下面六个原始文件。签名已完成，无须本地操作。
 
 ```text
 StockWidget-Windows-x64.zip
 StockWidget-Windows-arm64.zip
 StockWidget-macOS-x64.dmg
 StockWidget-macOS-arm64.dmg
+update.json
+update.json.sig
 ```
 
-## 签名与发布
+也可以在 Actions 里手动运行 **Build and sign updates**，选择 `main` 或 `dev`。版本号带 dev、alpha、beta、rc 时自动识别为预发布。如果要将纯数字版本作为预发布，手动运行时勾选预发布，发布时用这次运行的全部六个文件。单独运行 **Build Windows**、**Build macOS** 或手动选择普通功能分支时只构建，不调用签名任务。
 
-```sh
-python .github/scripts/sign-updates.py --directory dist/release
-```
+## 发布与验收
 
-工具核对本机密钥与客户端公钥，生成 `update.json` 和 `update.json.sig`。发布时将这两个文件与上面四个包按原名一同上传到 GitHub 和 Gitee 的同一标签。两站应使用相同的六个文件。开发版在两站都勾选「预发布」。如果将纯数字版本标为预发布，签名和验收命令都要附加 `--prerelease`。
+工作流只生成构建产物。确认提交和测试结果后，将同一次运行的六个文件按原名上传到 GitHub 和 Gitee 的同一版本标签，不要解压、重新打包或修改清单。开发版在两站都勾选「预发布」。
 
-发布后分别校验两站内容。以下命令只读取公开附件，下载完成后删除临时副本，任何一站缺包、缺签名或校验错误都会返回失败。
+发布后在发布提交的项目根目录使用虚拟环境执行以下命令。工具会分别从两站下载并校验全部附件，完成后删除临时副本，任何一站缺包、缺签名或校验错误都会返回失败。纯数字预发布版本需加 `--prerelease`。
 
 ```sh
 python .github/scripts/sign-updates.py --verify-published
@@ -31,8 +30,13 @@ python .github/scripts/sign-updates.py --verify-published
 
 第一次发布带更新助手的版本时，旧版用户仍须手动安装。后续请在两种系统上用上一版发行包实际测试升级、保留用户文件及失败恢复。
 
-## 密钥
+## 签名密钥与本地备用方式
 
-- 本机私钥位于 `~/.stockwidget-signing/release.key`。限制为发布者本人可读写，另存一份加密离线备份。不要上传私钥、放入仓库、交给客户端或粘贴到工单中。
-- 客户端只内置 `UPDATE_PUBLIC_KEY`。签名覆盖标签、预发布状态、文件名、字节数和 SHA-256。系统的代码签名与公证仍按各平台政策执行。
-- 迁移发布机时恢复相同的私钥。仅在初始化独立项目时用 `python .github/scripts/sign-updates.py --generate-key` 生成新密钥，程序不会覆盖现有私钥。直接更换公钥会使已安装版本无法验证新发布的更新。
+- 在 GitHub 仓库 **Settings → Environments → update-signing** 保存环境密钥 `STOCKWIDGET_UPDATE_PRIVATE_KEY`。值为原始 32 字节 Ed25519 私钥的单行 Base64 编码。仅签名步骤读取该值，构建任务不传递密钥。不要将密钥放进代码、日志、构建产物或客户端。
+- 环境只允许 `main`、`dev` 分支和 `v*` 标签。应限制这些分支和标签的写入权限，并审核工作流、签名脚本及其导入的代码。能在允许的引用上修改工作流的人也能使用环境密钥。
+- 本机保留 `~/.stockwidget-signing/release.key`，仅发布者本人可读写，另存一份加密离线备份。客户端只内置 `UPDATE_PUBLIC_KEY`。直接换密钥会导致已安装版本无法验证更新。项目签名与操作系统的代码签名、公证相互独立。
+- 如果 Actions 不可用，将同一提交构建并核验的四个原始包放在 `dist/release`，在该提交的项目根目录运行以下命令。纯数字预发布版本需加 `--prerelease`。
+
+```sh
+python .github/scripts/sign-updates.py --directory dist/release
+```
