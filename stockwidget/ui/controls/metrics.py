@@ -387,6 +387,7 @@ class MetricPoolWidget(QWidget):
     _SPLIT_AVAILABLE_DESC = "双击按当前显示模式添加到浮窗或系统栏，拖动可加入任意一侧并排序。"
     _SINGLE_DESC = "拖动指标块排序，双击或拖回上方以取消显示。"
     _TWO_ROW_DESC = "拖动指标块到上行或下行并排序，双击或拖回上方以取消显示。"
+    _TWO_COL_DESC = "拖动指标块到左列或右列并排序，双击或拖回上方以取消显示。"
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -394,6 +395,7 @@ class MetricPoolWidget(QWidget):
         self._top_metrics: list[str] = []
         self._bottom_metrics: list[str] = []
         self._two_row_mode = False
+        self._float_dual_column = False
 
         self._bar_visible_metrics: list[str] = []
         self._bar_top_metrics: list[str] = []
@@ -524,6 +526,17 @@ class MetricPoolWidget(QWidget):
         self._apply_split_layout()
         self._rebuild_pools()
 
+    def set_float_dual_column(self, enabled: bool):
+        enabled = bool(enabled)
+        self._float_dual_column = enabled
+        label = "双列显示" if enabled else "双行显示"
+        self.ui.float_two_line_label.setText(label)
+        self.two_line_switch.setText(label)
+        self.two_line_switch.setAccessibleName(label)
+        self._apply_side_row_layout("float")
+        self.displayed_pool.viewport().update()
+        self.displayed_bottom_pool.viewport().update()
+
     def set_two_row_mode(self, enabled: bool):
         enabled = bool(enabled)
         with QSignalBlocker(self.two_line_switch):
@@ -580,15 +593,18 @@ class MetricPoolWidget(QWidget):
             single_name, top_name = _POOL_DISPLAYED, _POOL_TOP
         divider.setVisible(two_row)
         bottom_pool.setVisible(two_row)
-        desc.setText(self._TWO_ROW_DESC if two_row else self._SINGLE_DESC)
         if two_row:
+            dual_col = (side == "float" and self._float_dual_column)
+            desc.setText(self._TWO_COL_DESC if dual_col else self._TWO_ROW_DESC)
             top_pool.pool_name = top_name
-            top_pool.empty_text = "第一行（拖入指标）"
+            top_pool.empty_text = "第一列（拖入指标）" if dual_col else "第一行（拖入指标）"
+            bottom_pool.empty_text = "第二列（拖入指标）" if dual_col else "第二行（拖入指标）"
             top_pool.setFixedHeight(34)
             bottom_pool.setFixedHeight(34)
             top_pool._transparent_bg = True
             bottom_pool._transparent_bg = True
         else:
+            desc.setText(self._SINGLE_DESC)
             top_pool.pool_name = single_name
             top_pool.empty_text = self._single_empty_text
             top_pool.setFixedHeight(56)

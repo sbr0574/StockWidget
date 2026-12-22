@@ -745,3 +745,203 @@ class WindowCaptionBar(QWidget):
 
     def contains_button_at(self, pos) -> bool:
         return any(button.geometry().contains(pos) for button in (self.btn_minimize, self.btn_maximize, self.btn_close))
+
+
+class HideTimeChip(QWidget):
+    """跑道形定时隐藏时间卡片：右侧圆形叉号按钮同心嵌入右半圆内（留 3px 匀称边距）。"""
+
+    remove_requested = Signal(str)
+    _HEIGHT = 26
+    _LEFT_PAD = 11
+    _TEXT_CLOSE_GAP = 6
+    _CLOSE_SIZE = 20
+    _CLOSE_MARGIN = 3
+
+    def __init__(self, time_text: str, parent=None):
+        super().__init__(parent)
+        self._time_text = str(time_text)
+        self._dark = False
+        self._close_hovered = False
+        self._close_pressed = False
+        self.setMouseTracking(True)
+        self.setFocusPolicy(Qt.FocusPolicy.TabFocus)
+        self.setFixedHeight(self._HEIGHT)
+        self.setAccessibleName(f"定时隐藏 {self._time_text}")
+        self.setToolTip(f"点击右侧 × 移除 {self._time_text}")
+        self._update_size()
+
+    @property
+    def time_text(self) -> str:
+        return self._time_text
+
+    def set_theme(self, dark: bool):
+        self._dark = bool(dark)
+        self.update()
+
+    def _update_size(self):
+        text_w = self.fontMetrics().horizontalAdvance(self._time_text)
+        width = self._LEFT_PAD + text_w + self._TEXT_CLOSE_GAP + self._CLOSE_SIZE + self._CLOSE_MARGIN
+        self.setFixedWidth(max(72, width))
+
+    def sizeHint(self) -> QSize:
+        text_w = self.fontMetrics().horizontalAdvance(self._time_text)
+        width = self._LEFT_PAD + text_w + self._TEXT_CLOSE_GAP + self._CLOSE_SIZE + self._CLOSE_MARGIN
+        return QSize(max(72, width), self._HEIGHT)
+
+    def delete_rect(self) -> QRectF:
+        x = self.width() - self._CLOSE_MARGIN - self._CLOSE_SIZE
+        y = (self.height() - self._CLOSE_SIZE) / 2.0
+        return QRectF(x, y, float(self._CLOSE_SIZE), float(self._CLOSE_SIZE))
+
+    def _hit_close(self, pos: QPointF) -> bool:
+        rect = self.delete_rect()
+        center = rect.center()
+        dx = pos.x() - center.x()
+        dy = pos.y() - center.y()
+        radius = rect.width() / 2.0
+        return dx * dx + dy * dy <= radius * radius
+
+    def paintEvent(self, event):
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        if not self.isEnabled():
+            painter.setOpacity(0.45)
+
+        pill = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        radius = pill.height() / 2.0
+        if self._dark:
+            bg = QColor(255, 255, 255, 26)
+            border = QColor(255, 255, 255, 42)
+            fg = QColor(242, 242, 247)
+            close_bg = QColor(255, 255, 255, 32)
+            close_hover = QColor(255, 92, 92, 165)
+            close_press = QColor(220, 60, 60, 210)
+            cross_fg = QColor(242, 242, 247)
+        else:
+            bg = QColor(0, 0, 0, 14)
+            border = QColor(0, 0, 0, 24)
+            fg = QColor(28, 28, 30)
+            close_bg = QColor(0, 0, 0, 22)
+            close_hover = QColor(225, 62, 56, 200)
+            close_press = QColor(195, 45, 40, 230)
+            cross_fg = QColor(60, 60, 67)
+
+        painter.setPen(QPen(border, 1.0))
+        painter.setBrush(bg)
+        painter.drawRoundedRect(pill, radius, radius)
+
+        circle = self.delete_rect()
+        if self.isEnabled() and self._close_pressed:
+            btn_fill = close_press
+            cross_color = QColor(Qt.GlobalColor.white)
+        elif self.isEnabled() and self._close_hovered:
+            btn_fill = close_hover
+            cross_color = QColor(Qt.GlobalColor.white)
+        else:
+            btn_fill = close_bg
+            cross_color = cross_fg
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(btn_fill)
+        painter.drawEllipse(circle)
+
+        center = circle.center()
+        arm = 3.2
+        painter.setPen(QPen(cross_color, 1.5, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+        painter.drawLine(center + QPointF(-arm, -arm), center + QPointF(arm, arm))
+        painter.drawLine(center + QPointF(-arm, arm), center + QPointF(arm, -arm))
+
+        text_rect = QRectF(
+            float(self._LEFT_PAD),
+            0.0,
+            max(0.0, circle.left() - float(self._LEFT_PAD) - float(self._TEXT_CLOSE_GAP) + 2.0),
+            float(self.height()),
+        )
+        painter.setFont(self.font())
+        painter.setPen(fg)
+        painter.drawText(text_rect, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, self._time_text)
+        painter.end()
+
+    def mouseMoveEvent(self, event):
+        hovered = self.isEnabled() and self._hit_close(event.position())
+        if hovered != self._close_hovered:
+            self._close_hovered = hovered
+            self.setCursor(Qt.CursorShape.PointingHandCursor if hovered else Qt.CursorShape.ArrowCursor)
+            self.update()
+        super().mouseMoveEvent(event)
+
+    def leaveEvent(self, event):
+        self._close_hovered = False
+        self._close_pressed = False
+        self.unsetCursor()
+        self.update()
+        super().leaveEvent(event)
+
+    def mousePressEvent(self, event):
+        if self.isEnabled() and event.button() == Qt.MouseButton.LeftButton and self._hit_close(event.position()):
+            self._close_pressed = True
+            self.update()
+            event.accept()
+            return
+        super().mousePressEvent(event)
+
+    def mouseReleaseEvent(self, event):
+        if self._close_pressed:
+            fire = self.isEnabled() and event.button() == Qt.MouseButton.LeftButton and self._hit_close(event.position())
+            self._close_pressed = False
+            self.update()
+            event.accept()
+            if fire:
+                self.remove_requested.emit(self._time_text)
+            return
+        super().mouseReleaseEvent(event)
+
+    def keyPressEvent(self, event):
+        if self.isEnabled() and event.key() in (Qt.Key.Key_Delete, Qt.Key.Key_Backspace):
+            self.remove_requested.emit(self._time_text)
+            event.accept()
+            return
+        super().keyPressEvent(event)
+
+
+class HideTimeChipBar(QWidget):
+    """横向排列最多 3 个跑道形定时隐藏时间卡片。"""
+
+    remove_requested = Signal(str)
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._times: list[str] = []
+        self._chips: list[HideTimeChip] = []
+        self._dark = False
+        self._layout = QHBoxLayout(self)
+        self._layout.setContentsMargins(0, 0, 0, 0)
+        self._layout.setSpacing(6)
+        self._layout.addStretch(1)
+        self.setFixedHeight(HideTimeChip._HEIGHT)
+
+    def set_theme(self, dark: bool):
+        self._dark = bool(dark)
+        for chip in self._chips:
+            chip.set_theme(self._dark)
+
+    def times(self) -> list[str]:
+        return list(self._times)
+
+    def chips(self) -> list[HideTimeChip]:
+        return list(self._chips)
+
+    def set_times(self, times):
+        normalized = [str(item) for item in (times or [])]
+        if normalized == self._times:
+            return
+        self._times = normalized
+        for chip in self._chips:
+            self._layout.removeWidget(chip)
+            chip.deleteLater()
+        self._chips = []
+        for idx, text in enumerate(self._times):
+            chip = HideTimeChip(text, self)
+            chip.set_theme(self._dark)
+            chip.remove_requested.connect(self.remove_requested)
+            self._layout.insertWidget(idx, chip)
+            self._chips.append(chip)

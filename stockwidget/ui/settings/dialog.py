@@ -77,12 +77,11 @@ from stockwidget.ui.controls.style import (
 from stockwidget.ui.floating.widget import HOTKEY_DEFAULTS, FloatLabel
 from stockwidget.ui.generated.ui_settings import Ui_SettingDialog
 from stockwidget.ui.settings.groups import (
+    BarAppearanceSettings,
     BarModeSettings,
     DataDirectorySettings,
     FloatLayoutSettings,
-    MenuBarStyleSettings,
     PagingSettings,
-    TaskbarStyleSettings,
     UpdateSettings,
 )
 from stockwidget.ui.updates import UpdateController
@@ -454,6 +453,19 @@ class SettingsDialog(QDialog):
                                    self.win.set_view_options(color_mode=mode))
         self.ui.cb_hide_tray_icon.toggled.connect(
             lambda hidden: self.win.set_view_options(hide_tray_icon=hidden))
+        self.ui.cb_show_dock_icon.toggled.connect(
+            lambda shown: self.win.set_view_options(show_dock_icon=bool(shown)))
+        self._dual_align_buttons = {
+            "left": self.ui.rb_dual_align_left,
+            "center": self.ui.rb_dual_align_center,
+            "right": self.ui.rb_dual_align_right,
+        }
+        self._dual_align_group = QButtonGroup(self)
+        for value, button in self._dual_align_buttons.items():
+            self._dual_align_group.addButton(button)
+            button.toggled.connect(
+                lambda checked, value=value: checked and self.win.set_view_options(float_dual_row_align=value)
+            )
         self.ui.cb_chart_enabled.toggled.connect(
             lambda enabled: self.win.set_view_options(chart_enabled=enabled))
         self._mini_chart_buttons = {kind: getattr(self.ui, f"btn_mini_{kind}")
@@ -558,15 +570,14 @@ class SettingsDialog(QDialog):
         self.win.presentation_changed.connect(self._sync_metric_options)
         self.ui.cb_head.toggled.connect(self.win.set_header_visible)
         self.ui.cb_grid.toggled.connect(self.win.set_grid_visible)
-        self.ui.cb_auto_hide.toggled.connect(
-            lambda enabled: self.win.set_hide_options(auto_hide_enabled=enabled))
-        self.ui.gb_scheduled_hide.toggled.connect(
+        self.ui.cb_hide_enabled.toggled.connect(
             lambda enabled: self.win.set_hide_options(hide_enabled=enabled,
                                                       scheduled_hide_enabled=enabled))
+        self.ui.cb_auto_hide.toggled.connect(
+            lambda enabled: self.win.set_hide_options(auto_hide_enabled=enabled))
         self.ui.btn_add_hide_time.clicked.connect(self._add_hide_time)
-        self.ui.list_hide_times.remove_requested.connect(self._delete_hide_time)
+        self.ui.hide_times_bar.remove_requested.connect(self._delete_hide_time)
         self.ui.hide_time_edit.timeChanged.connect(self._update_hide_time_buttons)
-        self.ui.list_hide_times.currentRowChanged.connect(self._update_hide_time_buttons)
         self.win.hide_options_changed.connect(self._sync_hide_settings)
         self.ui.cb_boundary_check.toggled.connect(
             lambda enabled: self.win.set_position_options(boundary_check_enabled=enabled))
@@ -578,19 +589,17 @@ class SettingsDialog(QDialog):
         self.bar_mode_settings = self.ui.gb_bar_mode
         self.paging_settings = self.ui.gb_paging
         self.float_layout_settings = self.ui.gb_layout
-        self.taskbar_style_settings = self.ui.taskbar_style_settings
-        self.menubar_style_settings = self.ui.menubar_style_settings
         self._view_bindings = []
         for group, kind in (
             (self.bar_mode_settings, BarModeSettings),
             (self.paging_settings, PagingSettings),
             (self.float_layout_settings, FloatLayoutSettings),
-            (self.taskbar_style_settings, TaskbarStyleSettings),
-            (self.menubar_style_settings, MenuBarStyleSettings),
         ):
             binding = kind(group)
             binding.bind(self.win)
             self._view_bindings.append(binding)
+        self.bar_appearance_settings = BarAppearanceSettings(self.ui, self.win)
+        self._view_bindings.append(self.bar_appearance_settings)
         self.data_directory_settings = DataDirectorySettings(self.ui.data_directory_settings)
         self.data_directory_settings.bind(self.win, self.app)
 
@@ -650,7 +659,10 @@ class SettingsDialog(QDialog):
         self._set_checked_blocked(self.ui.bar_sync_metrics, sync)
         self.metric_pool.set_split_mode(has_bar and not sync)
         float_two_row = options.float_lines == 2
+        dual_col = options.float_is_dual_column
+        self.metric_pool.set_float_dual_column(dual_col)
         self.metric_pool.set_two_row_mode(float_two_row)
+        self._sync_dual_align_controls()
         if float_two_row:
             self.metric_pool.set_metric_rows(options.float_top_metrics, options.float_bottom_metrics)
         else:
@@ -670,6 +682,18 @@ class SettingsDialog(QDialog):
                     self.metric_pool.set_bar_metric_rows(options.taskbar_top_metrics, options.taskbar_bottom_metrics)
                 else:
                     self.metric_pool.set_bar_visible_metrics(options.taskbar_metrics)
+
+    def _sync_dual_align_controls(self):
+        options = self.win.view_options
+        two_line = options.float_lines == 2
+        dual_col = options.float_is_dual_column
+        self._select_button(self._dual_align_buttons, options.float_dual_row_align)
+        self.ui.float_dual_align_row.setEnabled(two_line)
+        self.ui.float_dual_align_row.setToolTip("" if two_line else "仅双行/双列指标模式下可设置对齐方式")
+        self.ui.float_dual_align_row_title.setText("双列对齐" if dual_col else "双行对齐")
+        labels = ("顶部对齐", "居中", "底部对齐") if dual_col else ("左对齐", "居中", "右对齐")
+        for key, label in zip(("left", "center", "right"), labels):
+            self._dual_align_buttons[key].setText(label)
 
     def _sync_header_enabled(self):
         allowed = self.win.view_options.float_allows_header
@@ -737,11 +761,15 @@ class SettingsDialog(QDialog):
         )
 
     def _sync_hide_settings(self):
-        with QSignalBlocker(self.ui.cb_auto_hide), QSignalBlocker(self.ui.gb_scheduled_hide):
+        with QSignalBlocker(self.ui.cb_hide_enabled), QSignalBlocker(self.ui.cb_auto_hide):
+            self.ui.cb_hide_enabled.setChecked(self.win.hide_enabled)
             self.ui.cb_auto_hide.setChecked(self.win.auto_hide_enabled)
-            self.ui.gb_scheduled_hide.setChecked(self.win.hide_enabled)
+        enabled = bool(self.win.hide_enabled)
+        self.ui.cb_auto_hide_row.setEnabled(enabled)
+        self.ui.scheduled_hide_row.setEnabled(enabled)
+        self.ui.hide_times_bar.setEnabled(enabled)
         times_text = "，".join(self.win.scheduled_hide_times) if self.win.scheduled_hide_enabled else ""
-        if not self.win.hide_enabled:
+        if not enabled:
             status = "程序未启用自动隐藏"
         elif times_text and self.win.auto_hide_enabled:
             status = f"程序将在{times_text}及无数据更新时自动隐藏"
@@ -752,16 +780,7 @@ class SettingsDialog(QDialog):
         else:
             status = "程序未启用自动隐藏"
         self.ui.label_hide_status.setText(status)
-        times = self.ui.list_hide_times
-        current = times.currentItem().text() if times.currentItem() else None
-        if [times.item(i).text() for i in range(times.count())] != self.win.scheduled_hide_times:
-            with QSignalBlocker(times):
-                times.clear()
-                times.addItems(self.win.scheduled_hide_times)
-                if current in self.win.scheduled_hide_times:
-                    times.setCurrentRow(self.win.scheduled_hide_times.index(current))
-                elif times.count():
-                    times.setCurrentRow(0)
+        self.ui.hide_times_bar.set_times(self.win.scheduled_hide_times)
         self._update_hide_time_buttons()
 
     def _update_hide_time_buttons(self, *_args):
@@ -769,8 +788,7 @@ class SettingsDialog(QDialog):
         enabled = self.win.hide_enabled
         full = len(self.win.scheduled_hide_times) >= MAX_HIDE_TIMES
         duplicate = value in self.win.scheduled_hide_times
-        self.ui.btn_add_hide_time.setEnabled(enabled
-            and not full and not duplicate)
+        self.ui.btn_add_hide_time.setEnabled(enabled and not full and not duplicate)
 
     def _add_hide_time(self):
         value = self.ui.hide_time_edit.time().toString("HH:mm")
@@ -778,13 +796,12 @@ class SettingsDialog(QDialog):
                 or len(self.win.scheduled_hide_times) >= MAX_HIDE_TIMES):
             return
         self.win.set_hide_options(scheduled_hide_enabled=True,
-                                 scheduled_hide_times=[*self.win.scheduled_hide_times, value])
-        self.ui.list_hide_times.setCurrentRow(self.win.scheduled_hide_times.index(value))
+                                  scheduled_hide_times=[*self.win.scheduled_hide_times, value])
 
     def _delete_hide_time(self, time):
         if self.win.hide_enabled:
             self.win.set_hide_options(scheduled_hide_times=[value for value in self.win.scheduled_hide_times
-                                                          if value != time])
+                                                              if value != time])
 
     def _reset_shortcuts(self):
         self.win.reset_shortcuts()
@@ -815,22 +832,14 @@ class SettingsDialog(QDialog):
             self.ui.bar_sync_metrics.setAccessibleDescription(sync_desc)
             self.metric_pool.set_bar_title(f"{bar_label}显示指标")
         self.ui.gb_bar_mode.setVisible(has_bar)
-        self.ui.taskbar_style_settings.setVisible(taskbar_supported())
-        self.ui.menubar_style_settings.setVisible(is_mac)
+        self.ui.cb_show_dock_icon_row.setVisible(is_mac)
         self.ui.taskbar_paging_settings.setVisible(taskbar_supported())
         self.ui.menubar_paging_settings.setVisible(is_mac)
         self.ui.cb_hide_tray_icon_row.setVisible(hide_tray_icon_supported())
-        if is_mac:
-            hide_title = "隐藏程序菜单栏图标"
-            hide_desc = "开启后不在 macOS 菜单栏中显示本程序图标，可通过菜单栏行情右键或全局快捷键打开设置。"
-        else:
-            hide_title = "隐藏托盘图标"
-            hide_desc = "开启后不在 Windows 托盘中显示本程序图标。"
+        hide_title = "隐藏菜单栏图标" if is_mac else "隐藏托盘图标"
         self.ui.cb_hide_tray_icon_title.setText(hide_title)
-        self.ui.cb_hide_tray_icon_description.setText(hide_desc)
         self.ui.cb_hide_tray_icon.setText(hide_title)
         self.ui.cb_hide_tray_icon.setAccessibleName(hide_title)
-        self.ui.cb_hide_tray_icon.setAccessibleDescription(hide_desc)
         if not hotkeys_supported():
             for _key, checkbox, editor in self._hotkey_rows:
                 for control in (checkbox, editor):
@@ -1031,9 +1040,13 @@ class SettingsDialog(QDialog):
 
     def eventFilter(self, obj, ev):
         if ev.type() == QEvent.Wheel and isinstance(obj, QWidget) and self._widget_in_dialog(obj):
-            schedule_controls = (self.ui.hide_time_edit, self.ui.list_hide_times)
-            if isinstance(obj, (QSlider, QComboBox)) or any(
-                    obj is control or control.isAncestorOf(obj) for control in schedule_controls):
+            time_edit = self.ui.hide_time_edit
+            in_time_edit = obj is time_edit or time_edit.isAncestorOf(obj)
+            if in_time_edit:
+                focused = QApplication.focusWidget()
+                if focused is not None and (focused is time_edit or time_edit.isAncestorOf(focused)):
+                    return False
+            if isinstance(obj, (QSlider, QComboBox)) or in_time_edit:
                 parent = obj.parentWidget()
                 while parent and not isinstance(parent, QScrollArea):
                     parent = parent.parentWidget()
@@ -1128,6 +1141,11 @@ class SettingsDialog(QDialog):
             return
         if obj in (self.ui.btn_del, self.ui.btn_top):
             return
+        time_edit = self.ui.hide_time_edit
+        if obj is not time_edit and not time_edit.isAncestorOf(obj):
+            focused = QApplication.focusWidget()
+            if focused is not None and (focused is time_edit or time_edit.isAncestorOf(focused)):
+                time_edit.clearFocus()
 
         pool = self._pool_for_widget(obj)
         if pool is not None:
@@ -1162,6 +1180,8 @@ class SettingsDialog(QDialog):
         self._select_button(self._color_mode_buttons, self.win.view_options.color_mode)
         with QSignalBlocker(self.ui.cb_hide_tray_icon):
             self.ui.cb_hide_tray_icon.setChecked(self.win.view_options.hide_tray_icon)
+        with QSignalBlocker(self.ui.cb_show_dock_icon):
+            self.ui.cb_show_dock_icon.setChecked(self.win.view_options.show_dock_icon)
         self._sync_accent_controls()
         self._sync_opacity_settings()
         self._sync_chart_shortcuts()
