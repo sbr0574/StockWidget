@@ -10,6 +10,13 @@ from stockwidget.core.quote_presentation import DEFAULT_VISIBLE_METRICS, normali
 PAGE_MODES = (("first", "只显示前 N 行"), ("manual", "手动翻页"), ("auto", "自动翻页"))
 MENUBAR_PAGE_MODES = (("first", "只显示前 N 只"), ("auto", "自动翻页"))
 MENUBAR_LINE_MODES = ((1, "单行"), (2, "双行"))
+FLOAT_LAYOUT_MODES = (("vertical", "纵向"), ("horizontal", "横向"), ("matrix", "矩阵"))
+FLOAT_MATRIX_ORDERS = (("row_major", "行优先"), ("col_major", "列优先"))
+FLOAT_METRIC_DIRECTIONS = (("column", "按列"), ("row", "按行"))
+FLOAT_DUAL_ROW_ALIGNS = (("left", "左对齐"), ("center", "居中"), ("right", "右对齐"))
+MAX_FLOAT_GRID_DIM = 20
+MAX_TASKBAR_ROWS = 4
+MAX_TASKBAR_TWO_LINE_ROWS = 2
 MAX_MENUBAR_ITEMS = 4
 BLUR_MODES = (("glass", "液态玻璃"), ("blur", "普通模糊"))
 MIN_BG_ALPHA_PCT = 1
@@ -19,15 +26,24 @@ MAX_FONT_PT = 15
 MIN_MENUBAR_ITEM_SPACING = 0
 MAX_MENUBAR_ITEM_SPACING = 20
 DEFAULT_MENUBAR_ITEM_SPACING = 4
-TASKBAR_STYLE_KEYS = ("taskbar_color", "taskbar_auto_color", "taskbar_opacity_pct", "taskbar_font_size")
+FLOAT_LAYOUT_KEYS = (
+    "float_layout_mode", "float_limit_enabled", "float_max_items",
+    "float_matrix_rows", "float_matrix_cols", "float_matrix_order",
+    "float_metric_direction", "float_dual_row_align",
+)
+TASKBAR_STYLE_KEYS = (
+    "taskbar_rows", "taskbar_color", "taskbar_auto_color",
+    "taskbar_opacity_pct", "taskbar_font_size",
+)
 MENUBAR_STYLE_KEYS = (
-    "menubar_color", "menubar_auto_color", "menubar_opacity_pct", "menubar_font_size",
-    "menubar_show_separator", "menubar_item_spacing",
+    "menubar_max_items", "menubar_color", "menubar_auto_color",
+    "menubar_opacity_pct", "menubar_font_size", "menubar_item_spacing",
 )
 APPEARANCE_OPTION_KEYS = (
     "color_mode", "accent_follow_system", "accent_color",
     "float_bg_blur", "float_blur_mode", "chart_sync_opacity", "chart_bg_blur", "chart_blur_mode",
     "chart_bg_alpha_pct", "chart_opacity_pct",
+    *FLOAT_LAYOUT_KEYS,
     *TASKBAR_STYLE_KEYS,
     *MENUBAR_STYLE_KEYS,
 )
@@ -94,7 +110,7 @@ def menubar_split_metrics(headers, lines):
     return [top_index], [index for index in range(count) if index != top_index]
 
 
-def split_menubar_metric_ids(metric_ids) -> tuple[list[str], list[str]]:
+def split_metric_ids(metric_ids) -> tuple[list[str], list[str]]:
     """将单行指标 ID 列表拆分为默认双行布局（名称或首项在上行，其余在下行）。"""
     metrics = normalize_visible_metrics(metric_ids)
     if not metrics:
@@ -106,12 +122,25 @@ def split_menubar_metric_ids(metric_ids) -> tuple[list[str], list[str]]:
     return [metrics[0]], list(metrics[1:])
 
 
-def normalize_menubar_metric_rows(top_metrics, bottom_metrics) -> tuple[list[str], list[str]]:
-    """规范化菜单栏上下两行指标，确保合法且不重复出现在两行中。"""
+def normalize_metric_rows(top_metrics, bottom_metrics) -> tuple[list[str], list[str]]:
+    """规范化上下两行指标，确保合法且不重复出现在两行中。"""
     top = normalize_visible_metrics(top_metrics)
     seen = set(top)
     bottom = [metric for metric in normalize_visible_metrics(bottom_metrics) if metric not in seen]
     return top, bottom
+
+
+split_menubar_metric_ids = split_metric_ids
+normalize_menubar_metric_rows = normalize_metric_rows
+
+
+def matrix_slot(index: int, rows: int, cols: int, order: str = "row_major") -> tuple[int, int]:
+    """将一维槽位索引映射为矩阵的 (row, col)。"""
+    if order == "col_major":
+        rows = max(1, int(rows))
+        return index % rows, index // rows
+    cols = max(1, int(cols))
+    return index // cols, index % cols
 
 
 @dataclass
@@ -143,22 +172,35 @@ class ViewOptions:
     accent_follow_system: bool = True
     accent_color: str = "#0078d4"
     hide_tray_icon: bool = False
-    float_split_enabled: bool = False
-    float_split_separator: bool = True
-    float_paging_enabled: bool = False
-    float_max_rows: int = 3
+    show_dock_icon: bool = False
+    float_layout_mode: str = "vertical"
+    float_limit_enabled: bool = False
+    float_max_items: int = 3
+    float_matrix_rows: int = 3
+    float_matrix_cols: int = 2
+    float_matrix_order: str = "row_major"
+    float_metric_direction: str = "column"
+    float_dual_row_align: str = "left"
+    float_lines: int = 1
+    float_top_metrics: list[str] = field(default_factory=lambda: ["name"])
+    float_bottom_metrics: list[str] = field(
+        default_factory=lambda: [metric for metric in DEFAULT_VISIBLE_METRICS if metric != "name"]
+    )
     float_page_mode: str = "manual"
     float_page_interval: int = 5
     taskbar_rows: int = 3
     taskbar_page_mode: str = "first"
     taskbar_page_interval: int = 5
     taskbar_sync_paging: bool = True
-    taskbar_sync_split: bool = True
-    taskbar_split_enabled: bool = False
-    taskbar_split_separator: bool = True
     taskbar_metrics: list[str] = field(default_factory=lambda: list(DEFAULT_VISIBLE_METRICS))
+    taskbar_lines: int = 1
+    taskbar_top_metrics: list[str] = field(default_factory=lambda: ["name"])
+    taskbar_bottom_metrics: list[str] = field(
+        default_factory=lambda: [metric for metric in DEFAULT_VISIBLE_METRICS if metric != "name"]
+    )
     taskbar_sync_metrics: bool = True
     taskbar_enabled: bool = False
+    taskbar_drag_enable: bool = True
     taskbar_color: str = "#FFFFFF"
     taskbar_auto_color: bool = True
     taskbar_opacity_pct: int = 50
@@ -180,7 +222,6 @@ class ViewOptions:
     menubar_auto_color: bool = True
     menubar_opacity_pct: int = 100
     menubar_font_size: int = 9
-    menubar_show_separator: bool = False
     menubar_item_spacing: int = DEFAULT_MENUBAR_ITEM_SPACING
 
     @classmethod
@@ -188,10 +229,17 @@ class ViewOptions:
         defaults = cls()
         result = cls(**{key: cfg.get(key, value) for key, value in asdict(defaults).items()})
         for key, low, high in (
-            ("float_max_rows", 1, 20), ("float_page_interval", 1, 60),
-            ("taskbar_rows", 1, 4), ("taskbar_page_interval", 1, 3600),
+            ("float_max_items", 1, MAX_FLOAT_GRID_DIM),
+            ("float_matrix_rows", 1, MAX_FLOAT_GRID_DIM),
+            ("float_matrix_cols", 1, MAX_FLOAT_GRID_DIM),
+            ("float_lines", 1, 2),
+            ("float_page_interval", 1, 60),
+            ("taskbar_rows", 1, MAX_TASKBAR_ROWS),
+            ("taskbar_lines", 1, 2),
+            ("taskbar_page_interval", 1, 3600),
             ("taskbar_font_size", MIN_FONT_PT, MAX_FONT_PT),
-            ("taskbar_opacity_pct", MIN_OPACITY_PCT, 100), ("chart_bg_alpha_pct", MIN_BG_ALPHA_PCT, 100),
+            ("taskbar_opacity_pct", MIN_OPACITY_PCT, 100),
+            ("chart_bg_alpha_pct", MIN_BG_ALPHA_PCT, 100),
             ("chart_opacity_pct", MIN_OPACITY_PCT, 100),
             ("menubar_max_items", 1, MAX_MENUBAR_ITEMS),
             ("menubar_lines", 1, 2),
@@ -206,6 +254,14 @@ class ViewOptions:
                 setattr(result, key, getattr(defaults, key))
         if result.menubar_page_mode not in ("first", "auto"):
             result.menubar_page_mode = defaults.menubar_page_mode
+        if result.float_layout_mode not in ("vertical", "horizontal", "matrix"):
+            result.float_layout_mode = defaults.float_layout_mode
+        if result.float_matrix_order not in ("row_major", "col_major"):
+            result.float_matrix_order = defaults.float_matrix_order
+        if result.float_metric_direction not in ("column", "row"):
+            result.float_metric_direction = defaults.float_metric_direction
+        if result.float_dual_row_align not in ("left", "center", "right"):
+            result.float_dual_row_align = defaults.float_dual_row_align
         for key in ("float_blur_mode", "chart_blur_mode"):
             if getattr(result, key) not in ("glass", "blur"):
                 setattr(result, key, getattr(defaults, key))
@@ -258,15 +314,56 @@ class ViewOptions:
         result.average_period = bounded_int(result.average_period, 0, 0, 60)
         if result.average_period not in (0, 5, 10, 20, 30, 60):
             result.average_period = 0
+
+        # 兼容 v2.2 浮窗行数限制与分栏配置
+        if "float_max_items" not in cfg and "float_max_rows" in cfg:
+            result.float_max_items = bounded_int(cfg.get("float_max_rows"), defaults.float_max_items, 1, MAX_FLOAT_GRID_DIM)
+        if "float_limit_enabled" not in cfg:
+            if "float_paging_enabled" in cfg:
+                result.float_limit_enabled = bool(cfg.get("float_paging_enabled"))
+            else:
+                result.float_limit_enabled = bounded_int(cfg.get("float_max_rows", 0), 0, 0, MAX_FLOAT_GRID_DIM) > 0
+        if "float_layout_mode" not in cfg and cfg.get("float_split_enabled"):
+            result.float_layout_mode = "matrix"
+            result.float_matrix_cols = 2
+            result.float_matrix_order = "col_major"
+            result.float_matrix_rows = result.float_max_items if result.float_limit_enabled else 3
+
+        # 三端单/双行指标规范化与迁移
+        has_float_row_keys = "float_top_metrics" in cfg or "float_bottom_metrics" in cfg
+        if has_float_row_keys:
+            result.float_top_metrics, result.float_bottom_metrics = normalize_metric_rows(
+                cfg.get("float_top_metrics", []),
+                cfg.get("float_bottom_metrics", []),
+            )
+        else:
+            base_float = metrics if metrics is not None else DEFAULT_VISIBLE_METRICS
+            result.float_top_metrics, result.float_bottom_metrics = split_metric_ids(base_float)
+
         if "taskbar_metrics" not in cfg and metrics is not None:
             result.taskbar_metrics = metrics
         result.taskbar_metrics = normalize_visible_metrics(result.taskbar_metrics)
+        has_taskbar_row_keys = "taskbar_top_metrics" in cfg or "taskbar_bottom_metrics" in cfg
+        if has_taskbar_row_keys:
+            top, bottom = normalize_metric_rows(
+                cfg.get("taskbar_top_metrics", []),
+                cfg.get("taskbar_bottom_metrics", []),
+            )
+            result.taskbar_top_metrics = top
+            result.taskbar_bottom_metrics = bottom
+            if "taskbar_metrics" not in cfg:
+                result.taskbar_metrics = top + bottom
+        else:
+            result.taskbar_top_metrics, result.taskbar_bottom_metrics = split_metric_ids(
+                result.taskbar_metrics
+            )
+
         if "menubar_metrics" not in cfg and metrics is not None:
             result.menubar_metrics = metrics
         result.menubar_metrics = normalize_visible_metrics(result.menubar_metrics)
         has_row_keys = "menubar_top_metrics" in cfg or "menubar_bottom_metrics" in cfg
         if has_row_keys:
-            top, bottom = normalize_menubar_metric_rows(
+            top, bottom = normalize_metric_rows(
                 cfg.get("menubar_top_metrics", []),
                 cfg.get("menubar_bottom_metrics", []),
             )
@@ -275,17 +372,21 @@ class ViewOptions:
             if "menubar_metrics" not in cfg:
                 result.menubar_metrics = top + bottom
         else:
-            result.menubar_top_metrics, result.menubar_bottom_metrics = split_menubar_metric_ids(
+            result.menubar_top_metrics, result.menubar_bottom_metrics = split_metric_ids(
                 result.menubar_metrics
             )
-        if "float_paging_enabled" not in cfg:
-            result.float_paging_enabled = bounded_int(cfg.get("float_max_rows", 0), 0, 0, 20) > 0
+
         if "taskbar_enabled" not in cfg:
             result.taskbar_enabled = cfg.get("display_mode", "float") in ("taskbar", "both")
+        elif ("taskbar_drag_enable" not in cfg
+              and cfg.get("display_mode") == "float"
+              and cfg.get("taskbar_enabled")):
+            # v2.2 中 display_mode="float" 且 taskbar_enabled=True 实际表示允许拖动启用，而非当前显示在任务栏。
+            result.taskbar_enabled = False
         if "menubar_enabled" not in cfg:
             result.menubar_enabled = cfg.get("display_mode", "float") == "menubar"
         if "taskbar_sync_metrics" not in cfg:
-            result.taskbar_sync_metrics = "taskbar_metrics" not in cfg
+            result.taskbar_sync_metrics = "taskbar_metrics" not in cfg and not has_taskbar_row_keys
         if "menubar_sync_metrics" not in cfg:
             result.menubar_sync_metrics = "menubar_metrics" not in cfg and not has_row_keys
         legacy_appearance = "taskbar_sync_font" in cfg or "taskbar_sync_color" in cfg
@@ -305,12 +406,10 @@ class ViewOptions:
             result.menubar_color = defaults.menubar_color
         for key in ("chart_enabled", "float_bg_blur", "chart_sync_opacity", "chart_bg_blur", "chart_popup_pinned",
                     "chart_details_enabled", "chart_average_enabled", "chart_volume_enabled", "chart_order_book_enabled",
-                    "accent_follow_system", "hide_tray_icon", "float_paging_enabled", "taskbar_enabled",
+                    "accent_follow_system", "hide_tray_icon", "show_dock_icon",
+                    "float_limit_enabled", "taskbar_enabled", "taskbar_drag_enable",
                     "taskbar_sync_metrics", "taskbar_sync_paging", "taskbar_auto_color", "taskbar_dual_open",
-                    "float_split_enabled", "float_split_separator", "taskbar_sync_split",
-                    "taskbar_split_enabled", "taskbar_split_separator",
-                    "menubar_enabled", "menubar_dual_open", "menubar_sync_metrics", "menubar_auto_color",
-                    "menubar_show_separator"):
+                    "menubar_enabled", "menubar_dual_open", "menubar_sync_metrics", "menubar_auto_color"):
             setattr(result, key, bool(getattr(result, key)))
         if "taskbar_dual_open" not in cfg:
             result.taskbar_dual_open = cfg.get("display_mode") == "both"
@@ -322,14 +421,65 @@ class ViewOptions:
         return asdict(self)
 
     @property
+    def float_is_table_mode(self) -> bool:
+        """单行且个股与指标方向正交时使用标准/转置表格（允许表头与单元格网格）。"""
+        return self.float_lines == 1 and (
+            (self.float_layout_mode == "vertical" and self.float_metric_direction == "column")
+            or (self.float_layout_mode == "horizontal" and self.float_metric_direction == "row")
+        )
+
+    @property
+    def float_allows_header(self) -> bool:
+        return self.float_is_table_mode
+
+    @property
+    def float_page_capacity(self) -> int:
+        if self.float_layout_mode == "matrix":
+            return self.float_matrix_rows * self.float_matrix_cols
+        return self.float_max_items if self.float_limit_enabled else 0
+
+    @property
+    def float_paging_active(self) -> bool:
+        return self.float_page_capacity > 0
+
+    def float_grid_dimensions(self, item_count: int) -> tuple[int, int]:
+        if self.float_layout_mode == "matrix":
+            return self.float_matrix_rows, self.float_matrix_cols
+        count = self.float_max_items if self.float_limit_enabled else max(0, int(item_count))
+        if self.float_layout_mode == "horizontal":
+            return 1, count
+        return count, 1
+
+    @property
+    def effective_taskbar_lines(self) -> int:
+        return self.float_lines if self.taskbar_sync_metrics else self.taskbar_lines
+
+    @property
     def effective_menubar_lines(self) -> int:
-        """同步浮窗指标时固定单行；关闭同步后遵循单/双行设置。"""
-        return 1 if self.menubar_sync_metrics else self.menubar_lines
+        return self.float_lines if self.menubar_sync_metrics else self.menubar_lines
+
+    @property
+    def effective_taskbar_rows(self) -> int:
+        if self.effective_taskbar_lines == 2:
+            return min(self.taskbar_rows, MAX_TASKBAR_TWO_LINE_ROWS)
+        return self.taskbar_rows
+
+    def float_metric_rows(self, float_metrics) -> tuple[list[str], list[str]]:
+        if self.float_lines < 2:
+            return normalize_visible_metrics(float_metrics), []
+        return list(self.float_top_metrics), list(self.float_bottom_metrics)
+
+    def taskbar_metric_rows(self, float_metrics) -> tuple[list[str], list[str]]:
+        if self.taskbar_sync_metrics:
+            return self.float_metric_rows(float_metrics)
+        if self.taskbar_lines < 2:
+            return list(self.taskbar_metrics), []
+        return list(self.taskbar_top_metrics), list(self.taskbar_bottom_metrics)
 
     def menubar_metric_rows(self, float_metrics) -> tuple[list[str], list[str]]:
         """返回菜单栏实际渲染使用的 (top_metrics, bottom_metrics)。"""
         if self.menubar_sync_metrics:
-            return normalize_visible_metrics(float_metrics), []
+            return self.float_metric_rows(float_metrics)
         if self.menubar_lines < 2:
             return list(self.menubar_metrics), []
         return list(self.menubar_top_metrics), list(self.menubar_bottom_metrics)
@@ -339,15 +489,9 @@ class ViewOptions:
         if surface == "menubar":
             return self.menubar_page_mode, self.menubar_page_interval
         if surface == "float" or self.taskbar_sync_paging:
-            return (self.float_page_mode if self.float_paging_enabled else "first",
+            return (self.float_page_mode if self.float_paging_active else "first",
                     self.float_page_interval)
         return self.taskbar_page_mode, self.taskbar_page_interval
-
-    def split_settings(self, surface):
-        if surface == "menubar":
-            return False, False
-        prefix = "float" if surface == "float" or self.taskbar_sync_split else "taskbar"
-        return getattr(self, f"{prefix}_split_enabled"), getattr(self, f"{prefix}_split_separator")
 
 
 @dataclass(frozen=True)
@@ -367,9 +511,3 @@ def page_slice(total, limit, mode, index=0):
     index = 0 if mode == "first" else max(0, min(index, count - 1))
     start = index * limit
     return Page(index, count, start, min(total, start + limit), mode != "first" and count > 1)
-
-
-def column_ranges(total, split):
-    """Split the current page in reading order; an odd extra item stays left."""
-    midpoint = (total + 1) // 2 if split else total
-    return ((0, midpoint), (midpoint, total)) if split else ((0, total),)

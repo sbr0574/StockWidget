@@ -11,7 +11,7 @@ from stockwidget.constants import APP_NAME, CONFIG_FILE
 from stockwidget.core import config_store as store
 from stockwidget.core.config_store import config_paths, history_cache_dir, load_file, save_file
 from stockwidget.core.view_options import (
-    ViewOptions, column_ranges, page_slice, taskbar_font_pixels, taskbar_font_point_limit,
+    ViewOptions, page_slice, taskbar_font_pixels, taskbar_font_point_limit,
 )
 
 
@@ -418,23 +418,19 @@ class PageMathTests(unittest.TestCase):
         for rows, seconds, expected in ((0, 0, (1, 1)), (1000, 3600, (20, 60)),
                                         (20, 60, (20, 60)), ("invalid", None, (3, 5))):
             with self.subTest(rows=rows, seconds=seconds):
-                options = ViewOptions.from_config({"float_max_rows": rows, "float_page_interval": seconds})
-                self.assertEqual((options.float_max_rows, options.float_page_interval), expected)
+                options = ViewOptions.from_config({"float_max_items": rows, "float_page_interval": seconds})
+                self.assertEqual((options.float_max_items, options.float_page_interval), expected)
                 self.assertEqual(ViewOptions.from_config(options.to_config()), options)
 
-    def test_split_defaults_roundtrip_and_odd_item_distribution(self):
+    def test_legacy_split_migrates_to_col_major_two_column_matrix(self):
         defaults = ViewOptions.from_config({})
-        self.assertFalse(defaults.float_split_enabled)
-        self.assertTrue(defaults.taskbar_sync_split)
-        options = ViewOptions.from_config({"float_split_enabled": True, "float_split_separator": False,
-                                           "taskbar_sync_split": False, "taskbar_split_enabled": True})
+        self.assertEqual(defaults.float_layout_mode, "vertical")
+        options = ViewOptions.from_config({"float_split_enabled": True, "float_max_rows": 4})
+        self.assertEqual(options.float_layout_mode, "matrix")
+        self.assertEqual(options.float_matrix_rows, 4)
+        self.assertEqual(options.float_matrix_cols, 2)
+        self.assertEqual(options.float_matrix_order, "col_major")
         self.assertEqual(ViewOptions.from_config(options.to_config()), options)
-        for total in (0, 1, 2, 5, 6):
-            ranges = column_ranges(total, True)
-            left, right = (stop - start for start, stop in ranges)
-            self.assertIn(left - right, (0, 1))
-            self.assertEqual([i for start, stop in ranges for i in range(start, stop)], list(range(total)))
-            self.assertEqual(column_ranges(total, False), ((0, total),))
 
     def test_unified_sync_preferences_migrate_legacy_appearance_and_paging(self):
         defaults = ViewOptions.from_config({})
@@ -457,14 +453,15 @@ class PageMathTests(unittest.TestCase):
 
     def test_legacy_enabled_modes_and_paging_migrate_without_overriding_explicit_switches(self):
         self.assertFalse(ViewOptions.from_config({}).taskbar_enabled)
-        self.assertFalse(ViewOptions.from_config({}).float_paging_enabled)
+        self.assertFalse(ViewOptions.from_config({}).float_limit_enabled)
         old = ViewOptions.from_config({"float_max_rows": 4, "display_mode": "taskbar"})
-        self.assertTrue(old.float_paging_enabled)
+        self.assertTrue(old.float_limit_enabled)
+        self.assertEqual(old.float_max_items, 4)
         self.assertTrue(old.taskbar_enabled)
         self.assertTrue(old.taskbar_sync_metrics)
         explicit = ViewOptions.from_config({"float_max_rows": 4, "display_mode": "both",
-                                            "float_paging_enabled": False, "taskbar_enabled": False})
-        self.assertFalse(explicit.float_paging_enabled)
+                                            "float_limit_enabled": False, "taskbar_enabled": False})
+        self.assertFalse(explicit.float_limit_enabled)
         self.assertFalse(explicit.taskbar_enabled)
 
     def test_last_page_and_clamping(self):
@@ -486,8 +483,8 @@ class PageMathTests(unittest.TestCase):
             "taskbar_page_interval": "bad", "taskbar_metrics": ["name", "price", "name", "kline", "volume"],
             "display_mode": "both"})
         self.assertEqual(opts.taskbar_rows, 4)
-        self.assertEqual(opts.float_max_rows, 1)
-        self.assertFalse(opts.float_paging_enabled)
+        self.assertEqual(opts.float_max_items, 1)
+        self.assertFalse(opts.float_limit_enabled)
         self.assertEqual(opts.taskbar_page_interval, 5)
         self.assertEqual(opts.taskbar_metrics, ["name", "price", "kline", "volume"])
         self.assertTrue(opts.taskbar_dual_open)
@@ -517,12 +514,10 @@ class PageMathTests(unittest.TestCase):
         self.assertTrue(defaults.menubar_auto_color)
         self.assertEqual(defaults.menubar_opacity_pct, 100)
         self.assertEqual(defaults.menubar_font_size, 9)
-        self.assertFalse(defaults.menubar_show_separator)
         self.assertEqual(defaults.menubar_item_spacing, 4)
-        self.assertEqual(defaults.split_settings("menubar"), (False, False))
         self.assertEqual(defaults.page_settings("menubar"), ("first", 5))
 
-        # 同步浮窗指标开启时固定单行，不随 menubar_lines 变为双行
+        # 同步浮窗指标开启时跟随浮窗单/双行，不随 menubar_lines 变为双行
         synced_two = ViewOptions.from_config({"menubar_sync_metrics": True, "menubar_lines": 2})
         self.assertEqual(synced_two.menubar_lines, 2)
         self.assertEqual(synced_two.effective_menubar_lines, 1)
@@ -536,7 +531,6 @@ class PageMathTests(unittest.TestCase):
             "menubar_page_interval": 0,
             "menubar_font_size": 30,
             "menubar_opacity_pct": 1,
-            "menubar_show_separator": 1,
             "menubar_item_spacing": 99,
             "menubar_metrics": ["price", "change_pct", "price"],
             "float_split_enabled": True,
@@ -548,14 +542,12 @@ class PageMathTests(unittest.TestCase):
         self.assertEqual(clamped.menubar_page_interval, 1)
         self.assertEqual(clamped.menubar_font_size, 15)
         self.assertEqual(clamped.menubar_opacity_pct, 10)
-        self.assertTrue(clamped.menubar_show_separator)
         self.assertEqual(clamped.menubar_item_spacing, 20)
         self.assertEqual(clamped.menubar_metrics, ["price", "change_pct"])
         # 旧配置不含上下行字段时自动迁移拆分
         self.assertEqual(clamped.menubar_top_metrics, ["price"])
         self.assertEqual(clamped.menubar_bottom_metrics, ["change_pct"])
         self.assertFalse(clamped.menubar_sync_metrics)
-        self.assertEqual(clamped.split_settings("menubar"), (False, False))
         self.assertEqual(ViewOptions.from_config(clamped.to_config()), clamped)
 
         # 自定义双行指标去重并保持独立两行顺序
