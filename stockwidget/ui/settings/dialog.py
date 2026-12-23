@@ -551,7 +551,7 @@ class SettingsDialog(QDialog):
         self.ui.slider_font_size.sliderMoved.connect(lambda value: self.ui.label_current_font_size.setText(f"{value} pt"))
         self.ui.slider_line_interval.valueChanged.connect(self._on_line_changed)
         self.ui.slider_line_interval.sliderMoved.connect(
-            lambda value: self.ui.label_current_line_interval.setText(f"+{value} px"))
+            lambda value: self.ui.label_current_line_interval.setText(f"{value} px"))
         for key, checkbox, editor in self._hotkey_rows:
             editor.editingFinished.connect(partial(self._on_hotkey_changed, key, editor))
             checkbox.toggled.connect(partial(self._on_hotkey_enabled_toggled, key, editor))
@@ -587,13 +587,13 @@ class SettingsDialog(QDialog):
 
     def _init_view_settings(self):
         self.bar_mode_settings = self.ui.gb_bar_mode
-        self.paging_settings = self.ui.gb_paging
+        self.paging_settings = self.ui.gb_layout
         self.float_layout_settings = self.ui.gb_layout
         self._view_bindings = []
         for group, kind in (
             (self.bar_mode_settings, BarModeSettings),
-            (self.paging_settings, PagingSettings),
             (self.float_layout_settings, FloatLayoutSettings),
+            (self.paging_settings, PagingSettings),
         ):
             binding = kind(group)
             binding.bind(self.win)
@@ -685,11 +685,10 @@ class SettingsDialog(QDialog):
 
     def _sync_dual_align_controls(self):
         options = self.win.view_options
-        two_line = options.float_lines == 2
         dual_col = options.float_is_dual_column
         self._select_button(self._dual_align_buttons, options.float_dual_row_align)
-        self.ui.float_dual_align_row.setEnabled(two_line)
-        self.ui.float_dual_align_row.setToolTip("" if two_line else "仅双行/双列指标模式下可设置对齐方式")
+        self.ui.float_dual_align_row.setEnabled(True)
+        self.ui.float_dual_align_row.setToolTip("")
         self.ui.float_dual_align_row_title.setText("双列对齐" if dual_col else "双行对齐")
         labels = ("顶部对齐", "居中", "底部对齐") if dual_col else ("左对齐", "居中", "右对齐")
         for key, label in zip(("left", "center", "right"), labels):
@@ -721,7 +720,7 @@ class SettingsDialog(QDialog):
             self.ui.slider_font_size.setValue(self.win.font.pointSize())
             self.ui.label_current_font_size.setText(f"{self.win.font.pointSize()} pt")
             self.ui.slider_line_interval.setValue(self.win.line_extra_px)
-            self.ui.label_current_line_interval.setText(f"+{self.ui.slider_line_interval.value()} px")
+            self.ui.label_current_line_interval.setText(f"{self.ui.slider_line_interval.value()} px")
 
             for key, checkbox, editor in self._hotkey_rows:
                 enabled = getattr(self.win, key + "_enabled")
@@ -827,10 +826,12 @@ class SettingsDialog(QDialog):
         self.ui.bar_sync_metrics_row.setVisible(has_bar)
         if has_bar:
             bar_label = "菜单栏" if is_mac else "任务栏"
-            sync_desc = f"开启后浮窗与{bar_label}共用同一套显示指标和单/双行排布。"
-            self.ui.bar_sync_metrics_description.setText(sync_desc)
-            self.ui.bar_sync_metrics.setAccessibleDescription(sync_desc)
-            self.metric_pool.set_bar_title(f"{bar_label}显示指标")
+            sync_title = f"浮窗与{bar_label}共用指标排布"
+            self.ui.bar_sync_metrics_title.setText(sync_title)
+            self.ui.bar_sync_metrics.setText(sync_title)
+            self.ui.bar_sync_metrics.setAccessibleName(sync_title)
+            self.ui.bar_sync_metrics.setAccessibleDescription(sync_title)
+            self.metric_pool.set_bar_title(bar_label)
         self.ui.gb_bar_mode.setVisible(has_bar)
         self.ui.cb_show_dock_icon_row.setVisible(is_mac)
         self.ui.taskbar_paging_settings.setVisible(taskbar_supported())
@@ -1038,15 +1039,22 @@ class SettingsDialog(QDialog):
     def refresh_code_search(self):
         self.watchlist_editor.refresh_code_search(self.win.codes_list)
 
+    def _spinbox_for_widget(self, widget):
+        w = widget
+        while w is not None and w is not self:
+            if isinstance(w, QAbstractSpinBox):
+                return w
+            w = w.parentWidget()
+        return None
+
     def eventFilter(self, obj, ev):
         if ev.type() == QEvent.Wheel and isinstance(obj, QWidget) and self._widget_in_dialog(obj):
-            time_edit = self.ui.hide_time_edit
-            in_time_edit = obj is time_edit or time_edit.isAncestorOf(obj)
-            if in_time_edit:
+            spin = self._spinbox_for_widget(obj)
+            if spin is not None:
                 focused = QApplication.focusWidget()
-                if focused is not None and (focused is time_edit or time_edit.isAncestorOf(focused)):
+                if focused is not None and (focused is spin or spin.isAncestorOf(focused)):
                     return False
-            if isinstance(obj, (QSlider, QComboBox)) or in_time_edit:
+            if isinstance(obj, (QSlider, QComboBox)) or spin is not None:
                 parent = obj.parentWidget()
                 while parent and not isinstance(parent, QScrollArea):
                     parent = parent.parentWidget()
@@ -1141,11 +1149,9 @@ class SettingsDialog(QDialog):
             return
         if obj in (self.ui.btn_del, self.ui.btn_top):
             return
-        time_edit = self.ui.hide_time_edit
-        if obj is not time_edit and not time_edit.isAncestorOf(obj):
-            focused = QApplication.focusWidget()
-            if focused is not None and (focused is time_edit or time_edit.isAncestorOf(focused)):
-                time_edit.clearFocus()
+        focused_spin = self._spinbox_for_widget(QApplication.focusWidget())
+        if focused_spin is not None and obj is not focused_spin and not focused_spin.isAncestorOf(obj):
+            focused_spin.clearFocus()
 
         pool = self._pool_for_widget(obj)
         if pool is not None:
@@ -1357,7 +1363,7 @@ class SettingsDialog(QDialog):
         self.win.set_font_size(v)
 
     def _on_line_changed(self, v: int):
-        self.ui.label_current_line_interval.setText(f"+{v} px")
+        self.ui.label_current_line_interval.setText(f"{v} px")
         self.win.set_line_extra(v)
 
     def _sync_click_through_from_win(self, checked: bool):

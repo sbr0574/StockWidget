@@ -118,7 +118,7 @@ class MetricListWidget(QListWidget):
         self._drop_color = accent_color()
         disabled_chip = "rgba(255, 255, 255, 0.04)" if dark else "rgba(0, 0, 0, 0.03)"
         disabled_text = "#A8ABB1" if dark else "#888888"
-        pad = "padding: 2px 3px;" if self._transparent_bg else ""
+        pad = "padding: 0px;" if (self.fixed_catalog or self._transparent_bg) else "padding: 2px;"
         if self.fixed_catalog or self._transparent_bg:
             pool_bg = "transparent"
         self.setStyleSheet(f"""
@@ -135,8 +135,8 @@ class MetricListWidget(QListWidget):
                 background: {chip};
                 border: none;
                 border-radius: 5px;
-                padding: 1px 1px;
-                margin: 1px;
+                padding: 0px;
+                margin: 0px;
             }}
             QListWidget::item:hover {{ background: {hover}; }}
             QListWidget::item:selected {{
@@ -383,11 +383,12 @@ class MetricPoolWidget(QWidget):
     bar_metric_rows_changed = Signal(list, list)
     bar_two_row_mode_changed = Signal(bool)
 
-    _SINGLE_AVAILABLE_DESC = "双击或拖动指标块至下方已显示指标池，灰色为已添加。"
-    _SPLIT_AVAILABLE_DESC = "双击按当前显示模式添加到浮窗或系统栏，拖动可加入任意一侧并排序。"
-    _SINGLE_DESC = "拖动指标块排序，双击或拖回上方以取消显示。"
-    _TWO_ROW_DESC = "拖动指标块到上行或下行并排序，双击或拖回上方以取消显示。"
-    _TWO_COL_DESC = "拖动指标块到左列或右列并排序，双击或拖回上方以取消显示。"
+    _UNIFIED_AVAILABLE_DESC = "双击或拖动指标块添加到下方显示指标池。"
+    _UNIFIED_DISPLAYED_DESC = "拖动指标块调整顺序或分入第一/二行，双击或拖回上方取消显示。"
+    _BADGE_STYLE = (
+        "QLabel { background-color: #FFFFFF; color: #1C1C1E; border: none;"
+        " border-radius: 5px; font-weight: 600; font-size: 11px; }"
+    )
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -403,7 +404,8 @@ class MetricPoolWidget(QWidget):
         self._bar_two_row_mode = False
 
         self._split_mode = False
-        self._bar_title = "任务栏显示指标"
+        self._bar_title = "任务栏"
+        self._synced_title = "浮窗与任务栏"
         self._display_mode_provider = None
         self._dark = False
 
@@ -413,12 +415,17 @@ class MetricPoolWidget(QWidget):
         self.available_label = self.ui.available_label
         self.available_description = self.ui.available_description
         self.available_pool = self.ui.metric_available_pool
+        self.displayed_section_label = self.ui.displayed_section_label
+        self.displayed_description = self.ui.displayed_description
 
         self.left_panel = self.ui.metric_left_panel
         self.displayed_label = self.ui.displayed_label
         self.two_line_switch = self.ui.float_two_line_switch
-        self.displayed_description = self.ui.displayed_description
         self.displayed_container = self.ui.metric_displayed_container
+        self.top_row = self.ui.metric_top_row
+        self.bottom_row = self.ui.metric_bottom_row
+        self.row1_badge = self.ui.metric_row1_badge
+        self.row2_badge = self.ui.metric_row2_badge
         self.displayed_pool = self.ui.metric_displayed_pool
         self.rows_divider = self.ui.metric_rows_divider
         self.displayed_bottom_pool = self.ui.metric_displayed_bottom_pool
@@ -426,14 +433,23 @@ class MetricPoolWidget(QWidget):
         self.right_panel = self.ui.metric_right_panel
         self.bar_displayed_label = self.ui.bar_displayed_label
         self.bar_two_line_switch = self.ui.bar_two_line_switch
-        self.bar_displayed_description = self.ui.bar_displayed_description
         self.bar_displayed_container = self.ui.metric_bar_displayed_container
+        self.bar_top_row = self.ui.metric_bar_top_row
+        self.bar_bottom_row = self.ui.metric_bar_bottom_row
+        self.bar_row1_badge = self.ui.metric_bar_row1_badge
+        self.bar_row2_badge = self.ui.metric_bar_row2_badge
         self.bar_displayed_pool = self.ui.metric_bar_displayed_pool
         self.bar_rows_divider = self.ui.metric_bar_rows_divider
         self.bar_displayed_bottom_pool = self.ui.metric_bar_displayed_bottom_pool
 
+        self.available_description.setText(self._UNIFIED_AVAILABLE_DESC)
+        self.displayed_description.setText(self._UNIFIED_DISPLAYED_DESC)
+        for badge in (self.row1_badge, self.row2_badge, self.bar_row1_badge, self.bar_row2_badge):
+            badge.setStyleSheet(self._BADGE_STYLE)
+            badge.setAcceptDrops(False)
+
         self._single_empty_text = self.displayed_pool.property("emptyText") or "拖入要显示的指标"
-        self._bottom_empty_text = self.displayed_bottom_pool.property("emptyText") or "第二行（拖入指标）"
+        self._bottom_empty_text = self.displayed_bottom_pool.property("emptyText") or "拖入指标"
 
         self.available_pool.pool_name = _POOL_AVAILABLE
         self.available_pool.side = "available"
@@ -512,8 +528,11 @@ class MetricPoolWidget(QWidget):
         return list(self._bar_top_metrics), list(self._bar_bottom_metrics)
 
     def set_bar_title(self, title: str):
-        self._bar_title = str(title or "任务栏显示指标")
-        self.bar_displayed_label.setText(self._bar_title)
+        raw = str(title or "任务栏").strip()
+        short = raw[:-4] if raw.endswith("显示指标") and len(raw) > 4 else raw
+        self._bar_title = short or "任务栏"
+        self._synced_title = f"浮窗与{self._bar_title}" if self._bar_title in ("菜单栏", "任务栏") else "浮窗"
+        self._apply_split_layout()
 
     def set_display_mode_provider(self, provider):
         self._display_mode_provider = provider
@@ -529,7 +548,7 @@ class MetricPoolWidget(QWidget):
     def set_float_dual_column(self, enabled: bool):
         enabled = bool(enabled)
         self._float_dual_column = enabled
-        label = "双列显示" if enabled else "双行显示"
+        label = "双列" if enabled else "双行"
         self.ui.float_two_line_label.setText(label)
         self.two_line_switch.setText(label)
         self.two_line_switch.setAccessibleName(label)
@@ -570,44 +589,76 @@ class MetricPoolWidget(QWidget):
     def _apply_split_layout(self):
         split = self._split_mode
         self.right_panel.setVisible(split)
-        self.displayed_label.setText("浮窗显示指标" if split else "已显示指标")
+        self.displayed_label.setText("浮窗" if split else self._synced_title)
         self.bar_displayed_label.setText(self._bar_title)
-        self.available_description.setText(
-            self._SPLIT_AVAILABLE_DESC if split else self._SINGLE_AVAILABLE_DESC
-        )
 
     def _apply_side_row_layout(self, side: str):
         if side == "bar":
             two_row = self._bar_two_row_mode
-            desc = self.bar_displayed_description
+            container = self.bar_displayed_container
+            container_layout = self.ui.metricBarDisplayedContainerLayout
+            top_row = self.bar_top_row
+            top_row_layout = self.ui.metricBarTopRowLayout
+            bottom_row = self.bar_bottom_row
+            bottom_row_layout = self.ui.metricBarBottomRowLayout
+            badge_1 = self.bar_row1_badge
+            badge_2 = self.bar_row2_badge
             top_pool = self.bar_displayed_pool
             bottom_pool = self.bar_displayed_bottom_pool
             divider = self.bar_rows_divider
             single_name, top_name = _POOL_BAR_DISPLAYED, _POOL_BAR_TOP
         else:
             two_row = self._two_row_mode
-            desc = self.displayed_description
+            container = self.displayed_container
+            container_layout = self.ui.metricDisplayedContainerLayout
+            top_row = self.top_row
+            top_row_layout = self.ui.metricTopRowLayout
+            bottom_row = self.bottom_row
+            bottom_row_layout = self.ui.metricBottomRowLayout
+            badge_1 = self.row1_badge
+            badge_2 = self.row2_badge
             top_pool = self.displayed_pool
             bottom_pool = self.displayed_bottom_pool
             divider = self.rows_divider
             single_name, top_name = _POOL_DISPLAYED, _POOL_TOP
+        badge_1.setVisible(two_row)
+        badge_2.setVisible(two_row)
         divider.setVisible(two_row)
+        bottom_row.setVisible(two_row)
         bottom_pool.setVisible(two_row)
         if two_row:
             dual_col = (side == "float" and self._float_dual_column)
-            desc.setText(self._TWO_COL_DESC if dual_col else self._TWO_ROW_DESC)
+            badge_1.setAccessibleName("第 1 列" if dual_col else "第 1 行")
+            badge_2.setAccessibleName("第 2 列" if dual_col else "第 2 行")
+            container_layout.setContentsMargins(0, 2, 0, 2)
+            container_layout.setSpacing(2)
+            top_row_layout.setContentsMargins(4, 0, 2, 0)
+            top_row_layout.setSpacing(2)
+            bottom_row_layout.setContentsMargins(4, 0, 2, 0)
+            bottom_row_layout.setSpacing(2)
             top_pool.pool_name = top_name
-            top_pool.empty_text = "第一列（拖入指标）" if dual_col else "第一行（拖入指标）"
-            bottom_pool.empty_text = "第二列（拖入指标）" if dual_col else "第二行（拖入指标）"
-            top_pool.setFixedHeight(34)
-            bottom_pool.setFixedHeight(34)
+            top_pool.empty_text = "拖入指标"
+            bottom_pool.empty_text = "拖入指标"
+            top_pool.setFixedHeight(26)
+            bottom_pool.setFixedHeight(26)
+            top_row.setFixedHeight(26)
+            bottom_row.setFixedHeight(26)
+            container.setFixedHeight(61)
             top_pool._transparent_bg = True
             bottom_pool._transparent_bg = True
         else:
-            desc.setText(self._SINGLE_DESC)
+            container_layout.setContentsMargins(0, 0, 0, 0)
+            container_layout.setSpacing(0)
+            top_row_layout.setContentsMargins(0, 0, 0, 0)
+            top_row_layout.setSpacing(0)
+            bottom_row_layout.setContentsMargins(0, 0, 0, 0)
+            bottom_row_layout.setSpacing(0)
             top_pool.pool_name = single_name
             top_pool.empty_text = self._single_empty_text
             top_pool.setFixedHeight(56)
+            top_row.setFixedHeight(56)
+            bottom_row.setFixedHeight(26)
+            container.setFixedHeight(56)
             top_pool._transparent_bg = False
             bottom_pool._transparent_bg = False
 
@@ -624,7 +675,7 @@ class MetricPoolWidget(QWidget):
                     f"QFrame#{name} {{ background-color: {pool_bg}; border-radius: 8px; }}"
                 )
                 divider.setStyleSheet(
-                    f"QFrame#{div_name} {{ background-color: {divider_color}; border: none; margin: 0 8px; }}"
+                    f"QFrame#{div_name} {{ background-color: {divider_color}; border: none; margin: 0 4px; }}"
                 )
             else:
                 container.setStyleSheet(f"QFrame#{name} {{ background: transparent; }}")

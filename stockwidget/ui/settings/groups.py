@@ -242,7 +242,7 @@ class BarModeSettings(_SettingsGroup):
 
 
 class PagingSettings(_SettingsGroup):
-    """常规页：统一承载浮窗、任务栏（Windows）与菜单栏（macOS）的翻页设置及共用间隔滑块。"""
+    """数据与显示页“布局与翻页”组：统一承载浮窗、任务栏与菜单栏翻页设置及共用间隔滑块。"""
 
     def bind(self, source):
         super().bind(source)
@@ -344,7 +344,6 @@ class FloatLayoutSettings(_SettingsGroup):
             limit_container=self._control(QWidget, "float_limit_container"),
             limit_enabled=self._control(QCheckBox, "cb_float_limit_enabled"),
             max_items=self._value_control("float_max_items", widget_name="sb_float_max_items"),
-            max_items_label=self._control(QLabel, "sb_float_max_items_label"),
             matrix_container=self._control(QWidget, "float_matrix_container"),
             matrix_rows=self._value_control("float_matrix_rows", widget_name="sb_float_matrix_rows"),
             matrix_cols=self._value_control("float_matrix_cols", widget_name="sb_float_matrix_cols"),
@@ -368,15 +367,10 @@ class FloatLayoutSettings(_SettingsGroup):
             (("row_major", "rb_matrix_row_major"), ("col_major", "rb_matrix_col_major")),
             "float_matrix_order",
         )
-        self.metric_dir_buttons = {}
-        metric_dir_group = QButtonGroup(self)
-        for value, name in (("column", "rb_metric_col"), ("row", "rb_metric_row")):
-            button = self._control(QRadioButton, name)
-            self.metric_dir_buttons[value] = button
-            metric_dir_group.addButton(button)
-            button.toggled.connect(
-                lambda checked, value=value: checked and self._on_metric_dir_selected(value)
-            )
+        self.metric_dir_buttons = self._bind_radio_group(
+            (("column", "rb_metric_col"), ("row", "rb_metric_row")),
+            "float_metric_direction",
+        )
         self.limit_enabled.toggled.connect(
             lambda checked: source.set_view_options(float_limit_enabled=bool(checked))
         )
@@ -385,21 +379,14 @@ class FloatLayoutSettings(_SettingsGroup):
         )
         self._connect_sync()
 
-    def _on_metric_dir_selected(self, value: str):
-        if self.source.view_options.float_lines == 2:
-            self.source.set_view_options(float_dual_direction=value)
-        else:
-            self.source.set_view_options(float_metric_direction=value)
-
     def _sync(self):
         options = self.source.view_options
         self._select_radio(self.layout_buttons, options.float_layout_mode)
         self._select_radio(self.order_buttons, options.float_matrix_order)
-        active_dir = options.float_dual_direction if options.float_lines == 2 else options.float_metric_direction
-        self._select_radio(self.metric_dir_buttons, active_dir)
+        self._select_radio(self.metric_dir_buttons, options.float_metric_direction)
         self.metric_dir_row.setEnabled(True)
         self.metric_dir_row.setToolTip(
-            "双行/双列模式下：按行 = 上下双行，按列 = 左右双列"
+            "双行/双列模式下：横向 = 上下双行，纵向 = 左右双列"
             if options.float_lines == 2 else ""
         )
 
@@ -409,7 +396,6 @@ class FloatLayoutSettings(_SettingsGroup):
         self.limit_enabled.setChecked(options.float_limit_enabled)
         self.max_items.setValue(options.float_max_items)
         self.max_items.setEnabled(options.float_limit_enabled)
-        self.max_items_label.setEnabled(options.float_limit_enabled)
         self.matrix_rows.setValue(options.float_matrix_rows)
         self.matrix_cols.setValue(options.float_matrix_cols)
 
@@ -441,7 +427,6 @@ class BarAppearanceSettings(QObject):
         self.menubar_font_size_row = ui.menubar_font_size_row
         self.menubar_font_size = ui.menubar_font_size
         self.menubar_font_size_label = ui.menubar_font_size_label
-        self.menubar_auto_color_row = ui.menubar_auto_color_row
         self.menubar_auto_color = ui.menubar_auto_color
         self.btn_menubar_color_row = ui.btn_menubar_color_row
         self.btn_menubar_color = ui.btn_menubar_color
@@ -452,7 +437,6 @@ class BarAppearanceSettings(QObject):
         self.taskbar_font_size_row = ui.taskbar_font_size_row
         self.taskbar_font_size = ui.taskbar_font_size
         self.taskbar_font_size_label = ui.taskbar_font_size_label
-        self.taskbar_auto_color_row = ui.taskbar_auto_color_row
         self.taskbar_auto_color = ui.taskbar_auto_color
         self.btn_taskbar_color_row = ui.btn_taskbar_color_row
         self.btn_taskbar_color = ui.btn_taskbar_color
@@ -494,14 +478,12 @@ class BarAppearanceSettings(QObject):
         show_tb = taskbar_supported()
         for row in (
             self.menubar_font_size_row,
-            self.menubar_auto_color_row,
             self.btn_menubar_color_row,
             self.menubar_opacity_row,
         ):
             row.setVisible(show_mb)
         for row in (
             self.taskbar_font_size_row,
-            self.taskbar_auto_color_row,
             self.btn_taskbar_color_row,
             self.taskbar_opacity_row,
         ):

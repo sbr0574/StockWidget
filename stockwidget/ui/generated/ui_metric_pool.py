@@ -15,61 +15,85 @@ from PySide6.QtGui import (QBrush, QColor, QConicalGradient, QCursor,
     QFont, QFontDatabase, QGradient, QIcon,
     QImage, QKeySequence, QLinearGradient, QPainter,
     QPalette, QPixmap, QRadialGradient, QTransform)
-from PySide6.QtWidgets import (QApplication, QFrame, QHBoxLayout, QLabel,
-    QListView, QListWidgetItem, QSizePolicy, QSpacerItem,
-    QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QAbstractItemView, QApplication, QFrame, QHBoxLayout,
+    QLabel, QListView, QListWidgetItem, QSizePolicy,
+    QSpacerItem, QVBoxLayout, QWidget)
 
 from stockwidget.ui.controls.metrics import (MetricCatalogWidget, MetricListWidget)
 from stockwidget.ui.controls.settings_widgets import ToggleSwitch
 
 class Ui_MetricPool(object):
-    def setupUi(self, metric_pool):
-        if not metric_pool.objectName():
-            metric_pool.setObjectName(u"metric_pool")
-        metric_pool.resize(480, 260)
-        self.metricPoolLayout = QVBoxLayout(metric_pool)
-        self.metricPoolLayout.setSpacing(5)
+    def setupUi(self, MetricPool):
+        if not MetricPool.objectName():
+            MetricPool.setObjectName(u"MetricPool")
+        self.metricPoolLayout = QVBoxLayout(MetricPool)
+        self.metricPoolLayout.setSpacing(6)
         self.metricPoolLayout.setObjectName(u"metricPoolLayout")
         self.metricPoolLayout.setContentsMargins(0, 0, 0, 0)
-        self.available_label = QLabel(metric_pool)
+        self.available_label = QLabel(MetricPool)
         self.available_label.setObjectName(u"available_label")
-        self.available_label.setMinimumSize(QSize(0, 28))
-        self.available_label.setMaximumSize(QSize(16777215, 28))
+        self.available_label.setMinimumHeight(22)
+        self.available_label.setMaximumHeight(22)
         self.available_label.setProperty(u"settingTitle", True)
 
         self.metricPoolLayout.addWidget(self.available_label)
 
-        self.available_description = QLabel(metric_pool)
+        self.available_description = QLabel(MetricPool)
         self.available_description.setObjectName(u"available_description")
         self.available_description.setWordWrap(True)
-        self.available_description.setProperty(u"settingDescription", True)
         self.available_description.setAlignment(Qt.AlignmentFlag.AlignLeft|Qt.AlignmentFlag.AlignTop)
+        self.available_description.setProperty(u"settingDescription", True)
 
         self.metricPoolLayout.addWidget(self.available_description)
 
-        self.metric_available_pool = MetricCatalogWidget(metric_pool)
+        self.metric_available_pool = MetricCatalogWidget(MetricPool)
         self.metric_available_pool.setObjectName(u"metric_available_pool")
-        self.metric_available_pool.setFlow(QListView.Flow.LeftToRight)
-        self.metric_available_pool.setWrapping(True)
-        self.metric_available_pool.setSpacing(2)
+        sizePolicy = QSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        sizePolicy.setHorizontalStretch(0)
+        sizePolicy.setVerticalStretch(0)
+        sizePolicy.setHeightForWidth(self.metric_available_pool.sizePolicy().hasHeightForWidth())
+        self.metric_available_pool.setSizePolicy(sizePolicy)
         self.metric_available_pool.setMinimumSize(QSize(0, 56))
         self.metric_available_pool.setMaximumSize(QSize(16777215, 56))
+        self.metric_available_pool.setFrameShape(QFrame.Shape.NoFrame)
+        self.metric_available_pool.setDragEnabled(True)
+        self.metric_available_pool.setDragDropMode(QAbstractItemView.DragDropMode.DragDrop)
+        self.metric_available_pool.setDefaultDropAction(Qt.DropAction.MoveAction)
+        self.metric_available_pool.setFlow(QListView.Flow.LeftToRight)
+        self.metric_available_pool.setProperty(u"isWrapping", True)
+        self.metric_available_pool.setResizeMode(QListView.ResizeMode.Adjust)
+        self.metric_available_pool.setSpacing(2)
 
         self.metricPoolLayout.addWidget(self.metric_available_pool)
 
+        self.displayed_section_label = QLabel(MetricPool)
+        self.displayed_section_label.setObjectName(u"displayed_section_label")
+        self.displayed_section_label.setMinimumHeight(22)
+        self.displayed_section_label.setMaximumHeight(22)
+        self.displayed_section_label.setProperty(u"settingTitle", True)
+
+        self.metricPoolLayout.addWidget(self.displayed_section_label)
+
+        self.displayed_description = QLabel(MetricPool)
+        self.displayed_description.setObjectName(u"displayed_description")
+        self.displayed_description.setWordWrap(True)
+        self.displayed_description.setAlignment(Qt.AlignmentFlag.AlignLeft|Qt.AlignmentFlag.AlignTop)
+        self.displayed_description.setProperty(u"settingDescription", True)
+
+        self.metricPoolLayout.addWidget(self.displayed_description)
+
         self.displayedPanelsLayout = QHBoxLayout()
-        self.displayedPanelsLayout.setSpacing(10)
+        self.displayedPanelsLayout.setSpacing(12)
         self.displayedPanelsLayout.setObjectName(u"displayedPanelsLayout")
-        self.displayedPanelsLayout.setContentsMargins(0, 4, 0, 0)
-        self.metric_left_panel = QWidget(metric_pool)
+        self.metric_left_panel = QWidget(MetricPool)
         self.metric_left_panel.setObjectName(u"metric_left_panel")
-        sizePolicy = QSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
-        sizePolicy.setHorizontalStretch(1)
-        sizePolicy.setVerticalStretch(0)
-        sizePolicy.setHeightForWidth(self.metric_left_panel.sizePolicy().hasHeightForWidth())
-        self.metric_left_panel.setSizePolicy(sizePolicy)
+        sizePolicy1 = QSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
+        sizePolicy1.setHorizontalStretch(1)
+        sizePolicy1.setVerticalStretch(0)
+        sizePolicy1.setHeightForWidth(self.metric_left_panel.sizePolicy().hasHeightForWidth())
+        self.metric_left_panel.setSizePolicy(sizePolicy1)
         self.metricLeftPanelLayout = QVBoxLayout(self.metric_left_panel)
-        self.metricLeftPanelLayout.setSpacing(5)
+        self.metricLeftPanelLayout.setSpacing(6)
         self.metricLeftPanelLayout.setObjectName(u"metricLeftPanelLayout")
         self.metricLeftPanelLayout.setContentsMargins(0, 0, 0, 0)
         self.displayedHeaderLayout = QHBoxLayout()
@@ -77,19 +101,20 @@ class Ui_MetricPool(object):
         self.displayedHeaderLayout.setObjectName(u"displayedHeaderLayout")
         self.displayed_label = QLabel(self.metric_left_panel)
         self.displayed_label.setObjectName(u"displayed_label")
-        self.displayed_label.setMinimumSize(QSize(0, 28))
-        self.displayed_label.setMaximumSize(QSize(16777215, 28))
+        self.displayed_label.setMinimumHeight(26)
+        self.displayed_label.setMaximumHeight(26)
         self.displayed_label.setProperty(u"settingTitle", True)
 
         self.displayedHeaderLayout.addWidget(self.displayed_label)
 
-        self.displayedHeaderSpacer = QSpacerItem(8, 20, QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
+        self.displayedHeaderSpacer = QSpacerItem(0, 0, QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
 
         self.displayedHeaderLayout.addItem(self.displayedHeaderSpacer)
 
         self.float_two_line_label = QLabel(self.metric_left_panel)
         self.float_two_line_label.setObjectName(u"float_two_line_label")
-        self.float_two_line_label.setProperty(u"settingDescription", True)
+        self.float_two_line_label.setMinimumHeight(26)
+        self.float_two_line_label.setMaximumHeight(26)
 
         self.displayedHeaderLayout.addWidget(self.float_two_line_label)
 
@@ -103,14 +128,6 @@ class Ui_MetricPool(object):
 
         self.metricLeftPanelLayout.addLayout(self.displayedHeaderLayout)
 
-        self.displayed_description = QLabel(self.metric_left_panel)
-        self.displayed_description.setObjectName(u"displayed_description")
-        self.displayed_description.setWordWrap(True)
-        self.displayed_description.setProperty(u"settingDescription", True)
-        self.displayed_description.setAlignment(Qt.AlignmentFlag.AlignLeft|Qt.AlignmentFlag.AlignTop)
-
-        self.metricLeftPanelLayout.addWidget(self.displayed_description)
-
         self.metric_displayed_container = QFrame(self.metric_left_panel)
         self.metric_displayed_container.setObjectName(u"metric_displayed_container")
         self.metric_displayed_container.setFrameShape(QFrame.Shape.NoFrame)
@@ -118,15 +135,39 @@ class Ui_MetricPool(object):
         self.metricDisplayedContainerLayout.setSpacing(0)
         self.metricDisplayedContainerLayout.setObjectName(u"metricDisplayedContainerLayout")
         self.metricDisplayedContainerLayout.setContentsMargins(0, 0, 0, 0)
-        self.metric_displayed_pool = MetricListWidget(self.metric_displayed_container)
+        self.metric_top_row = QWidget(self.metric_displayed_container)
+        self.metric_top_row.setObjectName(u"metric_top_row")
+        self.metricTopRowLayout = QHBoxLayout(self.metric_top_row)
+        self.metricTopRowLayout.setSpacing(0)
+        self.metricTopRowLayout.setObjectName(u"metricTopRowLayout")
+        self.metricTopRowLayout.setContentsMargins(0, 0, 0, 0)
+        self.metric_row1_badge = QLabel(self.metric_top_row)
+        self.metric_row1_badge.setObjectName(u"metric_row1_badge")
+        self.metric_row1_badge.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.metric_row1_badge.setMinimumSize(QSize(22, 22))
+        self.metric_row1_badge.setMaximumSize(QSize(22, 22))
+
+        self.metricTopRowLayout.addWidget(self.metric_row1_badge, 0, Qt.AlignmentFlag.AlignVCenter)
+
+        self.metric_displayed_pool = MetricListWidget(self.metric_top_row)
         self.metric_displayed_pool.setObjectName(u"metric_displayed_pool")
+        sizePolicy.setHeightForWidth(self.metric_displayed_pool.sizePolicy().hasHeightForWidth())
+        self.metric_displayed_pool.setSizePolicy(sizePolicy)
         self.metric_displayed_pool.setMinimumSize(QSize(0, 56))
         self.metric_displayed_pool.setMaximumSize(QSize(16777215, 56))
+        self.metric_displayed_pool.setFrameShape(QFrame.Shape.NoFrame)
+        self.metric_displayed_pool.setDragEnabled(True)
+        self.metric_displayed_pool.setDragDropMode(QAbstractItemView.DragDropMode.DragDrop)
+        self.metric_displayed_pool.setDefaultDropAction(Qt.DropAction.MoveAction)
         self.metric_displayed_pool.setFlow(QListView.Flow.LeftToRight)
-        self.metric_displayed_pool.setWrapping(True)
+        self.metric_displayed_pool.setProperty(u"isWrapping", True)
+        self.metric_displayed_pool.setResizeMode(QListView.ResizeMode.Adjust)
         self.metric_displayed_pool.setSpacing(2)
 
-        self.metricDisplayedContainerLayout.addWidget(self.metric_displayed_pool)
+        self.metricTopRowLayout.addWidget(self.metric_displayed_pool)
+
+
+        self.metricDisplayedContainerLayout.addWidget(self.metric_top_row)
 
         self.metric_rows_divider = QFrame(self.metric_displayed_container)
         self.metric_rows_divider.setObjectName(u"metric_rows_divider")
@@ -136,15 +177,39 @@ class Ui_MetricPool(object):
 
         self.metricDisplayedContainerLayout.addWidget(self.metric_rows_divider)
 
-        self.metric_displayed_bottom_pool = MetricListWidget(self.metric_displayed_container)
+        self.metric_bottom_row = QWidget(self.metric_displayed_container)
+        self.metric_bottom_row.setObjectName(u"metric_bottom_row")
+        self.metricBottomRowLayout = QHBoxLayout(self.metric_bottom_row)
+        self.metricBottomRowLayout.setSpacing(0)
+        self.metricBottomRowLayout.setObjectName(u"metricBottomRowLayout")
+        self.metricBottomRowLayout.setContentsMargins(0, 0, 0, 0)
+        self.metric_row2_badge = QLabel(self.metric_bottom_row)
+        self.metric_row2_badge.setObjectName(u"metric_row2_badge")
+        self.metric_row2_badge.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.metric_row2_badge.setMinimumSize(QSize(22, 22))
+        self.metric_row2_badge.setMaximumSize(QSize(22, 22))
+
+        self.metricBottomRowLayout.addWidget(self.metric_row2_badge, 0, Qt.AlignmentFlag.AlignVCenter)
+
+        self.metric_displayed_bottom_pool = MetricListWidget(self.metric_bottom_row)
         self.metric_displayed_bottom_pool.setObjectName(u"metric_displayed_bottom_pool")
-        self.metric_displayed_bottom_pool.setMinimumSize(QSize(0, 34))
-        self.metric_displayed_bottom_pool.setMaximumSize(QSize(16777215, 34))
+        sizePolicy.setHeightForWidth(self.metric_displayed_bottom_pool.sizePolicy().hasHeightForWidth())
+        self.metric_displayed_bottom_pool.setSizePolicy(sizePolicy)
+        self.metric_displayed_bottom_pool.setMinimumSize(QSize(0, 26))
+        self.metric_displayed_bottom_pool.setMaximumSize(QSize(16777215, 26))
+        self.metric_displayed_bottom_pool.setFrameShape(QFrame.Shape.NoFrame)
+        self.metric_displayed_bottom_pool.setDragEnabled(True)
+        self.metric_displayed_bottom_pool.setDragDropMode(QAbstractItemView.DragDropMode.DragDrop)
+        self.metric_displayed_bottom_pool.setDefaultDropAction(Qt.DropAction.MoveAction)
         self.metric_displayed_bottom_pool.setFlow(QListView.Flow.LeftToRight)
-        self.metric_displayed_bottom_pool.setWrapping(True)
+        self.metric_displayed_bottom_pool.setProperty(u"isWrapping", True)
+        self.metric_displayed_bottom_pool.setResizeMode(QListView.ResizeMode.Adjust)
         self.metric_displayed_bottom_pool.setSpacing(2)
 
-        self.metricDisplayedContainerLayout.addWidget(self.metric_displayed_bottom_pool)
+        self.metricBottomRowLayout.addWidget(self.metric_displayed_bottom_pool)
+
+
+        self.metricDisplayedContainerLayout.addWidget(self.metric_bottom_row)
 
 
         self.metricLeftPanelLayout.addWidget(self.metric_displayed_container)
@@ -152,12 +217,12 @@ class Ui_MetricPool(object):
 
         self.displayedPanelsLayout.addWidget(self.metric_left_panel)
 
-        self.metric_right_panel = QWidget(metric_pool)
+        self.metric_right_panel = QWidget(MetricPool)
         self.metric_right_panel.setObjectName(u"metric_right_panel")
-        sizePolicy.setHeightForWidth(self.metric_right_panel.sizePolicy().hasHeightForWidth())
-        self.metric_right_panel.setSizePolicy(sizePolicy)
+        sizePolicy1.setHeightForWidth(self.metric_right_panel.sizePolicy().hasHeightForWidth())
+        self.metric_right_panel.setSizePolicy(sizePolicy1)
         self.metricRightPanelLayout = QVBoxLayout(self.metric_right_panel)
-        self.metricRightPanelLayout.setSpacing(5)
+        self.metricRightPanelLayout.setSpacing(6)
         self.metricRightPanelLayout.setObjectName(u"metricRightPanelLayout")
         self.metricRightPanelLayout.setContentsMargins(0, 0, 0, 0)
         self.barDisplayedHeaderLayout = QHBoxLayout()
@@ -165,19 +230,20 @@ class Ui_MetricPool(object):
         self.barDisplayedHeaderLayout.setObjectName(u"barDisplayedHeaderLayout")
         self.bar_displayed_label = QLabel(self.metric_right_panel)
         self.bar_displayed_label.setObjectName(u"bar_displayed_label")
-        self.bar_displayed_label.setMinimumSize(QSize(0, 28))
-        self.bar_displayed_label.setMaximumSize(QSize(16777215, 28))
+        self.bar_displayed_label.setMinimumHeight(26)
+        self.bar_displayed_label.setMaximumHeight(26)
         self.bar_displayed_label.setProperty(u"settingTitle", True)
 
         self.barDisplayedHeaderLayout.addWidget(self.bar_displayed_label)
 
-        self.barDisplayedHeaderSpacer = QSpacerItem(8, 20, QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
+        self.barDisplayedHeaderSpacer = QSpacerItem(0, 0, QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
 
         self.barDisplayedHeaderLayout.addItem(self.barDisplayedHeaderSpacer)
 
         self.bar_two_line_label = QLabel(self.metric_right_panel)
         self.bar_two_line_label.setObjectName(u"bar_two_line_label")
-        self.bar_two_line_label.setProperty(u"settingDescription", True)
+        self.bar_two_line_label.setMinimumHeight(26)
+        self.bar_two_line_label.setMaximumHeight(26)
 
         self.barDisplayedHeaderLayout.addWidget(self.bar_two_line_label)
 
@@ -191,14 +257,6 @@ class Ui_MetricPool(object):
 
         self.metricRightPanelLayout.addLayout(self.barDisplayedHeaderLayout)
 
-        self.bar_displayed_description = QLabel(self.metric_right_panel)
-        self.bar_displayed_description.setObjectName(u"bar_displayed_description")
-        self.bar_displayed_description.setWordWrap(True)
-        self.bar_displayed_description.setProperty(u"settingDescription", True)
-        self.bar_displayed_description.setAlignment(Qt.AlignmentFlag.AlignLeft|Qt.AlignmentFlag.AlignTop)
-
-        self.metricRightPanelLayout.addWidget(self.bar_displayed_description)
-
         self.metric_bar_displayed_container = QFrame(self.metric_right_panel)
         self.metric_bar_displayed_container.setObjectName(u"metric_bar_displayed_container")
         self.metric_bar_displayed_container.setFrameShape(QFrame.Shape.NoFrame)
@@ -206,15 +264,39 @@ class Ui_MetricPool(object):
         self.metricBarDisplayedContainerLayout.setSpacing(0)
         self.metricBarDisplayedContainerLayout.setObjectName(u"metricBarDisplayedContainerLayout")
         self.metricBarDisplayedContainerLayout.setContentsMargins(0, 0, 0, 0)
-        self.metric_bar_displayed_pool = MetricListWidget(self.metric_bar_displayed_container)
+        self.metric_bar_top_row = QWidget(self.metric_bar_displayed_container)
+        self.metric_bar_top_row.setObjectName(u"metric_bar_top_row")
+        self.metricBarTopRowLayout = QHBoxLayout(self.metric_bar_top_row)
+        self.metricBarTopRowLayout.setSpacing(0)
+        self.metricBarTopRowLayout.setObjectName(u"metricBarTopRowLayout")
+        self.metricBarTopRowLayout.setContentsMargins(0, 0, 0, 0)
+        self.metric_bar_row1_badge = QLabel(self.metric_bar_top_row)
+        self.metric_bar_row1_badge.setObjectName(u"metric_bar_row1_badge")
+        self.metric_bar_row1_badge.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.metric_bar_row1_badge.setMinimumSize(QSize(22, 22))
+        self.metric_bar_row1_badge.setMaximumSize(QSize(22, 22))
+
+        self.metricBarTopRowLayout.addWidget(self.metric_bar_row1_badge, 0, Qt.AlignmentFlag.AlignVCenter)
+
+        self.metric_bar_displayed_pool = MetricListWidget(self.metric_bar_top_row)
         self.metric_bar_displayed_pool.setObjectName(u"metric_bar_displayed_pool")
+        sizePolicy.setHeightForWidth(self.metric_bar_displayed_pool.sizePolicy().hasHeightForWidth())
+        self.metric_bar_displayed_pool.setSizePolicy(sizePolicy)
         self.metric_bar_displayed_pool.setMinimumSize(QSize(0, 56))
         self.metric_bar_displayed_pool.setMaximumSize(QSize(16777215, 56))
+        self.metric_bar_displayed_pool.setFrameShape(QFrame.Shape.NoFrame)
+        self.metric_bar_displayed_pool.setDragEnabled(True)
+        self.metric_bar_displayed_pool.setDragDropMode(QAbstractItemView.DragDropMode.DragDrop)
+        self.metric_bar_displayed_pool.setDefaultDropAction(Qt.DropAction.MoveAction)
         self.metric_bar_displayed_pool.setFlow(QListView.Flow.LeftToRight)
-        self.metric_bar_displayed_pool.setWrapping(True)
+        self.metric_bar_displayed_pool.setProperty(u"isWrapping", True)
+        self.metric_bar_displayed_pool.setResizeMode(QListView.ResizeMode.Adjust)
         self.metric_bar_displayed_pool.setSpacing(2)
 
-        self.metricBarDisplayedContainerLayout.addWidget(self.metric_bar_displayed_pool)
+        self.metricBarTopRowLayout.addWidget(self.metric_bar_displayed_pool)
+
+
+        self.metricBarDisplayedContainerLayout.addWidget(self.metric_bar_top_row)
 
         self.metric_bar_rows_divider = QFrame(self.metric_bar_displayed_container)
         self.metric_bar_rows_divider.setObjectName(u"metric_bar_rows_divider")
@@ -224,15 +306,39 @@ class Ui_MetricPool(object):
 
         self.metricBarDisplayedContainerLayout.addWidget(self.metric_bar_rows_divider)
 
-        self.metric_bar_displayed_bottom_pool = MetricListWidget(self.metric_bar_displayed_container)
+        self.metric_bar_bottom_row = QWidget(self.metric_bar_displayed_container)
+        self.metric_bar_bottom_row.setObjectName(u"metric_bar_bottom_row")
+        self.metricBarBottomRowLayout = QHBoxLayout(self.metric_bar_bottom_row)
+        self.metricBarBottomRowLayout.setSpacing(0)
+        self.metricBarBottomRowLayout.setObjectName(u"metricBarBottomRowLayout")
+        self.metricBarBottomRowLayout.setContentsMargins(0, 0, 0, 0)
+        self.metric_bar_row2_badge = QLabel(self.metric_bar_bottom_row)
+        self.metric_bar_row2_badge.setObjectName(u"metric_bar_row2_badge")
+        self.metric_bar_row2_badge.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.metric_bar_row2_badge.setMinimumSize(QSize(22, 22))
+        self.metric_bar_row2_badge.setMaximumSize(QSize(22, 22))
+
+        self.metricBarBottomRowLayout.addWidget(self.metric_bar_row2_badge, 0, Qt.AlignmentFlag.AlignVCenter)
+
+        self.metric_bar_displayed_bottom_pool = MetricListWidget(self.metric_bar_bottom_row)
         self.metric_bar_displayed_bottom_pool.setObjectName(u"metric_bar_displayed_bottom_pool")
-        self.metric_bar_displayed_bottom_pool.setMinimumSize(QSize(0, 34))
-        self.metric_bar_displayed_bottom_pool.setMaximumSize(QSize(16777215, 34))
+        sizePolicy.setHeightForWidth(self.metric_bar_displayed_bottom_pool.sizePolicy().hasHeightForWidth())
+        self.metric_bar_displayed_bottom_pool.setSizePolicy(sizePolicy)
+        self.metric_bar_displayed_bottom_pool.setMinimumSize(QSize(0, 26))
+        self.metric_bar_displayed_bottom_pool.setMaximumSize(QSize(16777215, 26))
+        self.metric_bar_displayed_bottom_pool.setFrameShape(QFrame.Shape.NoFrame)
+        self.metric_bar_displayed_bottom_pool.setDragEnabled(True)
+        self.metric_bar_displayed_bottom_pool.setDragDropMode(QAbstractItemView.DragDropMode.DragDrop)
+        self.metric_bar_displayed_bottom_pool.setDefaultDropAction(Qt.DropAction.MoveAction)
         self.metric_bar_displayed_bottom_pool.setFlow(QListView.Flow.LeftToRight)
-        self.metric_bar_displayed_bottom_pool.setWrapping(True)
+        self.metric_bar_displayed_bottom_pool.setProperty(u"isWrapping", True)
+        self.metric_bar_displayed_bottom_pool.setResizeMode(QListView.ResizeMode.Adjust)
         self.metric_bar_displayed_bottom_pool.setSpacing(2)
 
-        self.metricBarDisplayedContainerLayout.addWidget(self.metric_bar_displayed_bottom_pool)
+        self.metricBarBottomRowLayout.addWidget(self.metric_bar_displayed_bottom_pool)
+
+
+        self.metricBarDisplayedContainerLayout.addWidget(self.metric_bar_bottom_row)
 
 
         self.metricRightPanelLayout.addWidget(self.metric_bar_displayed_container)
@@ -244,38 +350,48 @@ class Ui_MetricPool(object):
         self.metricPoolLayout.addLayout(self.displayedPanelsLayout)
 
 
-        self.retranslateUi(metric_pool)
+        self.retranslateUi(MetricPool)
 
-        QMetaObject.connectSlotsByName(metric_pool)
+        QMetaObject.connectSlotsByName(MetricPool)
     # setupUi
 
-    def retranslateUi(self, metric_pool):
+    def retranslateUi(self, MetricPool):
         self.available_label.setText(QCoreApplication.translate("MetricPool", u"\u53ef\u7528\u6307\u6807", None))
-        self.available_description.setText(QCoreApplication.translate("MetricPool", u"\u53cc\u51fb\u6216\u62d6\u52a8\u6307\u6807\u5757\u81f3\u4e0b\u65b9\u5df2\u663e\u793a\u6307\u6807\u6c60\uff0c\u7070\u8272\u4e3a\u5df2\u6dfb\u52a0\u3002", None))
-        self.metric_available_pool.setProperty(u"emptyText", QCoreApplication.translate("MetricPool", u"\u5df2\u5168\u90e8\u663e\u793a", None))
-        self.displayed_label.setText(QCoreApplication.translate("MetricPool", u"\u5df2\u663e\u793a\u6307\u6807", None))
-        self.float_two_line_label.setText(QCoreApplication.translate("MetricPool", u"\u53cc\u884c\u663e\u793a", None))
-        self.float_two_line_switch.setText(QCoreApplication.translate("MetricPool", u"\u53cc\u884c\u663e\u793a", None))
+        self.available_description.setText(QCoreApplication.translate("MetricPool", u"\u53cc\u51fb\u6216\u62d6\u52a8\u6307\u6807\u5757\u6dfb\u52a0\u5230\u4e0b\u65b9\u663e\u793a\u6307\u6807\u6c60\u3002", None))
+        self.metric_available_pool.setProperty(u"emptyText", "")
+        self.displayed_section_label.setText(QCoreApplication.translate("MetricPool", u"\u663e\u793a\u6307\u6807", None))
+        self.displayed_description.setText(QCoreApplication.translate("MetricPool", u"\u62d6\u52a8\u6307\u6807\u5757\u8c03\u6574\u987a\u5e8f\u6216\u5206\u5165\u7b2c\u4e00/\u4e8c\u884c\uff0c\u53cc\u51fb\u6216\u62d6\u56de\u4e0a\u65b9\u53d6\u6d88\u663e\u793a\u3002", None))
+        self.displayed_label.setText(QCoreApplication.translate("MetricPool", u"\u6d6e\u7a97", None))
+        self.float_two_line_label.setText(QCoreApplication.translate("MetricPool", u"\u53cc\u884c", None))
+        self.float_two_line_switch.setText(QCoreApplication.translate("MetricPool", u"\u53cc\u884c", None))
 #if QT_CONFIG(accessibility)
-        self.float_two_line_switch.setAccessibleName(QCoreApplication.translate("MetricPool", u"\u53cc\u884c\u663e\u793a", None))
+        self.float_two_line_switch.setAccessibleName(QCoreApplication.translate("MetricPool", u"\u53cc\u884c", None))
 #endif // QT_CONFIG(accessibility)
+        self.metric_row1_badge.setText(QCoreApplication.translate("MetricPool", u"1", None))
 #if QT_CONFIG(accessibility)
-        self.float_two_line_switch.setAccessibleDescription(QCoreApplication.translate("MetricPool", u"\u5f00\u542f\u540e\u6309\u4e0a\u4e0b\u4e24\u884c\u663e\u793a\u6307\u6807\uff0c\u53ef\u5c06\u6307\u6807\u62d6\u52a8\u5230\u4efb\u610f\u884c\u3002", None))
+        self.metric_row1_badge.setAccessibleName(QCoreApplication.translate("MetricPool", u"\u7b2c 1 \u884c", None))
 #endif // QT_CONFIG(accessibility)
-        self.displayed_description.setText(QCoreApplication.translate("MetricPool", u"\u62d6\u52a8\u6307\u6807\u5757\u6392\u5e8f\uff0c\u53cc\u51fb\u6216\u62d6\u56de\u4e0a\u65b9\u4ee5\u53d6\u6d88\u663e\u793a\u3002", None))
         self.metric_displayed_pool.setProperty(u"emptyText", QCoreApplication.translate("MetricPool", u"\u62d6\u5165\u8981\u663e\u793a\u7684\u6307\u6807", None))
-        self.metric_displayed_bottom_pool.setProperty(u"emptyText", QCoreApplication.translate("MetricPool", u"\u7b2c\u4e8c\u884c\uff08\u62d6\u5165\u6307\u6807\uff09", None))
-        self.bar_displayed_label.setText(QCoreApplication.translate("MetricPool", u"\u4efb\u52a1\u680f\u663e\u793a\u6307\u6807", None))
-        self.bar_two_line_label.setText(QCoreApplication.translate("MetricPool", u"\u53cc\u884c\u663e\u793a", None))
-        self.bar_two_line_switch.setText(QCoreApplication.translate("MetricPool", u"\u53cc\u884c\u663e\u793a", None))
+        self.metric_row2_badge.setText(QCoreApplication.translate("MetricPool", u"2", None))
 #if QT_CONFIG(accessibility)
-        self.bar_two_line_switch.setAccessibleName(QCoreApplication.translate("MetricPool", u"\u7cfb\u7edf\u680f\u53cc\u884c\u663e\u793a", None))
+        self.metric_row2_badge.setAccessibleName(QCoreApplication.translate("MetricPool", u"\u7b2c 2 \u884c", None))
 #endif // QT_CONFIG(accessibility)
+        self.metric_displayed_bottom_pool.setProperty(u"emptyText", QCoreApplication.translate("MetricPool", u"\u62d6\u5165\u6307\u6807", None))
+        self.bar_displayed_label.setText(QCoreApplication.translate("MetricPool", u"\u83dc\u5355\u680f", None))
+        self.bar_two_line_label.setText(QCoreApplication.translate("MetricPool", u"\u53cc\u884c", None))
+        self.bar_two_line_switch.setText(QCoreApplication.translate("MetricPool", u"\u53cc\u884c", None))
 #if QT_CONFIG(accessibility)
-        self.bar_two_line_switch.setAccessibleDescription(QCoreApplication.translate("MetricPool", u"\u5f00\u542f\u540e\u7cfb\u7edf\u680f\u6309\u4e0a\u4e0b\u4e24\u884c\u663e\u793a\u6307\u6807\uff0c\u53ef\u5c06\u6307\u6807\u62d6\u52a8\u5230\u4efb\u610f\u884c\u3002", None))
+        self.bar_two_line_switch.setAccessibleName(QCoreApplication.translate("MetricPool", u"\u53cc\u884c", None))
 #endif // QT_CONFIG(accessibility)
-        self.bar_displayed_description.setText(QCoreApplication.translate("MetricPool", u"\u62d6\u52a8\u6307\u6807\u5757\u6392\u5e8f\uff0c\u53cc\u51fb\u6216\u62d6\u56de\u4e0a\u65b9\u4ee5\u53d6\u6d88\u663e\u793a\u3002", None))
+        self.metric_bar_row1_badge.setText(QCoreApplication.translate("MetricPool", u"1", None))
+#if QT_CONFIG(accessibility)
+        self.metric_bar_row1_badge.setAccessibleName(QCoreApplication.translate("MetricPool", u"\u7b2c 1 \u884c", None))
+#endif // QT_CONFIG(accessibility)
         self.metric_bar_displayed_pool.setProperty(u"emptyText", QCoreApplication.translate("MetricPool", u"\u62d6\u5165\u8981\u663e\u793a\u7684\u6307\u6807", None))
-        self.metric_bar_displayed_bottom_pool.setProperty(u"emptyText", QCoreApplication.translate("MetricPool", u"\u7b2c\u4e8c\u884c\uff08\u62d6\u5165\u6307\u6807\uff09", None))
+        self.metric_bar_row2_badge.setText(QCoreApplication.translate("MetricPool", u"2", None))
+#if QT_CONFIG(accessibility)
+        self.metric_bar_row2_badge.setAccessibleName(QCoreApplication.translate("MetricPool", u"\u7b2c 2 \u884c", None))
+#endif // QT_CONFIG(accessibility)
+        self.metric_bar_displayed_bottom_pool.setProperty(u"emptyText", QCoreApplication.translate("MetricPool", u"\u62d6\u5165\u6307\u6807", None))
         pass
     # retranslateUi
