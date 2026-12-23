@@ -132,6 +132,7 @@ class SettingsDialog(QDialog):
         self.app = app
         self._use_gitee_links = False
         self._manual_version_status = None
+        self._manual_version_error = ""
         self._applied_dark = False
         self._titlebar_mode = titlebar_mode
         self._caption_bar = None
@@ -1489,10 +1490,23 @@ class SettingsDialog(QDialog):
             )
 
         self.ui.label_version_state.setText(f"当前版本　<b>v{escape(str(app_version))}</b>")
+        state = self._updates.state if self._updates is not None else None
         if latest_version:
             url = self._release_url()
             self.ui.label_latest_version.setText(
-                f'最新版本 v{escape(str(latest_version))}&nbsp; · &nbsp;{link(url, "查看更新说明")}'
+                f'发现新版本 v{escape(str(latest_version))}&nbsp; · &nbsp;{link(url, "查看更新说明")}'
+            )
+            self.ui.label_latest_version.setVisible(True)
+        elif state == "current" or (self._updates is None and self._manual_version_status == "green"):
+            self.ui.label_latest_version.setText("当前已是最新版本")
+            self.ui.label_latest_version.setVisible(True)
+        elif state == "checking":
+            self.ui.label_latest_version.setText("正在检查更新…")
+            self.ui.label_latest_version.setVisible(True)
+        elif (state == "error" and not has_update) or (self._updates is None and self._manual_version_status == "red"):
+            err = (self._updates.error if self._updates is not None else self._manual_version_error).strip()
+            self.ui.label_latest_version.setText(
+                escape(err).replace("\n", "<br>") if err else "检查更新失败"
             )
             self.ui.label_latest_version.setVisible(True)
         else:
@@ -1562,10 +1576,13 @@ class SettingsDialog(QDialog):
         error = result[2] if len(result) > 2 else ""
         if has_update and latest_version:
             self._manual_version_status = "yellow"
+            self._manual_version_error = ""
         elif latest_version:
             self._manual_version_status = "green"
+            self._manual_version_error = ""
         else:
             self._manual_version_status = "red"
+            self._manual_version_error = str(error or "")
         if self.app is not None:
             self.app._has_update = bool(has_update)
             self.app._latest_version = latest_version if has_update else None

@@ -109,6 +109,10 @@ class UpdateSettingsTests(SettingsTestCase):
             self.assertTrue(prompt.call_args.kwargs["has_update"])
         self.assertEqual(ui.btn_update_action.text(), "下载更新")
         self.assertEqual(task.status_dot_level(), "yellow")
+        self.assertIn("发现新版本 v99.0", ui.label_latest_version.text())
+        self.assertEqual(ui.label_update_status.text(), "")
+        self.assertFalse(ui.update_status_row.isHidden())
+        self.assertTrue(ui.label_update_status.isHidden())
 
         def complete(rel, name, folder, cancel, progress):
             progress(Progress("Gitee", 20, 40, 50000))
@@ -249,8 +253,41 @@ class UpdateSettingsTests(SettingsTestCase):
             download.assert_not_called()
             prompt.assert_called_once()
         self.assertTrue(dialog.ui.btn_update_action.isHidden())
+        self.assertTrue(dialog.ui.update_status_row.isHidden())
+        self.assertEqual(dialog.ui.label_update_status.text(), "")
+        self.assertIn("发现新版本 v99", dialog.ui.label_latest_version.text())
         self.assertFalse(dialog.ui.cb_auto_download.isEnabled())
         self.assertFalse(dialog.ui.cb_auto_install.isEnabled())
+
+    def test_version_status_moves_under_current_version_and_hides_bottom_row(self):
+        dialog, _, task = self.build(auto_download_update=False, auto_install_update=False)
+        ui = dialog.ui
+
+        # 检查结果为最新：提示显示在当前版本下方，底部行隐藏
+        task._receive(task._serial, "checking", Release("v1.0", "GitHub"))
+        self.assertEqual(task.state, "current")
+        self.assertEqual(ui.label_latest_version.text(), "当前已是最新版本")
+        self.assertFalse(ui.label_latest_version.isHidden())
+        self.assertEqual(ui.label_update_status.text(), "")
+        self.assertTrue(ui.update_status_row.isHidden())
+
+        # 检查失败（无可用新版本）：错误显示在当前版本下方，底部行隐藏
+        task.release = None
+        task.state = "checking"
+        task._receive(task._serial, "error", "检查更新超时")
+        self.assertEqual(ui.label_latest_version.text(), "检查更新超时")
+        self.assertFalse(ui.label_latest_version.isHidden())
+        self.assertEqual(ui.label_update_status.text(), "")
+        self.assertTrue(ui.update_status_row.isHidden())
+
+        # 下载失败（已有可用新版本）：错误与“重新下载”按钮显示在底部行
+        task.release = Release("v99.0", "GitHub")
+        task.state = "downloading"
+        task._receive(task._serial, "error", "下载中断")
+        self.assertEqual(ui.label_update_status.text(), "下载中断")
+        self.assertFalse(ui.update_status_row.isHidden())
+        self.assertFalse(ui.btn_update_action.isHidden())
+        self.assertEqual(ui.btn_update_action.text(), "重新下载")
 
     def test_context_menus_and_tray_show_install_update_only_when_ready(self):
         _, win, _task = self.build()

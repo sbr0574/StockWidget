@@ -3710,73 +3710,80 @@ class Ui_SettingDialog(object):
         self.gb_updateLayout.setSpacing(10)
         self.gb_updateLayout.setObjectName(u"gb_updateLayout")
         self.gb_updateLayout.setContentsMargins(10, 15, 10, 10)
-        self.aboutVersionLayout = QHBoxLayout()
-        self.aboutVersionLayout.setSpacing(10)
+        self.about_version_row = QWidget(self.gb_update)
+        self.about_version_row.setObjectName(u"about_version_row")
+        sizePolicy2.setHeightForWidth(self.about_version_row.sizePolicy().hasHeightForWidth())
+        self.about_version_row.setSizePolicy(sizePolicy2)
+        self.aboutVersionLayout = QGridLayout(self.about_version_row)
         self.aboutVersionLayout.setObjectName(u"aboutVersionLayout")
+        self.aboutVersionLayout.setHorizontalSpacing(12)
+        self.aboutVersionLayout.setVerticalSpacing(4)
         self.aboutVersionLayout.setContentsMargins(0, 0, 0, 0)
-        self.aboutVersionInfoLayout = QVBoxLayout()
-        self.aboutVersionInfoLayout.setSpacing(2)
-        self.aboutVersionInfoLayout.setObjectName(u"aboutVersionInfoLayout")
-        self.aboutVersionInfoLayout.setContentsMargins(0, 0, 0, 0)
         self.versionStateRowLayout = QHBoxLayout()
         self.versionStateRowLayout.setSpacing(6)
         self.versionStateRowLayout.setObjectName(u"versionStateRowLayout")
         self.versionStateRowLayout.setContentsMargins(0, 0, 0, 0)
-        self.version_status_dot = StatusDot(self.gb_update)
+        self.version_status_dot = StatusDot(self.about_version_row)
         self.version_status_dot.setObjectName(u"version_status_dot")
         self.version_status_dot.setMinimumSize(QSize(12, 12))
         self.version_status_dot.setMaximumSize(QSize(12, 12))
 
         self.versionStateRowLayout.addWidget(self.version_status_dot, 0, Qt.AlignmentFlag.AlignVCenter)
 
-        self.label_version_state = QLabel(self.gb_update)
+        self.label_version_state = QLabel(self.about_version_row)
         self.label_version_state.setObjectName(u"label_version_state")
         self.label_version_state.setTextFormat(Qt.TextFormat.RichText)
         self.label_version_state.setOpenExternalLinks(True)
         self.label_version_state.setMinimumSize(QSize(0, 28))
         self.label_version_state.setMaximumSize(QSize(16777215, 28))
+        sizePolicy3.setHeightForWidth(self.label_version_state.sizePolicy().hasHeightForWidth())
+        self.label_version_state.setSizePolicy(sizePolicy3)
 
         self.versionStateRowLayout.addWidget(self.label_version_state)
 
 
-        self.aboutVersionInfoLayout.addLayout(self.versionStateRowLayout)
+        self.aboutVersionLayout.addLayout(self.versionStateRowLayout, 0, 0, 1, 1)
 
-        self.label_latest_version = QLabel(self.gb_update)
-        self.label_latest_version.setObjectName(u"label_latest_version")
-        self.label_latest_version.setTextFormat(Qt.TextFormat.RichText)
-        self.label_latest_version.setOpenExternalLinks(True)
-        self.label_latest_version.setWordWrap(True)
-        self.label_latest_version.setProperty(u"settingDescription", True)
-
-        self.aboutVersionInfoLayout.addWidget(self.label_latest_version)
-
-
-        self.aboutVersionLayout.addLayout(self.aboutVersionInfoLayout)
-
-        self.aboutVersionSpacer = QSpacerItem(0, 0, QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
-
-        self.aboutVersionLayout.addItem(self.aboutVersionSpacer)
-
-        self.btn_manual_download = QPushButton(self.gb_update)
+        self.aboutVersionButtonsLayout = QHBoxLayout()
+        self.aboutVersionButtonsLayout.setSpacing(8)
+        self.aboutVersionButtonsLayout.setObjectName(u"aboutVersionButtonsLayout")
+        self.aboutVersionButtonsLayout.setContentsMargins(0, 0, 0, 0)
+        self.btn_manual_download = QPushButton(self.about_version_row)
         self.btn_manual_download.setObjectName(u"btn_manual_download")
         self.btn_manual_download.setAutoDefault(False)
         self.btn_manual_download.setFlat(True)
         self.btn_manual_download.setMinimumSize(QSize(92, 28))
         self.btn_manual_download.setMaximumSize(QSize(92, 28))
 
-        self.aboutVersionLayout.addWidget(self.btn_manual_download, 0, Qt.AlignmentFlag.AlignTop)
+        self.aboutVersionButtonsLayout.addWidget(self.btn_manual_download)
 
-        self.btn_check_update = QPushButton(self.gb_update)
+        self.btn_check_update = QPushButton(self.about_version_row)
         self.btn_check_update.setObjectName(u"btn_check_update")
         self.btn_check_update.setAutoDefault(False)
         self.btn_check_update.setFlat(True)
         self.btn_check_update.setMinimumSize(QSize(96, 28))
         self.btn_check_update.setMaximumSize(QSize(96, 28))
 
-        self.aboutVersionLayout.addWidget(self.btn_check_update, 0, Qt.AlignmentFlag.AlignTop)
+        self.aboutVersionButtonsLayout.addWidget(self.btn_check_update)
 
 
-        self.gb_updateLayout.addLayout(self.aboutVersionLayout)
+        self.aboutVersionLayout.addLayout(self.aboutVersionButtonsLayout, 0, 1, 1, 1, Qt.AlignmentFlag.AlignRight|Qt.AlignmentFlag.AlignVCenter)
+
+        self.label_latest_version = QLabel(self.about_version_row)
+        self.label_latest_version.setObjectName(u"label_latest_version")
+        self.label_latest_version.setTextFormat(Qt.TextFormat.RichText)
+        self.label_latest_version.setOpenExternalLinks(True)
+        self.label_latest_version.setWordWrap(True)
+        self.label_latest_version.setProperty(u"settingDescription", True)
+        sizePolicy4.setHeightForWidth(self.label_latest_version.sizePolicy().hasHeightForWidth())
+        self.label_latest_version.setSizePolicy(sizePolicy4)
+        self.label_latest_version.setMinimumSize(QSize(0, 0))
+
+        self.aboutVersionLayout.addWidget(self.label_latest_version, 1, 0, 1, 2)
+
+        self.aboutVersionLayout.setColumnStretch(0, 1)
+
+        self.gb_updateLayout.addWidget(self.about_version_row)
 
         self.update_channel_row = QWidget(self.gb_update)
         self.update_channel_row.setObjectName(u"update_channel_row")
@@ -3886,27 +3893,35 @@ class Ui_SettingDialog(object):
 
         self.gb_updateLayout.addWidget(self.update_progress)
 
-        self.updateStatusLayout = QHBoxLayout()
+        self.update_status_row = QWidget(self.gb_update)
+        self.update_status_row.setObjectName(u"update_status_row")
+        sizePolicy2.setHeightForWidth(self.update_status_row.sizePolicy().hasHeightForWidth())
+        self.update_status_row.setSizePolicy(sizePolicy2)
+        self.updateStatusLayout = QHBoxLayout(self.update_status_row)
+        self.updateStatusLayout.setSpacing(10)
         self.updateStatusLayout.setObjectName(u"updateStatusLayout")
-        self.label_update_status = QLabel(self.gb_update)
+        self.updateStatusLayout.setContentsMargins(0, 0, 0, 0)
+        self.label_update_status = QLabel(self.update_status_row)
         self.label_update_status.setObjectName(u"label_update_status")
         self.label_update_status.setTextFormat(Qt.TextFormat.PlainText)
         self.label_update_status.setWordWrap(True)
         self.label_update_status.setProperty(u"settingDescription", True)
+        sizePolicy4.setHeightForWidth(self.label_update_status.sizePolicy().hasHeightForWidth())
+        self.label_update_status.setSizePolicy(sizePolicy4)
 
         self.updateStatusLayout.addWidget(self.label_update_status)
 
-        self.btn_update_action = QPushButton(self.gb_update)
+        self.btn_update_action = QPushButton(self.update_status_row)
         self.btn_update_action.setObjectName(u"btn_update_action")
         self.btn_update_action.setAutoDefault(False)
         self.btn_update_action.setFlat(True)
         self.btn_update_action.setMinimumSize(QSize(116, 28))
         self.btn_update_action.setMaximumSize(QSize(116, 28))
 
-        self.updateStatusLayout.addWidget(self.btn_update_action)
+        self.updateStatusLayout.addWidget(self.btn_update_action, 0, Qt.AlignmentFlag.AlignRight|Qt.AlignmentFlag.AlignVCenter)
 
 
-        self.gb_updateLayout.addLayout(self.updateStatusLayout)
+        self.gb_updateLayout.addWidget(self.update_status_row)
 
 
         self.aboutContentLayout.addWidget(self.gb_update)
@@ -4495,9 +4510,9 @@ class Ui_SettingDialog(object):
 #endif // QT_CONFIG(tooltip)
         self.gb_update.setTitle(QCoreApplication.translate("SettingDialog", u"\u66f4\u65b0", None))
         self.label_version_state.setText(QCoreApplication.translate("SettingDialog", u"\u5f53\u524d\u7248\u672c", None))
-        self.label_latest_version.setText("")
         self.btn_manual_download.setText(QCoreApplication.translate("SettingDialog", u"\u624b\u52a8\u4e0b\u8f7d", None))
         self.btn_check_update.setText(QCoreApplication.translate("SettingDialog", u"\u68c0\u67e5\u66f4\u65b0", None))
+        self.label_latest_version.setText("")
         self.update_channel_title.setText(QCoreApplication.translate("SettingDialog", u"\u68c0\u67e5\u8303\u56f4", None))
         self.rb_update_stable.setText(QCoreApplication.translate("SettingDialog", u"\u7a33\u5b9a\u7248", None))
 #if QT_CONFIG(tooltip)

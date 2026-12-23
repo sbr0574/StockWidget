@@ -176,8 +176,6 @@ class UpdateSettings(QObject):
         self._sync_auto_install_enabled()
         ui.update_progress.setVisible(state == "downloading")
         status = {
-            "current": "当前已是最新版本。",
-            "available": "发现新版本，可查看版本说明。",
             "downloading": "正在验证发布清单…",
             "preparing": "正在准备安装，完成后将自动重启…",
             "ready": "更新包已下载完成，可点击“立即更新”重启安装，或在下次启动时自动安装。",
@@ -191,15 +189,19 @@ class UpdateSettings(QObject):
                 status = (f"{progress.source}  ·  {percent}%    "
                           f"{progress.received / 1048576:.1f} / {progress.total / 1048576:.1f} MB"
                           f"    {progress.speed / 1024:.0f} KB/s")
-        if task and task.error:
+        if task and task.error and state == "error" and task.available:
+            status = task.error
+        elif task and task.error and state == "ready":
             status = task.error
         ui.label_update_status.setText(status)
         ui.label_update_status.setVisible(bool(status))
         action = {"available": "下载更新", "error": "重新下载", "downloading": "取消下载",
                   "ready": "立即更新"}.get(state)
-        ui.btn_update_action.setVisible(bool(task and task.supported and task.available and action))
+        show_action = bool(task and task.supported and task.available and action)
+        ui.btn_update_action.setVisible(show_action)
         if action:
             ui.btn_update_action.setText(action)
+        ui.update_status_row.setVisible(bool(status) or show_action)
 
 
 class BarModeSettings(_SettingsGroup):

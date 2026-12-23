@@ -278,7 +278,7 @@ class SettingsLayoutTests(SettingsTestCase):
             dialog.ui.gb_appLayout.indexOf(dialog.ui.cb_show_dock_icon_row) + 1,
         )
         dialog.ui.settings_pages.setCurrentWidget(dialog.ui.about)
-        with patch.object(dialog, "app", Mock(app_version="2.2", _has_update=True, _latest_version="9.9.9")):
+        with patch.object(dialog, "app", Mock(app_version="2.3", _has_update=True, _latest_version="9.9.9")):
             window.set_has_update(True)
             dialog.refresh_about()
             self.qt_app.processEvents()
@@ -287,8 +287,19 @@ class SettingsLayoutTests(SettingsTestCase):
                 dialog.ui.label_latest_version.mapTo(dialog.ui.gb_update, QPoint()).y(),
                 dialog.ui.label_version_state.mapTo(dialog.ui.gb_update, QPoint()).y(),
             )
+            # 版本状态行应横跨整个更新卡片宽度，避免右侧留空而过早换行
+            self.assertGreaterEqual(dialog.ui.label_latest_version.width(), 300)
+            self.assertLessEqual(dialog.ui.label_latest_version.height(), 28)
+            self.assertIn("发现新版本 v9.9.9", dialog.ui.label_latest_version.text())
+            self.assertTrue(dialog.ui.update_status_row.isHidden())
             self.assertNotIn("手动下载", dialog.ui.label_about_info.text())
         window.set_has_update(False)
+        dialog._manual_version_status = "green"
+        dialog.refresh_about()
+        self.qt_app.processEvents()
+        self.assertEqual(dialog.ui.label_latest_version.text(), "当前已是最新版本")
+        self.assertTrue(dialog.ui.update_status_row.isHidden())
+        dialog._manual_version_status = None
         dialog.refresh_about()
         dialog.ui.settings_pages.setCurrentWidget(dialog.ui.floating)
         self.qt_app.processEvents()
