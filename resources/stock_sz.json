@@ -1,5 +1,5 @@
 {
-  "last_update": "2026-12-21",
+  "last_update": "2026-12-23",
   "codes": {
     "sz000001": {
       "code": "000001",
@@ -26217,6 +26217,15 @@
       "name_en": "",
       "py": "nanwangshuzi",
       "abbr": "nwsz"
+    },
+    "sz301639": {
+      "code": "301639",
+      "market": "sz",
+      "type": "创",
+      "name": "N优邦科技",
+      "name_en": "",
+      "py": "nyoubangkeji",
+      "abbr": "nybkj"
     },
     "sz301655": {
       "code": "301655",

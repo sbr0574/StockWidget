@@ -1,5 +1,5 @@
 {
-  "last_update": "2026-12-22",
+  "last_update": "2026-12-23",
   "codes": {
     "hk00001": {
       "code": "00001",
@@ -26515,15 +26515,6 @@
       "py": "huaxiashuiwujituan",
       "abbr": "hxswjt"
     },
-    "hk08589": {
-      "code": "08589",
-      "market": "hk",
-      "type": "港",
-      "name": "嘉鼎国际集团股权",
-      "name_en": "JIADING INT RTS",
-      "py": "jiadingguojijituanguquan",
-      "abbr": "jdgjjtgq"
-    },
     "hk08590": {
       "code": "08590",
       "market": "hk",
@@ -26699,10 +26690,10 @@
       "code": "08645",
       "market": "hk",
       "type": "港",
-      "name": "比特元宇宙",
-      "name_en": "BYTE META",
-      "py": "biteyuanyuzhou",
-      "abbr": "btyyz"
+      "name": "MEKONG SCOMPUTE",
+      "name_en": "MEKONG SCOMPUTE",
+      "py": "",
+      "abbr": ""
     },
     "hk08646": {
       "code": "08646",
