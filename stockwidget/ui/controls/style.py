@@ -14,7 +14,7 @@ from PySide6.QtWidgets import (
 
 from stockwidget.platform.capabilities import is_cocoa, macos_liquid_glass_supported
 from stockwidget.platform.window import apply_background_blur
-from stockwidget.ui.controls.settings_widgets import FilledCheckBox, ToggleSwitch
+from stockwidget.ui.controls.settings_widgets import FilledCheckBox, PillToggleButton, ToggleSwitch
 
 
 def accent_color() -> QColor:
@@ -973,10 +973,11 @@ def install_settings_controls(widget: QWidget) -> None:
     widget._settings_style = _SettingsStyle(widget)
     styled = (QAbstractSpinBox, QComboBox, QGroupBox, QRadioButton, QCheckBox)
     for control in widget.findChildren(QWidget):
-        if isinstance(control, styled) and not isinstance(control, (ToggleSwitch, FilledCheckBox)):
+        if isinstance(control, styled) and not isinstance(control, (ToggleSwitch, FilledCheckBox, PillToggleButton)):
             control.setStyle(widget._settings_style)
         if isinstance(control, QAbstractSpinBox):
             control.setAlignment(Qt.AlignCenter)
+            control.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         if isinstance(control, QComboBox):
             control._popup_surface = _ComboPopup(control)
         if isinstance(control, QSlider):
@@ -992,7 +993,8 @@ def apply_settings_theme(widget: QWidget, dark: bool, palette: QPalette, *,
     widgets = (widget, *widget.findChildren(QWidget))
     for control in widgets:
         control.setPalette(palette)
-        if isinstance(control, FilledCheckBox) or hasattr(control, "set_theme") and control.__class__.__name__ == "HideTimeChipBar":
+        if isinstance(control, (FilledCheckBox, PillToggleButton)) or (
+                hasattr(control, "set_theme") and control.__class__.__name__ == "HideTimeChipBar"):
             control.set_theme(dark)
     widget.setStyleSheet(build_settings_stylesheet(dark, linux_fonts=linux_fonts, palette=palette)
                         + "\n" + extra_stylesheet)

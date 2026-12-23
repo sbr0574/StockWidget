@@ -532,33 +532,6 @@ def build_quote_menu(source, surface="float"):
     act_grid.toggled.connect(source.set_grid_visible)
     menu.addAction(act_grid)
 
-    if surface == "float":
-        dual_label = "双列显示" if source.view_options.float_dual_direction == "column" else "双行显示"
-        act_two_lines = QAction(dual_label, menu, checkable=True)
-        act_two_lines.setChecked(source.view_options.float_lines == 2)
-        act_two_lines.toggled.connect(lambda enabled: source.set_view_options(float_lines=2 if enabled else 1))
-        menu.addAction(act_two_lines)
-    elif surface == "taskbar":
-        act_two_lines = QAction("双行显示", menu, checkable=True)
-        synced = source.view_options.taskbar_sync_metrics
-        act_two_lines.setChecked(source.view_options.effective_taskbar_lines == 2)
-        act_two_lines.toggled.connect(
-            lambda enabled: source.set_view_options(
-                **({"float_lines": 2 if enabled else 1} if synced else {"taskbar_lines": 2 if enabled else 1})
-            )
-        )
-        menu.addAction(act_two_lines)
-    elif surface == "menubar":
-        act_two_lines = QAction("双行显示", menu, checkable=True)
-        synced = source.view_options.menubar_sync_metrics
-        act_two_lines.setChecked(source.view_options.effective_menubar_lines == 2)
-        act_two_lines.toggled.connect(
-            lambda enabled: source.set_view_options(
-                **({"float_lines": 2 if enabled else 1} if synced else {"menubar_lines": 2 if enabled else 1})
-            )
-        )
-        menu.addAction(act_two_lines)
-
     act_color = QAction("统一颜色", menu, checkable=True)
     if surface == "taskbar":
         auto_color = QAction("自动配色", menu, checkable=True)

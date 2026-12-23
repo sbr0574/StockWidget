@@ -21,7 +21,29 @@ class FilledCheckBox(QCheckBox):
             parent, text = text, ""
         super().__init__(text, parent)
         self._subtext = None
+        self._hovered = False
+        self.setAttribute(Qt.WidgetAttribute.WA_Hover, True)
+        self.setMouseTracking(True)
         self.set_theme(False)
+
+    def enterEvent(self, event):
+        self._hovered = True
+        self.update()
+        super().enterEvent(event)
+
+    def leaveEvent(self, event):
+        self._hovered = False
+        self.update()
+        super().leaveEvent(event)
+
+    def event(self, event):
+        if event.type() == QEvent.Type.HoverEnter:
+            self._hovered = True
+            self.update()
+        elif event.type() == QEvent.Type.HoverLeave:
+            self._hovered = False
+            self.update()
+        return super().event(event)
 
     def subtext(self) -> str | None:
         return self._subtext
@@ -160,7 +182,7 @@ class FilledCheckBox(QCheckBox):
 
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-        if self.isEnabled() and self.underMouse():
+        if self.isEnabled() and (self._hovered or self.underMouse()):
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(self._hover_fill)
             hover_rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
@@ -172,11 +194,9 @@ class FilledCheckBox(QCheckBox):
         indicator_rect = QRectF(indicator).adjusted(0.5, 0.5, -0.5, -0.5)
         painter.drawRoundedRect(indicator_rect, 3, 3)
 
-        mark_color = self.palette().color(
-            QPalette.ColorGroup.Active, QPalette.ColorRole.HighlightedText
-        )
+        mark_color = QColor(Qt.GlobalColor.white)
         if not self.isEnabled():
-            mark_color.setAlpha(130)
+            mark_color.setAlpha(160)
         mark_pen = QPen(mark_color, max(1.5, indicator_rect.height() * 0.13))
         mark_pen.setCapStyle(Qt.PenCapStyle.RoundCap)
         mark_pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
@@ -945,3 +965,108 @@ class HideTimeChipBar(QWidget):
             chip.remove_requested.connect(self.remove_requested)
             self._layout.insertWidget(idx, chip)
             self._chips.append(chip)
+
+
+class PillToggleButton(QPushButton):
+    """跑道形双态切换按钮，明确区分未激活、悬停、激活三种视觉状态。"""
+
+    _HEIGHT = 26
+    _MIN_WIDTH = 54
+    _H_PADDING = 12
+
+    def __init__(self, text="自动", parent=None):
+        if isinstance(text, QWidget):
+            parent, text = text, "自动"
+        super().__init__(text, parent)
+        self._dark = False
+        self._hovered = False
+        self.setCheckable(True)
+        self.setAutoDefault(False)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setAttribute(Qt.WidgetAttribute.WA_Hover, True)
+        self.setMouseTracking(True)
+        self.set_theme(False)
+
+    def set_theme(self, dark: bool):
+        self._dark = bool(dark)
+        self.update()
+
+    def visual_state(self) -> str:
+        hovered = self._hovered or self.underMouse()
+        if self.isChecked():
+            return "active_hover" if hovered else "active"
+        return "hover" if hovered else "inactive"
+
+    def sizeHint(self) -> QSize:
+        width = max(self._MIN_WIDTH, self.fontMetrics().horizontalAdvance(self.text()) + self._H_PADDING * 2)
+        return QSize(width, self._HEIGHT)
+
+    def minimumSizeHint(self) -> QSize:
+        return self.sizeHint()
+
+    def enterEvent(self, event):
+        self._hovered = True
+        self.update()
+        super().enterEvent(event)
+
+    def leaveEvent(self, event):
+        self._hovered = False
+        self.update()
+        super().leaveEvent(event)
+
+    def event(self, event):
+        if event.type() == QEvent.Type.HoverEnter:
+            self._hovered = True
+            self.update()
+        elif event.type() == QEvent.Type.HoverLeave:
+            self._hovered = False
+            self.update()
+        return super().event(event)
+
+    def paintEvent(self, _event):
+        from stockwidget.ui.controls.style import accent_color, contrast_text
+
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        if not self.isEnabled():
+            painter.setOpacity(0.45)
+
+        accent = accent_color()
+        state = self.visual_state()
+        rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        radius = rect.height() / 2.0
+
+        if state in ("active", "active_hover"):
+            fill = (
+                accent.lighter(112) if (state == "active_hover" and self._dark)
+                else accent.darker(108) if state == "active_hover"
+                else QColor(accent)
+            )
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(fill)
+            text_color = contrast_text(fill)
+            weight = QFont.Weight.Medium
+        elif state == "hover":
+            fill = QColor(accent)
+            fill.setAlphaF(0.24 if self._dark else 0.14)
+            border = QColor(accent)
+            border.setAlphaF(0.62 if self._dark else 0.48)
+            painter.setPen(QPen(border, 1.0))
+            painter.setBrush(fill)
+            text_color = QColor("#FFFFFF") if self._dark else accent.darker(115)
+            weight = QFont.Weight.Normal
+        else:
+            fill = QColor(255, 255, 255, 22) if self._dark else QColor(0, 0, 0, 15)
+            border = QColor(255, 255, 255, 38) if self._dark else QColor(0, 0, 0, 32)
+            painter.setPen(QPen(border, 1.0))
+            painter.setBrush(fill)
+            text_color = QColor("#EEEEEE") if self._dark else QColor("#202020")
+            weight = QFont.Weight.Normal
+
+        painter.drawRoundedRect(rect, radius, radius)
+        font = QFont(self.font())
+        font.setWeight(weight)
+        painter.setFont(font)
+        painter.setPen(text_color)
+        painter.drawText(rect, Qt.AlignmentFlag.AlignCenter, self.text())
+        painter.end()
