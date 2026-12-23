@@ -88,18 +88,22 @@ class MacOSSettingsTests(SettingsTestCase):
             float_top_right = dialog.ui.cb_float_on_top.mapTo(
                 general_content, QPoint(dialog.ui.cb_float_on_top.width(), 0)
             ).x()
-            bar_enabled_right = dialog.ui.bar_enabled.mapTo(
-                general_content, QPoint(dialog.ui.bar_enabled.width(), 0)
+            hide_tray_right = dialog.ui.cb_hide_tray_icon.mapTo(
+                general_content, QPoint(dialog.ui.cb_hide_tray_icon.width(), 0)
             ).x()
             self.assertLessEqual(abs(auto_start_right - float_top_right), 1)
-            self.assertLessEqual(abs(auto_start_right - bar_enabled_right), 1)
+            self.assertLessEqual(abs(auto_start_right - hide_tray_right), 1)
 
             dialog.ui.settings_pages.setCurrentWidget(dialog.ui.data)
             self.qt_app.processEvents()
             data_content = dialog.ui.data_scroll.widget()
+            bar_enabled_right = dialog.ui.bar_enabled.mapTo(
+                data_content, QPoint(dialog.ui.bar_enabled.width(), 0)
+            ).x()
             grid_right = dialog.ui.cb_grid.mapTo(
                 data_content, QPoint(dialog.ui.cb_grid.width(), 0)
             ).x()
+            self.assertLessEqual(abs(bar_enabled_right - grid_right), 1)
             for label in (
                 dialog.ui.label_current_line_interval,
                 dialog.ui.menubar_item_spacing_label,

@@ -1,23 +1,37 @@
+import hashlib
 from pathlib import Path
 from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
 
+from PySide6.QtGui import QIcon
 from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QLabel
 from shiboken6 import delete
 
 from stockwidget.app import App
-from stockwidget.core.updates import DEVELOPMENT, STABLE, Release
+from stockwidget.core.updates import DEVELOPMENT, STABLE, Package, Release
 from stockwidget.data.update_download import Progress
+from stockwidget.platform import updater
+from stockwidget.ui.menus import TrayIcon, build_quote_menu
 from stockwidget.ui.settings.dialog import SettingsDialog
-from stockwidget.ui.updates import UpdateController
+from stockwidget.ui.updates import UpdateController, _save_staged
 from tests.support import SettingsTestCase
+
+
+def _make_archive(folder: Path, name: str, payload: bytes = b"pkg-bytes") -> tuple[Path, Package]:
+    folder.mkdir(parents=True, exist_ok=True)
+    archive = folder / name
+    archive.write_bytes(payload)
+    digest = hashlib.sha256(payload).hexdigest()
+    return archive, Package(name, len(payload), digest)
 
 
 class UpdateSettingsTests(SettingsTestCase):
     def build(self, supported=True, **config):
         _, window = self._make_dialog(**config)
-        controller = UpdateController(window, Mock(return_value=True))
+        staging = Path(window.history.cache.directory).parent / "updates"
+        controller = UpdateController(window, Mock(return_value=True), staging_dir=staging)
         controller.supported = supported
         app = Mock(pending_data_directory=None, save_error="", _icon_choice="Light_Classic",
                    _custom_icon_path="", app_version="2.2", updates=controller, _has_update=False,
@@ -42,48 +56,74 @@ class UpdateSettingsTests(SettingsTestCase):
             QTest.qWait(5)
         self.assertEqual(task.state, expected, task.error)
 
-    def test_channel_and_auto_preferences_roundtrip_and_reset(self):
-        dialog, win, task = self.build(update_channel="bogus", auto_update="false")
+    def test_channel_and_split_auto_preferences_roundtrip_and_reset(self):
+        dialog, win, task = self.build(
+            update_channel="bogus", auto_download_update="false", auto_install_update="false"
+        )
         ui = dialog.ui
         self.assertTrue(ui.rb_update_stable.isChecked())
-        self.assertFalse(ui.cb_auto_update.isChecked())
+        self.assertTrue(ui.cb_auto_download.isChecked())
+        self.assertTrue(ui.cb_auto_install.isChecked())
+        self.assertTrue(ui.cb_auto_install.isEnabled())
+        self.assertIsNone(dialog.findChild(QLabel, "cb_auto_update_description"))
+
+        # 关闭自动下载后，自动安装同步关闭且不可编辑
+        ui.cb_auto_download.click()
+        self.assertFalse(win.auto_download_update)
+        self.assertFalse(win.auto_install_update)
+        self.assertFalse(ui.cb_auto_install.isChecked())
+        self.assertFalse(ui.cb_auto_install.isEnabled())
+
         with patch.object(task, "check") as query:
             ui.rb_update_development.click()
             query.assert_called_once()
-            ui.cb_auto_update.click()
             stored = win.current_config()
             self.assertEqual(stored["update_channel"], DEVELOPMENT)
-            self.assertTrue(stored["auto_update"])
+            self.assertFalse(stored["auto_download_update"])
+            self.assertFalse(stored["auto_install_update"])
+            self.assertNotIn("auto_update", stored)
             restored, _ = self._make_dialog(**stored)
             self.assertTrue(restored.ui.rb_update_development.isChecked())
-            self.assertTrue(restored.ui.cb_auto_update.isChecked())
+            self.assertFalse(restored.ui.cb_auto_download.isChecked())
+            self.assertFalse(restored.ui.cb_auto_install.isChecked())
             ui.btn_reset_settings.click()
             self.assertEqual(win.update_channel, STABLE)
-            self.assertFalse(win.auto_update)
+            self.assertTrue(win.auto_download_update)
+            self.assertTrue(win.auto_install_update)
             self.assertTrue(ui.rb_update_stable.isChecked())
+            self.assertTrue(ui.cb_auto_download.isChecked())
+            self.assertTrue(ui.cb_auto_install.isChecked())
 
     def test_manual_check_and_auto_download_wait_for_explicit_restart(self):
-        dialog, win, task = self.build()
+        dialog, win, task = self.build(auto_download_update=False, auto_install_update=False)
         ui = dialog.ui
         release = Release("v99.0", "GitHub")
-        with patch("stockwidget.ui.updates.find_release", return_value=release) as check:
+        with (
+            patch("stockwidget.ui.updates.find_release", return_value=release) as check,
+            patch.object(dialog, "_exec_update_dialog", return_value="close") as prompt,
+        ):
             ui.btn_check_update.click()
             self.wait(task, "available")
             self.assertEqual(check.call_args.args, (STABLE,))
+            prompt.assert_called_once()
+            self.assertTrue(prompt.call_args.kwargs["has_update"])
         self.assertEqual(ui.btn_update_action.text(), "下载更新")
+        self.assertEqual(task.status_dot_level(), "yellow")
 
-        def complete(release, name, folder, cancel, progress):
+        def complete(rel, name, folder, cancel, progress):
             progress(Progress("Gitee", 20, 40, 50000))
-            return folder / name, Mock()
+            return _make_archive(folder, name, b"verified-pkg")
 
         with patch("stockwidget.ui.updates.download", side_effect=complete), patch(
             "stockwidget.ui.updates.updater.native_package", return_value="test.zip"
         ):
-            win.set_update_options(automatic=True)
+            win.set_update_options(auto_download=True, auto_install=True)
             self.wait(task, "ready")
-        self.assertEqual(ui.btn_update_action.text(), "重启并更新")
+        self.assertEqual(ui.btn_update_action.text(), "立即更新")
+        self.assertTrue((task._staging_root() / "staged.json").is_file())
         task._restart.assert_not_called()
-        work = Path(task._directory.name)
+        work = task._staging_root() / "work"
+        work.mkdir()
         with patch("stockwidget.ui.updates.updater.prepare", return_value=work):
             ui.btn_update_action.click()
             for _ in range(50):
@@ -104,36 +144,144 @@ class UpdateSettingsTests(SettingsTestCase):
         self.assertIn("Gitee", ui.label_update_status.text())
         self.assertFalse(ui.update_progress.isHidden())
         ui.btn_update_action.click()
-        task._receive(serial, "downloading", (Mock(), Mock()))
+        task._receive(serial, "downloading", (Path("test.zip"), Package("test.zip", 1, "a" * 64)))
         self.assertEqual(task.state, "available")
         self.assertTrue(ui.update_progress.isHidden())
+        _make_archive(task._staging_root(), "test.zip", b"old")
+        _save_staged(task._staging_root(), STABLE, Release("v99.0", "GitHub"), Package("test.zip", 3, hashlib.sha256(b"old").hexdigest()))
         with patch.object(task, "check"):
             win.set_update_options(channel=DEVELOPMENT)
+        self.assertFalse((task._staging_root() / "staged.json").exists())
         task._receive(serial, "checking", Release("v99", "GitHub"))
         self.assertIsNone(task.release)
         self.assertFalse(task.available)
 
     def test_check_after_closing_settings_does_not_start_a_second_download(self):
-        dialog, _, task = self.build(auto_update=True)
+        dialog, _, task = self.build(auto_download_update=True, auto_install_update=True)
         dialog.close()
         with patch("stockwidget.ui.updates.find_release", return_value=Release("v99", "GitHub")), patch(
                 "stockwidget.ui.updates.updater.native_package", return_value="test.zip"), patch(
-                "stockwidget.ui.updates.download", return_value=(Path("test.zip"), Mock())) as download:
+                "stockwidget.ui.updates.download",
+                side_effect=lambda _r, name, folder, _c, _p: _make_archive(folder, name, b"abc")) as download:
             task.check()
             task.check()
             self.wait(task, "ready")
             task.check()
             download.assert_called_once()
+            # 停止控制器（退出程序）时保留已验证的暂存包
+            task.stop()
+            self.assertTrue((task._staging_root() / "staged.json").is_file())
+            self.assertTrue((task._staging_root() / "test.zip").is_file())
+
+    def test_startup_auto_installs_staged_package_and_respects_flags(self):
+        release = Release("v99.0", "GitHub")
+        _, win, task = self.build(auto_download_update=True, auto_install_update=True)
+        archive, package = _make_archive(task._staging_root(), "test.zip", b"ready-bytes")
+        _save_staged(task._staging_root(), STABLE, release, package)
+
+        # auto_install=True 且正常启动 -> 自动调用 install()
+        with (
+            patch("stockwidget.ui.updates.updater.native_package", return_value="test.zip"),
+            patch.object(task, "install") as install,
+            patch.object(task, "check") as check,
+        ):
+            task.startup(argv=[])
+            self.assertEqual(task.state, "ready")
+            install.assert_called_once()
+            check.assert_not_called()
+
+        # UPDATED 参数启动 -> 不再次自动安装
+        with (
+            patch("stockwidget.ui.updates.updater.native_package", return_value="test.zip"),
+            patch.object(task, "install") as install,
+        ):
+            task.startup(argv=[updater.UPDATED, "work"])
+            self.assertEqual(task.state, "ready")
+            install.assert_not_called()
+
+        # auto_install=False -> 停留在 ready，不自动安装
+        win.set_update_options(auto_install=False)
+        with (
+            patch("stockwidget.ui.updates.updater.native_package", return_value="test.zip"),
+            patch.object(task, "install") as install,
+        ):
+            task.startup(argv=[])
+            self.assertEqual(task.state, "ready")
+            install.assert_not_called()
+
+        # RESTORED 参数启动 -> 清理暂存包防死循环，重新检查
+        self.assertTrue(archive.is_file())
+        with patch.object(task, "check") as check:
+            task.startup(argv=[updater.RESTORED, "work"])
+            self.assertFalse(archive.exists())
+            self.assertFalse((task._staging_root() / "staged.json").exists())
+            check.assert_called_once()
+
+    def test_status_dots_and_request_install_when_ready(self):
+        dialog, _, task = self.build(auto_download_update=False, auto_install_update=False)
+        self.assertEqual(task.status_dot_level(), "yellow")
+        task.state = "current"
+        self.assertEqual(task.status_dot_level(), "green")
+        task.state = "error"
+        self.assertEqual(task.status_dot_level(), "red")
+
+        task.release = Release("v99.0", "GitHub")
+        task.state = "available"
+        with (
+            patch("stockwidget.ui.updates.updater.native_package", return_value="test.zip"),
+            patch("stockwidget.ui.updates.download",
+                  side_effect=lambda _r, name, folder, _c, _p: _make_archive(folder, name, b"now")),
+            patch.object(task, "install") as install,
+        ):
+            task.request_install_when_ready()
+            self.wait(task, "ready")
+            install.assert_called_once()
 
     def test_source_and_linux_check_without_automatic_install(self):
-        dialog, _, task = self.build(supported=False, auto_update=True)
-        with patch("stockwidget.ui.updates.find_release", return_value=Release("v99", "GitHub")), patch(
-                "stockwidget.ui.updates.download") as download:
-            task.check()
+        dialog, _, task = self.build(supported=False, auto_download_update=True, auto_install_update=True)
+        with (
+            patch("stockwidget.ui.updates.find_release", return_value=Release("v99", "GitHub")),
+            patch("stockwidget.ui.updates.download") as download,
+            patch.object(dialog, "_exec_update_dialog", return_value="close") as prompt,
+        ):
+            dialog.ui.btn_check_update.click()
             self.wait(task, "available")
             download.assert_not_called()
+            prompt.assert_called_once()
         self.assertTrue(dialog.ui.btn_update_action.isHidden())
-        self.assertFalse(dialog.ui.cb_auto_update.isEnabled())
+        self.assertFalse(dialog.ui.cb_auto_download.isEnabled())
+        self.assertFalse(dialog.ui.cb_auto_install.isEnabled())
+
+    def test_context_menus_and_tray_show_install_update_only_when_ready(self):
+        _, win, _task = self.build()
+        install_cb = Mock()
+        win.set_install_update_callback(install_cb)
+
+        for surface in ("float", "taskbar", "menubar"):
+            menu = build_quote_menu(win, surface)
+            self.assertNotIn("安装更新", [a.text() for a in menu.actions()])
+            delete(menu)
+
+        tray = TrayIcon(
+            QIcon(), "StockWidget",
+            on_toggle=Mock(), on_open_settings=Mock(), on_quit=Mock(), source=win,
+        )
+        self.addCleanup(delete, tray)
+        self.assertFalse(tray._install_update_action.isVisible())
+
+        win.set_update_ready(True)
+        self.assertTrue(tray._install_update_action.isVisible())
+        tray._install_update_action.trigger()
+        install_cb.assert_called_once()
+        install_cb.reset_mock()
+
+        for surface in ("float", "taskbar", "menubar"):
+            menu = build_quote_menu(win, surface)
+            action = next((a for a in menu.actions() if a.text() == "安装更新"), None)
+            self.assertIsNotNone(action, surface)
+            action.trigger()
+            delete(menu)
+        self.assertEqual(install_cb.call_count, 3)
 
 
 class InstallConfirmationTests(unittest.TestCase):

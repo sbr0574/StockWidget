@@ -1,16 +1,139 @@
-"""应用持有的更新任务，设置窗口关闭后仍能继续下载。"""
+"""应用持有的更新任务，设置窗口关闭后仍能继续下载并持久化已校验包。"""
 
+import json
+import os
 from pathlib import Path
+import shutil
 import tempfile
 import threading
 
 from PySide6.QtCore import QObject, QTimer, Signal, Slot
 
 from stockwidget.constants import APP_VERSION
-from stockwidget.core.updates import UpdateError
+from stockwidget.core.config_store import staged_update_dir
+from stockwidget.core.updates import Package, Release, STABLE, UpdateError
 from stockwidget.data.update_check import find_release
 from stockwidget.data.update_download import Cancelled, download
 from stockwidget.platform import updater
+
+
+_STAGED_MANIFEST = "staged.json"
+
+
+def _clear_staged(directory: Path) -> None:
+    if not directory.is_dir():
+        return
+    for entry in list(directory.iterdir()):
+        try:
+            if entry.is_dir() and not entry.is_symlink():
+                shutil.rmtree(entry, ignore_errors=True)
+            else:
+                entry.unlink(missing_ok=True)
+        except OSError:
+            continue
+
+
+def _clear_partial_downloads(directory: Path) -> None:
+    if not directory.is_dir():
+        return
+    for entry in list(directory.glob("*.part")):
+        try:
+            entry.unlink(missing_ok=True)
+        except OSError:
+            continue
+
+
+def _save_staged(directory: Path, channel: str, release: Release, package: Package) -> None:
+    directory.mkdir(parents=True, exist_ok=True)
+    payload = {
+        "version": 1,
+        "channel": channel,
+        "tag": release.tag,
+        "source": release.source,
+        "preview": bool(release.preview),
+        "package": {
+            "name": package.name,
+            "size": package.size,
+            "sha256": package.sha256,
+        },
+    }
+    temporary = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="w", encoding="utf-8", dir=directory, prefix=".staged-", suffix=".tmp", delete=False
+        ) as file:
+            temporary = file.name
+            json.dump(payload, file, ensure_ascii=False, indent=2)
+        os.replace(temporary, directory / _STAGED_MANIFEST)
+    finally:
+        if temporary and os.path.exists(temporary):
+            try:
+                os.remove(temporary)
+            except OSError:
+                pass
+    keep = {_STAGED_MANIFEST, package.name}
+    for entry in list(directory.iterdir()):
+        if entry.name in keep:
+            continue
+        try:
+            if entry.is_dir() and not entry.is_symlink():
+                shutil.rmtree(entry, ignore_errors=True)
+            else:
+                entry.unlink(missing_ok=True)
+        except OSError:
+            continue
+
+
+def _load_staged(
+    directory: Path, channel: str, current_version: str, expected_name: str
+) -> tuple[Release, Path, Package] | None:
+    manifest_path = directory / _STAGED_MANIFEST
+    if not manifest_path.is_file():
+        return None
+    try:
+        data = json.loads(manifest_path.read_text(encoding="utf-8"))
+        if not isinstance(data, dict) or data.get("version") != 1:
+            raise ValueError("manifest version")
+        staged_channel = data.get("channel")
+        tag = data.get("tag")
+        source = data.get("source")
+        preview = data.get("preview")
+        pkg_data = data.get("package")
+        if (
+            staged_channel != channel
+            or not isinstance(tag, str)
+            or not tag
+            or not isinstance(source, str)
+            or not isinstance(preview, bool)
+            or not isinstance(pkg_data, dict)
+        ):
+            raise ValueError("manifest fields")
+        if channel == STABLE and preview:
+            raise ValueError("preview on stable")
+        name = pkg_data.get("name")
+        size = pkg_data.get("size")
+        sha256 = pkg_data.get("sha256")
+        if (
+            name != expected_name
+            or type(size) is not int
+            or size <= 0
+            or not isinstance(sha256, str)
+            or len(sha256) != 64
+        ):
+            raise ValueError("package fields")
+        release = Release(tag, source, preview)
+        if not release.newer_than(current_version):
+            _clear_staged(directory)
+            return None
+        package = Package(name, size, sha256)
+        archive = directory / name
+        if not archive.is_file():
+            raise ValueError("missing archive")
+        package.check_file(archive)
+        return release, archive, package
+    except (OSError, ValueError, TypeError, UpdateError):
+        _clear_staged(directory)
+        return None
 
 
 class UpdateController(QObject):
@@ -18,22 +141,24 @@ class UpdateController(QObject):
     manual_result = Signal(object)
     _event = Signal(int, str, object)
 
-    def __init__(self, window, restart, parent=None):
+    def __init__(self, window, restart, parent=None, *, staging_dir=None):
         super().__init__(parent)
         self._restart = restart
         self._window = window
+        self._staging_dir = Path(staging_dir) if staging_dir is not None else None
         self._serial = 0
         self._cancel = threading.Event()
-        self._directory = None
         self._downloaded = None
         self._manual = False
+        self._install_on_ready = False
         self.release = None
         self.progress = None
         self.error = ""
         self.state = "idle"
         self.supported = updater.installation() is not None
         self.channel = window.update_channel
-        self.automatic = window.auto_update
+        self.auto_download = window.auto_download_update
+        self.auto_install = window.auto_install_update
         self._event.connect(self._receive)
         window.configuration_changed.connect(self.sync)
         self.timer = QTimer(self)
@@ -42,8 +167,22 @@ class UpdateController(QObject):
         self.timer.start()
 
     @property
-    def available(self):
+    def automatic(self) -> bool:
+        return self.auto_download
+
+    @property
+    def available(self) -> bool:
         return self.release is not None and self.release.newer_than(APP_VERSION)
+
+    def _staging_root(self) -> Path:
+        return self._staging_dir if self._staging_dir is not None else Path(staged_update_dir())
+
+    def status_dot_level(self) -> str:
+        if self.state == "current":
+            return "green"
+        if self.state == "error":
+            return "red"
+        return "yellow"
 
     def _daily_check(self):
         if self.state in ("idle", "current", "available", "error"):
@@ -60,29 +199,58 @@ class UpdateController(QObject):
     def stop(self):
         self.timer.stop()
         self._invalidate()
-        self._clear_package()
+        self._install_on_ready = False
+        _clear_partial_downloads(self._staging_root())
 
-    def _clear_package(self):
-        if self._directory is not None:
-            self._directory.cleanup()
-        self._directory = self._downloaded = None
+    def startup(self, *, argv=None):
+        """启动时优先检查上次已下载好的更新包；运行时不自动安装。"""
+        args = tuple(argv or ())
+        if updater.RESTORED in args:
+            _clear_staged(self._staging_root())
+            self.check()
+            return
+        if self.supported:
+            try:
+                expected = updater.native_package()
+                staged = _load_staged(self._staging_root(), self.channel, APP_VERSION, expected)
+            except (UpdateError, OSError):
+                staged = None
+            if staged is not None:
+                release, path, package = staged
+                self.release = release
+                self._downloaded = (path, package)
+                self.state = "ready"
+                self.error = ""
+                self.changed.emit()
+                if self.auto_download and self.auto_install and updater.UPDATED not in args:
+                    self.install()
+                return
+        self.check()
 
     def sync(self):
-        channel, enabled = self._window.update_channel, self._window.auto_update
-        changed = channel != self.channel
-        if not changed and self.automatic == enabled:
+        channel = self._window.update_channel
+        auto_download = self._window.auto_download_update
+        auto_install = self._window.auto_install_update
+        channel_changed = channel != self.channel
+        dl_changed = auto_download != self.auto_download
+        if not channel_changed and not dl_changed and auto_install == self.auto_install:
             return
-        self.channel, self.automatic = channel, enabled
-        if changed:
+        self.channel = channel
+        self.auto_download = auto_download
+        self.auto_install = auto_install
+        if channel_changed:
             self._invalidate()
+            self._install_on_ready = False
             self.release = None
-            self._clear_package()
+            self._downloaded = None
+            _clear_staged(self._staging_root())
             self.state = "idle"
             self.check()
-        elif not enabled and self.state == "downloading":
-            self.cancel()
-        elif enabled and self.state in ("available", "error") and self.available:
-            self.start_download()
+        elif dl_changed:
+            if not auto_download and self.state == "downloading" and not self._install_on_ready:
+                self.cancel()
+            elif auto_download and self.state in ("available", "error") and self.available and self.supported:
+                self.start_download()
 
     def _start(self, state, operation):
         self.state, self.error, self.progress = state, "", None
@@ -98,8 +266,6 @@ class UpdateController(QObject):
                     pass
             if kind == "preparing":
                 updater.abort(result)
-            elif kind == "downloading":
-                result[0].cleanup()
 
         def worker():
             try:
@@ -122,6 +288,9 @@ class UpdateController(QObject):
         threading.Thread(target=worker, daemon=True, name=f"update-{state}").start()
 
     def check(self, *, manual=False):
+        if manual and self.state == "ready" and self.available:
+            self.manual_result.emit((True, self.release.version, ""))
+            return
         if self.state in ("checking", "downloading", "preparing", "ready"):
             return
         self._invalidate()
@@ -137,27 +306,44 @@ class UpdateController(QObject):
 
         self._start("checking", query)
 
-    def start_download(self):
-        if not self.supported or not self.available or self.state not in ("available", "error"):
+    def start_download(self, *, install_when_ready=False):
+        if not self.supported or not self.available:
+            return
+        if self.state == "downloading":
+            if install_when_ready:
+                self._install_on_ready = True
+            return
+        if self.state not in ("available", "error"):
             return
         self._invalidate()
+        self._install_on_ready = bool(install_when_ready)
         release = self.release
+        root = self._staging_root()
 
         def fetch(cancel, progress):
-            directory = tempfile.TemporaryDirectory(prefix="stockwidget-download-", ignore_cleanup_errors=True)
+            root.mkdir(parents=True, exist_ok=True)
             try:
-                path, package = download(release, updater.native_package(), Path(directory.name), cancel, progress)
-                return directory, (path, package)
+                return download(release, updater.native_package(), root, cancel, progress)
             except Exception:
-                directory.cleanup()
+                _clear_partial_downloads(root)
                 raise
 
         self._start("downloading", fetch)
 
+    def request_install_when_ready(self):
+        if self.state == "ready":
+            self.install()
+        elif self.state == "downloading":
+            self._install_on_ready = True
+        elif self.state in ("available", "error"):
+            self.start_download(install_when_ready=True)
+
     def cancel(self):
         if self.state != "downloading":
             return
+        self._install_on_ready = False
         self._invalidate()
+        _clear_partial_downloads(self._staging_root())
         self.state = "available"
         self.changed.emit()
 
@@ -165,6 +351,7 @@ class UpdateController(QObject):
         if self.state != "ready" or not self._downloaded:
             return
         self._invalidate()
+        self._install_on_ready = False
         path, package = self._downloaded
         version = self.release.version
         self._start("preparing", lambda cancel, _: updater.prepare(path, package, version, cancel))
@@ -174,21 +361,39 @@ class UpdateController(QObject):
         if serial != self._serial:
             if kind == "preparing":
                 updater.abort(result)
-            elif kind == "downloading":
-                result[0].cleanup()
             return
         if kind == "progress":
             self.progress = result
-        elif kind == "checking":
+            self.changed.emit()
+            return
+        if kind == "checking":
             self.release = result
             self.state = "available" if self.available else "current"
-            if self.available and self.supported and self.automatic:
+            if self.state == "current":
+                _clear_staged(self._staging_root())
+            was_manual = self._manual
+            self._manual = False
+            if self.available and self.supported and self.auto_download:
                 self.start_download()
-                return
-        elif kind == "downloading":
-            self._directory, self._downloaded = result
+            else:
+                self.changed.emit()
+            if was_manual:
+                self.manual_result.emit((self.available, self.release.version, ""))
+            return
+        if kind == "downloading":
+            path, package = result
+            try:
+                _save_staged(self._staging_root(), self.channel, self.release, package)
+            except OSError:
+                pass
+            self._downloaded = (path, package)
             self.state = "ready"
-        elif kind == "preparing":
+            self.changed.emit()
+            if self._install_on_ready:
+                self._install_on_ready = False
+                self.install()
+            return
+        if kind == "preparing":
             try:
                 if self._restart(result):
                     return
@@ -197,12 +402,17 @@ class UpdateController(QObject):
                 self.error = "无法写入安装目录，已取消重启。"
             updater.abort(result)
             self.state = "ready"
-        elif kind == "error":
-            self.state, self.error = "error", result
-            self._clear_package()
-        self.changed.emit()
-        if self._manual and kind in ("checking", "error"):
+            self.changed.emit()
+            return
+        if kind == "error":
+            was_manual = self._manual
             self._manual = False
-            if not self.supported:
-                latest = self.release.version if kind == "checking" else None
-                self.manual_result.emit((self.available and latest is not None, latest, self.error))
+            prev_state = self.state
+            self._install_on_ready = False
+            self.state, self.error = "error", result
+            if prev_state == "preparing":
+                self._downloaded = None
+                _clear_staged(self._staging_root())
+            self.changed.emit()
+            if was_manual:
+                self.manual_result.emit((False, None, self.error))

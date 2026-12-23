@@ -23,7 +23,9 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from stockwidget.core.config_store import config_paths
+from stockwidget.core.config_store import (
+    config_paths, directory_size_bytes, format_byte_size, history_cache_dir,
+)
 from stockwidget.core.updates import DEVELOPMENT, STABLE
 from stockwidget.core.view_options import (
     MAX_TASKBAR_ROWS,
@@ -104,26 +106,53 @@ class UpdateSettings(QObject):
             lambda checked: checked and source.set_update_options(channel=STABLE))
         ui.rb_update_development.toggled.connect(
             lambda checked: checked and source.set_update_options(channel=DEVELOPMENT))
-        ui.cb_auto_update.toggled.connect(lambda enabled: source.set_update_options(automatic=enabled))
-        ui.cb_auto_update_row.setVisible(sys.platform in ("win32", "darwin"))
+        ui.cb_auto_download.toggled.connect(
+            lambda enabled: source.set_update_options(auto_download=enabled))
+        ui.cb_auto_install.toggled.connect(
+            lambda enabled: source.set_update_options(auto_install=enabled))
+        show_auto_rows = sys.platform in ("win32", "darwin")
+        ui.cb_auto_download_row.setVisible(show_auto_rows)
+        ui.cb_auto_install_row.setVisible(show_auto_rows)
         if controller is not None:
             controller.changed.connect(self.render)
             ui.btn_update_action.clicked.connect(self._action)
-        if controller is None or not controller.supported:
-            ui.cb_auto_update.setEnabled(False)
-            ui.cb_auto_update_description.setText("自动安装仅适用于已安装的 Windows 和 macOS 发行包。")
         source.configuration_changed.connect(self.sync)
         self.sync()
         self.render()
 
+    def _sync_auto_install_enabled(self):
+        ui, task = self.ui, self.controller
+        state = task.state if task else "idle"
+        supported = bool(task is not None and task.supported)
+        dl_on = bool(self.source.auto_download_update)
+        unsupported_tip = "仅适用于已安装的 Windows 和 macOS 发行包。"
+        ui.cb_auto_download.setEnabled(supported and state != "preparing")
+        ui.cb_auto_download.setToolTip("" if supported else unsupported_tip)
+        ui.cb_auto_install.setEnabled(supported and dl_on and state != "preparing")
+        if not supported:
+            ui.cb_auto_install.setToolTip(unsupported_tip)
+        elif not dl_on:
+            ui.cb_auto_install.setToolTip("需先开启“自动下载更新”")
+        else:
+            ui.cb_auto_install.setToolTip("")
+
     def sync(self):
         ui = self.ui
-        with QSignalBlocker(ui.rb_update_stable), QSignalBlocker(ui.rb_update_development), QSignalBlocker(ui.cb_auto_update):
+        with (
+            QSignalBlocker(ui.rb_update_stable),
+            QSignalBlocker(ui.rb_update_development),
+            QSignalBlocker(ui.cb_auto_download),
+            QSignalBlocker(ui.cb_auto_install),
+        ):
             if self.source.update_channel == DEVELOPMENT:
                 ui.rb_update_development.setChecked(True)
             else:
                 ui.rb_update_stable.setChecked(True)
-            ui.cb_auto_update.setChecked(self.source.auto_update)
+            dl_on = bool(self.source.auto_download_update)
+            inst_on = dl_on and bool(self.source.auto_install_update)
+            ui.cb_auto_download.setChecked(dl_on)
+            ui.cb_auto_install.setChecked(inst_on)
+        self._sync_auto_install_enabled()
 
     def _action(self):
         task = self.controller
@@ -139,16 +168,19 @@ class UpdateSettings(QObject):
         state = task.state if task else "idle"
         ui.btn_check_update.setEnabled(state not in ("checking", "downloading", "preparing", "ready"))
         ui.btn_check_update.setText("检查中…" if state == "checking" else "检查更新")
+        ui.btn_manual_download.setEnabled(state != "preparing")
         ui.update_channel_row.setEnabled(state != "preparing")
         ui.btn_reset_settings.setEnabled(state != "preparing")
-        ui.cb_auto_update_row.setEnabled(state != "preparing")
+        ui.cb_auto_download_row.setEnabled(state != "preparing")
+        ui.cb_auto_install_row.setEnabled(state != "preparing")
+        self._sync_auto_install_enabled()
         ui.update_progress.setVisible(state == "downloading")
         status = {
             "current": "当前已是最新版本。",
             "available": "发现新版本，可查看版本说明。",
             "downloading": "正在验证发布清单…",
             "preparing": "正在准备安装，完成后将自动重启…",
-            "ready": "更新包已验证，可以重启安装。",
+            "ready": "更新包已下载完成，可点击“立即更新”重启安装，或在下次启动时自动安装。",
         }.get(state, "")
         if state == "downloading":
             progress = task.progress
@@ -164,20 +196,22 @@ class UpdateSettings(QObject):
         ui.label_update_status.setText(status)
         ui.label_update_status.setVisible(bool(status))
         action = {"available": "下载更新", "error": "重新下载", "downloading": "取消下载",
-                  "ready": "重启并更新"}.get(state)
+                  "ready": "立即更新"}.get(state)
         ui.btn_update_action.setVisible(bool(task and task.supported and task.available and action))
         if action:
             ui.btn_update_action.setText(action)
 
 
 class BarModeSettings(_SettingsGroup):
-    """常规页：系统栏（任务栏/菜单栏）模式开关、保留浮窗与拖动启用。"""
+    """数据与显示页“行情数据”组内：系统栏（任务栏/菜单栏）模式开关、保留浮窗与拖动启用。"""
 
     def bind(self, source):
         super().bind(source)
         self._publish(
+            enabled_row=self._control(QWidget, "bar_enabled_row"),
             enabled=self._control(QCheckBox, "bar_enabled"),
             enabled_title=self._control(QLabel, "bar_enabled_title"),
+            dual_row=self._control(QWidget, "bar_dual_open_row"),
             dual=self._control(QCheckBox, "bar_dual_open"),
             dual_title=self._control(QLabel, "bar_dual_open_title"),
             drag_row=self._control(QWidget, "taskbar_drag_enable_row"),
@@ -214,18 +248,18 @@ class BarModeSettings(_SettingsGroup):
         is_mac = menubar_supported()
         is_win = taskbar_supported()
         supported = bar_mode_supported()
-        self.group.setVisible(supported)
+        self.enabled_row.setVisible(supported)
+        self.dual_row.setVisible(supported)
+        self.drag_row.setVisible(is_win)
         if not supported:
             return
         options = self.source.view_options
         if is_mac:
-            self.group.setTitle("菜单栏")
             enabled_title = "在菜单栏中显示行情"
             dual_title = "开启菜单栏行情时保留浮窗"
             self.enabled.setChecked(options.menubar_enabled)
             self.dual.setChecked(options.menubar_dual_open)
         else:
-            self.group.setTitle("任务栏")
             enabled_title = "在任务栏中显示行情"
             dual_title = "开启任务栏行情时保留浮窗"
             self.enabled.setChecked(options.taskbar_enabled)
@@ -237,7 +271,6 @@ class BarModeSettings(_SettingsGroup):
         self.dual_title.setText(dual_title)
         self.dual.setText(dual_title)
         self.dual.setAccessibleName(dual_title)
-        self.drag_row.setVisible(is_win)
         self._refresh_tooltip()
 
 
@@ -540,12 +573,17 @@ class DataDirectorySettings(_SettingsGroup):
             app.save_state_changed.connect(self.sync)
         self.sync()
 
+    def _refresh_cache_size(self):
+        size = directory_size_bytes(history_cache_dir())
+        self.clear.setText(f"清理缓存（{format_byte_size(size)}）")
+
     def _sync(self):
         pending = self.app.pending_data_directory if self.app is not None else None
         self.path.setText(pending or config_paths())
         error = self.app.save_error if self.app is not None else ""
         self.status.setText(error or ("目录已复制，重启后使用新位置。重启前的缓存仍保存在原目录。" if pending else ""))
         self.status.setVisible(bool(self.status.text()))
+        self._refresh_cache_size()
 
     def _choose_directory(self):
         path = QFileDialog.getExistingDirectory(self.group, "选择数据目录", self.path.text())
@@ -576,5 +614,6 @@ class DataDirectorySettings(_SettingsGroup):
 
     def _clear_cache(self):
         cleared = self.app.clear_history_cache() if self.app is not None else self.source.history.clear_cache()
+        self._refresh_cache_size()
         message = "已清理图表缓存。" if cleared else "部分图表缓存未能清理，请稍后重试。"
         self._tooltip(self.clear, message)

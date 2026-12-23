@@ -157,9 +157,16 @@ class RequestMessageIntegrationTests(QtTestCase):
             self.app.processEvents()
 
     def test_manual_update_failure_displays_each_source_reason(self):
-        owner = SimpleNamespace(ui=SimpleNamespace(btn_check_update=Mock()), app=None, _setup_about=Mock())
+        owner = SimpleNamespace(
+            ui=SimpleNamespace(btn_check_update=Mock()),
+            app=None,
+            _updates=None,
+            _use_gitee_links=False,
+            _setup_about=Mock(),
+            _exec_update_dialog=Mock(return_value="close"),
+        )
         reasons = "GitHub：连接超时\nGitee：HTTP 403：访问被拒绝"
-        with patch("stockwidget.ui.settings.dialog.QMessageBox.warning") as warning:
-            SettingsDialog._on_update_check_finished(owner, (False, None, reasons))
-        warning.assert_called_once_with(owner, "检查更新", "检查更新失败。\n" + reasons)
+        SettingsDialog._on_update_check_finished(owner, (False, None, reasons))
+        owner._exec_update_dialog.assert_called_once()
+        self.assertEqual(owner._exec_update_dialog.call_args.kwargs["error"], reasons)
         owner.ui.btn_check_update.setEnabled.assert_called_once_with(True)

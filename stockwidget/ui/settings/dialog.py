@@ -6,8 +6,8 @@ from html import escape
 import sys
 import threading
 
-from PySide6.QtCore import Qt, QEvent, QPoint, QSignalBlocker, Signal
-from PySide6.QtGui import QColor, QGuiApplication, QIcon, QKeySequence, QWheelEvent
+from PySide6.QtCore import Qt, QEvent, QPoint, QSignalBlocker, QUrl, Signal
+from PySide6.QtGui import QColor, QDesktopServices, QGuiApplication, QIcon, QKeySequence, QWheelEvent
 from PySide6.QtWidgets import (
     QAbstractButton,
     QAbstractSlider,
@@ -63,7 +63,7 @@ from stockwidget.platform.titlebar import (
     integrated_titlebar_mode,
 )
 from stockwidget.platform.window import sync_macos_dock_icon
-from stockwidget.ui.controls.settings_widgets import WindowCaptionBar
+from stockwidget.ui.controls.settings_widgets import UpdateCheckDialog, WindowCaptionBar
 from stockwidget.ui.controls.style import (
     LINUX_FONT_RULES,
     accent_color,
@@ -131,6 +131,7 @@ class SettingsDialog(QDialog):
         self.win = win
         self.app = app
         self._use_gitee_links = False
+        self._manual_version_status = None
         self._applied_dark = False
         self._titlebar_mode = titlebar_mode
         self._caption_bar = None
@@ -369,6 +370,8 @@ class SettingsDialog(QDialog):
         self._clear_watchlist_selection()
         self._clear_metric_selections()
         self._sync_watchlist_page_visibility()
+        if self.ui.settings_pages.currentWidget() is self.ui.general:
+            self.data_directory_settings.sync()
 
     def _sync_watchlist_quotes(self):
         if not isValid(self) or not isValid(self.win) or not self.watchlist_editor.is_active():
@@ -488,7 +491,10 @@ class SettingsDialog(QDialog):
         self._update_settings = UpdateSettings(self.ui, self.win, self._updates)
         if self._updates:
             self._updates.manual_result.connect(self._show_manual_result)
+            self._updates.changed.connect(self._setup_about)
+        self.ui.btn_manual_download.clicked.connect(self._open_manual_download)
         self.ui.btn_check_update.clicked.connect(self._check_update_manually)
+        self.ui.btn_toggle_code_lists.toggled.connect(self._on_code_lists_toggled)
         self.ui.btn_clear_watchlist.clicked.connect(self.watchlist_editor.clear_watchlist)
         self.ui.btn_reset_shortcuts.clicked.connect(self._reset_shortcuts)
         self.ui.btn_reset_appearance.clicked.connect(self._reset_appearance)
@@ -586,7 +592,7 @@ class SettingsDialog(QDialog):
         self.win.position_options_changed.connect(self._sync_position_settings)
 
     def _init_view_settings(self):
-        self.bar_mode_settings = self.ui.gb_bar_mode
+        self.bar_mode_settings = self.ui.gb_data_setting
         self.paging_settings = self.ui.gb_layout
         self.float_layout_settings = self.ui.gb_layout
         self._view_bindings = []
@@ -832,7 +838,6 @@ class SettingsDialog(QDialog):
             self.ui.bar_sync_metrics.setAccessibleName(sync_title)
             self.ui.bar_sync_metrics.setAccessibleDescription(sync_title)
             self.metric_pool.set_bar_title(bar_label)
-        self.ui.gb_bar_mode.setVisible(has_bar)
         self.ui.cb_show_dock_icon_row.setVisible(is_mac)
         self.ui.taskbar_paging_settings.setVisible(taskbar_supported())
         self.ui.menubar_paging_settings.setVisible(is_mac)
@@ -968,6 +973,14 @@ class SettingsDialog(QDialog):
             table.setRowHeight(row, row_height)
         header_height = max(26, header.sizeHint().height())
         table.setFixedHeight(header_height + row_height * table.rowCount() + 2)
+        expanded = self.ui.btn_toggle_code_lists.isChecked()
+        table.setVisible(expanded)
+        self.ui.btn_toggle_code_lists.setText("收起详情" if expanded else "展开详情")
+
+    def _on_code_lists_toggled(self, checked: bool):
+        expanded = bool(checked)
+        self.ui.table_code_lists.setVisible(expanded)
+        self.ui.btn_toggle_code_lists.setText("收起详情" if expanded else "展开详情")
 
     def _refresh_code_lists_table(self):
         table = self.ui.table_code_lists
@@ -1031,9 +1044,16 @@ class SettingsDialog(QDialog):
             text = f"正在使用本地缓存  ·  {date}" if date else "正在使用本地缓存"
         self.ui.label_data_state.setText(text)
         error = self.app.code_data_error() if self.app is not None else ""
+        has_error = isinstance(error, str) and bool(error)
         self.ui.label_data_state.setToolTip(
-            f"{error}\n继续使用本地缓存，30 分钟后自动重试。" if isinstance(error, str) and error else ""
+            f"{error}\n继续使用本地缓存，30 分钟后自动重试。" if has_error else ""
         )
+        if has_error:
+            self.ui.data_status_dot.set_status("red", "检查失败")
+        elif state == "current":
+            self.ui.data_status_dot.set_status("green", "已是最新")
+        else:
+            self.ui.data_status_dot.set_status("yellow", "待更新")
         self._refresh_code_lists_table()
 
     def refresh_code_search(self):
@@ -1397,6 +1417,56 @@ class SettingsDialog(QDialog):
         if about_item is not None:
             about_item.setText("关于（更新可用）" if self._has_update_available() else "关于")
 
+    def _release_url(self) -> str:
+        links = project_links(use_gitee=self._use_gitee_links)
+        release = self._updates.release if self._updates else None
+        if release is not None:
+            source = project_links(release.source == "Gitee")
+            return source["releases"] + "/tag/" + release.tag
+        return links["releases"]
+
+    def _open_manual_download(self):
+        url = project_links(use_gitee=self._use_gitee_links)["releases"]
+        QDesktopServices.openUrl(QUrl(url))
+
+    def _current_app_icon(self) -> QIcon:
+        app = self.app
+        if app is not None and hasattr(app, "find_icon"):
+            try:
+                icon = app.find_icon(getattr(app, "_icon_choice", DEFAULT_APP_ICON))
+                if isinstance(icon, QIcon) and not icon.isNull():
+                    return icon
+            except Exception:
+                pass
+        qt_app = QApplication.instance()
+        return qt_app.windowIcon() if qt_app is not None else QIcon()
+
+    def _exec_update_dialog(
+        self,
+        *,
+        has_update: bool,
+        current_version: str,
+        latest_version: str | None,
+        error: str,
+        state: str,
+        supported: bool,
+        download_url: str,
+    ) -> str:
+        dialog = UpdateCheckDialog(
+            self,
+            has_update=has_update,
+            current_version=current_version,
+            latest_version=latest_version,
+            error=error,
+            state=state,
+            supported=supported,
+            download_url=download_url,
+            icon=self._current_app_icon(),
+            dark=self._applied_dark,
+        )
+        dialog.exec()
+        return dialog.action_chosen
+
     def _setup_about(self):
         label = self.ui.label_about_info
         label.setWordWrap(True)
@@ -1405,6 +1475,8 @@ class SettingsDialog(QDialog):
         latest_version = getattr(self.app, "_latest_version", None) if self.app is not None else None
         if not has_update:
             latest_version = None
+        if latest_version is None and has_update and self._updates and self._updates.release:
+            latest_version = self._updates.release.version
         self._sync_about_navigation()
         links = project_links(use_gitee=self._use_gitee_links)
         github_links = project_links()
@@ -1416,20 +1488,33 @@ class SettingsDialog(QDialog):
                 f'style="text-decoration:none; color:#4a90d9;">{escape(text)}</a>'
             )
 
-        version_line = f"当前版本　<b>v{escape(str(app_version))}</b>"
+        self.ui.label_version_state.setText(f"当前版本　<b>v{escape(str(app_version))}</b>")
         if latest_version:
-            release = self._updates.release if self._updates else None
-            source = project_links(release.source == "Gitee") if release else links
-            url = source["releases"] + ("/tag/" + release.tag if release else "")
-            version_line += "&nbsp; · &nbsp;" + link(url, f"查看 v{latest_version} 更新说明")
-        self.ui.label_version_state.setText(version_line)
+            url = self._release_url()
+            self.ui.label_latest_version.setText(
+                f'最新版本 v{escape(str(latest_version))}&nbsp; · &nbsp;{link(url, "查看更新说明")}'
+            )
+            self.ui.label_latest_version.setVisible(True)
+        else:
+            self.ui.label_latest_version.setText("")
+            self.ui.label_latest_version.setVisible(False)
+        if self._updates is not None:
+            dot_status = self._updates.status_dot_level()
+        elif has_update:
+            dot_status = "yellow"
+        elif self._manual_version_status:
+            dot_status = self._manual_version_status
+        else:
+            dot_status = "yellow"
+        dot_tip = {"green": "已是最新", "red": "检查失败", "yellow": "待更新"}[dot_status]
+        self.ui.version_status_dot.set_status(dot_status, dot_tip)
         lines = [
             "<b>StockWidget</b>　极简桌面盯盘",
             f'{link(github_links["project"], "GitHub 仓库")}&nbsp; · &nbsp;{link(gitee_links["project"], "Gitee 镜像")}',
-            f'{link(links["releases"], "手动下载")}&nbsp; · &nbsp;{link(links["readme"], "使用帮助")}&nbsp; · &nbsp;{link(links["issues"], "问题反馈")}',
+            f'{link(links["readme"], "使用帮助")}&nbsp; · &nbsp;{link(links["issues"], "问题反馈")}',
             f'© 2026 sbr0574　{link(links["license"], "Apache-2.0 License")}',
         ]
-        html = "".join(f'<p style="margin:2px 0;">{line}</p>' for line in lines)
+        html = "<br>".join(lines)
         label.setTextFormat(Qt.RichText)
         label.setText(html)
         label.setOpenExternalLinks(True)
@@ -1475,6 +1560,12 @@ class SettingsDialog(QDialog):
         self.ui.btn_check_update.setText("检查更新")
         has_update, latest_version = result[:2]
         error = result[2] if len(result) > 2 else ""
+        if has_update and latest_version:
+            self._manual_version_status = "yellow"
+        elif latest_version:
+            self._manual_version_status = "green"
+        else:
+            self._manual_version_status = "red"
         if self.app is not None:
             self.app._has_update = bool(has_update)
             self.app._latest_version = latest_version if has_update else None
@@ -1483,25 +1574,24 @@ class SettingsDialog(QDialog):
             win.set_has_update(bool(has_update))
         self._setup_about()
 
-        current_version = (
-            self.app.app_version if self.app is not None else APP_VERSION
+        current_version = str(self.app.app_version if self.app is not None else APP_VERSION)
+        supported = bool(self._updates is not None and self._updates.supported)
+        state = self._updates.state if self._updates is not None else "idle"
+        download_url = self._release_url() if (has_update and self._updates and self._updates.release) else project_links(self._use_gitee_links)["releases"]
+        action = self._exec_update_dialog(
+            has_update=bool(has_update and latest_version),
+            current_version=current_version,
+            latest_version=str(latest_version) if latest_version else None,
+            error=error,
+            state=state,
+            supported=supported,
+            download_url=download_url,
         )
-        if has_update and latest_version:
-            download_url = escape(project_links(self._use_gitee_links)["releases"], quote=True)
-            QMessageBox.information(
-                self,
-                "检查更新",
-                f"发现新版本 v{escape(str(latest_version))}（当前 v{escape(str(current_version))}）。<br>"
-                f'<a href="{download_url}">下载更新</a>',
-            )
-        elif latest_version:
-            QMessageBox.information(
-                self, "检查更新", f"当前已是最新版本 v{current_version}。"
-            )
-        else:
-            QMessageBox.warning(
-                self, "检查更新", "检查更新失败。\n" + (error or "未获取到版本信息，请稍后重试。")
-            )
+        if action == "update":
+            if supported:
+                self._updates.request_install_when_ready()
+            else:
+                QDesktopServices.openUrl(QUrl(download_url))
 
     def nativeEvent(self, eventType, message):
         if self._titlebar_mode == "windows":
@@ -1524,6 +1614,7 @@ class SettingsDialog(QDialog):
         if self._caption_bar is not None:
             self._caption_bar.sync_window_state()
         sync_macos_dock_icon()
+        self.data_directory_settings.sync()
         self._sync_watchlist_page_visibility(self.ui.settings_pages.currentWidget() is self.ui.watchlist)
 
     def hideEvent(self, event):

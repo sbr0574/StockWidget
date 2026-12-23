@@ -218,7 +218,9 @@ class SettingsLayoutTests(SettingsTestCase):
         dialog, window = self._make_dialog(chart_enabled=True, name_length=2)
         dialog.show()
         for group, controls in (
-            (dialog.ui.gb_data_setting, (dialog.ui.sb_interval, dialog.ui.cb_chart_enabled)),
+            (dialog.ui.gb_data_setting, (dialog.ui.sb_interval, dialog.ui.cb_chart_enabled,
+                                         dialog.ui.bar_enabled_row, dialog.ui.bar_dual_open_row,
+                                         dialog.ui.taskbar_drag_enable_row)),
             (dialog.ui.gb_data, (dialog.ui.bar_sync_metrics, dialog.ui.float_metric_pool,
                                  dialog.ui.float_dual_align_row, dialog.ui.cb_head)),
             (dialog.ui.gb_layout, (dialog.ui.rb_layout_vertical, dialog.ui.rb_layout_horizontal,
@@ -231,9 +233,14 @@ class SettingsLayoutTests(SettingsTestCase):
             (dialog.ui.gb_metric_options, (dialog.ui.cmb_name_length, dialog.ui.cb_code_visible,
                                            dialog.ui.cb_type_visible, dialog.ui.cmb_unit_mode,
                                            dialog.ui.cmb_average_period, dialog.ui.mini_chart_options)),
-            (dialog.ui.gb_app, (dialog.ui.cb_auto_start, dialog.ui.cb_show_dock_icon)),
-            (dialog.ui.general, (dialog.ui.gb_app, dialog.ui.gb_bar_mode, dialog.ui.gb_fcn,
+            (dialog.ui.gb_app, (dialog.ui.cb_auto_start, dialog.ui.cb_show_dock_icon,
+                                dialog.ui.cb_hide_tray_icon_row)),
+            (dialog.ui.general, (dialog.ui.gb_app, dialog.ui.gb_fcn,
                                  dialog.ui.gb_scheduled_hide, dialog.ui.data_directory_settings)),
+            (dialog.ui.gb_update, (dialog.ui.version_status_dot, dialog.ui.label_version_state,
+                                   dialog.ui.label_latest_version, dialog.ui.btn_manual_download,
+                                   dialog.ui.btn_check_update, dialog.ui.cb_auto_download,
+                                   dialog.ui.cb_auto_install)),
             (dialog.ui.floating, (dialog.ui.gb_theme, dialog.ui.gb_text,
                                   dialog.ui.gb_background, dialog.ui.gb_icon)),
             (dialog.ui.gb_theme, (dialog.ui.rb_color_system, dialog.ui.rb_color_light, dialog.ui.rb_color_dark,
@@ -254,6 +261,35 @@ class SettingsLayoutTests(SettingsTestCase):
         ):
             for control in controls:
                 self.assertTrue(group.isAncestorOf(control), (group.objectName(), control.objectName()))
+        self.assertIsNone(dialog.findChild(QGroupBox, "gb_bar_mode"))
+        self.assertEqual(dialog.ui.chart_enabled_title.text(), "允许单击条目显示行情图表")
+        dialog.ui.settings_pages.setCurrentWidget(dialog.ui.general)
+        self.qt_app.processEvents()
+        self.assertEqual(
+            dialog.ui.data_directory.mapTo(dialog.ui.data_directory_settings, QPoint()).y(),
+            dialog.ui.btn_data_directory.mapTo(dialog.ui.data_directory_settings, QPoint()).y(),
+        )
+        self.assertGreater(
+            dialog.ui.btn_data_directory.mapTo(dialog.ui.data_directory_settings, QPoint()).x(),
+            dialog.ui.data_directory.mapTo(dialog.ui.data_directory_settings, QPoint()).x(),
+        )
+        self.assertEqual(
+            dialog.ui.gb_appLayout.indexOf(dialog.ui.cb_hide_tray_icon_row),
+            dialog.ui.gb_appLayout.indexOf(dialog.ui.cb_show_dock_icon_row) + 1,
+        )
+        dialog.ui.settings_pages.setCurrentWidget(dialog.ui.about)
+        with patch.object(dialog, "app", Mock(app_version="2.2", _has_update=True, _latest_version="9.9.9")):
+            window.set_has_update(True)
+            dialog.refresh_about()
+            self.qt_app.processEvents()
+            self.assertFalse(dialog.ui.label_latest_version.isHidden())
+            self.assertGreater(
+                dialog.ui.label_latest_version.mapTo(dialog.ui.gb_update, QPoint()).y(),
+                dialog.ui.label_version_state.mapTo(dialog.ui.gb_update, QPoint()).y(),
+            )
+            self.assertNotIn("手动下载", dialog.ui.label_about_info.text())
+        window.set_has_update(False)
+        dialog.refresh_about()
         dialog.ui.settings_pages.setCurrentWidget(dialog.ui.floating)
         self.qt_app.processEvents()
         self.assertLess(dialog.ui.gb_theme.geometry().bottom(), dialog.ui.gb_text.geometry().top())
@@ -297,10 +333,10 @@ class SettingsLayoutTests(SettingsTestCase):
         dialog.ui.settings_pages.setCurrentWidget(dialog.ui.data)
         self.qt_app.processEvents()
         self.assertFalse(dialog.ui.taskbar_rows_row.isHidden())
+        self.assertFalse(dialog.ui.bar_enabled_row.isHidden())
+        self.assertFalse(dialog.ui.taskbar_drag_enable_row.isHidden())
         dialog.ui.settings_pages.setCurrentWidget(dialog.ui.general)
         self.qt_app.processEvents()
-        self.assertFalse(dialog.ui.gb_bar_mode.isHidden())
-        self.assertFalse(dialog.ui.taskbar_drag_enable_row.isHidden())
         self.assertTrue(dialog.ui.cb_show_dock_icon_row.isHidden())
         dialog.ui.settings_pages.setCurrentWidget(dialog.ui.data)
         self.qt_app.processEvents()

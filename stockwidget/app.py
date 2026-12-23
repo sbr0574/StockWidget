@@ -168,11 +168,12 @@ class App(QApplication):
         self._codes_retry_timer.setSingleShot(True)
         self._codes_retry_timer.timeout.connect(self._start_codes_refresh)
         self.updates = UpdateController(self.win, self._restart_for_update, self)
+        self.win.set_install_update_callback(self.updates.install)
         self.updates.changed.connect(self._on_update_changed)
         self.aboutToQuit.connect(self.updates.stop)
         self.codes_loaded.connect(self._on_codes_loaded)
         self.codes_refresh_finished.connect(self._on_codes_refresh_finished)
-        self.updates.check()
+        self.updates.startup(argv=argv[1:])
         self._start_codes_initialization()
 
     def find_icon(self, choice: str) -> QIcon:
@@ -235,10 +236,16 @@ class App(QApplication):
         self.settings_dlg.activateWindow()
 
     def _on_update_changed(self):
+        self.win.set_update_ready(self.updates.state == "ready")
         available = self.updates.available
         version = self.updates.release.version if available else None
         if (available, version) != (self._has_update, self._latest_version):
             self._on_network_finished({"has_update": available, "latest_version": version})
+        elif self.settings_dlg is not None and self.settings_dlg.isVisible():
+            try:
+                self.settings_dlg.refresh_about()
+            except Exception:
+                pass
 
     def _restart_for_update(self, work):
         self.win.history.flush_popup_state()

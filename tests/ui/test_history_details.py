@@ -1682,29 +1682,31 @@ class HistoryDetailsTests(HistoryTestCase):
 
     def test_open_chart_hotkey_remembers_last_stock_and_click_overrides(self):
         self.enterContext(patch("stockwidget.ui.floating.widget.hotkeys_supported", return_value=True))
-        _, window = self.make_window(chart_enabled=True, hotkey_chart_open_enabled=True)
+        _, window = self.make_window(chart_enabled=True, hotkey_chart_close_enabled=True)
+        self.assertNotIn("hotkey_chart_open", window.current_config())
         callbacks = dict(call.args for call in window._hotkeys.register.call_args_list)
-        open_chart = callbacks["Ctrl+Alt+K"]
+        toggle_chart = callbacks["Ctrl+Alt+X"]
         history = window.history
 
         # Before any chart was opened, hotkey opens the first checked stock.
-        open_chart()
+        toggle_chart()
         self.wait_ready(window)
         popup = history.dialog
         self.assertTrue(popup.isVisible())
         self.assertEqual(history.instrument["code"], "600000")
 
-        # Navigate to stock 2, close chart, then reopen via hotkey -> restores stock 2.
+        # Navigate to stock 2, close chart with the same toggle hotkey, then reopen -> restores stock 2.
         popup.ui.btn_next.click()
         self.wait_ready(window)
         popup.ui.btn_next.click()
         self.wait_ready(window)
         self.assertEqual(history.instrument["code"], "600002")
-        popup.close()
+        toggle_chart()
+        self.app.processEvents()
         self.assertFalse(popup.isVisible())
         self.assertEqual(window.current_config()["chart_last_instrument"], {"market": "sh", "code": "600002"})
 
-        open_chart()
+        toggle_chart()
         self.wait_ready(window)
         self.assertTrue(popup.isVisible())
         self.assertEqual(history.instrument["code"], "600002")
@@ -1716,11 +1718,17 @@ class HistoryDetailsTests(HistoryTestCase):
         self.assertEqual(history.instrument["code"], "600004")
         popup.close()
 
-        # Hotkey while already open in overview switches back to the remembered stock.
+        # Hotkey while already open in overview closes the popup.
         history.open_market_overview()
         self.app.processEvents()
         self.assertTrue(popup.overview_mode)
-        open_chart()
+        toggle_chart()
+        self.app.processEvents()
+        self.assertFalse(popup.isVisible())
+        history.open_market_overview()
+        self.app.processEvents()
+        self.assertTrue(popup.overview_mode)
+        history.open_chart()
         self.wait_ready(window)
         self.assertFalse(popup.overview_mode)
         self.assertEqual(history.instrument["code"], "600004")

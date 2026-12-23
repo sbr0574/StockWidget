@@ -391,6 +391,8 @@ class TrayIcon(QSystemTrayIcon):
             include_taskbar=True,
         )
         menu.addSeparator()
+        self._install_update_action = QAction("安装更新", self, triggered=self._install_update)
+        menu.addAction(self._install_update_action)
         self._settings_action = QAction("设置…", self, triggered=on_open_settings)
         menu.addAction(self._settings_action)
         menu.addSeparator()
@@ -412,12 +414,23 @@ class TrayIcon(QSystemTrayIcon):
         source.widget_visibility_changed.connect(self.sync_settings)
         if hasattr(source, "update_availability_changed"):
             source.update_availability_changed.connect(self.sync_settings)
+        if hasattr(source, "update_ready_changed"):
+            source.update_ready_changed.connect(self.sync_settings)
         self.sync_settings()
 
         self.activated.connect(self._on_activated)
 
+    def _install_update(self):
+        callback = getattr(self._source, "_install_update_cb", None)
+        if callable(callback):
+            callback()
+
     def sync_settings(self):
         self._visibility_action.setText("隐藏行情" if self._source.widget_visible else "显示行情")
+        self._install_update_action.setVisible(
+            bool(getattr(self._source, "update_ready", False))
+            and callable(getattr(self._source, "_install_update_cb", None))
+        )
         self._settings_action.setText(
             "设置（更新可用）" if getattr(self._source, "has_update", False) else "设置…"
         )
@@ -588,6 +601,7 @@ def build_quote_menu(source, surface="float"):
         menu.addAction(exit_menubar)
 
     menu.addSeparator()
+    _add_install_update_action(menu, source)
     _add_settings_action(menu, source)
 
     menu.addSeparator()
@@ -677,6 +691,12 @@ def _add_opacity_menu(menu, percent, setter, *, sync=None, blur_mode=None, blur_
             # 其他平台只有一种效果，打开模糊时保留已保存的 macOS 材质偏好。
             add("背景模糊", blur_mode, blur_ok)
     submenu.menuAction().setEnabled(opacity_ok or blur_ok)
+
+
+def _add_install_update_action(menu, source):
+    callback = getattr(source, "_install_update_cb", None)
+    if getattr(source, "update_ready", False) and callable(callback):
+        menu.addAction(QAction("安装更新", menu, triggered=callback))
 
 
 def _add_settings_action(menu, source, text="设置…"):

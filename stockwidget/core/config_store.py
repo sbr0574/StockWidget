@@ -45,6 +45,41 @@ def history_cache_dir() -> str:
     return os.path.join(config_paths(), "cache")
 
 
+def staged_update_dir() -> str:
+    return os.path.join(config_paths(), "updates")
+
+
+def directory_size_bytes(directory: str | Path) -> int:
+    """累加目录下所有常规文件的字节数，忽略符号链接和不可访问项。"""
+    root = Path(directory)
+    try:
+        if not root.is_dir():
+            return 0
+        entries = list(root.rglob("*"))
+    except OSError:
+        return 0
+    total = 0
+    for entry in entries:
+        try:
+            if not entry.is_symlink() and entry.is_file():
+                total += entry.stat().st_size
+        except OSError:
+            continue
+    return total
+
+
+def format_byte_size(num_bytes: int) -> str:
+    """将字节数格式化为简洁可读的大小文本。"""
+    size = max(0, int(num_bytes or 0))
+    if size < 1024:
+        return f"{size} B"
+    if size < 1024 * 1024:
+        return f"{size / 1024:.1f} KB"
+    if size < 1024 ** 3:
+        return f"{size / (1024 * 1024):.1f} MB"
+    return f"{size / (1024 ** 3):.2f} GB"
+
+
 def load_file(file_name: str, fallback: dict | None = None, *, directory: str | None = None) -> dict:
     fallback = {} if fallback is None else fallback
     try:

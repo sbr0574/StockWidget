@@ -11,8 +11,9 @@ from shiboken6 import delete
 
 from stockwidget.app import App
 from stockwidget.constants import CONFIG_FILE, CODE_LIST_FILES
-from stockwidget.core.config_store import data_cache_dir, load_file, save_file
+from stockwidget.core.config_store import data_cache_dir, load_file, save_file, staged_update_dir
 from stockwidget.data.bars import BarResult
+from stockwidget.ui.controls.settings_widgets import UpdateCheckDialog
 from stockwidget.ui.history import HistoryDialog
 from tests.data.test_bars import A_SHARE, sample_bars
 from tests.support import SettingsTestCase
@@ -220,23 +221,74 @@ class StorageSettingsTests(SettingsTestCase):
                     finally:
                         button.setStyleSheet(original)
 
-    def test_update_prompt_renders_an_accessible_download_link(self):
+    def test_update_prompt_renders_modern_card_and_platform_buttons(self):
         dialog, _ = self._make_dialog()
         observed = {}
 
-        def inspect_prompt():
+        def inspect_and_update():
             box = QApplication.activeModalWidget()
-            if not isinstance(box, QMessageBox):
+            if not isinstance(box, UpdateCheckDialog):
                 return
-            label = box.findChild(QLabel, "qt_msgbox_label")
-            observed.update(text=label.text(), external=label.openExternalLinks(), flags=label.textInteractionFlags())
-            box.accept()
+            observed.update(
+                title=box.title_label.text(),
+                body=box.message_label.text(),
+                close_text=box.btn_close.text(),
+                has_update_btn=box.btn_update_now is not None,
+            )
+            box.btn_update_now.click()
 
-        QTimer.singleShot(0, inspect_prompt)
-        dialog._on_update_check_finished((True, "9.9.9"))
-        self.assertIn('href="https://github.com/sbr0574/StockWidget/releases"', observed["text"])
-        self.assertTrue(observed["external"])
-        self.assertTrue(observed["flags"] & Qt.LinksAccessibleByMouse)
+        with patch("stockwidget.ui.controls.settings_widgets.sys.platform", "darwin"), \
+                patch("stockwidget.ui.settings.dialog.QDesktopServices.openUrl") as open_url:
+            QTimer.singleShot(0, inspect_and_update)
+            dialog._on_update_check_finished((True, "9.9.9"))
+            open_url.assert_called_once()
+        self.assertEqual(observed["close_text"], "好")
+        self.assertTrue(observed["has_update_btn"])
+        self.assertIn("发现新版本", observed["title"])
+        self.assertIn("9.9.9", observed["body"])
+
+        observed_win = {}
+
+        def inspect_win_current():
+            box = QApplication.activeModalWidget()
+            if not isinstance(box, UpdateCheckDialog):
+                return
+            observed_win.update(
+                title=box.title_label.text(),
+                close_text=box.btn_close.text(),
+                has_update_btn=box.btn_update_now is not None,
+            )
+            box.btn_close.click()
+
+        with patch("stockwidget.ui.controls.settings_widgets.sys.platform", "win32"):
+            QTimer.singleShot(0, inspect_win_current)
+            dialog._on_update_check_finished((False, "2.2"))
+        self.assertEqual(observed_win["close_text"], "关闭")
+        self.assertFalse(observed_win["has_update_btn"])
+        self.assertIn("最新版", observed_win["title"])
+
+    def test_clear_cache_button_displays_size_and_keeps_staged_updates(self):
+        dialog, window = self._make_dialog(watchlist={"sh600519": {"checked": True}})
+        dialog.ui.settings_pages.setCurrentWidget(dialog.ui.general)
+        dialog.show()
+        self.qt_app.processEvents()
+        self.assertEqual(dialog.ui.btn_clear_cache.text(), "清理缓存（0 B）")
+
+        history = window.history.cache
+        history.clock = lambda: datetime(2026, 9, 30, 2, tzinfo=timezone.utc)
+        history.fetcher = Mock(return_value=BarResult(sample_bars(), "sina"))
+        history.get(A_SHARE, "daily")
+        staged = Path(staged_update_dir())
+        staged.mkdir(parents=True, exist_ok=True)
+        staged_pkg = staged / "StockWidget-macOS-arm64.dmg"
+        staged_pkg.write_bytes(b"update-data")
+
+        dialog.data_directory_settings.sync()
+        self.assertNotEqual(dialog.ui.btn_clear_cache.text(), "清理缓存（0 B）")
+        self.assertRegex(dialog.ui.btn_clear_cache.text(), r"^清理缓存（\d+(\.\d+)? (B|KB|MB|GB)）$")
+        dialog.ui.btn_clear_cache.click()
+        self.assertEqual(dialog.ui.btn_clear_cache.text(), "清理缓存（0 B）")
+        self.assertTrue(staged_pkg.is_file())
 
     def test_open_data_directory_targets_configuration_parent_and_reset_keeps_cache_location(self):
         dialog, window = self._make_dialog()

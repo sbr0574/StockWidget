@@ -106,7 +106,10 @@ class SettingsDialogTests(SettingsTestCase):
                 self.assertEqual(dialog.ui.settings_navigation.item(3).text(), "常规")
                 self.assertEqual(dialog.ui.settings_navigation.item(5).text(), "关于")
                 self.assertEqual(dialog.ui.bar_sync_metrics_row.isHidden(), platform not in ("win32", "darwin"))
-                self.assertEqual(dialog.ui.gb_bar_mode.isHidden(), platform not in ("win32", "darwin"))
+                self.assertEqual(dialog.ui.bar_enabled_row.isHidden(), platform not in ("win32", "darwin"))
+                self.assertEqual(dialog.ui.bar_dual_open_row.isHidden(), platform not in ("win32", "darwin"))
+                self.assertTrue(dialog.ui.gb_data_setting.isAncestorOf(dialog.ui.bar_enabled_row))
+                self.assertTrue(dialog.ui.gb_app.isAncestorOf(dialog.ui.cb_hide_tray_icon_row))
                 self.assertEqual(dialog.ui.taskbar_font_size_row.isHidden(), platform != "win32")
                 self.assertEqual(dialog.ui.taskbar_opacity_row.isHidden(), platform != "win32")
                 self.assertEqual(dialog.ui.taskbar_rows_row.isHidden(), platform != "win32")
@@ -333,7 +336,9 @@ class SettingsDialogTests(SettingsTestCase):
         self.assertEqual(window._hotkeys.register.call_args.args[0], "Ctrl+Alt+F")
         self.assertTrue(dialog.ui.cb_hotkey_hide.isChecked())
         self.assertTrue(dialog.ui.keyseq_hide.isEnabled())
-        self.assertEqual(len(dialog._hotkey_rows), 11)
+        self.assertEqual(len(dialog._hotkey_rows), 10)
+        self.assertIsNone(dialog.findChild(QWidget, "cb_hotkey_chart_open"))
+        self.assertEqual(dialog.ui.cb_hotkey_chart_close.text(), "打开 / 关闭图表浮窗")
         dialog.ui.cb_hotkey_hide.click()
         for index, (key, checkbox, editor) in enumerate(dialog._hotkey_rows[1:], start=1):
             self.assertFalse(checkbox.isChecked())
@@ -342,6 +347,7 @@ class SettingsDialogTests(SettingsTestCase):
             editor.setKeySequence(QKeySequence(f"Ctrl+F{index}"))
             editor.editingFinished.emit()
         saved = window.current_config()
+        self.assertNotIn("hotkey_chart_open", saved)
         restored_dialog, restored = self._make_dialog(**saved)
         self.assertFalse(restored_dialog.ui.cb_hotkey_hide.isChecked())
         for index, (key, checkbox, editor) in enumerate(restored_dialog._hotkey_rows[1:], start=1):
@@ -352,8 +358,8 @@ class SettingsDialogTests(SettingsTestCase):
         self.assertEqual(list(restored.hotkey_results), ["hotkey"])
         self.assertTrue(restored_dialog.ui.cb_hotkey_hide.isChecked())
         self.assertFalse(restored_dialog.ui.cb_hotkey_market_overview.isChecked())
-        self.assertFalse(restored_dialog.ui.cb_hotkey_chart_open.isChecked())
-        self.assertEqual(restored_dialog.ui.keyseq_chart_open.keySequence().toString(), "Ctrl+Alt+K")
+        self.assertFalse(restored_dialog.ui.cb_hotkey_chart_close.isChecked())
+        self.assertEqual(restored_dialog.ui.keyseq_chart_close.keySequence().toString(), "Ctrl+Alt+X")
         self.assertEqual(restored_dialog.ui.keyseq_market_overview.keySequence().toString(), "Ctrl+Alt+M")
         self.assertEqual(restored_dialog.ui.keyseq_unicolor.keySequence().toString(), "Ctrl+Alt+U")
         self.assertEqual(restored_dialog.ui.keyseq_prev_page.keySequence().toString(), "Ctrl+Alt+[")
@@ -568,13 +574,13 @@ class SettingsDialogTests(SettingsTestCase):
         self.assertEqual(about_item.text(), "关于（更新可用）")
 
         # Manual check returning up-to-date clears both sidebar and window update state.
-        with patch("stockwidget.ui.settings.dialog.QMessageBox.information"):
+        with patch.object(dialog, "_exec_update_dialog", return_value="close"):
             dialog._on_update_check_finished((False, "2.1.1", ""))
         self.assertFalse(window.has_update)
         self.assertEqual(about_item.text(), "关于")
 
         # Manual check finding a new version sets both sidebar and window update state.
-        with patch("stockwidget.ui.settings.dialog.QMessageBox.information"):
+        with patch.object(dialog, "_exec_update_dialog", return_value="close"):
             dialog._on_update_check_finished((True, "2.3.0", ""))
         self.assertTrue(window.has_update)
         self.assertEqual(about_item.text(), "关于（更新可用）")
@@ -800,11 +806,17 @@ class SettingsDialogTests(SettingsTestCase):
         dialog, _window = self._make_dialog(app=app)
         self.assertIn("stock_hk.json", dialog.ui.label_data_state.toolTip())
         self.assertIn("30 分钟", dialog.ui.label_data_state.toolTip())
+        self.assertEqual(dialog.ui.data_status_dot.status, "red")
+        app.code_data_state.return_value = ("cached", "2026-09-08")
+        app.code_data_error.return_value = ""
+        dialog.refresh_data_state()
+        self.assertEqual(dialog.ui.data_status_dot.status, "yellow")
         app.code_data_state.return_value = ("current", "2026-09-09")
         app.code_data_error.return_value = ""
         dialog.refresh_data_state()
         self.assertEqual(dialog.ui.label_data_state.toolTip(), "")
         self.assertIn("最新", dialog.ui.label_data_state.text())
+        self.assertEqual(dialog.ui.data_status_dot.status, "green")
 
     def test_about_page_displays_code_list_category_stats_and_refreshes(self):
         from stockwidget.constants import CODE_LIST_FILES, CODE_LIST_LABELS
@@ -826,6 +838,12 @@ class SettingsDialogTests(SettingsTestCase):
         self.qt_app.processEvents()
 
         table = dialog.ui.table_code_lists
+        self.assertTrue(table.isHidden())
+        self.assertEqual(dialog.ui.btn_toggle_code_lists.text(), "展开详情")
+        dialog.ui.btn_toggle_code_lists.click()
+        self.qt_app.processEvents()
+        self.assertFalse(table.isHidden())
+        self.assertEqual(dialog.ui.btn_toggle_code_lists.text(), "收起详情")
         self.assertEqual(table.rowCount(), len(CODE_LIST_FILES) + 1)
         self.assertEqual(table.item(0, 0).text(), "沪市股票")
         self.assertEqual(table.item(0, 1).text(), "1")
@@ -845,6 +863,9 @@ class SettingsDialogTests(SettingsTestCase):
         dialog.refresh_data_state()
         self.assertEqual(table.item(0, 1).text(), "2,000")
         self.assertEqual(table.item(total_row, 2).text(), "2026-12-01")
+        dialog.ui.btn_toggle_code_lists.click()
+        self.qt_app.processEvents()
+        self.assertTrue(table.isHidden())
 
     def test_color_swatch_renders_at_device_pixel_ratio(self):
         icon = color_swatch_icon(QColor("#123456"), 2.0)
@@ -965,9 +986,9 @@ class SettingsDialogTests(SettingsTestCase):
         ui.taskbar_sync_paging.setChecked(False)
         self.assertTrue(ui.taskbar_paging_settings_body.isVisible())
 
-        dialog.ui.settings_pages.setCurrentWidget(ui.general)
+        dialog.ui.settings_pages.setCurrentWidget(ui.data)
         self.qt_app.processEvents()
-        self.assertFalse(ui.gb_bar_mode.isHidden())
+        self.assertFalse(ui.bar_enabled_row.isHidden())
 
         ui.settings_pages.setCurrentWidget(ui.floating)
         self.qt_app.processEvents()
@@ -1013,8 +1034,9 @@ class SettingsDialogTests(SettingsTestCase):
         self.enable_windows_taskbar()
         dialog, window = self._make_dialog(taskbar_enabled=False, taskbar_drag_enable=True)
         ui = dialog.ui
-        for group in (ui.gb_app, ui.gb_bar_mode, ui.gb_layout):
+        for group in (ui.gb_app, ui.gb_data_setting, ui.gb_layout):
             self.assertIs(type(group), QGroupBox)
+        self.assertIsNone(dialog.findChild(QGroupBox, "gb_bar_mode"))
         self.assertEqual(ui.gb_layout.title(), "布局与翻页")
         self.assertIsNone(dialog.findChild(QGroupBox, "gb_paging"))
         self.assertTrue(ui.taskbar_drag_enable.isChecked())
@@ -1253,24 +1275,33 @@ class SettingsDialogTests(SettingsTestCase):
     def test_manual_update_check_shows_result(self):
         dialog, _window = self._make_dialog()
 
-        with patch(
-            "stockwidget.ui.settings.dialog.QMessageBox.information"
-        ) as info:
+        with (
+            patch.object(dialog, "_exec_update_dialog", return_value="update") as prompt,
+            patch("stockwidget.ui.settings.dialog.QDesktopServices.openUrl") as open_url,
+        ):
             dialog._on_update_check_finished((True, "9.9.9"))
-            info.assert_called_once()
-            self.assertIn('<a href="https://github.com/sbr0574/StockWidget/releases">下载更新</a>', info.call_args.args[2])
+            prompt.assert_called_once()
+            self.assertTrue(prompt.call_args.kwargs["has_update"])
+            self.assertEqual(prompt.call_args.kwargs["latest_version"], "9.9.9")
+            self.assertEqual(dialog.ui.version_status_dot.status, "yellow")
+            open_url.assert_called_once()
+            self.assertEqual(
+                open_url.call_args.args[0].toString(),
+                "https://github.com/sbr0574/StockWidget/releases",
+            )
 
-        with patch(
-            "stockwidget.ui.settings.dialog.QMessageBox.information"
-        ) as info:
+        with patch.object(dialog, "_exec_update_dialog", return_value="close") as prompt:
             dialog._on_update_check_finished((False, "1.4.1"))
-            info.assert_called_once()
+            prompt.assert_called_once()
+            self.assertFalse(prompt.call_args.kwargs["has_update"])
+            self.assertEqual(prompt.call_args.kwargs["latest_version"], "1.4.1")
+            self.assertEqual(dialog.ui.version_status_dot.status, "green")
 
-        with patch(
-            "stockwidget.ui.settings.dialog.QMessageBox.warning"
-        ) as warn:
-            dialog._on_update_check_finished((False, None))
-            warn.assert_called_once()
+        with patch.object(dialog, "_exec_update_dialog", return_value="close") as prompt:
+            dialog._on_update_check_finished((False, None, "网络错误"))
+            prompt.assert_called_once()
+            self.assertEqual(prompt.call_args.kwargs["error"], "网络错误")
+            self.assertEqual(dialog.ui.version_status_dot.status, "red")
 
     def test_about_sections_are_ordered_and_reachable_in_both_themes(self):
         dialog, window = self._make_dialog()
@@ -1281,11 +1312,16 @@ class SettingsDialogTests(SettingsTestCase):
             window.set_view_options(color_mode=mode)
             self.qt_app.processEvents()
             groups = (ui.gb_update, ui.gb_code_lists, ui.gb_about)
-            self.assertEqual([group.title() for group in groups], ["更新", "代码数据", "项目信息"])
+            self.assertEqual([group.title() for group in groups], ["更新", "证券数据", "项目信息"])
+            self.assertTrue(ui.table_code_lists.isHidden())
+            self.assertEqual(ui.label_about_info.minimumHeight(), 0)
+            self.assertNotIn("<p", ui.label_about_info.text())
+            self.assertNotIn("手动下载", ui.label_about_info.text())
             for first, second in zip(groups, groups[1:]):
                 self.assertLess(first.geometry().bottom(), second.geometry().top())
-            for widget in (ui.btn_reset_settings, ui.rb_update_development, ui.btn_check_update,
-                           ui.label_data_state, ui.table_code_lists, ui.label_about_info):
+            for widget in (ui.btn_reset_settings, ui.rb_update_development, ui.btn_manual_download,
+                           ui.btn_check_update, ui.cb_auto_download, ui.cb_auto_install,
+                           ui.label_data_state, ui.btn_toggle_code_lists, ui.label_about_info):
                 ui.about_scroll.ensureWidgetVisible(widget)
                 self.qt_app.processEvents()
                 viewport = ui.about_scroll.viewport()

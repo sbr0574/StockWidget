@@ -74,12 +74,16 @@ HOTKEY_DEFAULTS = {
     "hotkey_prev_page": "Ctrl+Alt+[",
     "hotkey_next_page": "Ctrl+Alt+]",
     "hotkey_taskbar": "Ctrl+Alt+T",
-    "hotkey_chart_open": "Ctrl+Alt+K",
-    "hotkey_chart_pin": "Ctrl+Alt+P",
     "hotkey_chart_close": "Ctrl+Alt+X",
+    "hotkey_chart_pin": "Ctrl+Alt+P",
     "hotkey_market_overview": "Ctrl+Alt+M",
     "hotkey_settings": "Ctrl+Alt+S",
 }
+
+
+def _bool_config(cfg: dict, key: str, default: bool) -> bool:
+    value = cfg.get(key)
+    return value if isinstance(value, bool) else default
 
 
 def _config_color(value, default: QColor) -> QColor:
@@ -109,12 +113,14 @@ class FloatLabel(DragBehaviorMixin, QWidget):
     hide_options_changed = Signal()
     position_options_changed = Signal()
     update_availability_changed = Signal(bool)
+    update_ready_changed = Signal(bool)
 
     def __init__(self, cfg: dict, codes_list: dict):
         super().__init__()
         self._on_change = (lambda: None)
         self._open_settings_cb = None
         self._quit_cb = None
+        self._install_update_cb = None
         self._taskbar_visibility_provider = lambda: False
         self._menubar_visibility_provider = lambda: False
         self._menubar_dark_provider = None
@@ -125,6 +131,7 @@ class FloatLabel(DragBehaviorMixin, QWidget):
         self.widget_visible = True
         self._watchlist_page_visible = False
         self.has_update = False
+        self.update_ready = False
         self.taskbar_preview_active = False
         self._updating_topmost = False
         self._applied_float_colors = None
@@ -310,7 +317,8 @@ class FloatLabel(DragBehaviorMixin, QWidget):
             setattr(self, key + "_enabled", bool(cfg.get(key + "_enabled", key == "hotkey")))
         self.start_on_boot = bool(cfg.get("start_on_boot", False))
         self.update_channel = DEVELOPMENT if cfg.get("update_channel") == DEVELOPMENT else STABLE
-        self.auto_update = cfg.get("auto_update") is True
+        self.auto_download_update = _bool_config(cfg, "auto_download_update", True)
+        self.auto_install_update = self.auto_download_update and _bool_config(cfg, "auto_install_update", True)
         self.taskbar_screen = cfg.get("taskbar_screen", "") if isinstance(cfg.get("taskbar_screen", ""), str) else ""
         mode = cfg.get("display_mode", "float")
         if taskbar_supported():
@@ -367,11 +375,20 @@ class FloatLabel(DragBehaviorMixin, QWidget):
         self.view_options_changed.emit()
         self._notify_change()
 
-    def set_update_options(self, *, channel=None, automatic=None):
+    @property
+    def auto_update(self) -> bool:
+        return self.auto_download_update
+
+    def set_update_options(self, *, channel=None, auto_download=None, auto_install=None, automatic=None):
         selected = self.update_channel if channel is None else (DEVELOPMENT if channel == DEVELOPMENT else STABLE)
-        enabled = self.auto_update if automatic is None else bool(automatic)
-        if (selected, enabled) != (self.update_channel, self.auto_update):
-            self.update_channel, self.auto_update = selected, enabled
+        if auto_download is None and automatic is not None:
+            auto_download = automatic
+        dl = self.auto_download_update if auto_download is None else bool(auto_download)
+        inst = self.auto_install_update if auto_install is None else bool(auto_install)
+        if not dl:
+            inst = False
+        if (selected, dl, inst) != (self.update_channel, self.auto_download_update, self.auto_install_update):
+            self.update_channel, self.auto_download_update, self.auto_install_update = selected, dl, inst
             self._notify_change()
 
     def set_has_update(self, available: bool):
@@ -380,6 +397,13 @@ class FloatLabel(DragBehaviorMixin, QWidget):
             return
         self.has_update = available
         self.update_availability_changed.emit(available)
+
+    def set_update_ready(self, ready: bool):
+        ready = bool(ready)
+        if self.update_ready == ready:
+            return
+        self.update_ready = ready
+        self.update_ready_changed.emit(ready)
 
     def reset_settings(self):
         self.position_controller.set_locating(False)
@@ -462,6 +486,9 @@ class FloatLabel(DragBehaviorMixin, QWidget):
     def set_quit_callback(self, fn):
         self._quit_cb = fn
 
+    def set_install_update_callback(self, fn):
+        self._install_update_cb = fn
+
     def set_taskbar_visibility_provider(self, fn):
         self._taskbar_visibility_provider = fn
 
@@ -500,7 +527,8 @@ class FloatLabel(DragBehaviorMixin, QWidget):
                 "name_length", "unit_mode", "header_visible", "grid_visible", "opacity_pct", "unicolor",
                 "refresh_seconds", "hide_enabled", "scheduled_hide_enabled", "auto_hide_enabled",
                 "boundary_check_enabled", "edge_hide_enabled", "float_on_top", "force_top", "click_through",
-                "start_on_boot", "update_channel", "auto_update", "display_mode", "taskbar_x", "taskbar_screen",
+                "start_on_boot", "update_channel", "auto_download_update", "auto_install_update",
+                "display_mode", "taskbar_x", "taskbar_screen",
             )},
             **{attr: getattr(self, attr) for key in HOTKEY_DEFAULTS for attr in (key, key + "_enabled")},
             **({"taskbar_offset": self._legacy_taskbar_offset}
@@ -1554,9 +1582,8 @@ class FloatLabel(DragBehaviorMixin, QWidget):
             "hotkey_prev_page": lambda: self.step_page(-1),
             "hotkey_next_page": lambda: self.step_page(1),
             "hotkey_taskbar": self._toggle_bar_mode,
-            "hotkey_chart_open": self.history.open_chart,
+            "hotkey_chart_close": self.history.toggle_chart,
             "hotkey_chart_pin": self.history.toggle_popup_pin,
-            "hotkey_chart_close": self.history.close_popup,
             "hotkey_market_overview": self.history.open_market_overview,
             "hotkey_settings": self.open_settings,
         }

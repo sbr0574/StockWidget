@@ -413,9 +413,13 @@ class MarketOverviewTests(HistoryTestCase):
         self.assertFalse(window.view_options.taskbar_enabled)
         history = window.history
         pin()
-        close()
         self.assertIsNone(history.dialog)
         self.assertFalse(window.view_options.chart_popup_pinned)
+        close()
+        self.assertIsNotNone(history.dialog)
+        self.assertTrue(history.dialog.isVisible())
+        close()
+        self.assertFalse(history.dialog.isVisible())
 
         history.request_row("float", 1)
         self.assertTrue(history.click_timer.isActive())

@@ -619,8 +619,14 @@ class MenuBarSettingsTests(SettingsTestCase):
             self.assertFalse(dialog.ui.gb_app.isHidden())
             self.assertTrue(dialog.ui.gb_app.isAncestorOf(dialog.ui.cb_auto_start))
             self.assertTrue(dialog.ui.gb_app.isAncestorOf(dialog.ui.cb_show_dock_icon))
-            self.assertFalse(dialog.ui.gb_bar_mode.isHidden())
-            self.assertEqual(dialog.ui.gb_bar_mode.title(), "菜单栏")
+            self.assertTrue(dialog.ui.gb_app.isAncestorOf(dialog.ui.cb_hide_tray_icon_row))
+            self.assertGreater(
+                dialog.ui.cb_hide_tray_icon_row.geometry().top(),
+                dialog.ui.cb_show_dock_icon_row.geometry().top(),
+            )
+            self.assertTrue(dialog.ui.gb_data_setting.isAncestorOf(dialog.ui.bar_enabled_row))
+            self.assertEqual(dialog.ui.gb_data_setting.title(), "行情数据")
+            self.assertEqual(dialog.ui.bar_enabled_title.text(), "在菜单栏中显示行情")
             self.assertEqual(dialog.ui.cb_hide_tray_icon_title.text(), "隐藏菜单栏图标")
             self.assertEqual(dialog.ui.cb_hotkey_taskbar.text(), "切换菜单栏行情模式")
             self.assertTrue(dialog.ui.taskbar_drag_enable_row.isHidden())

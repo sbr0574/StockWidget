@@ -1309,6 +1309,13 @@ class HistoryController(QObject):
         if self.chart_visible:
             self.dialog.close()
 
+    def toggle_chart(self):
+        """Toggle the chart popup via global shortcut."""
+        if self.chart_visible:
+            self.close_popup()
+        else:
+            self.open_chart()
+
     def open_chart(self):
         """Open the chart popup via shortcut, restoring the last viewed stock when closed."""
         if not self.window.view_options.chart_enabled:
