@@ -141,30 +141,29 @@ class MenuBehaviorTests(PagingTestCase):
             taskbar_lines=1,
         )
         menu = actions(self.menu("taskbar"))
+        self.assertNotIn("双行显示", menu)
+        self.assertNotIn("双列显示", menu)
+        self.assertNotIn("双行显示", actions(self.menu("float")))
+        self.assertNotIn("双列显示", actions(self.menu("float")))
         actions(menu["显示指标"].menu())["现价"].trigger()
-        menu["双行显示"].trigger()
         menu["显示分隔线"].trigger()
         menu["统一颜色"].trigger()
         self.assertEqual(self.win.visible_metrics, ["name", "price"])
-        self.assertEqual(self.win.view_options.float_lines, 2)
         self.assertTrue(self.win.grid_visible)
         self.assertTrue(self.win.unicolor)
         self.assertEqual(self.win.view_options.taskbar_metrics, ["volume"])
-        self.assertEqual(self.win.view_options.taskbar_lines, 1)
         self.win.set_view_options(taskbar_sync_metrics=False)
         menu = actions(self.menu("taskbar"))
         actions(menu["显示指标"].menu())["现价"].trigger()
-        menu["双行显示"].trigger()
         menu["显示分隔线"].trigger()
         menu["统一颜色"].trigger()
         self.assertEqual(self.win.view_options.taskbar_metrics, ["volume", "price"])
-        self.assertEqual(self.win.view_options.taskbar_lines, 2)
         self.assertFalse(self.win.grid_visible)
         self.assertFalse(self.win.unicolor)
         self.assertFalse(self.win.get_taskbar_appearance()[3])
         self.assertEqual(self.win.visible_metrics, ["name", "price"])
-        self.assertEqual(self.win.view_options.float_lines, 2)
         # 开启双行后浮窗右键菜单中“显示表头”应置灰不可用。
+        self.win.set_view_options(float_lines=2)
         self.assertFalse(actions(self.menu("float"))["显示表头"].isEnabled())
 
     def test_taskbar_auto_color_updates_saved_preference_without_changing_shared_color_mode(self):
@@ -374,13 +373,11 @@ class MenuBehaviorTests(PagingTestCase):
                 tray.contextMenu().aboutToShow.emit()
                 actions(tray.contextMenu())["显示行情"].trigger()
                 self.assertTrue(self.win.widget_visible)
-                for mode, expected in (("float", False), ("taskbar", True)):
+                for mode in ("float", "taskbar"):
                     self.win.set_display_mode(mode)
-                    dual = actions(self.menu(mode))["双行显示"]
-                    self.assertEqual(dual.isChecked(), expected)
-                    dual.trigger()
-                    option = f"{mode}_lines"
-                    self.assertEqual(getattr(self.win.view_options, option), 1 if expected else 2)
+                    menu_items = actions(self.menu(mode))
+                    self.assertNotIn("双行显示", menu_items)
+                    self.assertNotIn("双列显示", menu_items)
             finally:
                 delete(tray.contextMenu())
                 delete(tray)

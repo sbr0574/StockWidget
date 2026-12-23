@@ -863,9 +863,9 @@ class SettingsDialogTests(SettingsTestCase):
         dialog, window = self._make_dialog()
         ui = dialog.ui
         self.assertFalse(ui.rb_float_page_manual.isEnabled())
+        self.assertFalse(ui.bar_sync_metrics.isChecked())
         ui.cb_float_limit_enabled.setChecked(True)
         ui.bar_enabled.setChecked(True)
-        ui.bar_sync_metrics.setChecked(False)
         ui.sb_float_max_items.setValue(3)
         ui.rb_float_page_auto.setChecked(True)
         ui.slider_page_interval.setValue(10)
@@ -922,7 +922,7 @@ class SettingsDialogTests(SettingsTestCase):
 
     def test_paging_mode_combo_controls_first_manual_auto_and_synced_taskbar(self):
         dialog, window = self._make_dialog(float_limit_enabled=True, float_page_mode="first")
-        dialog.ui.settings_pages.setCurrentWidget(dialog.ui.general)
+        dialog.ui.settings_pages.setCurrentWidget(dialog.ui.data)
         dialog.show()
         self.qt_app.processEvents()
         ui = dialog.ui
@@ -956,15 +956,18 @@ class SettingsDialogTests(SettingsTestCase):
         )
         ui = dialog.ui
         dialog.show()
-        dialog.ui.settings_pages.setCurrentWidget(ui.general)
+        dialog.ui.settings_pages.setCurrentWidget(ui.data)
         self.qt_app.processEvents()
-        self.assertFalse(ui.gb_bar_mode.isHidden())
         self.assertFalse(ui.taskbar_paging_settings.isHidden())
         self.assertTrue(ui.taskbar_paging_settings_body.isVisible())
         ui.taskbar_sync_paging.setChecked(True)
         self.assertTrue(ui.taskbar_paging_settings_body.isHidden())
         ui.taskbar_sync_paging.setChecked(False)
         self.assertTrue(ui.taskbar_paging_settings_body.isVisible())
+
+        dialog.ui.settings_pages.setCurrentWidget(ui.general)
+        self.qt_app.processEvents()
+        self.assertFalse(ui.gb_bar_mode.isHidden())
 
         ui.settings_pages.setCurrentWidget(ui.floating)
         self.qt_app.processEvents()
@@ -1010,8 +1013,10 @@ class SettingsDialogTests(SettingsTestCase):
         self.enable_windows_taskbar()
         dialog, window = self._make_dialog(taskbar_enabled=False, taskbar_drag_enable=True)
         ui = dialog.ui
-        for group in (ui.gb_app, ui.gb_bar_mode, ui.gb_paging, ui.gb_layout):
+        for group in (ui.gb_app, ui.gb_bar_mode, ui.gb_layout):
             self.assertIs(type(group), QGroupBox)
+        self.assertEqual(ui.gb_layout.title(), "布局与翻页")
+        self.assertIsNone(dialog.findChild(QGroupBox, "gb_paging"))
         self.assertTrue(ui.taskbar_drag_enable.isChecked())
         ui.taskbar_drag_enable.setChecked(False)
         self.assertFalse(window.view_options.taskbar_drag_enable)
@@ -1028,9 +1033,89 @@ class SettingsDialogTests(SettingsTestCase):
         ui.rb_layout_vertical.setChecked(True)
         self.assertTrue(ui.float_matrix_container.isHidden())
         self.assertFalse(ui.float_limit_container.isHidden())
+        # 限制浮窗显示数量开关与数量步进框同行显示
+        self.assertTrue(ui.cb_float_limit_enabled_row.isAncestorOf(ui.cb_float_limit_enabled))
+        self.assertTrue(ui.cb_float_limit_enabled_row.isAncestorOf(ui.sb_float_max_items))
+        self.assertEqual(ui.cb_float_limit_enabled_title.text(), "限制浮窗显示数量")
+        # 行间距与列间距不显示 "+"
+        ui.slider_line_interval.setValue(3)
+        self.assertEqual(ui.label_current_line_interval.text(), "3 px")
+        ui.menubar_item_spacing.setValue(6)
+        self.assertEqual(ui.menubar_item_spacing_label.text(), "6 px")
+        # 已移除的冗余说明文字不再存在
+        for removed in (
+            "bar_sync_metrics_description", "cb_grid_description",
+            "cb_show_dock_icon_description", "cb_float_limit_enabled_description",
+            "menubar_auto_color_description", "btn_menubar_color_description",
+            "taskbar_auto_color_description", "btn_taskbar_color_description",
+        ):
+            self.assertIsNone(dialog.findChild(QWidget, removed), removed)
         ui.cb_float_limit_enabled.setChecked(True)
         ui.sb_float_max_items.setValue(6)
         self.assertEqual(window.view_options.float_max_items, 6)
+
+    def test_all_spinboxes_require_focus_before_wheel_adjustment_and_clear_focus_outside(self):
+        self.enable_windows_taskbar()
+        dialog, _ = self._make_dialog(float_limit_enabled=True, float_layout_mode="matrix", hide_enabled=True)
+        ui = dialog.ui
+        dialog.show()
+        from PySide6.QtWidgets import QAbstractSpinBox
+        spins = dialog.findChildren(QAbstractSpinBox)
+        self.assertGreaterEqual(len(spins), 6)
+        for spin in spins:
+            with self.subTest(spin=spin.objectName()):
+                self.assertEqual(spin.focusPolicy(), Qt.FocusPolicy.StrongFocus)
+                spin.clearFocus()
+                before = spin.value() if hasattr(spin, "value") else spin.time()
+                event = QWheelEvent(
+                    QPointF(spin.rect().center()),
+                    QPointF(spin.mapToGlobal(spin.rect().center())),
+                    QPoint(), QPoint(0, 120),
+                    Qt.NoButton, Qt.NoModifier, Qt.ScrollUpdate, False,
+                )
+                self.assertTrue(dialog.eventFilter(spin, event))
+                after = spin.value() if hasattr(spin, "value") else spin.time()
+                self.assertEqual(after, before)
+                spin.setFocus()
+                self.qt_app.processEvents()
+                if spin.isVisible():
+                    self.assertFalse(dialog.eventFilter(spin, event))
+                    dialog._handle_outside_press(dialog.ui.gb_app)
+                    self.assertFalse(spin.hasFocus())
+
+    def test_pill_toggle_button_distinguishes_inactive_hover_and_active_states(self):
+        from PySide6.QtGui import QHoverEvent
+        with patch("sys.platform", "darwin"):
+            dialog, _ = self._make_dialog(menubar_auto_color=False)
+            dialog.ui.settings_pages.setCurrentWidget(dialog.ui.floating)
+            dialog.show()
+            pill = dialog.ui.menubar_auto_color
+            self.assertEqual(pill.text(), "自动")
+            self.assertTrue(dialog.ui.btn_menubar_color_row.isAncestorOf(pill))
+            self.assertTrue(dialog.ui.btn_menubar_color_row.isAncestorOf(dialog.ui.btn_menubar_color))
+            self.assertFalse(pill.isChecked())
+            self.assertEqual(pill.visual_state(), "inactive")
+            inactive_img = pill.grab().toImage()
+            self.qt_app.sendEvent(
+                pill,
+                QHoverEvent(QEvent.Type.HoverEnter, QPointF(pill.rect().center()),
+                            QPointF(pill.rect().center()), QPointF(-1, -1)),
+            )
+            self.assertEqual(pill.visual_state(), "hover")
+            hover_img = pill.grab().toImage()
+            pill.setChecked(True)
+            self.assertEqual(pill.visual_state(), "active_hover")
+            self.qt_app.sendEvent(
+                pill,
+                QHoverEvent(QEvent.Type.HoverLeave, QPointF(-1, -1),
+                            QPointF(-1, -1), QPointF(pill.rect().center())),
+            )
+            self.assertEqual(pill.visual_state(), "active")
+            active_img = pill.grab().toImage()
+            self.assertNotEqual(inactive_img, hover_img)
+            self.assertNotEqual(hover_img, active_img)
+            self.assertNotEqual(inactive_img, active_img)
+            self.assertFalse(dialog.ui.btn_menubar_color.isEnabled())
 
     def test_sidebar_navigation_preserves_edits_and_reaches_scrolled_settings(self):
         dialog, window = self._make_dialog()

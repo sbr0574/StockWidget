@@ -206,7 +206,8 @@ class TaskbarTests(QtTestCase):
                     self.assertNotIn("任务栏行情", labels)
                     self.assertNotIn("显示位置", labels)
                     self.assertIn("显示分隔线", labels)
-                    self.assertIn("双行显示", labels)
+                    self.assertNotIn("双行显示", labels)
+                    self.assertNotIn("双列显示", labels)
                     self.assertEqual(self.window.display_mode, "float")
                 finally:
                     delete(menu)
@@ -285,20 +286,9 @@ class TaskbarTests(QtTestCase):
                 tray.sync_settings()
                 menu = build_quote_menu(self.window, "taskbar")
                 try:
-                    dual = next(action for action in menu.actions() if action.text() == "双行显示")
-                    self.assertFalse(dual.isChecked())
-                    dual.trigger()
-                    self.assertEqual(self.window.view_options.taskbar_lines, 2)
-                    self.assertEqual(self.window.view_options.float_lines, 1)
-                finally:
-                    delete(menu)
-                menu = build_quote_menu(self.window, "taskbar")
-                try:
-                    dual = next(action for action in menu.actions() if action.text() == "双行显示")
-                    self.assertTrue(dual.isChecked())
-                    dual.trigger()
-                    self.assertEqual(self.window.view_options.taskbar_lines, 1)
-                    self.assertEqual(self.window.view_options.float_lines, 1)
+                    labels = [action.text() for action in menu.actions()]
+                    self.assertNotIn("双行显示", labels)
+                    self.assertNotIn("双列显示", labels)
                 finally:
                     delete(menu)
                 self.window.reset_settings()

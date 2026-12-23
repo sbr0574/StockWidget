@@ -197,12 +197,56 @@ class MetricPoolWidgetTests(QtTestCase):
         )
         self.assertTrue(name_item.flags() & Qt.ItemIsDragEnabled)
 
-        # 切回单行模式隐藏横线与第二行
+        # 切回单行模式隐藏横线、数字徽标与第二行
         self.pool.set_two_row_mode(False)
         self.qt_app.processEvents()
         self.assertTrue(self.pool.rows_divider.isHidden())
+        self.assertTrue(self.pool.row1_badge.isHidden())
+        self.assertTrue(self.pool.row2_badge.isHidden())
+        self.assertTrue(self.pool.bottom_row.isHidden())
         self.assertTrue(self.pool.displayed_bottom_pool.isHidden())
         self.assertEqual(self.pool.displayed_pool.height(), 56)
+
+    def test_two_row_badges_unified_description_and_uniform_margins(self):
+        self.pool.resize(520, 260)
+        self.pool.show()
+        self.qt_app.processEvents()
+        self.assertIsNone(self.pool.findChild(object, "bar_displayed_description"))
+        unified_desc = self.pool.displayed_description.text()
+        for split, two_row, dual_col in (
+            (False, False, False),
+            (False, True, False),
+            (False, True, True),
+            (True, False, False),
+            (True, True, False),
+        ):
+            with self.subTest(split=split, two_row=two_row, dual_col=dual_col):
+                self.pool.set_split_mode(split)
+                self.pool.set_float_dual_column(dual_col)
+                self.pool.set_two_row_mode(two_row)
+                self.pool.set_metric_rows(["name", "price"], ["change_pct", "volume"])
+                self.qt_app.processEvents()
+                self.assertEqual(self.pool.displayed_description.text(), unified_desc)
+                self.assertEqual(self.pool.ui.float_two_line_label.text(), "双列" if dual_col else "双行")
+                self.assertEqual(self.pool.row1_badge.isVisible(), two_row)
+                self.assertEqual(self.pool.row2_badge.isVisible(), two_row)
+                if two_row:
+                    self.assertEqual(self.pool.row1_badge.text(), "1")
+                    self.assertEqual(self.pool.row2_badge.text(), "2")
+                    self.assertFalse(self.pool.row1_badge.acceptDrops())
+                    self.assertFalse(self.pool.row2_badge.acceptDrops())
+                    img = self.pool.row1_badge.grab().toImage()
+                    self.assertEqual(img.pixelColor(img.width() // 2, 2).name(), "#ffffff")
+                    # 验证容器/行边距统一为 4px，指标块之间间距也为 4px
+                    r0 = self.pool.displayed_pool.visualItemRect(self.pool.displayed_pool.item(0))
+                    r1 = self.pool.displayed_pool.visualItemRect(self.pool.displayed_pool.item(1))
+                    self.assertEqual(r1.left() - r0.right() - 1, 4)
+                    badge_right = self.pool.row1_badge.mapTo(self.pool.displayed_container, QPoint(self.pool.row1_badge.width() - 1, 0)).x()
+                    chip0_left = self.pool.displayed_pool.viewport().mapTo(self.pool.displayed_container, r0.topLeft()).x()
+                    chip0_top = self.pool.displayed_pool.viewport().mapTo(self.pool.displayed_container, r0.topLeft()).y()
+                    self.assertEqual(chip0_left - badge_right - 1, 4)
+                    self.assertEqual(chip0_top, 4)
+                    self.assertEqual(self.pool.row1_badge.mapTo(self.pool.displayed_container, QPoint(0, 0)).x(), 4)
 
 
 class FloatLabelMetricLayoutTests(QtTestCase):
@@ -456,7 +500,13 @@ class MetricSettingsTests(SettingsTestCase):
         dialog, window = self._make_dialog()
         pool = dialog.metric_pool
         self.assertFalse(dialog.bar_mode_settings.enabled.isChecked())
-        self.assertTrue(dialog.ui.bar_sync_metrics.isChecked())
+        self.assertFalse(dialog.ui.bar_sync_metrics.isChecked())
+        self.assertEqual(dialog.ui.bar_sync_metrics_title.text(), "浮窗与任务栏共用指标排布")
+        self.assertTrue(pool.split_mode)
+        self.assertFalse(pool.right_panel.isHidden())
+        self.assertEqual(pool.displayed_label.text(), "浮窗")
+        self.assertEqual(pool.bar_displayed_label.text(), "任务栏")
+        dialog.ui.bar_sync_metrics.setChecked(True)
         self.assertFalse(pool.split_mode)
         self.assertTrue(pool.right_panel.isHidden())
         dialog.bar_mode_settings.enabled.setChecked(True)
@@ -466,7 +516,7 @@ class MetricSettingsTests(SettingsTestCase):
         dialog.ui.bar_sync_metrics.setChecked(False)
         self.assertTrue(pool.split_mode)
         self.assertFalse(pool.right_panel.isHidden())
-        self.assertEqual(pool.bar_displayed_label.text(), "任务栏显示指标")
+        self.assertEqual(pool.bar_displayed_label.text(), "任务栏")
         for spec in METRIC_SPECS:
             if spec.metric_id not in pool.bar_visible_metrics:
                 pool.move_metric("available", "bar_displayed", spec.metric_id, len(pool.bar_visible_metrics))

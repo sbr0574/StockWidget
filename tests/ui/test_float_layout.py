@@ -65,6 +65,8 @@ class FloatLayoutTests(SettingsTestCase):
         self.assertFalse(window.table.verticalHeader().isHidden())
         self.assertEqual(window.model.rowCount(), 3)
         self.assertEqual(window.model.columnCount(), 3)
+        self.assertEqual(window.model.index(0, 0).data(Qt.TextAlignmentRole), Qt.AlignCenter)
+        self.assertEqual(window.model.index(1, 0).data(Qt.TextAlignmentRole), Qt.AlignCenter)
         self.assertEqual(window.pager.orientation, Qt.Horizontal)
         self.assertTrue(dialog.ui.cb_head.isEnabled())
 
@@ -118,12 +120,18 @@ class FloatLayoutTests(SettingsTestCase):
                 self.assertEqual(window.card_view.stock_index_at(rect1.center()), 1)
                 self.assertEqual(window.quotes.instrument_at("float", 1)["code"], "600003")
 
-        # 双行模式禁用表头，保持指标方向可切换（按行=双行显示，按列=双列显示），并更新对齐文案
+        # 双行模式禁用表头并显示说明文字；指标排列方向“横向”=双行、“纵向”=双列；双行对齐始终可编辑
+        self.assertEqual(dialog.ui.cb_head_description.text(), "指标双行显示或矩阵布局时不支持表头显示")
+        self.assertEqual(dialog.ui.float_metric_dir_row_title.text(), "指标排列方向")
+        self.assertEqual(dialog.ui.rb_metric_col.text(), "横向")
+        self.assertEqual(dialog.ui.rb_metric_row.text(), "纵向")
+        self.assertTrue(dialog.ui.float_dual_align_row.isEnabled())
+
         window.set_view_options(float_lines=2, float_layout_mode="vertical", float_metric_direction="column")
         self.qt_app.processEvents()
         self.assertFalse(dialog.ui.cb_head.isEnabled())
         self.assertTrue(dialog.ui.float_metric_dir_row.isEnabled())
-        self.assertTrue(dialog.ui.rb_metric_row.isChecked())
+        self.assertTrue(dialog.ui.rb_metric_col.isChecked())
         self.assertEqual(dialog.ui.float_dual_align_row_title.text(), "双行对齐")
         self.assertEqual(dialog.ui.rb_dual_align_left.text(), "左对齐")
         self.assertEqual(dialog.ui.rb_dual_align_right.text(), "右对齐")
@@ -134,22 +142,25 @@ class FloatLayoutTests(SettingsTestCase):
             self.qt_app.processEvents()
             self.assertFalse(window.card_view.grab().isNull())
 
-        # 切到「按列」进入双列显示，不覆盖单行 float_metric_direction，对齐切换为顶部/居中/底部
-        dialog.ui.rb_metric_col.click()
+        # 切到「纵向」进入双列显示，对齐切换为顶部/居中/底部，且单行切回后也保持指标排列方向一致
+        dialog.ui.rb_metric_row.click()
         self.qt_app.processEvents()
-        self.assertEqual(window.view_options.float_dual_direction, "column")
-        self.assertEqual(window.view_options.float_metric_direction, "column")
+        self.assertEqual(window.view_options.float_metric_direction, "row")
         self.assertTrue(window.view_options.float_is_dual_column)
         self.assertEqual(dialog.ui.float_dual_align_row_title.text(), "双列对齐")
         self.assertEqual(dialog.ui.rb_dual_align_left.text(), "顶部对齐")
         self.assertEqual(dialog.ui.rb_dual_align_center.text(), "居中")
         self.assertEqual(dialog.ui.rb_dual_align_right.text(), "底部对齐")
-        self.assertEqual(dialog.metric_pool.ui.float_two_line_label.text(), "双列显示")
+        self.assertEqual(dialog.metric_pool.ui.float_two_line_label.text(), "双列")
         for align in ("left", "center", "right"):
             window.set_view_options(float_dual_row_align=align)
             self.qt_app.processEvents()
             self.assertFalse(window.card_view.grab().isNull())
         self.assertEqual(window.card_view._dual_direction, "column")
+        # 切回单行后双行对齐依然保持可编辑
+        window.set_view_options(float_lines=1)
+        self.qt_app.processEvents()
+        self.assertTrue(dialog.ui.float_dual_align_row.isEnabled())
 
         # 统一列间距会同时增加表格与卡片宽度
         base_card_w = window.card_view.sizeHint().width()
@@ -195,3 +206,23 @@ class FloatLayoutTests(SettingsTestCase):
                 # 通过 FloatLabel 的配置同步路径验证 show_dock_icon 写入配置
                 self.assertTrue(window.current_config()["show_dock_icon"])
                 self.assertFalse(sync_dock.called)
+
+    def test_vertical_metric_direction_centers_all_metrics_in_card_view(self):
+        _, window = self._make_dialog(visible_metrics=["name", "price", "change_pct"])
+        self._populate(window, 2)
+        for lines in (1, 2):
+            with self.subTest(lines=lines):
+                window.set_view_options(float_layout_mode="vertical", float_metric_direction="row", float_lines=lines)
+                self.qt_app.processEvents()
+                aligns = []
+
+                class Recorder(QPainter):
+                    def drawText(self, *args):
+                        if len(args) == 3 and isinstance(args[1], int):
+                            aligns.append(args[1])
+                        return super().drawText(*args)
+
+                with patch("stockwidget.ui.controls.quote_cards.QPainter", Recorder):
+                    window.card_view.grab()
+                self.assertTrue(aligns)
+                self.assertTrue(all(bool(flag & Qt.AlignHCenter) for flag in aligns))

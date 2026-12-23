@@ -222,14 +222,17 @@ class SettingsLayoutTests(SettingsTestCase):
             (dialog.ui.gb_data, (dialog.ui.bar_sync_metrics, dialog.ui.float_metric_pool,
                                  dialog.ui.float_dual_align_row, dialog.ui.cb_head)),
             (dialog.ui.gb_layout, (dialog.ui.rb_layout_vertical, dialog.ui.rb_layout_horizontal,
-                                   dialog.ui.rb_layout_matrix, dialog.ui.slider_line_interval,
-                                   dialog.ui.menubar_item_spacing, dialog.ui.menubar_max_items,
-                                   dialog.ui.taskbar_rows, dialog.ui.cb_grid)),
+                                   dialog.ui.rb_layout_matrix, dialog.ui.cb_float_limit_enabled,
+                                   dialog.ui.sb_float_max_items, dialog.ui.menubar_max_items,
+                                   dialog.ui.taskbar_rows, dialog.ui.float_paging_settings,
+                                   dialog.ui.menubar_paging_settings, dialog.ui.taskbar_paging_settings,
+                                   dialog.ui.page_interval_row, dialog.ui.slider_line_interval,
+                                   dialog.ui.menubar_item_spacing, dialog.ui.cb_grid)),
             (dialog.ui.gb_metric_options, (dialog.ui.cmb_name_length, dialog.ui.cb_code_visible,
                                            dialog.ui.cb_type_visible, dialog.ui.cmb_unit_mode,
                                            dialog.ui.cmb_average_period, dialog.ui.mini_chart_options)),
             (dialog.ui.gb_app, (dialog.ui.cb_auto_start, dialog.ui.cb_show_dock_icon)),
-            (dialog.ui.general, (dialog.ui.gb_app, dialog.ui.gb_bar_mode, dialog.ui.gb_fcn, dialog.ui.gb_paging,
+            (dialog.ui.general, (dialog.ui.gb_app, dialog.ui.gb_bar_mode, dialog.ui.gb_fcn,
                                  dialog.ui.gb_scheduled_hide, dialog.ui.data_directory_settings)),
             (dialog.ui.floating, (dialog.ui.gb_theme, dialog.ui.gb_text,
                                   dialog.ui.gb_background, dialog.ui.gb_icon)),
@@ -299,7 +302,12 @@ class SettingsLayoutTests(SettingsTestCase):
         self.assertFalse(dialog.ui.gb_bar_mode.isHidden())
         self.assertFalse(dialog.ui.taskbar_drag_enable_row.isHidden())
         self.assertTrue(dialog.ui.cb_show_dock_icon_row.isHidden())
+        dialog.ui.settings_pages.setCurrentWidget(dialog.ui.data)
+        self.qt_app.processEvents()
         self.assertFalse(dialog.ui.taskbar_paging_settings.isHidden())
+        self.assertEqual(dialog.ui.data_scroll.horizontalScrollBar().maximum(), 0)
+        dialog.ui.settings_pages.setCurrentWidget(dialog.ui.general)
+        self.qt_app.processEvents()
         self.assertEqual(dialog.ui.general_scroll.horizontalScrollBar().maximum(), 0)
 
     def test_shortcut_labels_editors_and_status_fit_the_shortcuts_page(self):

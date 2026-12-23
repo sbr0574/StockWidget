@@ -458,7 +458,7 @@ class PageMathTests(unittest.TestCase):
         self.assertTrue(old.float_limit_enabled)
         self.assertEqual(old.float_max_items, 4)
         self.assertTrue(old.taskbar_enabled)
-        self.assertTrue(old.taskbar_sync_metrics)
+        self.assertFalse(old.taskbar_sync_metrics)
         explicit = ViewOptions.from_config({"float_max_rows": 4, "display_mode": "both",
                                             "float_limit_enabled": False, "taskbar_enabled": False})
         self.assertFalse(explicit.float_limit_enabled)
@@ -508,7 +508,7 @@ class PageMathTests(unittest.TestCase):
         self.assertEqual(defaults.effective_menubar_lines, 1)
         self.assertEqual(defaults.menubar_page_mode, "first")
         self.assertEqual(defaults.menubar_page_interval, 5)
-        self.assertTrue(defaults.menubar_sync_metrics)
+        self.assertFalse(defaults.menubar_sync_metrics)
         self.assertEqual(defaults.menubar_top_metrics, ["name"])
         self.assertEqual(defaults.menubar_bottom_metrics, ["price", "change_pct"])
         self.assertTrue(defaults.menubar_auto_color)

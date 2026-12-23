@@ -91,8 +91,16 @@ class MiniChartOptionsTests(unittest.TestCase):
         self.assertTrue(defaults.float_allows_header)
         self.assertTrue(defaults.taskbar_drag_enable)
         self.assertFalse(defaults.taskbar_enabled)
+        self.assertFalse(defaults.taskbar_sync_metrics)
+        self.assertFalse(defaults.menubar_sync_metrics)
         self.assertFalse(defaults.show_dock_icon)
         self.assertEqual(defaults.float_grid_dimensions(5), (5, 1))
+        self.assertTrue(ViewOptions.from_config({"taskbar_sync_metrics": True}).taskbar_sync_metrics)
+        self.assertTrue(ViewOptions.from_config({"menubar_sync_metrics": True}).menubar_sync_metrics)
+        dual_col = ViewOptions.from_config({"float_lines": 2, "float_metric_direction": "row"})
+        self.assertTrue(dual_col.float_is_dual_column)
+        dual_row = ViewOptions.from_config({"float_lines": 2, "float_metric_direction": "column"})
+        self.assertFalse(dual_row.float_is_dual_column)
 
         # 横向+按行允许表头；矩阵、双行、同向均禁止表头
         transposed = ViewOptions.from_config({"float_layout_mode": "horizontal", "float_metric_direction": "row"})

@@ -174,7 +174,7 @@ class QuoteTableTests(QtTestCase):
         w.quotes._last_color_roles = [{"买一/卖一": "text"}]
         w.set_visible_metrics(["b1s1"])
         w.set_unicolor(False)
-        w.set_view_options(taskbar_color="#112233", taskbar_auto_color=False)
+        w.set_view_options(taskbar_sync_metrics=True, taskbar_color="#112233", taskbar_auto_color=False)
         calls = []
 
         class Recorder(QPainter):

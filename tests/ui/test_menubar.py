@@ -506,18 +506,13 @@ class MenuBarRenderAndControllerTests(QtTestCase):
         menu = build_quote_menu(self.window, "menubar")
         try:
             items = _menu_actions(menu)
-            for label in ("显示指标", "排序", "显示分隔线", "双行显示", "自动配色", "统一颜色", "不透明度",
+            for label in ("显示指标", "排序", "显示分隔线", "自动配色", "统一颜色", "不透明度",
                           "上一页", "下一页", "保留浮窗", "关闭菜单栏", "设置…", "隐藏", "退出"):
                 self.assertIn(label, items)
-            for absent in ("显示表头", "显示网格", "分栏", "鼠标穿透", "开启菜单栏行情时保留浮窗", "关闭菜单栏模式"):
+            for absent in ("显示表头", "显示网格", "双行显示", "双列显示", "分栏", "鼠标穿透",
+                           "开启菜单栏行情时保留浮窗", "关闭菜单栏模式"):
                 self.assertNotIn(absent, items)
 
-            self.assertTrue(items["双行显示"].isEnabled())
-            self.assertFalse(items["双行显示"].isChecked())
-            items["双行显示"].trigger()
-            self.assertEqual(self.window.view_options.menubar_lines, 2)
-            items["双行显示"].trigger()
-            self.assertEqual(self.window.view_options.menubar_lines, 1)
             items["显示分隔线"].trigger()
             self.assertTrue(self.window.grid_visible)
             items["自动配色"].trigger()
@@ -535,16 +530,6 @@ class MenuBarRenderAndControllerTests(QtTestCase):
         finally:
             delete(menu)
 
-        # 开启同步指标时，右键菜单“双行显示”跟随浮窗（float_lines=2 -> 勾选）
-        self.window.set_view_options(menubar_enabled=True, menubar_sync_metrics=True, float_lines=2, menubar_lines=1)
-        synced_menu = build_quote_menu(self.window, "menubar")
-        try:
-            synced_items = _menu_actions(synced_menu)
-            self.assertTrue(synced_items["双行显示"].isChecked())
-            synced_items["双行显示"].trigger()
-            self.assertEqual(self.window.view_options.float_lines, 1)
-        finally:
-            delete(synced_menu)
         self.window.set_view_options(menubar_enabled=False)
 
         # 托盘菜单在 macOS 显示「菜单栏行情」开关
@@ -559,6 +544,62 @@ class MenuBarRenderAndControllerTests(QtTestCase):
         finally:
             delete(tray._menu)
             delete(tray)
+
+    def test_menubar_dual_row_alignment_follows_float_dual_row_align(self):
+        self._populate_quotes(2)
+        self.window.set_view_options(
+            menubar_sync_metrics=False,
+            menubar_lines=2,
+            menubar_top_metrics=["name"],
+            menubar_bottom_metrics=["price", "change_pct"],
+            float_dual_row_align="left",
+        )
+        left_img = render_menubar_slots(self.window, height_pt=22.0, dpr=2.0)[0][0]
+        self.window.set_view_options(float_dual_row_align="center")
+        center_img = render_menubar_slots(self.window, height_pt=22.0, dpr=2.0)[0][0]
+        self.window.set_view_options(float_dual_row_align="right")
+        right_img = render_menubar_slots(self.window, height_pt=22.0, dpr=2.0)[0][0]
+        self.assertNotEqual(left_img, center_img)
+        self.assertNotEqual(center_img, right_img)
+        self.assertNotEqual(left_img, right_img)
+
+    def test_menubar_manual_paging_shows_triangle_arrows_and_pages_on_click(self):
+        self._populate_quotes(6)
+        host = _FakeNativeHost(Mock())
+        tray = Mock()
+        pm = QPixmap(20, 20)
+        pm.fill(Qt.red)
+        tray.icon.return_value = QIcon(pm)
+        tray.toolTip.return_value = "StockWidget"
+        with patch("stockwidget.ui.floating.menubar.is_cocoa", return_value=True), \
+                patch("stockwidget.ui.floating.menubar.NativeMenuBarHost", return_value=host):
+            self.controller = MenuBarController(self.window, Mock(), tray=tray)
+            # 非手动模式或单页时不显示翻页三角
+            self.window.set_view_options(menubar_max_items=4, menubar_page_mode="first")
+            self.controller.apply_mode()
+            self.assertEqual([f[0] for f in host.frames], [-1, 0, 1, 2, 3])
+            self.window.set_view_options(menubar_page_mode="auto")
+            self.controller.refresh()
+            self.assertEqual([f[0] for f in host.frames], [-1, 0, 1, 2, 3])
+            self.window.set_view_options(menubar_max_items=4, menubar_page_mode="manual")
+            self.controller.refresh()
+            self.assertEqual([f[0] for f in host.frames], [-1, -2, 0, 1, 2, 3, -3])
+            prev_frame = host.frames[1]
+            next_frame = host.frames[-1]
+            self.assertTrue(any(prev_frame[4]))
+            self.assertTrue(any(next_frame[4]))
+            self.assertIn("上一页", prev_frame[7])
+            self.assertIn("下一页", next_frame[7])
+
+            # 左键点击左右三角翻页，右键点击三角打开上下文菜单
+            self.controller._dispatch_click(-3, "left", QRect(200, 0, 14, 22))
+            self.assertEqual(self.window.quotes.menubar_page, 1)
+            self.controller._dispatch_click(-2, "left", QRect(120, 0, 14, 22))
+            self.assertEqual(self.window.quotes.menubar_page, 0)
+            with patch.object(self.window, "build_context_menu", wraps=self.window.build_context_menu) as builder:
+                self.controller._dispatch_click(-2, "right", QRect(120, 0, 14, 22))
+                builder.assert_called_once_with("menubar")
+                self.controller._close_context_menu()
 
 
 class MenuBarSettingsTests(SettingsTestCase):
@@ -601,34 +642,34 @@ class MenuBarSettingsTests(SettingsTestCase):
             self.qt_app.processEvents()
             self.assertFalse(dialog.ui.menubar_font_size_row.isHidden())
             self.assertFalse(dialog.ui.menubar_opacity_row.isHidden())
-            dialog.ui.settings_pages.setCurrentWidget(dialog.ui.general)
+            # 菜单栏翻页已移至“数据与显示”的“布局与翻页”组
+            dialog.ui.settings_pages.setCurrentWidget(dialog.ui.data)
             self.qt_app.processEvents()
             self.assertFalse(dialog.ui.menubar_paging_settings.isHidden())
+            self.assertTrue(dialog.ui.gb_layout.isAncestorOf(dialog.ui.menubar_paging_settings))
 
+            dialog.ui.settings_pages.setCurrentWidget(dialog.ui.general)
+            self.qt_app.processEvents()
             dialog.ui.bar_enabled.click()
             self.qt_app.processEvents()
             self.assertTrue(window.view_options.menubar_enabled)
             self.assertEqual(window.display_mode, "menubar")
 
-            # 指标同步与双池拆分移至数据页
+            # 指标同步与双池拆分移至数据与显示页，默认关闭同步
             dialog.ui.settings_pages.setCurrentWidget(dialog.ui.data)
             self.qt_app.processEvents()
             pool = dialog.metric_pool
             self.assertFalse(dialog.ui.bar_sync_metrics_row.isHidden())
-            self.assertTrue(dialog.ui.bar_sync_metrics.isChecked())
-            self.assertFalse(pool.split_mode)
+            self.assertEqual(dialog.ui.bar_sync_metrics_title.text(), "浮窗与菜单栏共用指标排布")
+            self.assertFalse(dialog.ui.bar_sync_metrics.isChecked())
+            self.assertTrue(pool.split_mode)
+            self.assertFalse(pool.right_panel.isHidden())
+            self.assertEqual(pool.bar_displayed_label.text(), "菜单栏")
+            self.assertFalse(pool.bar_two_row_mode)
+            self.assertTrue(pool.bar_rows_divider.isHidden())
             window.set_menubar_geometry(44, 2.0)
             self.assertEqual(dialog.ui.menubar_font_size.maximum(), 15)
             self.assertEqual(dialog.ui.menubar_font_size.value(), 12)
-
-            dialog.ui.bar_sync_metrics.click()
-            self.qt_app.processEvents()
-            self.assertFalse(window.view_options.menubar_sync_metrics)
-            self.assertTrue(pool.split_mode)
-            self.assertFalse(pool.right_panel.isHidden())
-            self.assertEqual(pool.bar_displayed_label.text(), "菜单栏显示指标")
-            self.assertFalse(pool.bar_two_row_mode)
-            self.assertTrue(pool.bar_rows_divider.isHidden())
 
             pool.bar_two_line_switch.click()
             self.qt_app.processEvents()
@@ -646,7 +687,7 @@ class MenuBarSettingsTests(SettingsTestCase):
             self.assertEqual(window.view_options.menubar_top_metrics, ["name", "price"])
             self.assertEqual(window.view_options.menubar_bottom_metrics, ["change_pct"])
 
-            # 重新开启同步指标时，跟随浮窗单行恢复上限且保留自定义双行配置
+            # 开启共用排布时，跟随浮窗单行恢复上限且保留自定义双行配置
             dialog.ui.bar_sync_metrics.click()
             self.qt_app.processEvents()
             self.assertTrue(window.view_options.menubar_sync_metrics)
@@ -694,7 +735,7 @@ class MenuBarSettingsTests(SettingsTestCase):
             self.assertFalse(window.view_options.menubar_enabled)
             self.assertEqual(window.view_options.menubar_max_items, 4)
             self.assertEqual(window.view_options.menubar_lines, 1)
-            self.assertTrue(window.view_options.menubar_sync_metrics)
+            self.assertFalse(window.view_options.menubar_sync_metrics)
             self.assertEqual(window.display_mode, "float")
             self.assertEqual(dialog.ui.floating_scroll.horizontalScrollBar().maximum(), 0)
             self.assertEqual(dialog.ui.general_scroll.horizontalScrollBar().maximum(), 0)

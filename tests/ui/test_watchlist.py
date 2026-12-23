@@ -324,6 +324,50 @@ class AddCodePanelInputTests(QtTestCase):
         QTest.mouseClick(self.anchor, Qt.MouseButton.LeftButton)
         self.assertFalse(self.panel.isVisible())
 
+    def test_filter_checkbox_renders_white_checkmark_and_hover_without_click(self):
+        from PySide6.QtGui import QHoverEvent
+        checkbox = self.panel.category_filters.option_checkboxes["stock"]
+        checkbox.setChecked(True)
+        for dark in (False, True):
+            with self.subTest(dark=dark):
+                self.panel.set_theme(dark)
+                self.app.processEvents()
+                # 悬停前
+                idle = checkbox.grab().toImage()
+                # 未点击直接触发 HoverEnter 应立即绘制悬停背景
+                self.app.sendEvent(
+                    checkbox,
+                    QHoverEvent(
+                        QEvent.Type.HoverEnter,
+                        QPointF(checkbox.rect().center()),
+                        QPointF(checkbox.rect().center()),
+                        QPointF(-1, -1),
+                    ),
+                )
+                self.app.processEvents()
+                hovered = checkbox.grab().toImage()
+                self.assertNotEqual(idle, hovered)
+                # 指示器内部应包含纯白色勾号像素
+                ind = checkbox._indicator_rect()
+                dpr = hovered.devicePixelRatio()
+                has_white = any(
+                    hovered.pixelColor(round(x * dpr), round(y * dpr)).name() == "#ffffff"
+                    for x in range(ind.left(), ind.right() + 1)
+                    for y in range(ind.top(), ind.bottom() + 1)
+                )
+                self.assertTrue(has_white)
+                self.app.sendEvent(
+                    checkbox,
+                    QHoverEvent(
+                        QEvent.Type.HoverLeave,
+                        QPointF(-1, -1),
+                        QPointF(-1, -1),
+                        QPointF(checkbox.rect().center()),
+                    ),
+                )
+                self.app.processEvents()
+                self.assertEqual(checkbox.grab().toImage(), idle)
+
     def test_escape_and_parent_hide_close_panel(self):
         QTest.keyClick(self.panel.search_input, Qt.Key.Key_Escape)
         self.assertFalse(self.panel.isVisible())
