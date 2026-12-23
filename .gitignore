@@ -5,7 +5,6 @@ build/
 .vscode
 __pycache__/
 /TODO.md
-/CHANGELOG.md
 .DS_Store
 resources/resources_rc.py
 .archify

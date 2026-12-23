@@ -2,7 +2,7 @@
 """全局常量：应用名/版本、配置文件、市场代码列表文件与下载地址。"""
 
 APP_NAME = "StockWidget"
-APP_VERSION = "2.2"
+APP_VERSION = "2.3"
 UPDATE_PUBLIC_KEY = "3b6697dbf076062c658f7f671827e8082be296353693236ab3d56764cb7819a3"
 DEFAULT_APP_ICON = "Light_Classic"
 CONFIG_FILE = "stock_widget_config.json"

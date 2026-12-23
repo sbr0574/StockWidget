@@ -11,7 +11,7 @@ StockWidget 是 Windows、macOS 和 Linux 桌面行情工具，只展示行情�
 - 分支名用 `<type>/<description>`，描述用小写英文和连字符，可含数字或 Issue 编号，如 `fix/taskbar-drag`。发布准备用 `release/<version>`，紧急修复用 `hotfix/<description>`。
 - 每次修改完成后自动提交，一次提交只解决一个问题。标题用 `<type>(<scope>): <subject>`，范围可省略。优先用中文写明实际改动，尽量不超过 50 字，末尾不加标点，如 `fix(taskbar): 修复拖离任务栏后无法继续移动的问题`。
 - 类型按用途选 `feat`、`fix`、`docs`、`refactor`、`perf`、`test`、`style`、`chore`、`ci` 或 `revert`。复杂改动在正文交代原因与影响，必要时用 `Closes #123` 或 `BREAKING CHANGE: ...` 作尾注。
-- 每次修改 `/stockwidget` 下软件核心内容时，更新本地忽略的 `CHANGELOG.md`。按版本归入新增、优化、修复，描述相对上一版的最终结果。本版新增功能的后续调整并回原条目，保持简洁，不涉及细碎修改。开发验证放在折叠区，README 不链接此文件。
+- 每次修改 `/stockwidget` 下软件核心内容时，更新仓库根目录的 `CHANGELOG.md`（由 Git 跟踪）。按版本归入「新增」「优化」「修复」，只保留面向用户、相对上一发布版的最终变化，不记录提交细节与开发验证；本版新增功能的后续调整并回原条目，保持简洁。推送新版本标签时，GitHub Actions 会自动提取对应版本章节发布 Release。README 不链接此文件。
 - [README.md](README.md) 面向使用者，功能或运行要求变化时再更新。本文件只保留跨任务仍适用的维护约定。
 
 ## 环境与常用命令

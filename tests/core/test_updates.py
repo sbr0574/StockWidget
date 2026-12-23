@@ -191,3 +191,86 @@ class ActionsSigningTests(unittest.TestCase):
         with self.assertRaisesRegex(SystemExit, self.files[0]):
             self.run_signer()
         self.assertFalse(list(self.root.glob("update.json*")))
+
+
+class ChangelogAndReleaseWorkflowTests(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(__file__).resolve().parents[2]
+        self.extractor = runpy.run_path(str(self.root / ".github/scripts/extract-changelog.py"))
+
+    def test_extracts_current_app_version_from_repo_changelog(self):
+        from stockwidget.constants import APP_VERSION
+
+        changelog = (self.root / "CHANGELOG.md").read_text(encoding="utf-8")
+        notes = self.extractor["extract_version_notes"](changelog, APP_VERSION)
+        self.assertIn("### 新增", notes)
+        self.assertIn("### 优化", notes)
+        self.assertIn("### 修复", notes)
+        self.assertNotIn("<details", notes)
+        self.assertNotIn("开发验证", notes)
+
+    def test_extract_version_notes_stops_at_next_section_and_rejects_invalid(self):
+        extract = self.extractor["extract_version_notes"]
+        sample = "# 更新日志\n\n## 2.3\n\n### 新增\n- 功能 A\n\n## 2.2\n\n### 修复\n- 旧修复\n"
+        notes = extract(sample, "2.3")
+        self.assertEqual(notes, "### 新增\n- 功能 A\n")
+        self.assertNotIn("旧修复", notes)
+        with self.assertRaisesRegex(ValueError, "未找到"):
+            extract(sample, "9.9")
+        with self.assertRaisesRegex(ValueError, "为空"):
+            extract("## 2.3\n\n## 2.2\n- x\n", "2.3")
+        with self.assertRaisesRegex(ValueError, "details"):
+            extract("## 2.3\n- x\n<details><summary>开发验证</summary></details>\n", "2.3")
+
+    def test_cli_validates_tag_and_writes_github_output(self):
+        from stockwidget.constants import APP_VERSION
+
+        tmp = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        out_md = tmp / "notes.md"
+        gh_out = tmp / "github_output.txt"
+        main = self.extractor["main"]
+        with patch("sys.argv", [
+            "extract-changelog.py", "--tag", "v0.0.1", "--output", str(out_md),
+        ]):
+            with self.assertRaisesRegex(SystemExit, "不一致"):
+                main()
+        with patch("sys.argv", [
+            "extract-changelog.py", "--tag", f"v{APP_VERSION}",
+            "--output", str(out_md), "--github-output", str(gh_out),
+        ]), patch("builtins.print"):
+            main()
+        self.assertTrue(out_md.is_file())
+        self.assertIn("### 新增", out_md.read_text(encoding="utf-8"))
+        output_text = gh_out.read_text(encoding="utf-8")
+        self.assertIn(f"version={APP_VERSION}\n", output_text)
+        self.assertIn(f"tag=v{APP_VERSION}\n", output_text)
+        self.assertIn("prerelease=false\n", output_text)
+
+    def test_release_workflow_wires_all_platforms_and_auto_release(self):
+        linux_wf = (self.root / ".github/workflows/build-linux.yml").read_text(encoding="utf-8")
+        release_wf = (self.root / ".github/workflows/build-release.yml").read_text(encoding="utf-8")
+        self.assertIn("workflow_call:", linux_wf)
+        self.assertNotIn("tags:", linux_wf)
+        self.assertIn("uses: ./.github/workflows/build-linux.yml", release_wf)
+        self.assertIn("needs: [windows, macos, linux, sign]", release_wf)
+        self.assertIn("pattern: StockWidget-Windows-*", release_wf)
+        self.assertIn("pattern: StockWidget-macOS-*", release_wf)
+        self.assertIn("extract-changelog.py", release_wf)
+        self.assertIn("contents: write", release_wf)
+        for asset in (
+            "StockWidget-Windows-x64.zip",
+            "StockWidget-Windows-arm64.zip",
+            "StockWidget-macOS-x64.dmg",
+            "StockWidget-macOS-arm64.dmg",
+            "StockWidget-Linux-x64.zip",
+            "StockWidget-Linux-arm64.zip",
+            "StockWidget-Linux-x64.deb",
+            "StockWidget-Linux-arm64.deb",
+            "StockWidget-Linux-x64.rpm",
+            "StockWidget-Linux-arm64.rpm",
+            "update.json",
+            "update.json.sig",
+        ):
+            self.assertIn(asset, release_wf)
+        self.assertIn("gh release create", release_wf)
+        self.assertIn("gh release upload", release_wf)

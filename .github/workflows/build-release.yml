@@ -21,6 +21,9 @@ jobs:
   macos:
     uses: ./.github/workflows/build-macos.yml
 
+  linux:
+    uses: ./.github/workflows/build-linux.yml
+
   sign:
     needs: [windows, macos]
     if: >-
@@ -46,10 +49,19 @@ jobs:
           python -I -m pip install --ignore-installed --require-hashes --only-binary=:all:
           -r .github/requirements-signing.txt
 
-      - name: Download original packages from this run
+      - name: Download Windows packages from this run
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: StockWidget-*
+          pattern: StockWidget-Windows-*
+          path: ${{ runner.temp }}/release
+          merge-multiple: true
+          skip-decompress: true
+          digest-mismatch: error
+
+      - name: Download macOS packages from this run
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: StockWidget-macOS-*
           path: ${{ runner.temp }}/release
           merge-multiple: true
           skip-decompress: true
@@ -77,3 +89,87 @@ jobs:
           path: ${{ runner.temp }}/release/update.json.sig
           if-no-files-found: error
           archive: false
+
+  release:
+    needs: [windows, macos, linux, sign]
+    if: >-
+      github.repository == 'sbr0574/StockWidget' &&
+      startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+
+      - name: Extract release notes from CHANGELOG
+        id: notes
+        run: >-
+          python -I .github/scripts/extract-changelog.py
+          --tag "$GITHUB_REF_NAME"
+          --output "$RUNNER_TEMP/release-notes.md"
+          --github-output "$GITHUB_OUTPUT"
+          ${{ inputs.prerelease && '--prerelease' || '' }}
+
+      - name: Download release assets from this run
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: ${{ runner.temp }}/release-assets
+          merge-multiple: true
+          skip-decompress: true
+          digest-mismatch: error
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.notes.outputs.tag }}
+          PRERELEASE: ${{ steps.notes.outputs.prerelease }}
+          NOTES_FILE: ${{ runner.temp }}/release-notes.md
+          ASSETS_DIR: ${{ runner.temp }}/release-assets
+        run: |
+          set -euo pipefail
+          assets=(
+            "$ASSETS_DIR/StockWidget-Windows-x64.zip"
+            "$ASSETS_DIR/StockWidget-Windows-arm64.zip"
+            "$ASSETS_DIR/StockWidget-macOS-x64.dmg"
+            "$ASSETS_DIR/StockWidget-macOS-arm64.dmg"
+            "$ASSETS_DIR/StockWidget-Linux-x64.zip"
+            "$ASSETS_DIR/StockWidget-Linux-arm64.zip"
+            "$ASSETS_DIR/StockWidget-Linux-x64.deb"
+            "$ASSETS_DIR/StockWidget-Linux-arm64.deb"
+            "$ASSETS_DIR/StockWidget-Linux-x64.rpm"
+            "$ASSETS_DIR/StockWidget-Linux-arm64.rpm"
+            "$ASSETS_DIR/update.json"
+            "$ASSETS_DIR/update.json.sig"
+          )
+          for file in "${assets[@]}"; do
+            if [[ ! -s "$file" ]]; then
+              echo "Missing or empty release asset: $file" >&2
+              exit 1
+            fi
+          done
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            edit_args=(--title "$TAG" --notes-file "$NOTES_FILE")
+            if [[ "$PRERELEASE" == "true" ]]; then
+              edit_args+=(--prerelease)
+            else
+              edit_args+=(--prerelease=false)
+            fi
+            gh release edit "$TAG" "${edit_args[@]}"
+            gh release upload "$TAG" --clobber "${assets[@]}"
+          else
+            create_args=(--title "$TAG" --notes-file "$NOTES_FILE" --verify-tag)
+            if [[ "$PRERELEASE" == "true" ]]; then
+              create_args+=(--prerelease)
+            fi
+            gh release create "$TAG" "${create_args[@]}" "${assets[@]}"
+          fi
