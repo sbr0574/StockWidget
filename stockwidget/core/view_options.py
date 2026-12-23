@@ -12,7 +12,7 @@ MENUBAR_PAGE_MODES = PAGE_MODES
 MENUBAR_LINE_MODES = ((1, "单行"), (2, "双行"))
 FLOAT_LAYOUT_MODES = (("vertical", "纵向"), ("horizontal", "横向"), ("matrix", "矩阵"))
 FLOAT_MATRIX_ORDERS = (("row_major", "行优先"), ("col_major", "列优先"))
-FLOAT_METRIC_DIRECTIONS = (("column", "按列"), ("row", "按行"))
+FLOAT_METRIC_DIRECTIONS = (("column", "横向"), ("row", "纵向"))
 FLOAT_DUAL_ROW_ALIGNS = (("left", "左对齐"), ("center", "居中"), ("right", "右对齐"))
 MAX_FLOAT_GRID_DIM = 20
 MAX_TASKBAR_ROWS = 4
@@ -199,7 +199,7 @@ class ViewOptions:
     taskbar_bottom_metrics: list[str] = field(
         default_factory=lambda: [metric for metric in DEFAULT_VISIBLE_METRICS if metric != "name"]
     )
-    taskbar_sync_metrics: bool = True
+    taskbar_sync_metrics: bool = False
     taskbar_enabled: bool = False
     taskbar_drag_enable: bool = True
     taskbar_color: str = "#FFFFFF"
@@ -218,7 +218,7 @@ class ViewOptions:
     menubar_bottom_metrics: list[str] = field(
         default_factory=lambda: [metric for metric in DEFAULT_VISIBLE_METRICS if metric != "name"]
     )
-    menubar_sync_metrics: bool = True
+    menubar_sync_metrics: bool = False
     menubar_color: str = "#FFFFFF"
     menubar_auto_color: bool = True
     menubar_opacity_pct: int = 100
@@ -259,7 +259,9 @@ class ViewOptions:
             result.float_matrix_order = defaults.float_matrix_order
         if result.float_metric_direction not in ("column", "row"):
             result.float_metric_direction = defaults.float_metric_direction
-        if result.float_dual_direction not in ("row", "column"):
+        if "float_metric_direction" in cfg and "float_dual_direction" not in cfg:
+            result.float_dual_direction = "column" if result.float_metric_direction == "row" else "row"
+        elif result.float_dual_direction not in ("row", "column"):
             result.float_dual_direction = defaults.float_dual_direction
         if result.float_dual_row_align not in ("left", "center", "right"):
             result.float_dual_row_align = defaults.float_dual_row_align
@@ -386,10 +388,6 @@ class ViewOptions:
             result.taskbar_enabled = False
         if "menubar_enabled" not in cfg:
             result.menubar_enabled = cfg.get("display_mode", "float") == "menubar"
-        if "taskbar_sync_metrics" not in cfg:
-            result.taskbar_sync_metrics = "taskbar_metrics" not in cfg and not has_taskbar_row_keys
-        if "menubar_sync_metrics" not in cfg:
-            result.menubar_sync_metrics = "menubar_metrics" not in cfg and not has_row_keys
         legacy_appearance = "taskbar_sync_font" in cfg or "taskbar_sync_color" in cfg
         legacy_sync = cfg.get("taskbar_sync_appearance", legacy_appearance
                               and cfg.get("taskbar_sync_font", True) and cfg.get("taskbar_sync_color", True))
@@ -435,7 +433,7 @@ class ViewOptions:
 
     @property
     def float_is_dual_column(self) -> bool:
-        return self.float_lines == 2 and self.float_dual_direction == "column"
+        return self.float_lines == 2 and self.float_metric_direction == "row"
 
     @property
     def float_page_capacity(self) -> int:

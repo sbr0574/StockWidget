@@ -385,7 +385,7 @@ class QuoteCardView(QWidget):
             if m < len(row_data):
                 cell = row_data[m]
                 role = role_data[m] if m < len(role_data) else COLOR_ROLE_TEXT
-                align = Qt.AlignRight if m in self._right_cols else Qt.AlignLeft
+                align = Qt.AlignHCenter
                 cell_rect = QRect(col_x, y + i * line_h, col_w, line_h)
                 self._paint_cell_content(painter, cell_rect, cell, role, align, fm, 1, draw_axis=True)
 
@@ -485,7 +485,7 @@ class QuoteCardView(QWidget):
                             cell = row_data[m]
                             role = role_data[m] if m < len(role_data) else COLOR_ROLE_TEXT
                             cell_rect = QRect(inner_x, ry + _CARD_PAD_Y + m * line_h, inner_w, line_h)
-                            self._paint_cell_content(painter, cell_rect, cell, role, Qt.AlignLeft, fm, cell_pad_x, draw_axis=True)
+                            self._paint_cell_content(painter, cell_rect, cell, role, Qt.AlignHCenter, fm, cell_pad_x, draw_axis=True)
 
         if self.grid_visible:
             bounds = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)

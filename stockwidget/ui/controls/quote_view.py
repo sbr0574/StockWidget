@@ -126,7 +126,7 @@ class SimpleTableModel(QAbstractTableModel):
             if role == Qt.ForegroundRole:
                 return self.text_color
             if role == Qt.TextAlignmentRole:
-                return _ALIGN_RIGHT if metric_idx in self._align_right else _ALIGN_LEFT
+                return Qt.AlignCenter if self.transposed else (_ALIGN_RIGHT if metric_idx in self._align_right else _ALIGN_LEFT)
             return None
         cell = self._rows[stock_idx][metric_idx]
 
@@ -145,7 +145,7 @@ class SimpleTableModel(QAbstractTableModel):
                 return self.text_color
             return self.color_for_role(self._color_roles[stock_idx][metric_idx])
 
-        if isinstance(cell, BidAskCell):
+        if self.transposed or isinstance(cell, BidAskCell):
             return Qt.AlignCenter
         return _ALIGN_RIGHT if metric_idx in self._align_right else _ALIGN_LEFT
 

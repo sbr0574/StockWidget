@@ -3,8 +3,8 @@
 import logging
 import time
 
-from PySide6.QtCore import QObject, QPoint, QRect, QSize, Qt, QTimer
-from PySide6.QtGui import QColor, QCursor, QFont, QFontMetrics, QGuiApplication, QImage, QPainter
+from PySide6.QtCore import QObject, QPoint, QPointF, QRect, QSize, Qt, QTimer
+from PySide6.QtGui import QBrush, QColor, QCursor, QFont, QFontMetrics, QGuiApplication, QImage, QPainter, QPolygonF
 from PySide6.QtWidgets import QApplication
 
 from stockwidget.core.quote_presentation import BidAskCell, MiniChartCell, metric_headers
@@ -66,7 +66,8 @@ def _fit_line_widths(model, row: int, cols: list[int], raw_widths: list[int], ma
 
 def _paint_line(painter: QPainter, source, model, row: int, cols: list[int], widths: list[int],
                 start_x: int, center_y: float, graphic_top: int, graphic_height: int,
-                font: QFont, fm: QFontMetrics, col_gap: int, dpr: float) -> None:
+                font: QFont, fm: QFontMetrics, col_gap: int, dpr: float,
+                text_align=None) -> None:
     text_height = max(graphic_height, fm.height() + 2)
     text_top = round(center_y - text_height / 2)
     x = start_x
@@ -89,7 +90,10 @@ def _paint_line(painter: QPainter, source, model, row: int, cols: list[int], wid
             painter.setPen(model.data(index, Qt.ForegroundRole))
             raw = str(model.data(index, Qt.DisplayRole) or "")
             text = fm.elidedText(raw, Qt.ElideRight, max(1, width))
-            align = Qt.AlignCenter if len(cols) == 1 else (Qt.AlignLeft | Qt.AlignVCenter)
+            if len(cols) == 1:
+                align = text_align if text_align is not None else Qt.AlignCenter
+            else:
+                align = Qt.AlignLeft | Qt.AlignVCenter
             painter.drawText(rect, align, text)
         painter.restore()
         x += width + (col_gap if i + 1 < len(cols) else 0)
@@ -245,17 +249,28 @@ def render_menubar_slots(source, height_pt: float = 22.0, dpr: float = 2.0, *,
             painter.setRenderHint(QPainter.Antialiasing)
             if two_line:
                 half = height_px // 2
-                top_start_x = origin_x + (content_w - top_line_w) // 2
-                bottom_start_x = origin_x + (content_w - bottom_line_w) // 2
+                align_mode = options.float_dual_row_align
+                if align_mode == "left":
+                    top_start_x = origin_x
+                    bottom_start_x = origin_x
+                    line_text_align = Qt.AlignLeft | Qt.AlignVCenter
+                elif align_mode == "right":
+                    top_start_x = origin_x + content_w - top_line_w
+                    bottom_start_x = origin_x + content_w - bottom_line_w
+                    line_text_align = Qt.AlignRight | Qt.AlignVCenter
+                else:
+                    top_start_x = origin_x + (content_w - top_line_w) // 2
+                    bottom_start_x = origin_x + (content_w - bottom_line_w) // 2
+                    line_text_align = Qt.AlignCenter
                 _paint_line(
                     painter, source, model, row, top_cols, top_widths,
                     top_start_x, height_px * 0.27, 1, max(1, half - 1),
-                    font, fm, col_gap, dpr,
+                    font, fm, col_gap, dpr, text_align=line_text_align,
                 )
                 _paint_line(
                     painter, source, model, row, bottom_cols, bottom_widths,
                     bottom_start_x, height_px * 0.73, half, max(1, height_px - half - 1),
-                    font, fm, col_gap, dpr,
+                    font, fm, col_gap, dpr, text_align=line_text_align,
                 )
             else:
                 start_x = origin_x + (content_w - top_line_w) // 2
@@ -272,6 +287,60 @@ def render_menubar_slots(source, height_pt: float = 22.0, dpr: float = 2.0, *,
 
 
 _ICON_SLOT = -1
+_PREV_PAGE_SLOT = -2
+_NEXT_PAGE_SLOT = -3
+
+
+def render_menubar_pager_arrow(
+    direction: str,
+    height_pt: float,
+    dpr: float,
+    color: QColor,
+    opacity: int,
+    *,
+    draw_separator: bool = False,
+    leading_pad_pt: int = 4,
+    trailing_pad_pt: int = 4,
+) -> QImage:
+    """渲染菜单栏手动翻页左右方向三角形块图像。"""
+    dpr = max(1.0, float(dpr))
+    height_px = max(16, round(float(height_pt) * dpr))
+    sep_px = round(1.0 * dpr) if draw_separator else 0
+    pad_l = round(max(0, leading_pad_pt) * dpr)
+    pad_r = round(max(0, trailing_pad_pt) * dpr)
+    tri_w = max(5.0, round(5.5 * dpr))
+    tri_h = max(7.0, round(8.0 * dpr))
+    width_px = sep_px + pad_l + round(tri_w) + pad_r
+
+    image = QImage(width_px, height_px, QImage.Format_ARGB32_Premultiplied)
+    image.fill(Qt.transparent)
+    painter = QPainter(image)
+    try:
+        if draw_separator:
+            _paint_separator(painter, height_px, dpr, color, opacity)
+        painter.setOpacity(max(0.0, min(1.0, opacity / 100)))
+        painter.setRenderHint(QPainter.Antialiasing, True)
+        painter.setPen(Qt.NoPen)
+        painter.setBrush(QBrush(color))
+        cx = sep_px + pad_l + tri_w / 2.0
+        cy = height_px / 2.0
+        if direction == "prev":
+            triangle = QPolygonF([
+                QPointF(cx - tri_w / 2.0, cy),
+                QPointF(cx + tri_w / 2.0, cy - tri_h / 2.0),
+                QPointF(cx + tri_w / 2.0, cy + tri_h / 2.0),
+            ])
+        else:
+            triangle = QPolygonF([
+                QPointF(cx + tri_w / 2.0, cy),
+                QPointF(cx - tri_w / 2.0, cy - tri_h / 2.0),
+                QPointF(cx - tri_w / 2.0, cy + tri_h / 2.0),
+            ])
+        painter.drawPolygon(triangle)
+    finally:
+        painter.end()
+    image.setDevicePixelRatio(dpr)
+    return image
 
 
 def _icon_image(icon, height_pt, dpr, *, right_pad_pt: int = _EDGE_PAD_PT):
@@ -393,17 +462,39 @@ class MenuBarController(QObject):
     def _present(self, height_pt, dpr):
         options = self.source.view_options
         has_icon = self.tray is not None and not options.hide_tray_icon
+        show_separator = bool(self.source.grid_visible)
+        page = self.source.quotes.get_page("menubar")
+        page_mode, _page_interval = options.page_settings("menubar")
+        show_pager = (not menubar_message(self.source)) and (page_mode == "manual") and page.controls
         slots = render_menubar_slots(
-            self.source, height_pt=height_pt, dpr=dpr, has_leading_icon=has_icon
+            self.source, height_pt=height_pt, dpr=dpr,
+            has_leading_icon=(has_icon and not show_pager),
         )
         regions = list(enumerate(slots))
+        left_half_pt, right_half_pt, _sep_pt = _menubar_gap_parts(
+            options.menubar_item_spacing, show_separator
+        )
+        if show_pager and slots:
+            _font, color, opacity, _unicolor = self.source.get_menubar_appearance()
+            page_label = f"第 {page.index + 1}/{page.count} 页"
+            prev_img = render_menubar_pager_arrow(
+                "prev", height_pt, dpr, color, opacity,
+                draw_separator=(show_separator and has_icon),
+                leading_pad_pt=(right_half_pt if has_icon else 4),
+                trailing_pad_pt=4,
+            )
+            next_img = render_menubar_pager_arrow(
+                "next", height_pt, dpr, color, opacity,
+                draw_separator=False,
+                leading_pad_pt=4,
+                trailing_pad_pt=4,
+            )
+            regions.insert(0, (_PREV_PAGE_SLOT, (prev_img, f"上一页（{page_label}）")))
+            regions.append((_NEXT_PAGE_SLOT, (next_img, f"下一页（{page_label}）")))
         template = False
         if has_icon:
             icon = self.tray.icon()
             template = icon.isMask()
-            left_half_pt, _right_half_pt, _sep_pt = _menubar_gap_parts(
-                options.menubar_item_spacing, bool(self.source.grid_visible)
-            )
             icon_right_pad = left_half_pt if slots else _EDGE_PAD_PT
             regions.insert(
                 0,
@@ -499,6 +590,12 @@ class MenuBarController(QObject):
             self._show_context_menu(slot, anchor)
             return
         self._close_context_menu()
+        if slot == _PREV_PAGE_SLOT:
+            self.source.quotes.change_page("menubar", -1)
+            return
+        if slot == _NEXT_PAGE_SLOT:
+            self.source.quotes.change_page("menubar", 1)
+            return
         if menubar_message(self.source):
             return
         if 0 <= slot < self.source.menubar_model.rowCount():
