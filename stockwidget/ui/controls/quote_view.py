@@ -589,7 +589,7 @@ class QuoteTableView(QTableView):
 
 def pager_regions(rect, orientation=Qt.Vertical):
     if orientation == Qt.Horizontal:
-        w = max(1, rect.width() // 3)
+        w = max(1, rect.width() // 4)
         return (QRect(rect.x(), rect.y(), w, rect.height()),
                 QRect(rect.x() + w, rect.y(), rect.width() - 2 * w, rect.height()),
                 QRect(rect.right() - w + 1, rect.y(), w, rect.height()))
@@ -616,7 +616,7 @@ def pager_size(page, font, minimum_width=38, orientation=Qt.Vertical):
     text_width = 2 * digits * digit_width + fm.horizontalAdvance("/") + 8
     if orientation == Qt.Horizontal:
         arrow_w = max(14, fm.height() + 2)
-        return QSize(max(minimum_width, text_width + arrow_w * 2), max(18, fm.height() + 4))
+        return QSize(max(minimum_width, text_width * 2, arrow_w * 4), max(18, fm.height() + 4))
     width = max(minimum_width, text_width)
     return QSize(width, max(14, fm.height() + 4) * 3)
 

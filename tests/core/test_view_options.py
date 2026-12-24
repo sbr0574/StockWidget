@@ -2,7 +2,16 @@
 
 import unittest
 
-from stockwidget.core.view_options import CHART_SHORTCUT_DEFAULTS, MAX_TASKBAR_TWO_LINE_ROWS, ViewOptions, matrix_slot
+from stockwidget.core.view_options import (
+    CHART_SHORTCUT_DEFAULTS,
+    DATA_DISPLAY_OPTION_KEYS,
+    GENERAL_OPTION_KEYS,
+    MAX_TASKBAR_ROWS,
+    MAX_TASKBAR_TWO_LINE_ROWS,
+    TASKBAR_LAYOUT_KEYS,
+    ViewOptions,
+    matrix_slot,
+)
 
 
 class MiniChartOptionsTests(unittest.TestCase):
@@ -173,3 +182,115 @@ class MiniChartOptionsTests(unittest.TestCase):
         self.assertEqual(indep.taskbar_metric_rows(["name"]), (["name", "change_pct"], []))
         self.assertEqual(indep.effective_menubar_lines, 2)
         self.assertEqual(indep.menubar_metric_rows(["name"]), (["name"], ["change_pct", "volume"]))
+
+    def test_taskbar_layout_modes_and_four_line_text_budget(self):
+        self.assertIn("taskbar_drag_enable", GENERAL_OPTION_KEYS)
+        self.assertNotIn("taskbar_drag_enable", DATA_DISPLAY_OPTION_KEYS)
+        for key in TASKBAR_LAYOUT_KEYS:
+            self.assertIn(key, DATA_DISPLAY_OPTION_KEYS)
+
+        defaults = ViewOptions.from_config({})
+        self.assertEqual(defaults.taskbar_layout_mode, "vertical")
+        self.assertEqual(defaults.taskbar_metric_direction, "column")
+        self.assertEqual(defaults.taskbar_rows, 3)
+        self.assertEqual(defaults.taskbar_max_items, 3)
+        self.assertEqual(defaults.taskbar_matrix_rows, 2)
+        self.assertEqual(defaults.taskbar_matrix_cols, 2)
+        self.assertEqual(defaults.taskbar_matrix_order, "row_major")
+        self.assertEqual(defaults.taskbar_grid_dimensions, (3, 1))
+        self.assertEqual(defaults.taskbar_page_capacity, 3)
+        self.assertIsNone(defaults.taskbar_vertical_metric_limit)
+
+        # 配置校验与往返
+        custom = ViewOptions.from_config({
+            "taskbar_layout_mode": "matrix",
+            "taskbar_metric_direction": "row",
+            "taskbar_rows": 4,
+            "taskbar_max_items": 12,
+            "taskbar_matrix_rows": 4,
+            "taskbar_matrix_cols": 6,
+            "taskbar_matrix_order": "col_major",
+        })
+        self.assertEqual(ViewOptions.from_config(custom.to_config()), custom)
+        clamped = ViewOptions.from_config({
+            "taskbar_layout_mode": "invalid",
+            "taskbar_metric_direction": "invalid",
+            "taskbar_matrix_order": "invalid",
+            "taskbar_max_items": 99,
+            "taskbar_matrix_rows": 99,
+            "taskbar_matrix_cols": 99,
+        })
+        self.assertEqual(clamped.taskbar_layout_mode, "vertical")
+        self.assertEqual(clamped.taskbar_metric_direction, "column")
+        self.assertEqual(clamped.taskbar_matrix_order, "row_major")
+        self.assertEqual(clamped.taskbar_max_items, 20)
+        self.assertEqual(clamped.taskbar_matrix_rows, MAX_TASKBAR_ROWS)
+        self.assertEqual(clamped.taskbar_matrix_cols, 20)
+
+        # 横向排列：单列最多 4 个指标，双列最多 8 个指标（各列最多 4 个），个股数支持 1..20 不折半
+        six = ["name", "price", "change_pct", "change", "volume", "amount"]
+        horiz_single = ViewOptions.from_config({
+            "taskbar_layout_mode": "horizontal",
+            "taskbar_metric_direction": "row",
+            "taskbar_max_items": 8,
+            "taskbar_lines": 1,
+        })
+        self.assertEqual(horiz_single.taskbar_grid_dimensions, (1, 8))
+        self.assertEqual(horiz_single.taskbar_page_capacity, 8)
+        self.assertEqual(horiz_single.taskbar_vertical_metric_limit, 4)
+        self.assertEqual(horiz_single.taskbar_render_metric_rows(six, []), (six[:4], []))
+        self.assertEqual(horiz_single.taskbar_visual_text_lines(six, []), 4)
+        self.assertEqual(horiz_single.taskbar_visual_text_lines(["name", "price"], []), 2)
+
+        horiz_dual = ViewOptions.from_config({
+            "taskbar_layout_mode": "horizontal",
+            "taskbar_metric_direction": "row",
+            "taskbar_max_items": 5,
+            "taskbar_lines": 2,
+        })
+        self.assertTrue(horiz_dual.taskbar_is_dual_column)
+        self.assertEqual(horiz_dual.taskbar_vertical_metric_limit, 4)
+        top_cut, bot_cut = horiz_dual.taskbar_render_metric_rows(six, six)
+        self.assertEqual((len(top_cut), len(bot_cut)), (4, 4))
+        self.assertEqual(horiz_dual.taskbar_visual_text_lines(six, six), 4)
+
+        # 矩阵参考纵向限制：双行横向指标最多 2 行；纵向指标按 4 // rows 自动分摊每列指标数
+        mat_dual_row = ViewOptions.from_config({
+            "taskbar_layout_mode": "matrix",
+            "taskbar_metric_direction": "column",
+            "taskbar_lines": 2,
+            "taskbar_matrix_rows": 4,
+            "taskbar_matrix_cols": 3,
+        })
+        self.assertEqual(mat_dual_row.taskbar_max_stock_rows, MAX_TASKBAR_TWO_LINE_ROWS)
+        self.assertEqual(mat_dual_row.taskbar_grid_dimensions, (2, 3))
+        self.assertEqual(mat_dual_row.taskbar_page_capacity, 6)
+        self.assertEqual(mat_dual_row.taskbar_visual_text_lines(["name"], ["price", "change_pct"]), 4)
+
+        mat_vert_metrics = ViewOptions.from_config({
+            "taskbar_layout_mode": "matrix",
+            "taskbar_metric_direction": "row",
+            "taskbar_lines": 2,
+            "taskbar_matrix_rows": 2,
+            "taskbar_matrix_cols": 3,
+        })
+        self.assertEqual(mat_vert_metrics.taskbar_max_stock_rows, MAX_TASKBAR_ROWS)
+        self.assertEqual(mat_vert_metrics.taskbar_vertical_metric_limit, 2)
+        self.assertEqual(mat_vert_metrics.taskbar_render_metric_rows(six, six), (six[:2], six[:2]))
+        self.assertEqual(mat_vert_metrics.taskbar_visual_text_lines(six, six), 4)
+
+        # 所有排列 × 方向 × 行/列组合的视觉文字行数均不超过 4
+        for mode in ("vertical", "horizontal", "matrix"):
+            for direction in ("column", "row"):
+                for lines in (1, 2):
+                    for rows in (1, 2, 3, 4):
+                        opts = ViewOptions.from_config({
+                            "taskbar_layout_mode": mode,
+                            "taskbar_metric_direction": direction,
+                            "taskbar_lines": lines,
+                            "taskbar_rows": rows,
+                            "taskbar_matrix_rows": rows,
+                            "taskbar_matrix_cols": 3,
+                            "taskbar_max_items": 4,
+                        })
+                        self.assertLessEqual(opts.taskbar_visual_text_lines(six, six), MAX_TASKBAR_ROWS)

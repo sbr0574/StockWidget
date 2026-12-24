@@ -3,7 +3,7 @@
 ################################################################################
 ## Form generated from reading UI file 'settings.ui'
 ##
-## Created by: Qt User Interface Compiler version 6.11.3
+## Created by: Qt User Interface Compiler version 6.11.1
 ##
 ## WARNING! All changes made in this file will be lost when recompiling UI file!
 ################################################################################
@@ -338,91 +338,6 @@ class Ui_SettingDialog(object):
 
         self.gb_data_settingLayout.addWidget(self.chart_enabled_row)
 
-        self.bar_enabled_row = QWidget(self.gb_data_setting)
-        self.bar_enabled_row.setObjectName(u"bar_enabled_row")
-        sizePolicy2 = QSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Maximum)
-        sizePolicy2.setHorizontalStretch(0)
-        sizePolicy2.setVerticalStretch(0)
-        sizePolicy2.setHeightForWidth(self.bar_enabled_row.sizePolicy().hasHeightForWidth())
-        self.bar_enabled_row.setSizePolicy(sizePolicy2)
-        self.bar_enabled_row_layout = QGridLayout(self.bar_enabled_row)
-        self.bar_enabled_row_layout.setSpacing(5)
-        self.bar_enabled_row_layout.setObjectName(u"bar_enabled_row_layout")
-        self.bar_enabled_row_layout.setHorizontalSpacing(12)
-        self.bar_enabled_row_layout.setContentsMargins(0, 0, 0, 0)
-        self.bar_enabled_title = QLabel(self.bar_enabled_row)
-        self.bar_enabled_title.setObjectName(u"bar_enabled_title")
-        self.bar_enabled_title.setMinimumSize(QSize(0, 28))
-        self.bar_enabled_title.setMaximumSize(QSize(16777215, 28))
-        self.bar_enabled_title.setProperty(u"settingTitle", True)
-
-        self.bar_enabled_row_layout.addWidget(self.bar_enabled_title, 0, 0, 1, 1)
-
-        self.bar_enabled = ToggleSwitch(self.bar_enabled_row)
-        self.bar_enabled.setObjectName(u"bar_enabled")
-        self.bar_enabled.setMinimumSize(QSize(44, 26))
-        self.bar_enabled.setMaximumSize(QSize(44, 26))
-
-        self.bar_enabled_row_layout.addWidget(self.bar_enabled, 0, 1, 1, 1, Qt.AlignmentFlag.AlignRight|Qt.AlignmentFlag.AlignVCenter)
-
-
-        self.gb_data_settingLayout.addWidget(self.bar_enabled_row)
-
-        self.bar_dual_open_row = QWidget(self.gb_data_setting)
-        self.bar_dual_open_row.setObjectName(u"bar_dual_open_row")
-        sizePolicy2.setHeightForWidth(self.bar_dual_open_row.sizePolicy().hasHeightForWidth())
-        self.bar_dual_open_row.setSizePolicy(sizePolicy2)
-        self.bar_dual_open_row_layout = QGridLayout(self.bar_dual_open_row)
-        self.bar_dual_open_row_layout.setSpacing(5)
-        self.bar_dual_open_row_layout.setObjectName(u"bar_dual_open_row_layout")
-        self.bar_dual_open_row_layout.setHorizontalSpacing(12)
-        self.bar_dual_open_row_layout.setContentsMargins(0, 0, 0, 0)
-        self.bar_dual_open_title = QLabel(self.bar_dual_open_row)
-        self.bar_dual_open_title.setObjectName(u"bar_dual_open_title")
-        self.bar_dual_open_title.setMinimumSize(QSize(0, 28))
-        self.bar_dual_open_title.setMaximumSize(QSize(16777215, 28))
-        self.bar_dual_open_title.setProperty(u"settingTitle", True)
-
-        self.bar_dual_open_row_layout.addWidget(self.bar_dual_open_title, 0, 0, 1, 1)
-
-        self.bar_dual_open = ToggleSwitch(self.bar_dual_open_row)
-        self.bar_dual_open.setObjectName(u"bar_dual_open")
-        self.bar_dual_open.setMinimumSize(QSize(44, 26))
-        self.bar_dual_open.setMaximumSize(QSize(44, 26))
-
-        self.bar_dual_open_row_layout.addWidget(self.bar_dual_open, 0, 1, 1, 1, Qt.AlignmentFlag.AlignRight|Qt.AlignmentFlag.AlignVCenter)
-
-
-        self.gb_data_settingLayout.addWidget(self.bar_dual_open_row)
-
-        self.taskbar_drag_enable_row = QWidget(self.gb_data_setting)
-        self.taskbar_drag_enable_row.setObjectName(u"taskbar_drag_enable_row")
-        sizePolicy2.setHeightForWidth(self.taskbar_drag_enable_row.sizePolicy().hasHeightForWidth())
-        self.taskbar_drag_enable_row.setSizePolicy(sizePolicy2)
-        self.taskbar_drag_enable_row_layout = QGridLayout(self.taskbar_drag_enable_row)
-        self.taskbar_drag_enable_row_layout.setSpacing(5)
-        self.taskbar_drag_enable_row_layout.setObjectName(u"taskbar_drag_enable_row_layout")
-        self.taskbar_drag_enable_row_layout.setHorizontalSpacing(12)
-        self.taskbar_drag_enable_row_layout.setContentsMargins(0, 0, 0, 0)
-        self.taskbar_drag_enable_title = QLabel(self.taskbar_drag_enable_row)
-        self.taskbar_drag_enable_title.setObjectName(u"taskbar_drag_enable_title")
-        self.taskbar_drag_enable_title.setMinimumSize(QSize(0, 28))
-        self.taskbar_drag_enable_title.setMaximumSize(QSize(16777215, 28))
-        self.taskbar_drag_enable_title.setProperty(u"settingTitle", True)
-
-        self.taskbar_drag_enable_row_layout.addWidget(self.taskbar_drag_enable_title, 0, 0, 1, 1)
-
-        self.taskbar_drag_enable = ToggleSwitch(self.taskbar_drag_enable_row)
-        self.taskbar_drag_enable.setObjectName(u"taskbar_drag_enable")
-        self.taskbar_drag_enable.setMinimumSize(QSize(44, 26))
-        self.taskbar_drag_enable.setMaximumSize(QSize(44, 26))
-        self.taskbar_drag_enable.setChecked(True)
-
-        self.taskbar_drag_enable_row_layout.addWidget(self.taskbar_drag_enable, 0, 1, 1, 1, Qt.AlignmentFlag.AlignRight|Qt.AlignmentFlag.AlignVCenter)
-
-
-        self.gb_data_settingLayout.addWidget(self.taskbar_drag_enable_row)
-
 
         self.dataContentLayout.addWidget(self.gb_data_setting)
 
@@ -438,6 +353,9 @@ class Ui_SettingDialog(object):
         self.gb_dataLayout.setContentsMargins(10, 15, 10, 10)
         self.bar_sync_metrics_row = QWidget(self.gb_data)
         self.bar_sync_metrics_row.setObjectName(u"bar_sync_metrics_row")
+        sizePolicy2 = QSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Maximum)
+        sizePolicy2.setHorizontalStretch(0)
+        sizePolicy2.setVerticalStretch(0)
         sizePolicy2.setHeightForWidth(self.bar_sync_metrics_row.sizePolicy().hasHeightForWidth())
         self.bar_sync_metrics_row.setSizePolicy(sizePolicy2)
         self.bar_sync_metrics_row_layout = QGridLayout(self.bar_sync_metrics_row)
@@ -569,6 +487,60 @@ class Ui_SettingDialog(object):
         self.gb_layoutLayout.setSpacing(10)
         self.gb_layoutLayout.setObjectName(u"gb_layoutLayout")
         self.gb_layoutLayout.setContentsMargins(10, 15, 10, 10)
+        self.bar_enabled_row = QWidget(self.gb_layout)
+        self.bar_enabled_row.setObjectName(u"bar_enabled_row")
+        sizePolicy2.setHeightForWidth(self.bar_enabled_row.sizePolicy().hasHeightForWidth())
+        self.bar_enabled_row.setSizePolicy(sizePolicy2)
+        self.bar_enabled_row_layout = QGridLayout(self.bar_enabled_row)
+        self.bar_enabled_row_layout.setSpacing(5)
+        self.bar_enabled_row_layout.setObjectName(u"bar_enabled_row_layout")
+        self.bar_enabled_row_layout.setHorizontalSpacing(12)
+        self.bar_enabled_row_layout.setContentsMargins(0, 0, 0, 0)
+        self.bar_enabled_title = QLabel(self.bar_enabled_row)
+        self.bar_enabled_title.setObjectName(u"bar_enabled_title")
+        self.bar_enabled_title.setMinimumSize(QSize(0, 28))
+        self.bar_enabled_title.setMaximumSize(QSize(16777215, 28))
+        self.bar_enabled_title.setProperty(u"settingTitle", True)
+
+        self.bar_enabled_row_layout.addWidget(self.bar_enabled_title, 0, 0, 1, 1)
+
+        self.bar_enabled = ToggleSwitch(self.bar_enabled_row)
+        self.bar_enabled.setObjectName(u"bar_enabled")
+        self.bar_enabled.setMinimumSize(QSize(44, 26))
+        self.bar_enabled.setMaximumSize(QSize(44, 26))
+
+        self.bar_enabled_row_layout.addWidget(self.bar_enabled, 0, 1, 1, 1, Qt.AlignmentFlag.AlignRight|Qt.AlignmentFlag.AlignVCenter)
+
+
+        self.gb_layoutLayout.addWidget(self.bar_enabled_row)
+
+        self.bar_dual_open_row = QWidget(self.gb_layout)
+        self.bar_dual_open_row.setObjectName(u"bar_dual_open_row")
+        sizePolicy2.setHeightForWidth(self.bar_dual_open_row.sizePolicy().hasHeightForWidth())
+        self.bar_dual_open_row.setSizePolicy(sizePolicy2)
+        self.bar_dual_open_row_layout = QGridLayout(self.bar_dual_open_row)
+        self.bar_dual_open_row_layout.setSpacing(5)
+        self.bar_dual_open_row_layout.setObjectName(u"bar_dual_open_row_layout")
+        self.bar_dual_open_row_layout.setHorizontalSpacing(12)
+        self.bar_dual_open_row_layout.setContentsMargins(0, 0, 0, 0)
+        self.bar_dual_open_title = QLabel(self.bar_dual_open_row)
+        self.bar_dual_open_title.setObjectName(u"bar_dual_open_title")
+        self.bar_dual_open_title.setMinimumSize(QSize(0, 28))
+        self.bar_dual_open_title.setMaximumSize(QSize(16777215, 28))
+        self.bar_dual_open_title.setProperty(u"settingTitle", True)
+
+        self.bar_dual_open_row_layout.addWidget(self.bar_dual_open_title, 0, 0, 1, 1)
+
+        self.bar_dual_open = ToggleSwitch(self.bar_dual_open_row)
+        self.bar_dual_open.setObjectName(u"bar_dual_open")
+        self.bar_dual_open.setMinimumSize(QSize(44, 26))
+        self.bar_dual_open.setMaximumSize(QSize(44, 26))
+
+        self.bar_dual_open_row_layout.addWidget(self.bar_dual_open, 0, 1, 1, 1, Qt.AlignmentFlag.AlignRight|Qt.AlignmentFlag.AlignVCenter)
+
+
+        self.gb_layoutLayout.addWidget(self.bar_dual_open_row)
+
         self.float_layout_row = QWidget(self.gb_layout)
         self.float_layout_row.setObjectName(u"float_layout_row")
         sizePolicy3.setHeightForWidth(self.float_layout_row.sizePolicy().hasHeightForWidth())
@@ -618,6 +590,169 @@ class Ui_SettingDialog(object):
 
 
         self.gb_layoutLayout.addWidget(self.float_layout_row)
+
+        self.float_metric_dir_row = QWidget(self.gb_layout)
+        self.float_metric_dir_row.setObjectName(u"float_metric_dir_row")
+        sizePolicy3.setHeightForWidth(self.float_metric_dir_row.sizePolicy().hasHeightForWidth())
+        self.float_metric_dir_row.setSizePolicy(sizePolicy3)
+        self.float_metric_dir_row_layout = QGridLayout(self.float_metric_dir_row)
+        self.float_metric_dir_row_layout.setSpacing(5)
+        self.float_metric_dir_row_layout.setObjectName(u"float_metric_dir_row_layout")
+        self.float_metric_dir_row_layout.setHorizontalSpacing(12)
+        self.float_metric_dir_row_layout.setContentsMargins(0, 0, 0, 0)
+        self.float_metric_dir_row_title = QLabel(self.float_metric_dir_row)
+        self.float_metric_dir_row_title.setObjectName(u"float_metric_dir_row_title")
+        self.float_metric_dir_row_title.setProperty(u"settingTitle", True)
+        self.float_metric_dir_row_title.setMinimumSize(QSize(0, 28))
+        self.float_metric_dir_row_title.setMaximumSize(QSize(16777215, 28))
+
+        self.float_metric_dir_row_layout.addWidget(self.float_metric_dir_row_title, 0, 0, 1, 1)
+
+        self.float_metric_dir_options = QWidget(self.float_metric_dir_row)
+        self.float_metric_dir_options.setObjectName(u"float_metric_dir_options")
+        self.float_metric_dir_options_layout = QHBoxLayout(self.float_metric_dir_options)
+        self.float_metric_dir_options_layout.setSpacing(2)
+        self.float_metric_dir_options_layout.setObjectName(u"float_metric_dir_options_layout")
+        self.float_metric_dir_options_layout.setContentsMargins(0, 0, 0, 0)
+        self.rb_metric_col = QRadioButton(self.float_metric_dir_options)
+        self.rb_metric_col.setObjectName(u"rb_metric_col")
+        self.rb_metric_col.setMinimumSize(QSize(64, 26))
+        self.rb_metric_col.setMaximumSize(QSize(16777215, 26))
+
+        self.float_metric_dir_options_layout.addWidget(self.rb_metric_col)
+
+        self.rb_metric_row = QRadioButton(self.float_metric_dir_options)
+        self.rb_metric_row.setObjectName(u"rb_metric_row")
+        self.rb_metric_row.setMinimumSize(QSize(64, 26))
+        self.rb_metric_row.setMaximumSize(QSize(16777215, 26))
+
+        self.float_metric_dir_options_layout.addWidget(self.rb_metric_row)
+
+
+        self.float_metric_dir_row_layout.addWidget(self.float_metric_dir_options, 0, 1, 1, 1, Qt.AlignmentFlag.AlignRight|Qt.AlignmentFlag.AlignVCenter)
+
+
+        self.gb_layoutLayout.addWidget(self.float_metric_dir_row)
+
+        self.taskbar_layout_row = QWidget(self.gb_layout)
+        self.taskbar_layout_row.setObjectName(u"taskbar_layout_row")
+        sizePolicy3.setHeightForWidth(self.taskbar_layout_row.sizePolicy().hasHeightForWidth())
+        self.taskbar_layout_row.setSizePolicy(sizePolicy3)
+        self.taskbar_layout_row_layout = QGridLayout(self.taskbar_layout_row)
+        self.taskbar_layout_row_layout.setSpacing(5)
+        self.taskbar_layout_row_layout.setObjectName(u"taskbar_layout_row_layout")
+        self.taskbar_layout_row_layout.setHorizontalSpacing(12)
+        self.taskbar_layout_row_layout.setContentsMargins(0, 0, 0, 0)
+        self.taskbar_layout_row_title = QLabel(self.taskbar_layout_row)
+        self.taskbar_layout_row_title.setObjectName(u"taskbar_layout_row_title")
+        self.taskbar_layout_row_title.setProperty(u"settingTitle", True)
+        self.taskbar_layout_row_title.setMinimumSize(QSize(0, 28))
+        self.taskbar_layout_row_title.setMaximumSize(QSize(16777215, 28))
+
+        self.taskbar_layout_row_layout.addWidget(self.taskbar_layout_row_title, 0, 0, 1, 1)
+
+        self.taskbar_layout_options = QWidget(self.taskbar_layout_row)
+        self.taskbar_layout_options.setObjectName(u"taskbar_layout_options")
+        self.taskbar_layout_options_layout = QHBoxLayout(self.taskbar_layout_options)
+        self.taskbar_layout_options_layout.setSpacing(2)
+        self.taskbar_layout_options_layout.setObjectName(u"taskbar_layout_options_layout")
+        self.taskbar_layout_options_layout.setContentsMargins(0, 0, 0, 0)
+        self.rb_taskbar_layout_vertical = QRadioButton(self.taskbar_layout_options)
+        self.rb_taskbar_layout_vertical.setObjectName(u"rb_taskbar_layout_vertical")
+        self.rb_taskbar_layout_vertical.setMinimumSize(QSize(56, 26))
+        self.rb_taskbar_layout_vertical.setMaximumSize(QSize(16777215, 26))
+
+        self.taskbar_layout_options_layout.addWidget(self.rb_taskbar_layout_vertical)
+
+        self.rb_taskbar_layout_horizontal = QRadioButton(self.taskbar_layout_options)
+        self.rb_taskbar_layout_horizontal.setObjectName(u"rb_taskbar_layout_horizontal")
+        self.rb_taskbar_layout_horizontal.setMinimumSize(QSize(56, 26))
+        self.rb_taskbar_layout_horizontal.setMaximumSize(QSize(16777215, 26))
+
+        self.taskbar_layout_options_layout.addWidget(self.rb_taskbar_layout_horizontal)
+
+        self.rb_taskbar_layout_matrix = QRadioButton(self.taskbar_layout_options)
+        self.rb_taskbar_layout_matrix.setObjectName(u"rb_taskbar_layout_matrix")
+        self.rb_taskbar_layout_matrix.setMinimumSize(QSize(56, 26))
+        self.rb_taskbar_layout_matrix.setMaximumSize(QSize(16777215, 26))
+
+        self.taskbar_layout_options_layout.addWidget(self.rb_taskbar_layout_matrix)
+
+
+        self.taskbar_layout_row_layout.addWidget(self.taskbar_layout_options, 0, 1, 1, 1, Qt.AlignmentFlag.AlignRight|Qt.AlignmentFlag.AlignVCenter)
+
+
+        self.gb_layoutLayout.addWidget(self.taskbar_layout_row)
+
+        self.taskbar_metric_dir_row = QWidget(self.gb_layout)
+        self.taskbar_metric_dir_row.setObjectName(u"taskbar_metric_dir_row")
+        sizePolicy3.setHeightForWidth(self.taskbar_metric_dir_row.sizePolicy().hasHeightForWidth())
+        self.taskbar_metric_dir_row.setSizePolicy(sizePolicy3)
+        self.taskbar_metric_dir_row_layout = QGridLayout(self.taskbar_metric_dir_row)
+        self.taskbar_metric_dir_row_layout.setSpacing(5)
+        self.taskbar_metric_dir_row_layout.setObjectName(u"taskbar_metric_dir_row_layout")
+        self.taskbar_metric_dir_row_layout.setHorizontalSpacing(12)
+        self.taskbar_metric_dir_row_layout.setContentsMargins(0, 0, 0, 0)
+        self.taskbar_metric_dir_row_title = QLabel(self.taskbar_metric_dir_row)
+        self.taskbar_metric_dir_row_title.setObjectName(u"taskbar_metric_dir_row_title")
+        self.taskbar_metric_dir_row_title.setProperty(u"settingTitle", True)
+        self.taskbar_metric_dir_row_title.setMinimumSize(QSize(0, 28))
+        self.taskbar_metric_dir_row_title.setMaximumSize(QSize(16777215, 28))
+
+        self.taskbar_metric_dir_row_layout.addWidget(self.taskbar_metric_dir_row_title, 0, 0, 1, 1)
+
+        self.taskbar_metric_dir_options = QWidget(self.taskbar_metric_dir_row)
+        self.taskbar_metric_dir_options.setObjectName(u"taskbar_metric_dir_options")
+        self.taskbar_metric_dir_options_layout = QHBoxLayout(self.taskbar_metric_dir_options)
+        self.taskbar_metric_dir_options_layout.setSpacing(2)
+        self.taskbar_metric_dir_options_layout.setObjectName(u"taskbar_metric_dir_options_layout")
+        self.taskbar_metric_dir_options_layout.setContentsMargins(0, 0, 0, 0)
+        self.rb_taskbar_metric_col = QRadioButton(self.taskbar_metric_dir_options)
+        self.rb_taskbar_metric_col.setObjectName(u"rb_taskbar_metric_col")
+        self.rb_taskbar_metric_col.setMinimumSize(QSize(64, 26))
+        self.rb_taskbar_metric_col.setMaximumSize(QSize(16777215, 26))
+
+        self.taskbar_metric_dir_options_layout.addWidget(self.rb_taskbar_metric_col)
+
+        self.rb_taskbar_metric_row = QRadioButton(self.taskbar_metric_dir_options)
+        self.rb_taskbar_metric_row.setObjectName(u"rb_taskbar_metric_row")
+        self.rb_taskbar_metric_row.setMinimumSize(QSize(64, 26))
+        self.rb_taskbar_metric_row.setMaximumSize(QSize(16777215, 26))
+
+        self.taskbar_metric_dir_options_layout.addWidget(self.rb_taskbar_metric_row)
+
+
+        self.taskbar_metric_dir_row_layout.addWidget(self.taskbar_metric_dir_options, 0, 1, 1, 1, Qt.AlignmentFlag.AlignRight|Qt.AlignmentFlag.AlignVCenter)
+
+
+        self.gb_layoutLayout.addWidget(self.taskbar_metric_dir_row)
+
+        self.cb_grid_row = QWidget(self.gb_layout)
+        self.cb_grid_row.setObjectName(u"cb_grid_row")
+        sizePolicy2.setHeightForWidth(self.cb_grid_row.sizePolicy().hasHeightForWidth())
+        self.cb_grid_row.setSizePolicy(sizePolicy2)
+        self.cb_grid_row_layout = QGridLayout(self.cb_grid_row)
+        self.cb_grid_row_layout.setSpacing(5)
+        self.cb_grid_row_layout.setObjectName(u"cb_grid_row_layout")
+        self.cb_grid_row_layout.setHorizontalSpacing(12)
+        self.cb_grid_row_layout.setContentsMargins(0, 0, 0, 0)
+        self.cb_grid_title = QLabel(self.cb_grid_row)
+        self.cb_grid_title.setObjectName(u"cb_grid_title")
+        self.cb_grid_title.setMinimumSize(QSize(0, 28))
+        self.cb_grid_title.setMaximumSize(QSize(16777215, 28))
+        self.cb_grid_title.setProperty(u"settingTitle", True)
+
+        self.cb_grid_row_layout.addWidget(self.cb_grid_title, 0, 0, 1, 1)
+
+        self.cb_grid = ToggleSwitch(self.cb_grid_row)
+        self.cb_grid.setObjectName(u"cb_grid")
+        self.cb_grid.setMinimumSize(QSize(44, 26))
+        self.cb_grid.setMaximumSize(QSize(44, 26))
+
+        self.cb_grid_row_layout.addWidget(self.cb_grid, 0, 1, 1, 1, Qt.AlignmentFlag.AlignRight|Qt.AlignmentFlag.AlignVCenter)
+
+
+        self.gb_layoutLayout.addWidget(self.cb_grid_row)
 
         self.float_limit_container = QWidget(self.gb_layout)
         self.float_limit_container.setObjectName(u"float_limit_container")
@@ -838,6 +973,138 @@ class Ui_SettingDialog(object):
 
         self.gb_layoutLayout.addWidget(self.taskbar_rows_row)
 
+        self.taskbar_max_items_row = QWidget(self.gb_layout)
+        self.taskbar_max_items_row.setObjectName(u"taskbar_max_items_row")
+        sizePolicy3.setHeightForWidth(self.taskbar_max_items_row.sizePolicy().hasHeightForWidth())
+        self.taskbar_max_items_row.setSizePolicy(sizePolicy3)
+        self.taskbar_max_items_row_layout = QGridLayout(self.taskbar_max_items_row)
+        self.taskbar_max_items_row_layout.setSpacing(5)
+        self.taskbar_max_items_row_layout.setObjectName(u"taskbar_max_items_row_layout")
+        self.taskbar_max_items_row_layout.setHorizontalSpacing(12)
+        self.taskbar_max_items_row_layout.setContentsMargins(0, 0, 0, 0)
+        self.taskbar_max_items_title = QLabel(self.taskbar_max_items_row)
+        self.taskbar_max_items_title.setObjectName(u"taskbar_max_items_title")
+        self.taskbar_max_items_title.setMinimumSize(QSize(0, 28))
+        self.taskbar_max_items_title.setMaximumSize(QSize(16777215, 28))
+        self.taskbar_max_items_title.setProperty(u"settingTitle", True)
+
+        self.taskbar_max_items_row_layout.addWidget(self.taskbar_max_items_title, 0, 0, 1, 1)
+
+        self.sb_taskbar_max_items = QSpinBox(self.taskbar_max_items_row)
+        self.sb_taskbar_max_items.setObjectName(u"sb_taskbar_max_items")
+        self.sb_taskbar_max_items.setMinimum(1)
+        self.sb_taskbar_max_items.setMaximum(20)
+        self.sb_taskbar_max_items.setValue(3)
+        self.sb_taskbar_max_items.setMinimumSize(QSize(100, 28))
+        self.sb_taskbar_max_items.setMaximumSize(QSize(100, 28))
+
+        self.taskbar_max_items_row_layout.addWidget(self.sb_taskbar_max_items, 0, 1, 1, 1, Qt.AlignmentFlag.AlignRight|Qt.AlignmentFlag.AlignVCenter)
+
+
+        self.gb_layoutLayout.addWidget(self.taskbar_max_items_row)
+
+        self.taskbar_matrix_container = QWidget(self.gb_layout)
+        self.taskbar_matrix_container.setObjectName(u"taskbar_matrix_container")
+        sizePolicy2.setHeightForWidth(self.taskbar_matrix_container.sizePolicy().hasHeightForWidth())
+        self.taskbar_matrix_container.setSizePolicy(sizePolicy2)
+        self.taskbar_matrix_container_layout = QVBoxLayout(self.taskbar_matrix_container)
+        self.taskbar_matrix_container_layout.setSpacing(10)
+        self.taskbar_matrix_container_layout.setObjectName(u"taskbar_matrix_container_layout")
+        self.taskbar_matrix_container_layout.setContentsMargins(0, 0, 0, 0)
+        self.taskbar_matrix_dims_row = QWidget(self.taskbar_matrix_container)
+        self.taskbar_matrix_dims_row.setObjectName(u"taskbar_matrix_dims_row")
+        sizePolicy2.setHeightForWidth(self.taskbar_matrix_dims_row.sizePolicy().hasHeightForWidth())
+        self.taskbar_matrix_dims_row.setSizePolicy(sizePolicy2)
+        self.taskbar_matrix_dims_grid = QGridLayout(self.taskbar_matrix_dims_row)
+        self.taskbar_matrix_dims_grid.setSpacing(8)
+        self.taskbar_matrix_dims_grid.setObjectName(u"taskbar_matrix_dims_grid")
+        self.taskbar_matrix_dims_grid.setHorizontalSpacing(12)
+        self.taskbar_matrix_dims_grid.setContentsMargins(0, 0, 0, 0)
+        self.taskbar_matrix_rows_label = QLabel(self.taskbar_matrix_dims_row)
+        self.taskbar_matrix_rows_label.setObjectName(u"taskbar_matrix_rows_label")
+        self.taskbar_matrix_rows_label.setMinimumSize(QSize(0, 28))
+        self.taskbar_matrix_rows_label.setMaximumSize(QSize(16777215, 28))
+        self.taskbar_matrix_rows_label.setProperty(u"settingTitle", True)
+
+        self.taskbar_matrix_dims_grid.addWidget(self.taskbar_matrix_rows_label, 0, 0, 1, 1)
+
+        self.sb_taskbar_matrix_rows = QSpinBox(self.taskbar_matrix_dims_row)
+        self.sb_taskbar_matrix_rows.setObjectName(u"sb_taskbar_matrix_rows")
+        self.sb_taskbar_matrix_rows.setMinimum(1)
+        self.sb_taskbar_matrix_rows.setMaximum(4)
+        self.sb_taskbar_matrix_rows.setValue(2)
+        self.sb_taskbar_matrix_rows.setMinimumSize(QSize(100, 28))
+        self.sb_taskbar_matrix_rows.setMaximumSize(QSize(100, 28))
+
+        self.taskbar_matrix_dims_grid.addWidget(self.sb_taskbar_matrix_rows, 0, 1, 1, 1, Qt.AlignmentFlag.AlignRight|Qt.AlignmentFlag.AlignVCenter)
+
+        self.taskbar_matrix_cols_label = QLabel(self.taskbar_matrix_dims_row)
+        self.taskbar_matrix_cols_label.setObjectName(u"taskbar_matrix_cols_label")
+        self.taskbar_matrix_cols_label.setMinimumSize(QSize(0, 28))
+        self.taskbar_matrix_cols_label.setMaximumSize(QSize(16777215, 28))
+        self.taskbar_matrix_cols_label.setProperty(u"settingTitle", True)
+
+        self.taskbar_matrix_dims_grid.addWidget(self.taskbar_matrix_cols_label, 1, 0, 1, 1)
+
+        self.sb_taskbar_matrix_cols = QSpinBox(self.taskbar_matrix_dims_row)
+        self.sb_taskbar_matrix_cols.setObjectName(u"sb_taskbar_matrix_cols")
+        self.sb_taskbar_matrix_cols.setMinimum(1)
+        self.sb_taskbar_matrix_cols.setMaximum(20)
+        self.sb_taskbar_matrix_cols.setValue(2)
+        self.sb_taskbar_matrix_cols.setMinimumSize(QSize(100, 28))
+        self.sb_taskbar_matrix_cols.setMaximumSize(QSize(100, 28))
+
+        self.taskbar_matrix_dims_grid.addWidget(self.sb_taskbar_matrix_cols, 1, 1, 1, 1, Qt.AlignmentFlag.AlignRight|Qt.AlignmentFlag.AlignVCenter)
+
+
+        self.taskbar_matrix_container_layout.addWidget(self.taskbar_matrix_dims_row)
+
+        self.taskbar_matrix_order_row = QWidget(self.taskbar_matrix_container)
+        self.taskbar_matrix_order_row.setObjectName(u"taskbar_matrix_order_row")
+        sizePolicy3.setHeightForWidth(self.taskbar_matrix_order_row.sizePolicy().hasHeightForWidth())
+        self.taskbar_matrix_order_row.setSizePolicy(sizePolicy3)
+        self.taskbar_matrix_order_row_layout = QGridLayout(self.taskbar_matrix_order_row)
+        self.taskbar_matrix_order_row_layout.setSpacing(5)
+        self.taskbar_matrix_order_row_layout.setObjectName(u"taskbar_matrix_order_row_layout")
+        self.taskbar_matrix_order_row_layout.setHorizontalSpacing(12)
+        self.taskbar_matrix_order_row_layout.setContentsMargins(0, 0, 0, 0)
+        self.taskbar_matrix_order_row_title = QLabel(self.taskbar_matrix_order_row)
+        self.taskbar_matrix_order_row_title.setObjectName(u"taskbar_matrix_order_row_title")
+        self.taskbar_matrix_order_row_title.setProperty(u"settingTitle", True)
+        self.taskbar_matrix_order_row_title.setMinimumSize(QSize(0, 28))
+        self.taskbar_matrix_order_row_title.setMaximumSize(QSize(16777215, 28))
+
+        self.taskbar_matrix_order_row_layout.addWidget(self.taskbar_matrix_order_row_title, 0, 0, 1, 1)
+
+        self.taskbar_matrix_order_options = QWidget(self.taskbar_matrix_order_row)
+        self.taskbar_matrix_order_options.setObjectName(u"taskbar_matrix_order_options")
+        self.taskbar_matrix_order_options_layout = QHBoxLayout(self.taskbar_matrix_order_options)
+        self.taskbar_matrix_order_options_layout.setSpacing(2)
+        self.taskbar_matrix_order_options_layout.setObjectName(u"taskbar_matrix_order_options_layout")
+        self.taskbar_matrix_order_options_layout.setContentsMargins(0, 0, 0, 0)
+        self.rb_taskbar_matrix_row_major = QRadioButton(self.taskbar_matrix_order_options)
+        self.rb_taskbar_matrix_row_major.setObjectName(u"rb_taskbar_matrix_row_major")
+        self.rb_taskbar_matrix_row_major.setMinimumSize(QSize(64, 26))
+        self.rb_taskbar_matrix_row_major.setMaximumSize(QSize(16777215, 26))
+
+        self.taskbar_matrix_order_options_layout.addWidget(self.rb_taskbar_matrix_row_major)
+
+        self.rb_taskbar_matrix_col_major = QRadioButton(self.taskbar_matrix_order_options)
+        self.rb_taskbar_matrix_col_major.setObjectName(u"rb_taskbar_matrix_col_major")
+        self.rb_taskbar_matrix_col_major.setMinimumSize(QSize(64, 26))
+        self.rb_taskbar_matrix_col_major.setMaximumSize(QSize(16777215, 26))
+
+        self.taskbar_matrix_order_options_layout.addWidget(self.rb_taskbar_matrix_col_major)
+
+
+        self.taskbar_matrix_order_row_layout.addWidget(self.taskbar_matrix_order_options, 0, 1, 1, 1, Qt.AlignmentFlag.AlignRight|Qt.AlignmentFlag.AlignVCenter)
+
+
+        self.taskbar_matrix_container_layout.addWidget(self.taskbar_matrix_order_row)
+
+
+        self.gb_layoutLayout.addWidget(self.taskbar_matrix_container)
+
         self.float_paging_settings = QWidget(self.gb_layout)
         self.float_paging_settings.setObjectName(u"float_paging_settings")
         sizePolicy3.setHeightForWidth(self.float_paging_settings.sizePolicy().hasHeightForWidth())
@@ -1027,49 +1294,6 @@ class Ui_SettingDialog(object):
 
         self.gb_layoutLayout.addWidget(self.page_interval_row)
 
-        self.float_metric_dir_row = QWidget(self.gb_layout)
-        self.float_metric_dir_row.setObjectName(u"float_metric_dir_row")
-        sizePolicy3.setHeightForWidth(self.float_metric_dir_row.sizePolicy().hasHeightForWidth())
-        self.float_metric_dir_row.setSizePolicy(sizePolicy3)
-        self.float_metric_dir_row_layout = QGridLayout(self.float_metric_dir_row)
-        self.float_metric_dir_row_layout.setSpacing(5)
-        self.float_metric_dir_row_layout.setObjectName(u"float_metric_dir_row_layout")
-        self.float_metric_dir_row_layout.setHorizontalSpacing(12)
-        self.float_metric_dir_row_layout.setContentsMargins(0, 0, 0, 0)
-        self.float_metric_dir_row_title = QLabel(self.float_metric_dir_row)
-        self.float_metric_dir_row_title.setObjectName(u"float_metric_dir_row_title")
-        self.float_metric_dir_row_title.setProperty(u"settingTitle", True)
-        self.float_metric_dir_row_title.setMinimumSize(QSize(0, 28))
-        self.float_metric_dir_row_title.setMaximumSize(QSize(16777215, 28))
-
-        self.float_metric_dir_row_layout.addWidget(self.float_metric_dir_row_title, 0, 0, 1, 1)
-
-        self.float_metric_dir_options = QWidget(self.float_metric_dir_row)
-        self.float_metric_dir_options.setObjectName(u"float_metric_dir_options")
-        self.float_metric_dir_options_layout = QHBoxLayout(self.float_metric_dir_options)
-        self.float_metric_dir_options_layout.setSpacing(2)
-        self.float_metric_dir_options_layout.setObjectName(u"float_metric_dir_options_layout")
-        self.float_metric_dir_options_layout.setContentsMargins(0, 0, 0, 0)
-        self.rb_metric_col = QRadioButton(self.float_metric_dir_options)
-        self.rb_metric_col.setObjectName(u"rb_metric_col")
-        self.rb_metric_col.setMinimumSize(QSize(64, 26))
-        self.rb_metric_col.setMaximumSize(QSize(16777215, 26))
-
-        self.float_metric_dir_options_layout.addWidget(self.rb_metric_col)
-
-        self.rb_metric_row = QRadioButton(self.float_metric_dir_options)
-        self.rb_metric_row.setObjectName(u"rb_metric_row")
-        self.rb_metric_row.setMinimumSize(QSize(64, 26))
-        self.rb_metric_row.setMaximumSize(QSize(16777215, 26))
-
-        self.float_metric_dir_options_layout.addWidget(self.rb_metric_row)
-
-
-        self.float_metric_dir_row_layout.addWidget(self.float_metric_dir_options, 0, 1, 1, 1, Qt.AlignmentFlag.AlignRight|Qt.AlignmentFlag.AlignVCenter)
-
-
-        self.gb_layoutLayout.addWidget(self.float_metric_dir_row)
-
         self.line_interval_row = QWidget(self.gb_layout)
         self.line_interval_row.setObjectName(u"line_interval_row")
         sizePolicy3.setHeightForWidth(self.line_interval_row.sizePolicy().hasHeightForWidth())
@@ -1147,33 +1371,6 @@ class Ui_SettingDialog(object):
 
 
         self.gb_layoutLayout.addWidget(self.column_spacing_row)
-
-        self.cb_grid_row = QWidget(self.gb_layout)
-        self.cb_grid_row.setObjectName(u"cb_grid_row")
-        sizePolicy2.setHeightForWidth(self.cb_grid_row.sizePolicy().hasHeightForWidth())
-        self.cb_grid_row.setSizePolicy(sizePolicy2)
-        self.cb_grid_row_layout = QGridLayout(self.cb_grid_row)
-        self.cb_grid_row_layout.setSpacing(5)
-        self.cb_grid_row_layout.setObjectName(u"cb_grid_row_layout")
-        self.cb_grid_row_layout.setHorizontalSpacing(12)
-        self.cb_grid_row_layout.setContentsMargins(0, 0, 0, 0)
-        self.cb_grid_title = QLabel(self.cb_grid_row)
-        self.cb_grid_title.setObjectName(u"cb_grid_title")
-        self.cb_grid_title.setMinimumSize(QSize(0, 28))
-        self.cb_grid_title.setMaximumSize(QSize(16777215, 28))
-        self.cb_grid_title.setProperty(u"settingTitle", True)
-
-        self.cb_grid_row_layout.addWidget(self.cb_grid_title, 0, 0, 1, 1)
-
-        self.cb_grid = ToggleSwitch(self.cb_grid_row)
-        self.cb_grid.setObjectName(u"cb_grid")
-        self.cb_grid.setMinimumSize(QSize(44, 26))
-        self.cb_grid.setMaximumSize(QSize(44, 26))
-
-        self.cb_grid_row_layout.addWidget(self.cb_grid, 0, 1, 1, 1, Qt.AlignmentFlag.AlignRight|Qt.AlignmentFlag.AlignVCenter)
-
-
-        self.gb_layoutLayout.addWidget(self.cb_grid_row)
 
 
         self.dataContentLayout.addWidget(self.gb_layout)
@@ -2852,6 +3049,34 @@ class Ui_SettingDialog(object):
 
         self.gb_fcnLayout.addWidget(self.cb_edge_hide_row)
 
+        self.taskbar_drag_enable_row = QWidget(self.gb_fcn)
+        self.taskbar_drag_enable_row.setObjectName(u"taskbar_drag_enable_row")
+        sizePolicy2.setHeightForWidth(self.taskbar_drag_enable_row.sizePolicy().hasHeightForWidth())
+        self.taskbar_drag_enable_row.setSizePolicy(sizePolicy2)
+        self.taskbar_drag_enable_row_layout = QGridLayout(self.taskbar_drag_enable_row)
+        self.taskbar_drag_enable_row_layout.setSpacing(5)
+        self.taskbar_drag_enable_row_layout.setObjectName(u"taskbar_drag_enable_row_layout")
+        self.taskbar_drag_enable_row_layout.setHorizontalSpacing(12)
+        self.taskbar_drag_enable_row_layout.setContentsMargins(0, 0, 0, 0)
+        self.taskbar_drag_enable_title = QLabel(self.taskbar_drag_enable_row)
+        self.taskbar_drag_enable_title.setObjectName(u"taskbar_drag_enable_title")
+        self.taskbar_drag_enable_title.setMinimumSize(QSize(0, 28))
+        self.taskbar_drag_enable_title.setMaximumSize(QSize(16777215, 28))
+        self.taskbar_drag_enable_title.setProperty(u"settingTitle", True)
+
+        self.taskbar_drag_enable_row_layout.addWidget(self.taskbar_drag_enable_title, 0, 0, 1, 1)
+
+        self.taskbar_drag_enable = ToggleSwitch(self.taskbar_drag_enable_row)
+        self.taskbar_drag_enable.setObjectName(u"taskbar_drag_enable")
+        self.taskbar_drag_enable.setMinimumSize(QSize(44, 26))
+        self.taskbar_drag_enable.setMaximumSize(QSize(44, 26))
+        self.taskbar_drag_enable.setChecked(True)
+
+        self.taskbar_drag_enable_row_layout.addWidget(self.taskbar_drag_enable, 0, 1, 1, 1, Qt.AlignmentFlag.AlignRight|Qt.AlignmentFlag.AlignVCenter)
+
+
+        self.gb_fcnLayout.addWidget(self.taskbar_drag_enable_row)
+
 
         self.generalContentLayout.addWidget(self.gb_fcn)
 
@@ -4121,21 +4346,6 @@ class Ui_SettingDialog(object):
 #if QT_CONFIG(accessibility)
         self.cb_chart_enabled.setAccessibleName(QCoreApplication.translate("SettingDialog", u"\u5141\u8bb8\u5355\u51fb\u6761\u76ee\u663e\u793a\u884c\u60c5\u56fe\u8868", None))
 #endif // QT_CONFIG(accessibility)
-        self.bar_enabled_title.setText(QCoreApplication.translate("SettingDialog", u"\u5728\u4efb\u52a1\u680f\u4e2d\u663e\u793a\u884c\u60c5", None))
-        self.bar_enabled.setText(QCoreApplication.translate("SettingDialog", u"\u5728\u4efb\u52a1\u680f\u4e2d\u663e\u793a\u884c\u60c5", None))
-#if QT_CONFIG(accessibility)
-        self.bar_enabled.setAccessibleName(QCoreApplication.translate("SettingDialog", u"\u5728\u4efb\u52a1\u680f\u4e2d\u663e\u793a\u884c\u60c5", None))
-#endif // QT_CONFIG(accessibility)
-        self.bar_dual_open_title.setText(QCoreApplication.translate("SettingDialog", u"\u5f00\u542f\u4efb\u52a1\u680f\u884c\u60c5\u65f6\u4fdd\u7559\u6d6e\u7a97", None))
-        self.bar_dual_open.setText(QCoreApplication.translate("SettingDialog", u"\u5f00\u542f\u4efb\u52a1\u680f\u884c\u60c5\u65f6\u4fdd\u7559\u6d6e\u7a97", None))
-#if QT_CONFIG(accessibility)
-        self.bar_dual_open.setAccessibleName(QCoreApplication.translate("SettingDialog", u"\u5f00\u542f\u4efb\u52a1\u680f\u884c\u60c5\u65f6\u4fdd\u7559\u6d6e\u7a97", None))
-#endif // QT_CONFIG(accessibility)
-        self.taskbar_drag_enable_title.setText(QCoreApplication.translate("SettingDialog", u"\u62d6\u52a8\u6d6e\u7a97\u81f3\u4efb\u52a1\u680f\u542f\u7528\u4efb\u52a1\u680f\u884c\u60c5", None))
-        self.taskbar_drag_enable.setText(QCoreApplication.translate("SettingDialog", u"\u62d6\u52a8\u6d6e\u7a97\u81f3\u4efb\u52a1\u680f\u542f\u7528\u4efb\u52a1\u680f\u884c\u60c5", None))
-#if QT_CONFIG(accessibility)
-        self.taskbar_drag_enable.setAccessibleName(QCoreApplication.translate("SettingDialog", u"\u62d6\u52a8\u6d6e\u7a97\u81f3\u4efb\u52a1\u680f\u542f\u7528\u4efb\u52a1\u680f\u884c\u60c5", None))
-#endif // QT_CONFIG(accessibility)
         self.gb_data.setTitle(QCoreApplication.translate("SettingDialog", u"\u6307\u6807\u663e\u793a", None))
         self.bar_sync_metrics_title.setText(QCoreApplication.translate("SettingDialog", u"\u6d6e\u7a97\u4e0e\u83dc\u5355\u680f\u5171\u7528\u6307\u6807\u6392\u5e03", None))
         self.bar_sync_metrics.setText(QCoreApplication.translate("SettingDialog", u"\u6d6e\u7a97\u4e0e\u83dc\u5355\u680f\u5171\u7528\u6307\u6807\u6392\u5e03", None))
@@ -4159,10 +4369,38 @@ class Ui_SettingDialog(object):
 #endif // QT_CONFIG(accessibility)
         self.cb_head_description.setText(QCoreApplication.translate("SettingDialog", u"\u6307\u6807\u53cc\u884c\u663e\u793a\u6216\u77e9\u9635\u5e03\u5c40\u65f6\u4e0d\u652f\u6301\u8868\u5934\u663e\u793a", None))
         self.gb_layout.setTitle(QCoreApplication.translate("SettingDialog", u"\u5e03\u5c40\u4e0e\u7ffb\u9875", None))
+        self.bar_enabled_title.setText(QCoreApplication.translate("SettingDialog", u"\u5728\u4efb\u52a1\u680f\u4e2d\u663e\u793a\u884c\u60c5", None))
+        self.bar_enabled.setText(QCoreApplication.translate("SettingDialog", u"\u5728\u4efb\u52a1\u680f\u4e2d\u663e\u793a\u884c\u60c5", None))
+#if QT_CONFIG(accessibility)
+        self.bar_enabled.setAccessibleName(QCoreApplication.translate("SettingDialog", u"\u5728\u4efb\u52a1\u680f\u4e2d\u663e\u793a\u884c\u60c5", None))
+#endif // QT_CONFIG(accessibility)
+        self.bar_dual_open_title.setText(QCoreApplication.translate("SettingDialog", u"\u5f00\u542f\u4efb\u52a1\u680f\u884c\u60c5\u65f6\u4fdd\u7559\u6d6e\u7a97", None))
+        self.bar_dual_open.setText(QCoreApplication.translate("SettingDialog", u"\u5f00\u542f\u4efb\u52a1\u680f\u884c\u60c5\u65f6\u4fdd\u7559\u6d6e\u7a97", None))
+#if QT_CONFIG(accessibility)
+        self.bar_dual_open.setAccessibleName(QCoreApplication.translate("SettingDialog", u"\u5f00\u542f\u4efb\u52a1\u680f\u884c\u60c5\u65f6\u4fdd\u7559\u6d6e\u7a97", None))
+#endif // QT_CONFIG(accessibility)
         self.float_layout_row_title.setText(QCoreApplication.translate("SettingDialog", u"\u6392\u5217\u65b9\u5f0f", None))
         self.rb_layout_vertical.setText(QCoreApplication.translate("SettingDialog", u"\u7eb5\u5411", None))
         self.rb_layout_horizontal.setText(QCoreApplication.translate("SettingDialog", u"\u6a2a\u5411", None))
         self.rb_layout_matrix.setText(QCoreApplication.translate("SettingDialog", u"\u77e9\u9635", None))
+        self.float_metric_dir_row_title.setText(QCoreApplication.translate("SettingDialog", u"\u6307\u6807\u6392\u5217\u65b9\u5411", None))
+        self.rb_metric_col.setText(QCoreApplication.translate("SettingDialog", u"\u6a2a\u5411", None))
+        self.rb_metric_row.setText(QCoreApplication.translate("SettingDialog", u"\u7eb5\u5411", None))
+        self.taskbar_layout_row_title.setText(QCoreApplication.translate("SettingDialog", u"\u4efb\u52a1\u680f\u6392\u5217\u65b9\u5f0f", None))
+        self.rb_taskbar_layout_vertical.setText(QCoreApplication.translate("SettingDialog", u"\u7eb5\u5411", None))
+        self.rb_taskbar_layout_horizontal.setText(QCoreApplication.translate("SettingDialog", u"\u6a2a\u5411", None))
+        self.rb_taskbar_layout_matrix.setText(QCoreApplication.translate("SettingDialog", u"\u77e9\u9635", None))
+        self.taskbar_metric_dir_row_title.setText(QCoreApplication.translate("SettingDialog", u"\u4efb\u52a1\u680f\u6307\u6807\u6392\u5217\u65b9\u5411", None))
+        self.rb_taskbar_metric_col.setText(QCoreApplication.translate("SettingDialog", u"\u6a2a\u5411", None))
+        self.rb_taskbar_metric_row.setText(QCoreApplication.translate("SettingDialog", u"\u7eb5\u5411", None))
+        self.cb_grid_title.setText(QCoreApplication.translate("SettingDialog", u"\u663e\u793a\u5206\u9694\u7ebf", None))
+        self.cb_grid.setText(QCoreApplication.translate("SettingDialog", u"\u663e\u793a\u5206\u9694\u7ebf", None))
+#if QT_CONFIG(accessibility)
+        self.cb_grid.setAccessibleName(QCoreApplication.translate("SettingDialog", u"\u663e\u793a\u5206\u9694\u7ebf", None))
+#endif // QT_CONFIG(accessibility)
+#if QT_CONFIG(accessibility)
+        self.cb_grid.setAccessibleDescription(QCoreApplication.translate("SettingDialog", u"\u6b63\u4ea4\u5355\u884c\u8868\u683c\u7ed8\u5236\u7f51\u683c\u7ebf\uff0c\u5176\u4f59\u6a21\u5f0f\u7ed8\u5236\u4e2a\u80a1\u5206\u9694\u7ebf\u3002", None))
+#endif // QT_CONFIG(accessibility)
         self.cb_float_limit_enabled_title.setText(QCoreApplication.translate("SettingDialog", u"\u9650\u5236\u6d6e\u7a97\u663e\u793a\u6570\u91cf", None))
         self.cb_float_limit_enabled.setText(QCoreApplication.translate("SettingDialog", u"\u9650\u5236\u6d6e\u7a97\u663e\u793a\u6570\u91cf", None))
 #if QT_CONFIG(accessibility)
@@ -4183,6 +4421,15 @@ class Ui_SettingDialog(object):
         self.menubar_max_items.setSuffix(QCoreApplication.translate("SettingDialog", u" \u53ea", None))
         self.taskbarLimitsLayout_label_0.setText(QCoreApplication.translate("SettingDialog", u"\u4efb\u52a1\u680f\u884c\u6570\u9650\u5236", None))
         self.taskbar_rows.setSuffix(QCoreApplication.translate("SettingDialog", u" \u884c", None))
+        self.taskbar_max_items_title.setText(QCoreApplication.translate("SettingDialog", u"\u4efb\u52a1\u680f\u663e\u793a\u6570\u91cf", None))
+        self.sb_taskbar_max_items.setSuffix(QCoreApplication.translate("SettingDialog", u" \u53ea", None))
+        self.taskbar_matrix_rows_label.setText(QCoreApplication.translate("SettingDialog", u"\u4efb\u52a1\u680f\u77e9\u9635\u884c\u6570", None))
+        self.sb_taskbar_matrix_rows.setSuffix(QCoreApplication.translate("SettingDialog", u" \u884c", None))
+        self.taskbar_matrix_cols_label.setText(QCoreApplication.translate("SettingDialog", u"\u4efb\u52a1\u680f\u77e9\u9635\u5217\u6570", None))
+        self.sb_taskbar_matrix_cols.setSuffix(QCoreApplication.translate("SettingDialog", u" \u5217", None))
+        self.taskbar_matrix_order_row_title.setText(QCoreApplication.translate("SettingDialog", u"\u4efb\u52a1\u680f\u6392\u5217\u987a\u5e8f", None))
+        self.rb_taskbar_matrix_row_major.setText(QCoreApplication.translate("SettingDialog", u"\u884c\u4f18\u5148", None))
+        self.rb_taskbar_matrix_col_major.setText(QCoreApplication.translate("SettingDialog", u"\u5217\u4f18\u5148", None))
         self.float_paging_mode_label.setText(QCoreApplication.translate("SettingDialog", u"\u6d6e\u7a97\u7ffb\u9875\u65b9\u5f0f", None))
         self.rb_float_page_first.setText(QCoreApplication.translate("SettingDialog", u"\u4e0d\u7ffb\u9875", None))
         self.rb_float_page_manual.setText(QCoreApplication.translate("SettingDialog", u"\u624b\u52a8\u7ffb\u9875", None))
@@ -4197,24 +4444,13 @@ class Ui_SettingDialog(object):
         self.rb_taskbar_page_auto.setText(QCoreApplication.translate("SettingDialog", u"\u81ea\u52a8\u7ffb\u9875", None))
         self.page_interval_label.setText(QCoreApplication.translate("SettingDialog", u"\u81ea\u52a8\u7ffb\u9875\u95f4\u9694", None))
         self.label_page_interval.setText(QCoreApplication.translate("SettingDialog", u"5 \u79d2", None))
-        self.float_metric_dir_row_title.setText(QCoreApplication.translate("SettingDialog", u"\u6307\u6807\u6392\u5217\u65b9\u5411", None))
-        self.rb_metric_col.setText(QCoreApplication.translate("SettingDialog", u"\u6a2a\u5411", None))
-        self.rb_metric_row.setText(QCoreApplication.translate("SettingDialog", u"\u7eb5\u5411", None))
         self.label_line_interval.setText(QCoreApplication.translate("SettingDialog", u"\u884c\u95f4\u8ddd", None))
         self.label_current_line_interval.setText(QCoreApplication.translate("SettingDialog", u"0 px", None))
         self.menubar_item_spacing_title.setText(QCoreApplication.translate("SettingDialog", u"\u5217\u95f4\u8ddd", None))
 #if QT_CONFIG(tooltip)
-        self.menubar_item_spacing.setToolTip(QCoreApplication.translate("SettingDialog", u"\u4e3b\u6d6e\u7a97\u5217\u95f4\u8ddd\u4e0e\u83dc\u5355\u680f\u5404\u9879\u4e4b\u95f4\u7684\u95f4\u8ddd", None))
+        self.menubar_item_spacing.setToolTip(QCoreApplication.translate("SettingDialog", u"\u6d6e\u7a97\u3001\u4efb\u52a1\u680f\u4e0e\u83dc\u5355\u680f\u7684\u5217\u95f4\u8ddd\u4e0e\u9879\u95f4\u8ddd", None))
 #endif // QT_CONFIG(tooltip)
         self.menubar_item_spacing_label.setText(QCoreApplication.translate("SettingDialog", u"4 px", None))
-        self.cb_grid_title.setText(QCoreApplication.translate("SettingDialog", u"\u663e\u793a\u5206\u9694\u7ebf", None))
-        self.cb_grid.setText(QCoreApplication.translate("SettingDialog", u"\u663e\u793a\u5206\u9694\u7ebf", None))
-#if QT_CONFIG(accessibility)
-        self.cb_grid.setAccessibleName(QCoreApplication.translate("SettingDialog", u"\u663e\u793a\u5206\u9694\u7ebf", None))
-#endif // QT_CONFIG(accessibility)
-#if QT_CONFIG(accessibility)
-        self.cb_grid.setAccessibleDescription(QCoreApplication.translate("SettingDialog", u"\u6b63\u4ea4\u5355\u884c\u8868\u683c\u7ed8\u5236\u7f51\u683c\u7ebf\uff0c\u5176\u4f59\u6a21\u5f0f\u7ed8\u5236\u4e2a\u80a1\u5206\u9694\u7ebf\u3002", None))
-#endif // QT_CONFIG(accessibility)
         self.gb_metric_options.setTitle(QCoreApplication.translate("SettingDialog", u"\u6307\u6807\u8bbe\u7f6e", None))
         self.cmb_name_length_title.setText(QCoreApplication.translate("SettingDialog", u"\u540d\u79f0\u7684\u663e\u793a\u5b57\u6570", None))
         self.cmb_name_length.setItemText(0, QCoreApplication.translate("SettingDialog", u"\u4e0d\u663e\u793a", None))
@@ -4459,6 +4695,11 @@ class Ui_SettingDialog(object):
 #endif // QT_CONFIG(accessibility)
 #if QT_CONFIG(accessibility)
         self.cb_edge_hide.setAccessibleDescription(QCoreApplication.translate("SettingDialog", u"\u8d34\u4f4f\u5c4f\u5e55\u5de6\u3001\u4e0a\u3001\u53f3\u4fa7\u65f6\u6536\u8d77\u4e3a\u7a84\u6761\uff0c\u79fb\u5165\u65f6\u5c55\u5f00\u3002", None))
+#endif // QT_CONFIG(accessibility)
+        self.taskbar_drag_enable_title.setText(QCoreApplication.translate("SettingDialog", u"\u62d6\u52a8\u6d6e\u7a97\u81f3\u4efb\u52a1\u680f\u542f\u7528\u4efb\u52a1\u680f\u884c\u60c5", None))
+        self.taskbar_drag_enable.setText(QCoreApplication.translate("SettingDialog", u"\u62d6\u52a8\u6d6e\u7a97\u81f3\u4efb\u52a1\u680f\u542f\u7528\u4efb\u52a1\u680f\u884c\u60c5", None))
+#if QT_CONFIG(accessibility)
+        self.taskbar_drag_enable.setAccessibleName(QCoreApplication.translate("SettingDialog", u"\u62d6\u52a8\u6d6e\u7a97\u81f3\u4efb\u52a1\u680f\u542f\u7528\u4efb\u52a1\u680f\u884c\u60c5", None))
 #endif // QT_CONFIG(accessibility)
         self.gb_scheduled_hide.setTitle(QCoreApplication.translate("SettingDialog", u"\u81ea\u52a8\u9690\u85cf", None))
         self.cb_hide_enabled_title.setText(QCoreApplication.translate("SettingDialog", u"\u81ea\u52a8\u9690\u85cf", None))

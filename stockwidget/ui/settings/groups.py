@@ -35,6 +35,19 @@ from stockwidget.platform.capabilities import bar_mode_supported, menubar_suppor
 from stockwidget.ui.controls.style import set_color_button
 
 
+def active_layout_surfaces(options) -> tuple[bool, bool, bool]:
+    """返回“布局与翻页”当前应展示的 (show_float, show_taskbar, show_menubar)。"""
+    if taskbar_supported():
+        if options.taskbar_enabled:
+            return (bool(options.taskbar_dual_open), True, False)
+        return (True, False, False)
+    if menubar_supported():
+        if options.menubar_enabled:
+            return (bool(options.menubar_dual_open), False, True)
+        return (True, False, False)
+    return (True, False, False)
+
+
 class _SettingsGroup(QObject):
     """Bind Designer controls without creating or replacing their layouts."""
 
@@ -205,7 +218,17 @@ class UpdateSettings(QObject):
 
 
 class BarModeSettings(_SettingsGroup):
-    """数据与显示页“行情数据”组内：系统栏（任务栏/菜单栏）模式开关、保留浮窗与拖动启用。"""
+    """系统栏（任务栏/菜单栏）模式开关、保留浮窗（布局与翻页组）及拖动启用（窗口行为组）。"""
+
+    def __init__(self, group, *, drag_group=None):
+        super().__init__(group)
+        self._drag_group = drag_group or group
+
+    def _drag_control(self, kind, name):
+        control = self._drag_group.findChild(kind, name)
+        if control is None:
+            raise ValueError(f"settings.ui 缺少控件：{name}")
+        return control
 
     def bind(self, source):
         super().bind(source)
@@ -216,8 +239,8 @@ class BarModeSettings(_SettingsGroup):
             dual_row=self._control(QWidget, "bar_dual_open_row"),
             dual=self._control(QCheckBox, "bar_dual_open"),
             dual_title=self._control(QLabel, "bar_dual_open_title"),
-            drag_row=self._control(QWidget, "taskbar_drag_enable_row"),
-            drag_enable=self._control(QCheckBox, "taskbar_drag_enable"),
+            drag_row=self._drag_control(QWidget, "taskbar_drag_enable_row"),
+            drag_enable=self._drag_control(QCheckBox, "taskbar_drag_enable"),
         )
         self.enabled.toggled.connect(self._on_enabled_toggled)
         self.dual.toggled.connect(self._on_dual_toggled)
@@ -227,6 +250,15 @@ class BarModeSettings(_SettingsGroup):
         source.taskbar_status_changed.connect(self._refresh_tooltip)
         source.menubar_status_changed.connect(self._refresh_tooltip)
         self._connect_sync()
+
+    def sync(self):
+        with ExitStack() as stack:
+            stack.enter_context(QSignalBlocker(self.group))
+            for control in self.group.findChildren(QWidget):
+                stack.enter_context(QSignalBlocker(control))
+            if self._drag_group is not self.group:
+                stack.enter_context(QSignalBlocker(self.drag_enable))
+            self._sync()
 
     def _on_enabled_toggled(self, checked):
         if menubar_supported():
@@ -277,7 +309,7 @@ class BarModeSettings(_SettingsGroup):
 
 
 class PagingSettings(_SettingsGroup):
-    """数据与显示页“布局与翻页”组：统一承载浮窗、任务栏与菜单栏翻页设置及共用间隔滑块。"""
+    """数据与显示页“布局与翻页”组：按当前生效显示面切换浮窗、任务栏与菜单栏翻页设置及共用间隔滑块。"""
 
     def bind(self, source):
         super().bind(source)
@@ -285,7 +317,9 @@ class PagingSettings(_SettingsGroup):
             float_mode_row=self._control(QWidget, "float_paging_settings"),
             float_mode_label=self._control(QLabel, "float_paging_mode_label"),
             menubar_section=self._control(QWidget, "menubar_paging_settings"),
+            menubar_mode_label=self._control(QLabel, "menubar_paging_mode_label"),
             taskbar_section=self._control(QWidget, "taskbar_paging_settings"),
+            taskbar_mode_label=self._control(QLabel, "taskbar_paging_mode_label"),
             interval_row=self._control(QWidget, "page_interval_row"),
             interval=self._control(QSlider, "slider_page_interval"),
             interval_label=self._control(QLabel, "label_page_interval"),
@@ -328,6 +362,11 @@ class PagingSettings(_SettingsGroup):
 
     def _sync(self):
         options = self.source.view_options
+        show_float, show_taskbar, show_menubar = active_layout_surfaces(options)
+        both_surfaces = show_float and (show_taskbar or show_menubar)
+
+        self.float_mode_row.setVisible(show_float)
+        self.float_mode_label.setText("浮窗翻页方式" if both_surfaces else "翻页方式")
         paging_active = options.float_paging_active
         tip = "" if paging_active else "未限制显示数量（当前显示全部自选），无需翻页"
         self._select_radio(self.float_page_buttons, options.float_page_mode)
@@ -337,23 +376,19 @@ class PagingSettings(_SettingsGroup):
             button.setEnabled(paging_active)
             button.setToolTip(tip)
 
-        show_tb = taskbar_supported()
-        self.taskbar_section.setVisible(show_tb)
-        tb_auto = False
-        if show_tb:
-            tb_mode, _tb_seconds = options.page_settings("taskbar")
-            self._select_radio(self.taskbar_page_buttons, tb_mode)
-            tb_auto = tb_mode == "auto"
+        self.taskbar_section.setVisible(show_taskbar)
+        self.taskbar_mode_label.setText("任务栏翻页方式" if both_surfaces else "翻页方式")
+        tb_mode, _tb_seconds = options.page_settings("taskbar")
+        self._select_radio(self.taskbar_page_buttons, tb_mode)
+        tb_auto = show_taskbar and tb_mode == "auto"
 
-        show_mb = menubar_supported()
-        self.menubar_section.setVisible(show_mb)
-        mb_auto = False
-        if show_mb:
-            mb_mode, _mb_seconds = options.page_settings("menubar")
-            self._select_radio(self.menubar_page_buttons, mb_mode)
-            mb_auto = mb_mode == "auto"
+        self.menubar_section.setVisible(show_menubar)
+        self.menubar_mode_label.setText("菜单栏翻页方式" if both_surfaces else "翻页方式")
+        mb_mode, _mb_seconds = options.page_settings("menubar")
+        self._select_radio(self.menubar_page_buttons, mb_mode)
+        mb_auto = show_menubar and mb_mode == "auto"
 
-        float_auto = paging_active and options.float_page_mode == "auto"
+        float_auto = show_float and paging_active and options.float_page_mode == "auto"
         any_auto = float_auto or mb_auto or tb_auto
         if not self.interval.isSliderDown():
             interval = (
@@ -369,24 +404,47 @@ class PagingSettings(_SettingsGroup):
 
 
 class FloatLayoutSettings(_SettingsGroup):
-    """数据与显示页：主浮窗排列、行/列间距、系统栏数量/行数限制、指标方向与分隔线。"""
+    """数据与显示页：按当前显示模式切换浮窗/任务栏排列、指标方向、数量/矩阵限制与间距。"""
 
     def bind(self, source):
         super().bind(source)
         self._publish(
+            float_layout_row=self._control(QWidget, "float_layout_row"),
+            float_layout_title=self._control(QLabel, "float_layout_row_title"),
+            metric_dir_row=self._control(QWidget, "float_metric_dir_row"),
+            metric_dir_title=self._control(QLabel, "float_metric_dir_row_title"),
             limit_container=self._control(QWidget, "float_limit_container"),
+            limit_enabled_title=self._control(QLabel, "cb_float_limit_enabled_title"),
             limit_enabled=self._control(QCheckBox, "cb_float_limit_enabled"),
             max_items=self._value_control("float_max_items", widget_name="sb_float_max_items"),
             matrix_container=self._control(QWidget, "float_matrix_container"),
+            matrix_rows_label=self._control(QLabel, "matrix_rows_label"),
+            matrix_cols_label=self._control(QLabel, "matrix_cols_label"),
+            matrix_order_title=self._control(QLabel, "float_matrix_order_row_title"),
             matrix_rows=self._value_control("float_matrix_rows", widget_name="sb_float_matrix_rows"),
             matrix_cols=self._value_control("float_matrix_cols", widget_name="sb_float_matrix_cols"),
-            metric_dir_row=self._control(QWidget, "float_metric_dir_row"),
+            taskbar_layout_row=self._control(QWidget, "taskbar_layout_row"),
+            taskbar_layout_title=self._control(QLabel, "taskbar_layout_row_title"),
+            taskbar_metric_dir_row=self._control(QWidget, "taskbar_metric_dir_row"),
+            taskbar_metric_dir_title=self._control(QLabel, "taskbar_metric_dir_row_title"),
+            taskbar_rows_row=self._control(QWidget, "taskbar_rows_row"),
+            taskbar_rows_title=self._control(QLabel, "taskbarLimitsLayout_label_0"),
+            taskbar_rows=self._value_control("taskbar_rows"),
+            taskbar_max_items_row=self._control(QWidget, "taskbar_max_items_row"),
+            taskbar_max_items_title=self._control(QLabel, "taskbar_max_items_title"),
+            taskbar_max_items=self._value_control("taskbar_max_items", widget_name="sb_taskbar_max_items"),
+            taskbar_matrix_container=self._control(QWidget, "taskbar_matrix_container"),
+            taskbar_matrix_rows_label=self._control(QLabel, "taskbar_matrix_rows_label"),
+            taskbar_matrix_cols_label=self._control(QLabel, "taskbar_matrix_cols_label"),
+            taskbar_matrix_order_title=self._control(QLabel, "taskbar_matrix_order_row_title"),
+            taskbar_matrix_rows=self._value_control("taskbar_matrix_rows", widget_name="sb_taskbar_matrix_rows"),
+            taskbar_matrix_cols=self._value_control("taskbar_matrix_cols", widget_name="sb_taskbar_matrix_cols"),
+            menubar_max_items_row=self._control(QWidget, "menubar_max_items_row"),
+            menubar_max_items_title=self._control(QLabel, "menubar_max_items_title"),
+            menubar_max_items=self._value_control("menubar_max_items"),
+            line_interval_row=self._control(QWidget, "line_interval_row"),
             col_spacing=self._value_control("menubar_item_spacing", QSlider),
             col_spacing_label=self._control(QLabel, "menubar_item_spacing_label"),
-            menubar_max_items_row=self._control(QWidget, "menubar_max_items_row"),
-            menubar_max_items=self._value_control("menubar_max_items"),
-            taskbar_rows_row=self._control(QWidget, "taskbar_rows_row"),
-            taskbar_rows=self._value_control("taskbar_rows"),
         )
         self.layout_buttons = self._bind_radio_group(
             (
@@ -404,6 +462,22 @@ class FloatLayoutSettings(_SettingsGroup):
             (("column", "rb_metric_col"), ("row", "rb_metric_row")),
             "float_metric_direction",
         )
+        self.taskbar_layout_buttons = self._bind_radio_group(
+            (
+                ("vertical", "rb_taskbar_layout_vertical"),
+                ("horizontal", "rb_taskbar_layout_horizontal"),
+                ("matrix", "rb_taskbar_layout_matrix"),
+            ),
+            "taskbar_layout_mode",
+        )
+        self.taskbar_order_buttons = self._bind_radio_group(
+            (("row_major", "rb_taskbar_matrix_row_major"), ("col_major", "rb_taskbar_matrix_col_major")),
+            "taskbar_matrix_order",
+        )
+        self.taskbar_metric_dir_buttons = self._bind_radio_group(
+            (("column", "rb_taskbar_metric_col"), ("row", "rb_taskbar_metric_row")),
+            "taskbar_metric_direction",
+        )
         self.limit_enabled.toggled.connect(
             lambda checked: source.set_view_options(float_limit_enabled=bool(checked))
         )
@@ -414,6 +488,9 @@ class FloatLayoutSettings(_SettingsGroup):
 
     def _sync(self):
         options = self.source.view_options
+        show_float, show_taskbar, show_menubar = active_layout_surfaces(options)
+        both_surfaces = show_float and (show_taskbar or show_menubar)
+
         self._select_radio(self.layout_buttons, options.float_layout_mode)
         self._select_radio(self.order_buttons, options.float_matrix_order)
         self._select_radio(self.metric_dir_buttons, options.float_metric_direction)
@@ -423,31 +500,83 @@ class FloatLayoutSettings(_SettingsGroup):
             if options.float_lines == 2 else ""
         )
 
-        is_matrix = options.float_layout_mode == "matrix"
-        self.limit_container.setVisible(not is_matrix)
-        self.matrix_container.setVisible(is_matrix)
+        is_float_matrix = options.float_layout_mode == "matrix"
+        self.float_layout_row.setVisible(show_float)
+        self.metric_dir_row.setVisible(show_float)
+        self.limit_container.setVisible(show_float and not is_float_matrix)
+        self.matrix_container.setVisible(show_float and is_float_matrix)
+        self.line_interval_row.setVisible(show_float)
+
+        float_prefix = "浮窗" if both_surfaces else ""
+        self.float_layout_title.setText(f"{float_prefix}排列方式")
+        self.metric_dir_title.setText(f"{float_prefix}指标排列方向")
+        limit_title = f"限制{float_prefix}显示数量"
+        self.limit_enabled_title.setText(limit_title)
+        self.limit_enabled.setText(limit_title)
+        self.limit_enabled.setAccessibleName(limit_title)
+        self.matrix_rows_label.setText(f"{float_prefix}矩阵行数")
+        self.matrix_cols_label.setText(f"{float_prefix}矩阵列数")
+        self.matrix_order_title.setText(f"{float_prefix}排列顺序")
+
         self.limit_enabled.setChecked(options.float_limit_enabled)
         self.max_items.setValue(options.float_max_items)
         self.max_items.setEnabled(options.float_limit_enabled)
         self.matrix_rows.setValue(options.float_matrix_rows)
         self.matrix_cols.setValue(options.float_matrix_cols)
 
+        self._select_radio(self.taskbar_layout_buttons, options.taskbar_layout_mode)
+        self._select_radio(self.taskbar_order_buttons, options.taskbar_matrix_order)
+        self._select_radio(self.taskbar_metric_dir_buttons, options.taskbar_metric_direction)
+        self.taskbar_metric_dir_row.setToolTip(
+            "双行/双列模式下：横向 = 上下双行，纵向 = 左右双列（任务栏最多显示 4 行文字）"
+            if options.effective_taskbar_lines == 2
+            else "任务栏最多显示 4 行文字"
+        )
+        tb_mode = options.taskbar_layout_mode
+        self.taskbar_layout_row.setVisible(show_taskbar)
+        self.taskbar_metric_dir_row.setVisible(show_taskbar)
+        self.taskbar_rows_row.setVisible(show_taskbar and tb_mode == "vertical")
+        self.taskbar_max_items_row.setVisible(show_taskbar and tb_mode == "horizontal")
+        self.taskbar_matrix_container.setVisible(show_taskbar and tb_mode == "matrix")
+
+        tb_prefix = "任务栏" if both_surfaces else ""
+        self.taskbar_layout_title.setText(f"{tb_prefix}排列方式")
+        self.taskbar_metric_dir_title.setText(f"{tb_prefix}指标排列方向")
+        self.taskbar_rows_title.setText(f"{tb_prefix}行数限制")
+        self.taskbar_max_items_title.setText(f"{tb_prefix}显示数量")
+        self.taskbar_matrix_rows_label.setText(f"{tb_prefix}矩阵行数")
+        self.taskbar_matrix_cols_label.setText(f"{tb_prefix}矩阵列数")
+        self.taskbar_matrix_order_title.setText(f"{tb_prefix}排列顺序")
+
+        max_rows = options.taskbar_max_stock_rows
+        self.taskbar_rows.setMaximum(max_rows)
+        self.taskbar_rows.setValue(min(options.taskbar_rows, max_rows))
+        self.taskbar_matrix_rows.setMaximum(max_rows)
+        self.taskbar_matrix_rows.setValue(min(options.taskbar_matrix_rows, max_rows))
+        self.taskbar_matrix_cols.setValue(options.taskbar_matrix_cols)
+        self.taskbar_max_items.setValue(options.taskbar_max_items)
+        metric_limit = options.taskbar_vertical_metric_limit
+        if max_rows == MAX_TASKBAR_TWO_LINE_ROWS:
+            row_tip = "双行指标模式下最多显示 2 行"
+        elif metric_limit is not None:
+            row_tip = f"纵向指标模式下当前每只个股最多显示 {metric_limit} 个指标（双列最多 {metric_limit * 2} 个）"
+        else:
+            row_tip = ""
+        self.taskbar_rows.setToolTip(row_tip)
+        self.taskbar_matrix_rows.setToolTip(row_tip)
+        self.taskbar_max_items.setToolTip(
+            "纵向指标模式下每只个股最多显示 4 个指标（双列最多 8 个）"
+            if options.taskbar_metric_direction == "row" else ""
+        )
+
+        self.menubar_max_items_row.setVisible(show_menubar)
+        if show_menubar:
+            self.menubar_max_items_title.setText("菜单栏显示数量" if both_surfaces else "显示数量")
+            self.menubar_max_items.setValue(options.menubar_max_items)
+
         if not self.col_spacing.isSliderDown():
             self.col_spacing.setValue(options.menubar_item_spacing)
             self.col_spacing_label.setText(f"{options.menubar_item_spacing} px")
-
-        show_mb = menubar_supported()
-        self.menubar_max_items_row.setVisible(show_mb)
-        if show_mb:
-            self.menubar_max_items.setValue(options.menubar_max_items)
-
-        show_tb = taskbar_supported()
-        self.taskbar_rows_row.setVisible(show_tb)
-        if show_tb:
-            max_rows = MAX_TASKBAR_TWO_LINE_ROWS if options.effective_taskbar_lines == 2 else MAX_TASKBAR_ROWS
-            self.taskbar_rows.setMaximum(max_rows)
-            self.taskbar_rows.setValue(min(options.taskbar_rows, max_rows))
-            self.taskbar_rows.setToolTip("双行指标模式下最多显示 2 行" if max_rows == MAX_TASKBAR_TWO_LINE_ROWS else "")
 
 
 class BarAppearanceSettings(QObject):

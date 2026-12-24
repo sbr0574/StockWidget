@@ -996,3 +996,195 @@ class DockingInteractionTests(PagingTestCase):
         self.win.finish_drag()
         self.assertEqual(self.win.display_mode, "float")
         self.assertTrue(self.win.isVisible())
+
+
+class TaskbarMultiLayoutTests(PagingTestCase):
+    def _populate_rich(self, count=8):
+        codes = {
+            f"sh60000{i}": {"code": f"60000{i}", "market": "sh", "type": "沪", "name": f"股{i}"}
+            for i in range(count)
+        }
+        self.win.codes_list = codes
+        self.win.watchlist = {k: {**v, "checked": True} for k, v in codes.items()}
+        self.win.quotes._last_keys = list(codes)
+        self.win.quotes._last_full_rows = [
+            {
+                "名称": f"股{i}",
+                "现价": f"{(i + 1) * 10:.2f}",
+                "涨幅": f"+{i + 1}.00%",
+                "涨跌": f"+{i + 1}.00",
+                "浮盈": f"+{(i + 1) * 100}",
+                "委比": f"+{i + 1}0%",
+                "成交量": f"{i + 1}万",
+                "成交额": f"{i + 1}亿",
+                "均值": f"{(i + 1) * 9:.2f}",
+                "量比": f"{i + 1}.50",
+            }
+            for i in range(count)
+        ]
+        self.win.quotes._last_color_roles = [
+            {k: "text" if k == "名称" else "up" for k in row}
+            for row in self.win.quotes._last_full_rows
+        ]
+        self.win.quotes._last_sort_values = [
+            {"现价": (i + 1) * 10.0} for i in range(count)
+        ]
+        self.win._clear_message()
+        self.win.quotes.reproject()
+
+    def test_horizontal_vertical_metrics_caps_at_4_single_and_8_dual_column_without_mutating_config(self):
+        from PySide6.QtGui import QPainter
+        from stockwidget.ui.floating.taskbar import taskbar_pager_rect
+
+        w = self.win
+        self._populate_rich(6)
+        ten_metrics = [
+            "name", "price", "change_pct", "change", "profit",
+            "commi", "volume", "amount", "average", "volume_ratio",
+        ]
+        w.set_view_options(
+            taskbar_sync_metrics=False,
+            taskbar_layout_mode="horizontal",
+            taskbar_metric_direction="row",
+            taskbar_max_items=3,
+            taskbar_lines=1,
+            taskbar_metrics=ten_metrics,
+            taskbar_page_mode="manual",
+        )
+        drawn = []
+
+        class Recorder(QPainter):
+            def drawText(self, *args):
+                drawn.append(str(args[-1]))
+                return super().drawText(*args)
+
+        hits = []
+        with patch("stockwidget.ui.floating.taskbar.QPainter", Recorder):
+            image = render_taskbar(w, 44, dpi=96, max_width=1200, hit_regions=hits)
+        self.assertFalse(image.isNull())
+        # 3 只个股横向并排，单列每只只绘制前 4 个指标（不含第 5 项浮盈）
+        self.assertEqual(len(hits), 3)
+        self.assertLess(hits[0][0].right(), hits[1][0].left() + 2)
+        self.assertLess(hits[1][0].right(), hits[2][0].left() + 2)
+        self.assertIn("股0", drawn)
+        self.assertIn("+1.00", drawn)
+        self.assertNotIn("+100", drawn)
+        # 已保存的完整指标未被截断
+        self.assertEqual(w.view_options.taskbar_metrics, ten_metrics)
+
+        # 横向模式使用水平翻页器，点击右侧箭头翻到下一页
+        controller = self.make_controller()
+        w.set_view_options(taskbar_enabled=True)
+        w.set_display_mode("taskbar")
+        pager_rect = taskbar_pager_rect(w, 44, 96)
+        self.assertEqual(controller._pager_orientation, Qt.Horizontal)
+        controller._click(pager_rect.right() - 2, pager_rect.center().y())
+        self.assertEqual(w.quotes.taskbar_page, 1)
+        self.assertEqual(w.taskbar_model.index(0, 0).data(), "股3")
+
+        # 双列纵向指标：每列最多 4 个，合计最多 8 个指标（不含第 5 项浮盈与第 10 项量比）
+        drawn.clear()
+        w.set_view_options(
+            taskbar_lines=2,
+            taskbar_top_metrics=ten_metrics[:5],
+            taskbar_bottom_metrics=ten_metrics[5:],
+            taskbar_page_mode="first",
+        )
+        with patch("stockwidget.ui.floating.taskbar.QPainter", Recorder):
+            image = render_taskbar(w, 44, dpi=96, max_width=1200, hit_regions=hits)
+        self.assertFalse(image.isNull())
+        self.assertIn("股0", drawn)
+        self.assertIn("+1.00", drawn)
+        self.assertNotIn("+100", drawn)
+        self.assertIn("+10%", drawn)
+        self.assertIn("9.00", drawn)
+        self.assertNotIn("1.50", drawn)
+        self.assertEqual(w.view_options.taskbar_top_metrics, ten_metrics[:5])
+        self.assertEqual(w.view_options.taskbar_bottom_metrics, ten_metrics[5:])
+
+    def test_matrix_layout_row_and_col_major_hits_grid_and_full_taskbar_width(self):
+        w = self.win
+        self._populate_rich(8)
+        w.set_view_options(
+            taskbar_sync_metrics=False,
+            taskbar_metrics=["name", "price", "change_pct"],
+            taskbar_layout_mode="matrix",
+            taskbar_metric_direction="column",
+            taskbar_lines=1,
+            taskbar_matrix_rows=2,
+            taskbar_matrix_cols=3,
+            taskbar_page_mode="manual",
+        )
+        self.assertEqual(w.quotes.get_page("taskbar").count, 2)
+        self.assertEqual(w.taskbar_model.rowCount(), 6)
+        w.quotes.set_sort("现价", Qt.DescendingOrder)
+
+        for order, second_is_right in (("row_major", True), ("col_major", False)):
+            with self.subTest(order=order):
+                w.set_view_options(taskbar_matrix_order=order)
+                hits = []
+                w.set_grid_visible(True)
+                img = render_taskbar(w, 44, dpi=96, max_width=1200, hit_regions=hits)
+                self.assertFalse(img.isNull())
+                by_idx = {idx: rect for rect, idx, _blk in hits}
+                self.assertEqual(len(by_idx), 6)
+                if second_is_right:
+                    self.assertGreater(by_idx[1].left(), by_idx[0].left())
+                    self.assertEqual(by_idx[1].top(), by_idx[0].top())
+                else:
+                    self.assertEqual(by_idx[1].left(), by_idx[0].left())
+                    self.assertGreater(by_idx[1].top(), by_idx[0].top())
+                self.assertEqual(w.quotes.instrument_at("taskbar", 1)["code"], "600006")
+
+        # 放宽 480px 上限：使用任务栏可用宽度 area.right 渲染多列宽矩阵
+        self.area = TaskbarArea(1, 1920, 48, 1400)
+        controller = self.make_controller()
+        w.set_view_options(
+            taskbar_enabled=True,
+            taskbar_layout_mode="horizontal",
+            taskbar_metric_direction="column",
+            taskbar_max_items=8,
+            taskbar_metrics=["name", "price", "change_pct", "volume"],
+        )
+        w.set_display_mode("taskbar")
+        self.assertTrue(controller._active)
+        self.assertGreater(controller._frame.width(), 480)
+        self.assertLessEqual(controller._frame.width(), 1400)
+
+    def test_all_12_taskbar_layout_combinations_render_cleanly_with_font_limit(self):
+        w = self.win
+        self._populate_rich(6)
+        w.set_taskbar_geometry(44, 96)
+        w.set_view_options(
+            taskbar_sync_metrics=False,
+            taskbar_metrics=["name", "price", "change_pct", "volume"],
+            taskbar_top_metrics=["name", "price"],
+            taskbar_bottom_metrics=["change_pct", "volume"],
+        )
+        for mode in ("vertical", "horizontal", "matrix"):
+            for direction in ("column", "row"):
+                for lines in (1, 2):
+                    for align in ("left", "center", "right"):
+                        with self.subTest(mode=mode, direction=direction, lines=lines, align=align):
+                            w.set_view_options(
+                                taskbar_layout_mode=mode,
+                                taskbar_metric_direction=direction,
+                                taskbar_lines=lines,
+                                float_dual_row_align=align,
+                                taskbar_rows=3,
+                                taskbar_max_items=4,
+                                taskbar_matrix_rows=2,
+                                taskbar_matrix_cols=2,
+                            )
+                            w.set_grid_visible(True)
+                            hits = []
+                            img = render_taskbar(w, 44, dpi=96, max_width=1200, hit_regions=hits)
+                            self.assertFalse(img.isNull())
+                            self.assertGreater(len(hits), 0)
+                            self.assertGreaterEqual(w.taskbar_font_size_limit(), 5)
+        # 1 行横向布局可支持比 4 行纵向更大的字号上限
+        w.set_view_options(taskbar_layout_mode="horizontal", taskbar_metric_direction="column", taskbar_lines=1)
+        single_line_limit = w.taskbar_font_size_limit()
+        w.set_view_options(taskbar_layout_mode="vertical", taskbar_metric_direction="column", taskbar_lines=1, taskbar_rows=4)
+        four_line_limit = w.taskbar_font_size_limit()
+        self.assertGreater(single_line_limit, four_line_limit)

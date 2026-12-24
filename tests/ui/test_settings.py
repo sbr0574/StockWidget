@@ -113,19 +113,25 @@ class SettingsDialogTests(SettingsTestCase):
                 self.assertEqual(dialog.ui.bar_sync_metrics_row.isHidden(), platform not in ("win32", "darwin"))
                 self.assertEqual(dialog.ui.bar_enabled_row.isHidden(), platform not in ("win32", "darwin"))
                 self.assertEqual(dialog.ui.bar_dual_open_row.isHidden(), platform not in ("win32", "darwin"))
-                self.assertTrue(dialog.ui.gb_data_setting.isAncestorOf(dialog.ui.bar_enabled_row))
+                self.assertTrue(dialog.ui.gb_layout.isAncestorOf(dialog.ui.bar_enabled_row))
+                self.assertTrue(dialog.ui.gb_layout.isAncestorOf(dialog.ui.bar_dual_open_row))
+                self.assertTrue(dialog.ui.gb_fcn.isAncestorOf(dialog.ui.taskbar_drag_enable_row))
                 self.assertTrue(dialog.ui.gb_app.isAncestorOf(dialog.ui.cb_hide_tray_icon_row))
                 self.assertEqual(dialog.ui.taskbar_font_size_row.isHidden(), platform != "win32")
                 self.assertEqual(dialog.ui.taskbar_opacity_row.isHidden(), platform != "win32")
-                self.assertEqual(dialog.ui.taskbar_rows_row.isHidden(), platform != "win32")
                 self.assertEqual(dialog.ui.menubar_font_size_row.isHidden(), platform != "darwin")
                 self.assertEqual(dialog.ui.menubar_opacity_row.isHidden(), platform != "darwin")
-                self.assertEqual(dialog.ui.menubar_max_items_row.isHidden(), platform != "darwin")
-                self.assertEqual(dialog.ui.taskbar_paging_settings.isHidden(), platform != "win32")
-                self.assertEqual(dialog.ui.menubar_paging_settings.isHidden(), platform != "darwin")
+                # 默认浮窗模式：隐藏任务栏与菜单栏的布局/数量/翻页设置项
+                self.assertTrue(dialog.ui.taskbar_layout_row.isHidden())
+                self.assertTrue(dialog.ui.taskbar_metric_dir_row.isHidden())
+                self.assertTrue(dialog.ui.taskbar_rows_row.isHidden())
+                self.assertTrue(dialog.ui.taskbar_max_items_row.isHidden())
+                self.assertTrue(dialog.ui.taskbar_matrix_container.isHidden())
+                self.assertTrue(dialog.ui.taskbar_paging_settings.isHidden())
+                self.assertTrue(dialog.ui.menubar_max_items_row.isHidden())
+                self.assertTrue(dialog.ui.menubar_paging_settings.isHidden())
                 self.assertEqual(dialog.ui.cb_show_dock_icon_row.isHidden(), platform != "darwin")
-                if platform in ("win32", "darwin"):
-                    self.assertEqual(dialog.ui.taskbar_drag_enable_row.isHidden(), platform != "win32")
+                self.assertEqual(dialog.ui.taskbar_drag_enable_row.isHidden(), platform != "win32")
                 self.assertEqual(dialog.ui.cb_hide_tray_icon_row.isHidden(), platform not in ("win32", "darwin"))
                 self.assertEqual(dialog.ui.cb_hotkey_taskbar.isHidden(), platform not in ("win32", "darwin"))
                 self.assertEqual(dialog.ui.cb_force_top_row.isHidden(), platform != "win32")
@@ -706,8 +712,9 @@ class SettingsDialogTests(SettingsTestCase):
             code_visible=True, type_visible=True, name_length=3, unit_mode="en",
             chart_enabled=False, mini_chart_type="trend", average_period=10,
             float_layout_mode="matrix", float_limit_enabled=True, float_max_items=6,
-            taskbar_rows=2, taskbar_page_mode="auto", menubar_item_spacing=12,
-            start_on_boot=True, hide_tray_icon=True, show_dock_icon=True,
+            taskbar_layout_mode="horizontal", taskbar_metric_direction="row",
+            taskbar_rows=2, taskbar_max_items=5, taskbar_page_mode="auto", menubar_item_spacing=12,
+            start_on_boot=True, hide_tray_icon=True, show_dock_icon=True, taskbar_drag_enable=False,
             float_on_top=False, boundary_check_enabled=True,
             hide_enabled=True, auto_hide_enabled=True, scheduled_hide_enabled=True,
             scheduled_hide_times=["11:30"],
@@ -1002,6 +1009,7 @@ class SettingsDialogTests(SettingsTestCase):
         self.assertFalse(ui.rb_float_page_manual.isEnabled())
         self.assertFalse(ui.bar_sync_metrics.isChecked())
         ui.cb_float_limit_enabled.setChecked(True)
+        ui.bar_dual_open.setChecked(True)
         ui.bar_enabled.setChecked(True)
         ui.sb_float_max_items.setValue(3)
         ui.rb_float_page_auto.setChecked(True)
@@ -1058,7 +1066,13 @@ class SettingsDialogTests(SettingsTestCase):
 
     def test_paging_mode_controls_independent_float_and_taskbar_with_shared_interval(self):
         self.enable_windows_taskbar()
-        dialog, window = self._make_dialog(float_limit_enabled=True, float_page_mode="first", taskbar_page_mode="first")
+        dialog, window = self._make_dialog(
+            taskbar_enabled=True,
+            taskbar_dual_open=True,
+            float_limit_enabled=True,
+            float_page_mode="first",
+            taskbar_page_mode="first",
+        )
         dialog.ui.settings_pages.setCurrentWidget(dialog.ui.data)
         dialog.show()
         self.qt_app.processEvents()
@@ -1089,6 +1103,12 @@ class SettingsDialogTests(SettingsTestCase):
         self.assertEqual(window.view_options.page_settings("taskbar"), ("auto", 15))
         self.assertEqual(window.view_options.float_page_interval, 15)
 
+        # 关闭任务栏模式后仅浮窗可见，未开启浮窗自动翻页时禁用间隔滑块。
+        ui.bar_enabled.setChecked(False)
+        self.assertFalse(ui.page_interval_row.isEnabled())
+        ui.bar_enabled.setChecked(True)
+        self.assertTrue(ui.page_interval_row.isEnabled())
+
         # 两边均非自动翻页时禁用时间间隔滑块。
         ui.rb_taskbar_page_manual.setChecked(True)
         self.assertFalse(ui.page_interval_row.isEnabled())
@@ -1097,7 +1117,7 @@ class SettingsDialogTests(SettingsTestCase):
         self.qt_app.processEvents()
         self.assertFalse(ui.page_interval_row.isEnabled())
 
-    def test_taskbar_switches_always_remain_visible_and_preserve_independent_values(self):
+    def test_taskbar_switches_dynamically_between_float_taskbar_and_dual_modes(self):
         self.enable_windows_taskbar()
         dialog, window = self._make_dialog(
             taskbar_enabled=False,
@@ -1105,16 +1125,26 @@ class SettingsDialogTests(SettingsTestCase):
         )
         ui = dialog.ui
         dialog.show()
-        dialog.ui.settings_pages.setCurrentWidget(ui.data)
+        ui.settings_pages.setCurrentWidget(ui.data)
         self.qt_app.processEvents()
-        self.assertFalse(ui.taskbar_paging_settings.isHidden())
-        self.assertTrue(ui.rb_taskbar_page_first.isVisible())
-        self.assertTrue(ui.rb_taskbar_page_auto.isEnabled())
 
-        dialog.ui.settings_pages.setCurrentWidget(ui.data)
-        self.qt_app.processEvents()
+        # 1. 仅浮窗模式：显示浮窗布局项（不加“浮窗”前缀），隐藏任务栏布局与翻页项
         self.assertFalse(ui.bar_enabled_row.isHidden())
+        self.assertFalse(ui.bar_dual_open_row.isHidden())
+        self.assertFalse(ui.float_layout_row.isHidden())
+        self.assertEqual(ui.float_layout_row_title.text(), "排列方式")
+        self.assertEqual(ui.float_metric_dir_row_title.text(), "指标排列方向")
+        self.assertEqual(ui.cb_float_limit_enabled_title.text(), "限制显示数量")
+        self.assertEqual(ui.float_paging_mode_label.text(), "翻页方式")
+        self.assertFalse(ui.line_interval_row.isHidden())
+        self.assertTrue(ui.taskbar_layout_row.isHidden())
+        self.assertTrue(ui.taskbar_metric_dir_row.isHidden())
+        self.assertTrue(ui.taskbar_rows_row.isHidden())
+        self.assertTrue(ui.taskbar_max_items_row.isHidden())
+        self.assertTrue(ui.taskbar_matrix_container.isHidden())
+        self.assertTrue(ui.taskbar_paging_settings.isHidden())
 
+        # 外观页任务栏样式行仍保持可见
         ui.settings_pages.setCurrentWidget(ui.floating)
         self.qt_app.processEvents()
         self.assertFalse(ui.taskbar_opacity_row.isHidden())
@@ -1123,18 +1153,93 @@ class SettingsDialogTests(SettingsTestCase):
         self.assertIsInstance(ui.taskbar_opacity_pct, QSlider)
         self.assertEqual(ui.taskbar_opacity_pct_label.text(), "43%")
         window.set_unicolor(False)
+
+        # 2. 仅任务栏模式：隐藏浮窗布局/限行/翻页/行间距，显示任务栏布局与翻页（不加“任务栏”前缀）
         ui.settings_pages.setCurrentWidget(ui.data)
-        self.qt_app.processEvents()
-        self.assertFalse(ui.taskbar_rows_row.isHidden())
-        ui.taskbar_rows.setValue(4)
-        self.assertEqual(window.view_options.taskbar_opacity_pct, 43)
-        self.assertFalse(window.get_taskbar_appearance()[3])
-        self.assertEqual(window.view_options.taskbar_rows, 4)
         ui.bar_enabled.setChecked(True)
-        self.assertFalse(ui.taskbar_opacity_row.isHidden())
+        self.qt_app.processEvents()
+        self.assertTrue(ui.float_layout_row.isHidden())
+        self.assertTrue(ui.float_metric_dir_row.isHidden())
+        self.assertTrue(ui.float_limit_container.isHidden())
+        self.assertTrue(ui.float_paging_settings.isHidden())
+        self.assertTrue(ui.line_interval_row.isHidden())
+        self.assertFalse(ui.cb_grid_row.isHidden())
+        self.assertFalse(ui.taskbar_layout_row.isHidden())
+        self.assertFalse(ui.taskbar_metric_dir_row.isHidden())
+        self.assertFalse(ui.taskbar_rows_row.isHidden())
+        self.assertTrue(ui.taskbar_max_items_row.isHidden())
+        self.assertTrue(ui.taskbar_matrix_container.isHidden())
+        self.assertFalse(ui.taskbar_paging_settings.isHidden())
+        self.assertEqual(ui.taskbar_layout_row_title.text(), "排列方式")
+        self.assertEqual(ui.taskbar_metric_dir_row_title.text(), "指标排列方向")
+        self.assertEqual(ui.taskbarLimitsLayout_label_0.text(), "行数限制")
+        self.assertEqual(ui.taskbar_paging_mode_label.text(), "翻页方式")
+        ui.taskbar_rows.setValue(4)
+        self.assertEqual(window.view_options.taskbar_rows, 4)
+
+        # 任务栏切换横向 / 矩阵排列与纵向指标方向
+        ui.rb_taskbar_layout_horizontal.click()
+        self.qt_app.processEvents()
+        self.assertEqual(window.view_options.taskbar_layout_mode, "horizontal")
+        self.assertTrue(ui.taskbar_rows_row.isHidden())
+        self.assertFalse(ui.taskbar_max_items_row.isHidden())
+        self.assertEqual(ui.taskbar_max_items_title.text(), "显示数量")
+        ui.sb_taskbar_max_items.setValue(6)
+        self.assertEqual(window.view_options.taskbar_max_items, 6)
+
+        ui.rb_taskbar_metric_row.click()
+        self.qt_app.processEvents()
+        self.assertEqual(window.view_options.taskbar_metric_direction, "row")
+        self.assertEqual(dialog.metric_pool.ui.bar_two_line_label.text(), "双列")
+        self.assertEqual(ui.float_dual_align_row_title.text(), "双列对齐")
+
+        ui.rb_taskbar_layout_matrix.click()
+        self.qt_app.processEvents()
+        self.assertEqual(window.view_options.taskbar_layout_mode, "matrix")
+        self.assertTrue(ui.taskbar_rows_row.isHidden())
+        self.assertTrue(ui.taskbar_max_items_row.isHidden())
+        self.assertFalse(ui.taskbar_matrix_container.isHidden())
+        self.assertEqual(ui.taskbar_matrix_rows_label.text(), "矩阵行数")
+        self.assertEqual(ui.taskbar_matrix_cols_label.text(), "矩阵列数")
+        self.assertEqual(ui.taskbar_matrix_order_row_title.text(), "排列顺序")
+        ui.sb_taskbar_matrix_rows.setValue(3)
+        ui.sb_taskbar_matrix_cols.setValue(4)
+        ui.rb_taskbar_matrix_col_major.click()
+        self.assertEqual(
+            (window.view_options.taskbar_matrix_rows, window.view_options.taskbar_matrix_cols,
+             window.view_options.taskbar_matrix_order),
+            (3, 4, "col_major"),
+        )
+
+        # 3. 浮窗 + 任务栏双开：同时显示两份布局设置并注明“浮窗”和“任务栏”，共享一份“显示分隔线”
+        ui.bar_dual_open.setChecked(True)
+        self.qt_app.processEvents()
+        self.assertFalse(ui.float_layout_row.isHidden())
+        self.assertFalse(ui.taskbar_layout_row.isHidden())
+        self.assertFalse(ui.float_metric_dir_row.isHidden())
+        self.assertFalse(ui.taskbar_metric_dir_row.isHidden())
+        self.assertFalse(ui.cb_grid_row.isHidden())
+        self.assertFalse(ui.line_interval_row.isHidden())
+        self.assertEqual(ui.float_layout_row_title.text(), "浮窗排列方式")
+        self.assertEqual(ui.float_metric_dir_row_title.text(), "浮窗指标排列方向")
+        self.assertEqual(ui.cb_float_limit_enabled_title.text(), "限制浮窗显示数量")
+        self.assertEqual(ui.float_paging_mode_label.text(), "浮窗翻页方式")
+        self.assertEqual(ui.taskbar_layout_row_title.text(), "任务栏排列方式")
+        self.assertEqual(ui.taskbar_metric_dir_row_title.text(), "任务栏指标排列方向")
+        self.assertEqual(ui.taskbar_matrix_rows_label.text(), "任务栏矩阵行数")
+        self.assertEqual(ui.taskbar_matrix_cols_label.text(), "任务栏矩阵列数")
+        self.assertEqual(ui.taskbar_matrix_order_row_title.text(), "任务栏排列顺序")
+        self.assertEqual(ui.taskbar_paging_mode_label.text(), "任务栏翻页方式")
+        # 浮窗横向指标 + 任务栏纵向指标时，共用对齐标题提示“双行/双列对齐”
+        self.assertEqual(ui.float_dual_align_row_title.text(), "双行/双列对齐")
+
+        # 切回浮窗模式后保留所有任务栏设置值
         ui.bar_enabled.setChecked(False)
+        self.qt_app.processEvents()
         self.assertFalse(ui.taskbar_opacity_row.isHidden())
         self.assertEqual((ui.taskbar_opacity_pct.value(), ui.taskbar_rows.value()), (43, 4))
+        self.assertEqual(window.view_options.taskbar_opacity_pct, 43)
+        self.assertFalse(window.get_taskbar_appearance()[3])
 
     def test_taskbar_automatic_color_locks_manual_color_and_preserves_shared_color_mode(self):
         self.enable_windows_taskbar()
@@ -1180,10 +1285,10 @@ class SettingsDialogTests(SettingsTestCase):
         ui.rb_layout_vertical.setChecked(True)
         self.assertTrue(ui.float_matrix_container.isHidden())
         self.assertFalse(ui.float_limit_container.isHidden())
-        # 限制浮窗显示数量开关与数量步进框同行显示
+        # 限制显示数量开关与数量步进框同行显示（单浮窗无前缀，双开时带“浮窗”）
         self.assertTrue(ui.cb_float_limit_enabled_row.isAncestorOf(ui.cb_float_limit_enabled))
         self.assertTrue(ui.cb_float_limit_enabled_row.isAncestorOf(ui.sb_float_max_items))
-        self.assertEqual(ui.cb_float_limit_enabled_title.text(), "限制浮窗显示数量")
+        self.assertEqual(ui.cb_float_limit_enabled_title.text(), "限制显示数量")
         # 行间距与列间距不显示 "+"
         ui.slider_line_interval.setValue(3)
         self.assertEqual(ui.label_current_line_interval.text(), "3 px")

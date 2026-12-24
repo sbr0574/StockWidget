@@ -31,6 +31,11 @@ FLOAT_LAYOUT_KEYS = (
     "float_matrix_rows", "float_matrix_cols", "float_matrix_order",
     "float_metric_direction", "float_dual_direction", "float_dual_row_align",
 )
+TASKBAR_LAYOUT_KEYS = (
+    "taskbar_layout_mode", "taskbar_metric_direction",
+    "taskbar_rows", "taskbar_max_items",
+    "taskbar_matrix_rows", "taskbar_matrix_cols", "taskbar_matrix_order",
+)
 TASKBAR_STYLE_KEYS = (
     "taskbar_color", "taskbar_auto_color",
     "taskbar_opacity_pct", "taskbar_font_size",
@@ -51,7 +56,8 @@ DATA_DISPLAY_OPTION_KEYS = (
     *FLOAT_LAYOUT_KEYS,
     "float_lines", "float_top_metrics", "float_bottom_metrics",
     "float_page_mode", "float_page_interval",
-    "taskbar_enabled", "taskbar_dual_open", "taskbar_drag_enable", "taskbar_rows",
+    "taskbar_enabled", "taskbar_dual_open",
+    *TASKBAR_LAYOUT_KEYS,
     "taskbar_page_mode", "taskbar_page_interval",
     "taskbar_metrics", "taskbar_lines", "taskbar_top_metrics", "taskbar_bottom_metrics",
     "taskbar_sync_metrics",
@@ -61,7 +67,7 @@ DATA_DISPLAY_OPTION_KEYS = (
     "menubar_sync_metrics",
 )
 GENERAL_OPTION_KEYS = (
-    "hide_tray_icon", "show_dock_icon",
+    "hide_tray_icon", "show_dock_icon", "taskbar_drag_enable",
 )
 CHART_SHORTCUT_DEFAULTS = {
     "prev_stock": "Left",
@@ -205,7 +211,13 @@ class ViewOptions:
     )
     float_page_mode: str = "manual"
     float_page_interval: int = 5
+    taskbar_layout_mode: str = "vertical"
+    taskbar_metric_direction: str = "column"
     taskbar_rows: int = 3
+    taskbar_max_items: int = 3
+    taskbar_matrix_rows: int = 2
+    taskbar_matrix_cols: int = 2
+    taskbar_matrix_order: str = "row_major"
     taskbar_page_mode: str = "first"
     taskbar_page_interval: int = 5
     taskbar_metrics: list[str] = field(default_factory=lambda: list(DEFAULT_VISIBLE_METRICS))
@@ -251,6 +263,9 @@ class ViewOptions:
             ("float_lines", 1, 2),
             ("float_page_interval", 1, 60),
             ("taskbar_rows", 1, MAX_TASKBAR_ROWS),
+            ("taskbar_max_items", 1, MAX_FLOAT_GRID_DIM),
+            ("taskbar_matrix_rows", 1, MAX_TASKBAR_ROWS),
+            ("taskbar_matrix_cols", 1, MAX_FLOAT_GRID_DIM),
             ("taskbar_lines", 1, 2),
             ("taskbar_page_interval", 1, 60),
             ("taskbar_font_size", MIN_FONT_PT, MAX_FONT_PT),
@@ -268,12 +283,15 @@ class ViewOptions:
         for key in ("float_page_mode", "taskbar_page_mode", "menubar_page_mode"):
             if getattr(result, key) not in ("first", "manual", "auto"):
                 setattr(result, key, getattr(defaults, key))
-        if result.float_layout_mode not in ("vertical", "horizontal", "matrix"):
-            result.float_layout_mode = defaults.float_layout_mode
-        if result.float_matrix_order not in ("row_major", "col_major"):
-            result.float_matrix_order = defaults.float_matrix_order
-        if result.float_metric_direction not in ("column", "row"):
-            result.float_metric_direction = defaults.float_metric_direction
+        for key in ("float_layout_mode", "taskbar_layout_mode"):
+            if getattr(result, key) not in ("vertical", "horizontal", "matrix"):
+                setattr(result, key, getattr(defaults, key))
+        for key in ("float_matrix_order", "taskbar_matrix_order"):
+            if getattr(result, key) not in ("row_major", "col_major"):
+                setattr(result, key, getattr(defaults, key))
+        for key in ("float_metric_direction", "taskbar_metric_direction"):
+            if getattr(result, key) not in ("column", "row"):
+                setattr(result, key, getattr(defaults, key))
         if "float_metric_direction" in cfg and "float_dual_direction" not in cfg:
             result.float_dual_direction = "column" if result.float_metric_direction == "row" else "row"
         elif result.float_dual_direction not in ("row", "column"):
@@ -475,14 +493,71 @@ class ViewOptions:
         return self.float_lines if self.taskbar_sync_metrics else self.taskbar_lines
 
     @property
+    def taskbar_is_dual_column(self) -> bool:
+        return self.effective_taskbar_lines == 2 and self.taskbar_metric_direction == "row"
+
+    @property
+    def taskbar_max_stock_rows(self) -> int:
+        """任务栏纵向/矩阵模式下的最大个股行数：双行横向指标最多 2 行，其余最多 4 行。"""
+        if self.effective_taskbar_lines == 2 and self.taskbar_metric_direction == "column":
+            return MAX_TASKBAR_TWO_LINE_ROWS
+        return MAX_TASKBAR_ROWS
+
+    @property
     def effective_menubar_lines(self) -> int:
         return self.float_lines if self.menubar_sync_metrics else self.menubar_lines
 
     @property
     def effective_taskbar_rows(self) -> int:
+        return min(self.taskbar_rows, self.taskbar_max_stock_rows)
+
+    @property
+    def effective_taskbar_matrix_rows(self) -> int:
+        return min(self.taskbar_matrix_rows, self.taskbar_max_stock_rows)
+
+    @property
+    def taskbar_grid_dimensions(self) -> tuple[int, int]:
+        """返回任务栏单页的 (rows, cols) 个股槽位网格尺寸。"""
+        if self.taskbar_layout_mode == "horizontal":
+            return 1, self.taskbar_max_items
+        if self.taskbar_layout_mode == "matrix":
+            return self.effective_taskbar_matrix_rows, self.taskbar_matrix_cols
+        return self.effective_taskbar_rows, 1
+
+    @property
+    def taskbar_page_capacity(self) -> int:
+        rows, cols = self.taskbar_grid_dimensions
+        return rows * cols
+
+    @property
+    def taskbar_vertical_metric_limit(self) -> int | None:
+        """纵向指标模式下每列允许显示的指标数量上限；横向指标无数量限制。"""
+        if self.taskbar_metric_direction != "row":
+            return None
+        grid_rows, _grid_cols = self.taskbar_grid_dimensions
+        return max(1, MAX_TASKBAR_ROWS // max(1, grid_rows))
+
+    def taskbar_render_metric_rows(self, top_metrics, bottom_metrics) -> tuple[list[str], list[str]]:
+        """按任务栏最多 4 行文字的限制裁切待渲染指标（不修改已保存配置）。"""
+        limit = self.taskbar_vertical_metric_limit
+        if limit is None:
+            return list(top_metrics), list(bottom_metrics)
         if self.effective_taskbar_lines == 2:
-            return min(self.taskbar_rows, MAX_TASKBAR_TWO_LINE_ROWS)
-        return self.taskbar_rows
+            return list(top_metrics[:limit]), list(bottom_metrics[:limit])
+        return list(top_metrics[:limit]), []
+
+    def taskbar_visual_text_lines(self, top_metrics=(), bottom_metrics=()) -> int:
+        """返回当前任务栏布局占用的总文字行数（1..4），用于自适应字号计算。"""
+        grid_rows, _grid_cols = self.taskbar_grid_dimensions
+        if self.taskbar_metric_direction == "row":
+            top_cut, bot_cut = self.taskbar_render_metric_rows(top_metrics, bottom_metrics)
+            if self.effective_taskbar_lines == 2:
+                per_stock = max(1, len(top_cut), len(bot_cut))
+            else:
+                per_stock = max(1, len(top_cut))
+            return min(MAX_TASKBAR_ROWS, grid_rows * per_stock)
+        per_stock = 2 if self.effective_taskbar_lines == 2 else 1
+        return min(MAX_TASKBAR_ROWS, grid_rows * per_stock)
 
     def float_metric_rows(self, float_metrics) -> tuple[list[str], list[str]]:
         if self.float_lines < 2:

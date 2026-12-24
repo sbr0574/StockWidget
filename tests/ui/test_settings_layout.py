@@ -235,23 +235,28 @@ class SettingsLayoutTests(SettingsTestCase):
         dialog, window = self._make_dialog(chart_enabled=True, name_length=2)
         dialog.show()
         for group, controls in (
-            (dialog.ui.gb_data_setting, (dialog.ui.sb_interval, dialog.ui.cb_chart_enabled,
-                                         dialog.ui.bar_enabled_row, dialog.ui.bar_dual_open_row,
-                                         dialog.ui.taskbar_drag_enable_row)),
+            (dialog.ui.gb_data_setting, (dialog.ui.sb_interval, dialog.ui.cb_chart_enabled)),
             (dialog.ui.gb_data, (dialog.ui.bar_sync_metrics, dialog.ui.float_metric_pool,
                                  dialog.ui.float_dual_align_row, dialog.ui.cb_head)),
-            (dialog.ui.gb_layout, (dialog.ui.rb_layout_vertical, dialog.ui.rb_layout_horizontal,
-                                   dialog.ui.rb_layout_matrix, dialog.ui.cb_float_limit_enabled,
+            (dialog.ui.gb_layout, (dialog.ui.bar_enabled_row, dialog.ui.bar_dual_open_row,
+                                   dialog.ui.rb_layout_vertical, dialog.ui.rb_layout_horizontal,
+                                   dialog.ui.rb_layout_matrix, dialog.ui.float_metric_dir_row,
+                                   dialog.ui.taskbar_layout_row, dialog.ui.taskbar_metric_dir_row,
+                                   dialog.ui.cb_grid, dialog.ui.cb_float_limit_enabled,
                                    dialog.ui.sb_float_max_items, dialog.ui.menubar_max_items,
-                                   dialog.ui.taskbar_rows, dialog.ui.float_paging_settings,
+                                   dialog.ui.taskbar_rows, dialog.ui.sb_taskbar_max_items,
+                                   dialog.ui.taskbar_matrix_container, dialog.ui.float_paging_settings,
                                    dialog.ui.menubar_paging_settings, dialog.ui.taskbar_paging_settings,
                                    dialog.ui.page_interval_row, dialog.ui.slider_line_interval,
-                                   dialog.ui.menubar_item_spacing, dialog.ui.cb_grid)),
+                                   dialog.ui.menubar_item_spacing)),
             (dialog.ui.gb_metric_options, (dialog.ui.cmb_name_length, dialog.ui.cb_code_visible,
                                            dialog.ui.cb_type_visible, dialog.ui.cmb_unit_mode,
                                            dialog.ui.cmb_average_period, dialog.ui.mini_chart_options)),
             (dialog.ui.gb_app, (dialog.ui.cb_auto_start, dialog.ui.cb_show_dock_icon,
                                 dialog.ui.cb_hide_tray_icon_row)),
+            (dialog.ui.gb_fcn, (dialog.ui.cb_float_on_top, dialog.ui.cb_force_top,
+                                dialog.ui.cb_click_through, dialog.ui.cb_boundary_check,
+                                dialog.ui.cb_edge_hide, dialog.ui.taskbar_drag_enable_row)),
             (dialog.ui.general, (dialog.ui.gb_app, dialog.ui.gb_fcn,
                                  dialog.ui.gb_scheduled_hide, dialog.ui.data_directory_settings)),
             (dialog.ui.gb_update, (dialog.ui.version_status_dot, dialog.ui.label_version_state,
@@ -327,6 +332,13 @@ class SettingsLayoutTests(SettingsTestCase):
         self.qt_app.processEvents()
         self.assertLess(dialog.ui.gb_data.geometry().bottom(), dialog.ui.gb_layout.geometry().top())
         self.assertLess(dialog.ui.gb_layout.geometry().bottom(), dialog.ui.gb_metric_options.geometry().top())
+        # 布局与翻页内部顺序：系统栏两开关 -> 排列方式 -> 指标排列方向 -> 显示分隔线 -> 显示数量/翻页/间距
+        layout = dialog.ui.gb_layoutLayout
+        self.assertEqual(layout.indexOf(dialog.ui.bar_enabled_row), 0)
+        self.assertEqual(layout.indexOf(dialog.ui.bar_dual_open_row), 1)
+        self.assertEqual(layout.indexOf(dialog.ui.float_metric_dir_row), layout.indexOf(dialog.ui.float_layout_row) + 1)
+        self.assertEqual(layout.indexOf(dialog.ui.taskbar_metric_dir_row), layout.indexOf(dialog.ui.taskbar_layout_row) + 1)
+        self.assertEqual(layout.indexOf(dialog.ui.cb_grid_row), layout.indexOf(dialog.ui.taskbar_metric_dir_row) + 1)
         for page, scroll in ((dialog.ui.data, dialog.ui.data_scroll), (dialog.ui.general, dialog.ui.general_scroll),
                              (dialog.ui.floating, dialog.ui.floating_scroll)):
             dialog.ui.settings_pages.setCurrentWidget(page)
@@ -358,21 +370,31 @@ class SettingsLayoutTests(SettingsTestCase):
         self.qt_app.processEvents()
         self.assertTrue(dialog.ui.btn_taskbar_color.isVisible())
         self.assertEqual(dialog.ui.floating_scroll.horizontalScrollBar().maximum(), 0)
-        dialog.ui.settings_pages.setCurrentWidget(dialog.ui.data)
-        self.qt_app.processEvents()
-        self.assertFalse(dialog.ui.taskbar_rows_row.isHidden())
-        self.assertFalse(dialog.ui.bar_enabled_row.isHidden())
-        self.assertFalse(dialog.ui.taskbar_drag_enable_row.isHidden())
         dialog.ui.settings_pages.setCurrentWidget(dialog.ui.general)
         self.qt_app.processEvents()
         self.assertTrue(dialog.ui.cb_show_dock_icon_row.isHidden())
+        self.assertFalse(dialog.ui.taskbar_drag_enable_row.isHidden())
+        self.assertEqual(dialog.ui.general_scroll.horizontalScrollBar().maximum(), 0)
+
         dialog.ui.settings_pages.setCurrentWidget(dialog.ui.data)
         self.qt_app.processEvents()
-        self.assertFalse(dialog.ui.taskbar_paging_settings.isHidden())
+        self.assertFalse(dialog.ui.bar_enabled_row.isHidden())
+        self.assertTrue(dialog.ui.taskbar_rows_row.isHidden())
+        self.assertTrue(dialog.ui.taskbar_paging_settings.isHidden())
         self.assertEqual(dialog.ui.data_scroll.horizontalScrollBar().maximum(), 0)
-        dialog.ui.settings_pages.setCurrentWidget(dialog.ui.general)
-        self.qt_app.processEvents()
-        self.assertEqual(dialog.ui.general_scroll.horizontalScrollBar().maximum(), 0)
+
+        # 切换到任务栏模式和双开模式后，任务栏布局与翻页控件立即可见且不溢出
+        for dual_open in (False, True):
+            with self.subTest(dual_open=dual_open):
+                dialog.ui.bar_dual_open.setChecked(dual_open)
+                dialog.ui.bar_enabled.setChecked(True)
+                self.qt_app.processEvents()
+                self.assertFalse(dialog.ui.taskbar_layout_row.isHidden())
+                self.assertFalse(dialog.ui.taskbar_metric_dir_row.isHidden())
+                self.assertFalse(dialog.ui.taskbar_rows_row.isHidden())
+                self.assertFalse(dialog.ui.taskbar_paging_settings.isHidden())
+                self.assertEqual(dialog.ui.float_layout_row.isHidden(), not dual_open)
+                self.assertEqual(dialog.ui.data_scroll.horizontalScrollBar().maximum(), 0)
 
     def test_shortcut_labels_editors_and_status_fit_the_shortcuts_page(self):
         self.enable_windows_taskbar()

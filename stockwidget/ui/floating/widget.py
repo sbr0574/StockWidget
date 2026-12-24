@@ -860,7 +860,8 @@ class FloatLabel(DragBehaviorMixin, QWidget):
     def taskbar_font_size_limit(self):
         scale = self.devicePixelRatioF()
         height, dpi = self._taskbar_geometry or (round(44 * scale), round(96 * scale))
-        visual_rows = self.view_options.effective_taskbar_rows * self.view_options.effective_taskbar_lines
+        top, bottom = self.quotes.effective_metric_rows("taskbar")
+        visual_rows = self.view_options.taskbar_visual_text_lines(top, bottom)
         return taskbar_font_point_limit(height, dpi, visual_rows)
 
     def get_menubar_appearance(self):

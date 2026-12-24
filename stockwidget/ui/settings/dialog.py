@@ -84,6 +84,7 @@ from stockwidget.ui.settings.groups import (
     FloatLayoutSettings,
     PagingSettings,
     UpdateSettings,
+    active_layout_surfaces,
 )
 from stockwidget.ui.updates import UpdateController
 from stockwidget.ui.watchlist.editor import WatchlistEditor
@@ -637,12 +638,14 @@ class SettingsDialog(QDialog):
         self.win.position_options_changed.connect(self._sync_position_settings)
 
     def _init_view_settings(self):
-        self.bar_mode_settings = self.ui.gb_data_setting
+        self.bar_mode_settings = self.ui.gb_layout
         self.paging_settings = self.ui.gb_layout
         self.float_layout_settings = self.ui.gb_layout
         self._view_bindings = []
+        bar_mode_binding = BarModeSettings(self.ui.gb_layout, drag_group=self.ui.gb_fcn)
+        bar_mode_binding.bind(self.win)
+        self._view_bindings.append(bar_mode_binding)
         for group, kind in (
-            (self.bar_mode_settings, BarModeSettings),
             (self.float_layout_settings, FloatLayoutSettings),
             (self.paging_settings, PagingSettings),
         ):
@@ -710,8 +713,19 @@ class SettingsDialog(QDialog):
         self._set_checked_blocked(self.ui.bar_sync_metrics, sync)
         self.metric_pool.set_split_mode(has_bar and not sync)
         float_two_row = options.float_lines == 2
-        dual_col = options.float_is_dual_column
-        self.metric_pool.set_float_dual_column(dual_col)
+        show_float, show_taskbar, _show_menubar = active_layout_surfaces(options)
+        if has_bar and sync:
+            if is_win and show_taskbar and not show_float:
+                self.metric_pool.set_float_dual_column(options.taskbar_metric_direction == "row")
+            elif is_win and show_float and show_taskbar and (
+                (options.float_metric_direction == "row") != (options.taskbar_metric_direction == "row")
+            ):
+                self.metric_pool.set_float_dual_column(False, label="双行/双列")
+            else:
+                self.metric_pool.set_float_dual_column(options.float_metric_direction == "row")
+        else:
+            self.metric_pool.set_float_dual_column(options.float_metric_direction == "row")
+        self.metric_pool.set_bar_dual_column(is_win and options.taskbar_metric_direction == "row")
         self.metric_pool.set_two_row_mode(float_two_row)
         self._sync_dual_align_controls()
         if float_two_row:
@@ -736,12 +750,25 @@ class SettingsDialog(QDialog):
 
     def _sync_dual_align_controls(self):
         options = self.win.view_options
-        dual_col = options.float_is_dual_column
+        show_float, show_taskbar, _show_menubar = active_layout_surfaces(options)
+        float_col = show_float and options.float_metric_direction == "row"
+        float_row = show_float and options.float_metric_direction != "row"
+        tb_col = show_taskbar and options.taskbar_metric_direction == "row"
+        tb_row = show_taskbar and options.taskbar_metric_direction != "row"
+        has_col = float_col or tb_col
+        has_row = float_row or tb_row or (not show_float and not show_taskbar)
         self._select_button(self._dual_align_buttons, options.float_dual_row_align)
         self.ui.float_dual_align_row.setEnabled(True)
         self.ui.float_dual_align_row.setToolTip("")
-        self.ui.float_dual_align_row_title.setText("双列对齐" if dual_col else "双行对齐")
-        labels = ("顶部对齐", "居中", "底部对齐") if dual_col else ("左对齐", "居中", "右对齐")
+        if has_col and has_row:
+            self.ui.float_dual_align_row_title.setText("双行/双列对齐")
+            labels = ("左/顶部对齐", "居中", "右/底部对齐")
+        elif has_col:
+            self.ui.float_dual_align_row_title.setText("双列对齐")
+            labels = ("顶部对齐", "居中", "底部对齐")
+        else:
+            self.ui.float_dual_align_row_title.setText("双行对齐")
+            labels = ("左对齐", "居中", "右对齐")
         for key, label in zip(("left", "center", "right"), labels):
             self._dual_align_buttons[key].setText(label)
 
@@ -896,8 +923,6 @@ class SettingsDialog(QDialog):
             self.ui.bar_sync_metrics.setAccessibleDescription(sync_title)
             self.metric_pool.set_bar_title(bar_label)
         self.ui.cb_show_dock_icon_row.setVisible(is_mac)
-        self.ui.taskbar_paging_settings.setVisible(taskbar_supported())
-        self.ui.menubar_paging_settings.setVisible(is_mac)
         self.ui.cb_hide_tray_icon_row.setVisible(hide_tray_icon_supported())
         hide_title = "隐藏菜单栏图标" if is_mac else "隐藏托盘图标"
         self.ui.cb_hide_tray_icon_title.setText(hide_title)

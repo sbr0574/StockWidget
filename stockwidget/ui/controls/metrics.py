@@ -402,6 +402,7 @@ class MetricPoolWidget(QWidget):
         self._bar_top_metrics: list[str] = []
         self._bar_bottom_metrics: list[str] = []
         self._bar_two_row_mode = False
+        self._bar_dual_column = False
 
         self._split_mode = False
         self._bar_title = "任务栏"
@@ -545,16 +546,27 @@ class MetricPoolWidget(QWidget):
         self._apply_split_layout()
         self._rebuild_pools()
 
-    def set_float_dual_column(self, enabled: bool):
+    def set_float_dual_column(self, enabled: bool, *, label: str | None = None):
         enabled = bool(enabled)
         self._float_dual_column = enabled
-        label = "双列" if enabled else "双行"
-        self.ui.float_two_line_label.setText(label)
-        self.two_line_switch.setText(label)
-        self.two_line_switch.setAccessibleName(label)
+        text = label if label is not None else ("双列" if enabled else "双行")
+        self.ui.float_two_line_label.setText(text)
+        self.two_line_switch.setText(text)
+        self.two_line_switch.setAccessibleName(text)
         self._apply_side_row_layout("float")
         self.displayed_pool.viewport().update()
         self.displayed_bottom_pool.viewport().update()
+
+    def set_bar_dual_column(self, enabled: bool):
+        enabled = bool(enabled)
+        self._bar_dual_column = enabled
+        text = "双列" if enabled else "双行"
+        self.ui.bar_two_line_label.setText(text)
+        self.bar_two_line_switch.setText(text)
+        self.bar_two_line_switch.setAccessibleName(text)
+        self._apply_side_row_layout("bar")
+        self.bar_displayed_pool.viewport().update()
+        self.bar_displayed_bottom_pool.viewport().update()
 
     def set_two_row_mode(self, enabled: bool):
         enabled = bool(enabled)
@@ -627,7 +639,7 @@ class MetricPoolWidget(QWidget):
         bottom_row.setVisible(two_row)
         bottom_pool.setVisible(two_row)
         if two_row:
-            dual_col = (side == "float" and self._float_dual_column)
+            dual_col = self._bar_dual_column if side == "bar" else self._float_dual_column
             badge_1.setAccessibleName("第 1 列" if dual_col else "第 1 行")
             badge_2.setAccessibleName("第 2 列" if dual_col else "第 2 行")
             container_layout.setContentsMargins(0, 2, 0, 2)

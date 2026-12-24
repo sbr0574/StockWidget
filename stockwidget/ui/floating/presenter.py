@@ -137,7 +137,8 @@ class QuotePresenter(QObject):
                 or previous.page_settings("float")[0] != options.page_settings("float")[0]
                 or previous.float_page_mode != options.float_page_mode):
             self.float_page = 0
-        if (previous.effective_taskbar_rows != options.effective_taskbar_rows
+        if (previous.taskbar_page_capacity != options.taskbar_page_capacity
+                or previous.taskbar_layout_mode != options.taskbar_layout_mode
                 or previous.page_settings("taskbar")[0] != options.page_settings("taskbar")[0]
                 or previous.taskbar_page_mode != options.taskbar_page_mode):
             self.taskbar_page = 0
@@ -176,7 +177,7 @@ class QuotePresenter(QObject):
         elif surface == "menubar":
             limit = options.menubar_max_items
         else:
-            limit = options.effective_taskbar_rows
+            limit = options.taskbar_page_capacity
         mode, _interval = options.page_settings(surface)
         return page_slice(len(self._ordered_rows), limit, mode,
                           getattr(self, f"{surface}_page"))
@@ -544,7 +545,8 @@ class QuotePresenter(QObject):
     def _project_taskbar_page(self):
         page = self.get_page("taskbar")
         self.taskbar_page = page.index
-        if self.window.view_options.taskbar_sync_metrics:
+        options = self.window.view_options
+        if options.taskbar_sync_metrics:
             top, bottom = self._effective_float_metric_rows()
             metrics = top + bottom
         else:
@@ -552,8 +554,19 @@ class QuotePresenter(QObject):
         headers = metric_headers(metrics)
         rows, roles, right_cols = project_quote_columns(
             self._ordered_rows[page.start:page.stop], self._ordered_color_roles[page.start:page.stop], headers)
-        groups = ([[i] for i in range(len(rows))]
-                  if self.window.view_options.effective_taskbar_lines == 2 else None)
+        grid_rows, grid_cols = options.taskbar_grid_dimensions
+        if options.effective_taskbar_lines == 1 and options.taskbar_layout_mode == "matrix" and options.taskbar_metric_direction == "column":
+            grouped: dict[int, list[int]] = {}
+            for i in range(len(rows)):
+                _r, c = matrix_slot(i, grid_rows, grid_cols, options.taskbar_matrix_order)
+                grouped.setdefault(c, []).append(i)
+            groups = list(grouped.values())
+        elif (options.effective_taskbar_lines == 2
+              or options.taskbar_metric_direction == "row"
+              or options.taskbar_layout_mode == "horizontal"):
+            groups = [[i] for i in range(len(rows))]
+        else:
+            groups = None
         self._mini_cells(rows, headers, self._ordered_keys[page.start:page.stop], column_groups=groups)
         self.window.taskbar_model.set_align_right_cols(right_cols)
         self.window.taskbar_model.set_rows_headers(rows, headers, roles)
