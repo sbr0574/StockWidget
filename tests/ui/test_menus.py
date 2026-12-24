@@ -667,6 +667,31 @@ class MenuBehaviorTests(PagingTestCase):
         self.assertEqual(self.win.pos(), QPoint(100, 100))
         show_menu.assert_called_once()
 
+    def test_quote_menu_uses_uniform_compact_outer_margins(self):
+        menu = self.menu("float")
+        menu.ensurePolished()
+        menu.resize(menu.sizeHint())
+        items = [action for action in menu.actions() if not action.isSeparator() and action.isVisible()]
+        self.assertGreaterEqual(len(items), 2)
+        first = menu.actionGeometry(items[0])
+        last = menu.actionGeometry(items[-1])
+        margins = (
+            first.left(),
+            first.top(),
+            menu.width() - first.right() - 1,
+            menu.height() - last.bottom() - 1,
+        )
+        self.assertEqual(margins, (5, 5, 5, 5))
+        # 验证选中胶囊填充与菜单四周边距一致，且不挤压左侧勾选与右侧子菜单箭头区域。
+        menu.setActiveAction(items[0])
+        img = menu.grab().toImage()
+        dpr = img.devicePixelRatio()
+        outer_bg = img.pixelColor(int(round(2 * dpr)), int(round(first.center().y() * dpr)))
+        pill_left = img.pixelColor(int(round((first.left() + 2) * dpr)), int(round(first.center().y() * dpr)))
+        pill_right = img.pixelColor(int(round((first.right() - 2) * dpr)), int(round(first.center().y() * dpr)))
+        self.assertNotEqual(pill_left, outer_bg)
+        self.assertEqual(pill_left, pill_right)
+
 
 if __name__ == "__main__":
     import unittest

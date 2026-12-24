@@ -64,20 +64,20 @@ def _view_toggles(menu, source, surface="float", *, include_taskbar=False, inclu
 class _QuoteMenuStyle(QProxyStyle):
     """现代圆角菜单绘制：胶囊高亮、矢量勾号与纤细子菜单箭头，配合底层液态玻璃/毛玻璃背板。"""
 
-    _LEFT_GUTTER = 26
-    _RIGHT_GUTTER = 24
+    _OUTER_MARGIN = 5
+    _PILL_RADIUS = 7.0
+    _LEFT_GUTTER = 22
+    _RIGHT_GUTTER = 20
 
     def pixelMetric(self, metric, option=None, widget=None):
         if metric == QStyle.PixelMetric.PM_MenuPanelWidth:
-            return 5
-        if metric == QStyle.PixelMetric.PM_MenuHMargin:
-            return 5
-        if metric == QStyle.PixelMetric.PM_MenuVMargin:
-            return 5
+            return 0
+        if metric in (QStyle.PixelMetric.PM_MenuHMargin, QStyle.PixelMetric.PM_MenuVMargin):
+            return self._OUTER_MARGIN
         if metric == QStyle.PixelMetric.PM_MenuDesktopFrameWidth:
             return 0
         if metric == QStyle.PixelMetric.PM_SubMenuOverlap:
-            return -4
+            return -2
         return super().pixelMetric(metric, option, widget)
 
     def sizeFromContents(self, contents_type, option, size, widget=None):
@@ -86,7 +86,7 @@ class _QuoteMenuStyle(QProxyStyle):
                 return QSize(max(80, size.width()), 9)
             text = option.text.replace("&", "")
             text_width = option.fontMetrics.horizontalAdvance(text)
-            width = max(136, self._LEFT_GUTTER + text_width + self._RIGHT_GUTTER + 8)
+            width = max(120, self._LEFT_GUTTER + text_width + self._RIGHT_GUTTER + 4)
             height = max(24, option.fontMetrics.height() + 8)
             return QSize(width, height)
         return super().sizeFromContents(contents_type, option, size, widget)
@@ -114,7 +114,7 @@ class _QuoteMenuStyle(QProxyStyle):
             line_color = QColor(255, 255, 255, 30) if dark else QColor(0, 0, 0, 22)
             y = option.rect.center().y() + 0.5
             painter.setPen(QPen(line_color, 1.0))
-            painter.drawLine(QPointF(option.rect.left() + 11, y), QPointF(option.rect.right() - 11, y))
+            painter.drawLine(QPointF(option.rect.left() + 6, y), QPointF(option.rect.right() - 6, y))
             painter.restore()
             return
 
@@ -124,11 +124,11 @@ class _QuoteMenuStyle(QProxyStyle):
         destructive = opt_text_color.red() > opt_text_color.green() + 50
 
         if selected:
-            pill = QRectF(option.rect).adjusted(5.0, 1.0, -5.0, -1.0)
+            pill = QRectF(option.rect)
             pill_bg = QColor("#e5484d") if destructive else accent_color()
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(pill_bg)
-            painter.drawRoundedRect(pill, 6.0, 6.0)
+            painter.drawRoundedRect(pill, self._PILL_RADIUS, self._PILL_RADIUS)
             fg = contrast_text(pill_bg)
         elif destructive:
             fg = QColor("#ff7676" if dark else "#c5221f")
@@ -141,7 +141,7 @@ class _QuoteMenuStyle(QProxyStyle):
             check_pen = QPen(fg, 1.7, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin)
             painter.setPen(check_pen)
             painter.setBrush(Qt.BrushStyle.NoBrush)
-            cx = option.rect.left() + 15.0
+            cx = option.rect.left() + 11.0
             cy = option.rect.center().y() + 0.5
             path = QPainterPath(QPointF(cx - 4.2, cy + 0.2))
             path.lineTo(QPointF(cx - 1.2, cy + 3.2))
@@ -174,7 +174,7 @@ class _QuoteMenuStyle(QProxyStyle):
             )
             painter.setPen(chevron_pen)
             painter.setBrush(Qt.BrushStyle.NoBrush)
-            ax = option.rect.right() - 14.0
+            ax = option.rect.right() - 10.0
             ay = option.rect.center().y() + 0.5
             chevron = QPainterPath(QPointF(ax - 2.0, ay - 3.6))
             chevron.lineTo(QPointF(ax + 2.0, ay))
