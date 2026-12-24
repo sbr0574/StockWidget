@@ -14,7 +14,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-from stockwidget.constants import APP_VERSION, UPDATE_PUBLIC_KEY
+from stockwidget.constants import APP_PRERELEASE, APP_VERSION, UPDATE_PUBLIC_KEY
 from stockwidget.core.updates import (
     MAX_PACKAGE_BYTES, REPOSITORY, Release, UpdateError, package_name, verify_manifest,
 )
@@ -47,10 +47,10 @@ def github_signing_key():
         raise SystemExit("签名密钥格式错误，请使用 32 字节 Ed25519 私钥的 Base64 编码") from None
 
 
-def sign(directory, key, public_key, version, prerelease=False):
+def sign(directory, key, public_key, version, *, prerelease):
     if key.public_key().public_bytes_raw().hex() != public_key:
         raise ValueError("签名私钥与客户端内置公钥不匹配")
-    release = Release(f"v{version}", "GitHub", bool(prerelease))
+    release = Release(f"v{version}", "GitHub", prerelease)
     files = {}
     for system in ("win32", "darwin"):
         for arch in ("x64", "arm64"):
@@ -71,7 +71,7 @@ def sign(directory, key, public_key, version, prerelease=False):
     (directory / "update.json.sig").write_bytes(signature)
 
 
-def verify_published(prerelease):
+def verify_published():
     """独立检查两站，验收时禁用客户端自动切源，防止漏掉单站缺失的附件。"""
     import requests
 
@@ -82,7 +82,7 @@ def verify_published(prerelease):
     failures = []
     expected = None
     for source in ("GitHub", "Gitee"):
-        release = Release(f"v{APP_VERSION}", source, bool(prerelease))
+        release = Release(f"v{APP_VERSION}", source, APP_PRERELEASE)
         try:
             body = _metadata(source, release.tag, "update.json", cancel)
             signature = _metadata(source, release.tag, "update.json.sig", cancel)
@@ -112,25 +112,26 @@ def main():
     action.add_argument("--generate-key", action="store_true")
     action.add_argument("--directory", type=Path, help="四个已审核、未重新打包的发布文件所在目录")
     action.add_argument("--verify-published", action="store_true", help="逐一下载两站四个更新包并校验，约 350 MB")
-    parser.add_argument("--prerelease", action="store_true", help="将该版本标记为预发布（Pre-release）")
     parser.add_argument("--github-actions", action="store_true", help="从 update-signing 环境读取签名密钥")
     args = parser.parse_args()
     if args.github_actions and args.directory is None:
         parser.error("--github-actions 仅适用于 --directory")
     if args.generate_key:
         print("公钥", generate_key(KEY_PATH))
+    elif not isinstance(APP_PRERELEASE, bool):
+        parser.error("APP_PRERELEASE 必须是 True 或 False")
     elif args.verify_published:
-        verify_published(args.prerelease)
+        verify_published()
     else:
         try:
             if args.github_actions:
                 key = github_signing_key()
             else:
                 key = Ed25519PrivateKey.from_private_bytes(KEY_PATH.read_bytes())
-            sign(args.directory, key, UPDATE_PUBLIC_KEY, APP_VERSION, args.prerelease)
+            sign(args.directory, key, UPDATE_PUBLIC_KEY, APP_VERSION, prerelease=APP_PRERELEASE)
         except (OSError, ValueError, UpdateError) as exc:
             raise SystemExit(f"更新清单签名失败：{exc}") from None
-        print(f"已签名并校验 v{APP_VERSION} 更新清单")
+        print(f"已签名并校验 v{APP_VERSION} 更新清单（APP_PRERELEASE={APP_PRERELEASE}）")
 
 
 if __name__ == "__main__":

@@ -4,13 +4,17 @@ import json
 import os
 from pathlib import Path
 import runpy
+import shutil
+import subprocess
 import tempfile
+import textwrap
 import unittest
 from unittest.mock import Mock, patch
 
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 import package
+from stockwidget.constants import APP_PRERELEASE, APP_VERSION
 from stockwidget.core.updates import (
     DEVELOPMENT, REPOSITORY, STABLE, Release, UpdateError, package_name,
     platform_arch_label, select_release, verify_manifest, version_key,
@@ -128,14 +132,16 @@ class ReleaseTests(unittest.TestCase):
         def metadata(source, tag, name, cancel):
             return (root / name).read_bytes()
 
-        with patch.dict(verify.__globals__, APP_VERSION="3.0", UPDATE_PUBLIC_KEY=public), patch(
+        with patch.dict(verify.__globals__, APP_VERSION="3.0", APP_PRERELEASE=True, UPDATE_PUBLIC_KEY=public), patch(
                 "stockwidget.data.update_download._metadata", side_effect=metadata) as get, patch(
                 "stockwidget.data.update_download._transfer", side_effect=copy) as transfer, patch("builtins.print"):
-            verify(True)
+            verify()
             self.assertEqual([c.args[3] for c in transfer.call_args_list], ["GitHub"] * 4 + ["Gitee"] * 4)
+            with patch.dict(verify.__globals__, APP_PRERELEASE=False), self.assertRaisesRegex(SystemExit, "所选版本不符"):
+                verify()
             get.side_effect = lambda source, *args: metadata(source, *args) + (b" " if source == "Gitee" else b"")
             with self.assertRaisesRegex(SystemExit, "清单不一致"):
-                verify(True)
+                verify()
 
 
 class ActionsSigningTests(unittest.TestCase):
@@ -152,12 +158,12 @@ class ActionsSigningTests(unittest.TestCase):
             "STOCKWIDGET_UPDATE_PRIVATE_KEY": base64.b64encode(self.key.private_bytes_raw()).decode(),
         }
 
-    def run_signer(self, version="2.3", *options):
+    def run_signer(self, version="2.3", *, preview=True):
         main = SIGN["main"]
-        argv = ["sign-updates.py", "--github-actions", "--directory", str(self.root), *options]
+        argv = ["sign-updates.py", "--github-actions", "--directory", str(self.root)]
         output = io.StringIO()
         with (
-            patch.dict(main.__globals__, APP_VERSION=version, UPDATE_PUBLIC_KEY=self.public,
+            patch.dict(main.__globals__, APP_VERSION=version, APP_PRERELEASE=preview, UPDATE_PUBLIC_KEY=self.public,
                        KEY_PATH=self.root / "local.key"),
             patch.dict(os.environ, self.env),
             patch("sys.argv", argv),
@@ -172,15 +178,16 @@ class ActionsSigningTests(unittest.TestCase):
                     self.assertNotIn(secret, output.getvalue())
 
     def test_release_artifacts_verify_with_the_client(self):
-        for version, ref, options, preview in (
-            ("2.3", "refs/tags/v2.3", [], False),
-            ("2.4", "refs/tags/v2.4", ["--prerelease"], True),
-            ("2.4", "refs/heads/dev", ["--prerelease"], True),
-            ("2.4", "refs/heads/main", [], False),
+        for version, ref, preview in (
+            ("2.3", "refs/tags/v2.3", True),
+            ("2.3.1", "refs/tags/v2.3.1", True),
+            ("2.3.2", "refs/tags/v2.3.2", False),
+            ("2.4", "refs/heads/dev", False),
+            ("2.4", "refs/heads/main", True),
         ):
             with self.subTest(ref=ref):
                 self.env["GITHUB_REF"] = ref
-                self.run_signer(version, *options)
+                self.run_signer(version, preview=preview)
                 self.assertCountEqual([p.name for p in self.root.iterdir()],
                                       self.files + ["update.json", "update.json.sig"])
                 body = (self.root / "update.json").read_bytes()
@@ -219,8 +226,6 @@ class ChangelogAndReleaseWorkflowTests(unittest.TestCase):
         self.extractor = runpy.run_path(str(self.root / ".github/scripts/extract-changelog.py"))
 
     def test_extracts_current_app_version_from_repo_changelog(self):
-        from stockwidget.constants import APP_VERSION
-
         changelog = (self.root / "CHANGELOG.md").read_text(encoding="utf-8")
         notes = self.extractor["extract_version_notes"](changelog, APP_VERSION)
         self.assertIn("### 新增", notes)
@@ -243,8 +248,6 @@ class ChangelogAndReleaseWorkflowTests(unittest.TestCase):
             extract("## 2.3\n- x\n<details><summary>开发验证</summary></details>\n", "2.3")
 
     def test_cli_validates_tag_and_writes_github_output(self):
-        from stockwidget.constants import APP_VERSION
-
         tmp = Path(self.enterContext(tempfile.TemporaryDirectory()))
         out_md = tmp / "notes.md"
         gh_out = tmp / "github_output.txt"
@@ -264,7 +267,65 @@ class ChangelogAndReleaseWorkflowTests(unittest.TestCase):
         output_text = gh_out.read_text(encoding="utf-8")
         self.assertIn(f"version={APP_VERSION}\n", output_text)
         self.assertIn(f"tag=v{APP_VERSION}\n", output_text)
-        self.assertIn("prerelease=false\n", output_text)
+        self.assertIn(f"prerelease={str(APP_PRERELEASE).lower()}\n", output_text)
+
+    def test_invalid_release_type_cannot_sign_or_produce_release_metadata(self):
+        tmp = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        for script, args in (
+            (SIGN, ["--directory", str(tmp)]),
+            (self.extractor, ["--tag", f"v{APP_VERSION}", "--output", str(tmp / "notes.md")]),
+        ):
+            main = script["main"]
+            with (
+                patch.dict(main.__globals__, APP_PRERELEASE="False", KEY_PATH=tmp / "no-key"),
+                patch("sys.argv", ["script", *args]),
+                patch("sys.stderr", new_callable=io.StringIO) as error,
+                self.assertRaises(SystemExit),
+            ):
+                main()
+            self.assertIn("APP_PRERELEASE", error.getvalue())
+        self.assertFalse(list(tmp.iterdir()))
+
+    @unittest.skipUnless(os.name == "posix" and shutil.which("bash") and shutil.which("jq"), "需要 bash 与 jq")
+    def test_publish_step_checks_signed_metadata_before_creating_or_editing_release(self):
+        workflow = (self.root / ".github/workflows/build-release.yml").read_text(encoding="utf-8")
+        step = workflow.split("- name: Publish GitHub Release", 1)[1].split("run: |\n", 1)[1]
+        # 仅提供 jq 和记录命令的 gh 函数，避免访问真实仓库或继承令牌。
+        script = """
+            gh() {
+                echo "$@" >> commands
+                if [[ "$2" == "view" ]]; then [[ "$EXISTS" == "yes" ]]; fi
+            }
+        """ + textwrap.dedent(step)
+        tmp = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        (tmp / "jq").symlink_to(shutil.which("jq"))
+        for platform, formats in (("Windows", ["zip"]), ("macOS", ["dmg"]), ("Linux", ["zip", "deb", "rpm"])):
+            for arch in ("x64", "arm64"):
+                for extension in formats:
+                    (tmp / f"StockWidget-{platform}-{arch}.{extension}").write_bytes(b"package")
+        (tmp / "update.json.sig").write_bytes(b"signature")
+        commands = tmp / "commands"
+
+        def publish(tag, preview, flag, exists="no"):
+            commands.write_text("")
+            (tmp / "update.json").write_text(json.dumps({"tag": tag, "preview": preview}))
+            env = dict(PATH=str(tmp), TAG="v2.3", PRERELEASE=flag, EXISTS=exists, NOTES_FILE="notes.md",
+                       ASSETS_DIR=str(tmp))
+            return subprocess.run([shutil.which("bash"), "-c", script], cwd=tmp, env=env, capture_output=True, text=True)
+
+        for preview in (True, False):
+            flag = str(preview).lower()
+            for exists, verb in (("no", "create"), ("yes", "edit")):
+                with self.subTest(preview=preview, verb=verb):
+                    result = publish("v2.3", preview, flag, exists)
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    call = commands.read_text().splitlines()[1]
+                    self.assertTrue(call.startswith(f"release {verb} v2.3 "))
+                    self.assertIn(f"--prerelease={flag}", call.split())
+        for tag, preview, flag in (("v2.4", True, "true"), ("v2.3", True, "false"),
+                                   ("v2.3", "false", "false"), ("v2.3", False, "")):
+            self.assertNotEqual(publish(tag, preview, flag).returncode, 0)
+            self.assertEqual(commands.read_text(), "")
 
     def test_release_workflow_wires_all_platforms_and_auto_release(self):
         linux_wf = (self.root / ".github/workflows/build-linux.yml").read_text(encoding="utf-8")
@@ -273,10 +334,11 @@ class ChangelogAndReleaseWorkflowTests(unittest.TestCase):
         self.assertNotIn("tags:", linux_wf)
         self.assertIn("uses: ./.github/workflows/build-linux.yml", release_wf)
         self.assertIn("needs: [windows, macos, linux, sign]", release_wf)
-        self.assertIn("prerelease: ${{ steps.meta.outputs.prerelease }}", release_wf)
-        self.assertIn("needs.sign.outputs.prerelease == 'true' && '--prerelease'", release_wf)
-        self.assertIn("steps.meta.outputs.prerelease == 'true' && '--prerelease'", release_wf)
-        self.assertIn("gh release view \"$tag\" --repo \"$GITHUB_REPOSITORY\" --json isPrerelease", release_wf)
+        self.assertIn("github.event_name == 'push'", release_wf)
+        self.assertIn("PRERELEASE: ${{ steps.notes.outputs.prerelease }}", release_wf)
+        self.assertNotIn("inputs.prerelease", release_wf)
+        self.assertNotIn("isPrerelease", release_wf)
+        self.assertNotIn("needs.sign.outputs.prerelease", release_wf)
         self.assertIn("pattern: StockWidget-Windows-*", release_wf)
         self.assertIn("pattern: StockWidget-macOS-*", release_wf)
         self.assertIn("extract-changelog.py", release_wf)

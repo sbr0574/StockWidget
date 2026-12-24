@@ -8,7 +8,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-from stockwidget.constants import APP_VERSION
+from stockwidget.constants import APP_PRERELEASE, APP_VERSION
 
 
 def extract_version_notes(changelog_text: str, version: str) -> str:
@@ -44,9 +44,10 @@ def main() -> None:
     parser.add_argument("--changelog", type=Path, default=ROOT / "CHANGELOG.md", help="CHANGELOG.md 路径")
     parser.add_argument("--output", type=Path, required=True, help="输出 Release 正文文件路径")
     parser.add_argument("--github-output", type=Path, default=None, help="可选的 GITHUB_OUTPUT 文件路径")
-    parser.add_argument("--prerelease", action="store_true", help="将该版本标记为预发布（Pre-release）")
     args = parser.parse_args()
 
+    if not isinstance(APP_PRERELEASE, bool):
+        parser.error("APP_PRERELEASE 必须是 True 或 False")
     expected_tag = f"v{APP_VERSION}"
     if args.tag != expected_tag:
         raise SystemExit(f"标签 {args.tag!r} 与 APP_VERSION 对应的 {expected_tag!r} 不一致")
@@ -60,10 +61,9 @@ def main() -> None:
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(notes, encoding="utf-8")
 
-    prerelease = bool(args.prerelease)
     if args.github_output is not None:
-        _write_github_output(args.github_output, version=APP_VERSION, tag=expected_tag, prerelease=prerelease)
-    print(f"已提取 {expected_tag} 更新日志（prerelease={str(prerelease).lower()}）")
+        _write_github_output(args.github_output, version=APP_VERSION, tag=expected_tag, prerelease=APP_PRERELEASE)
+    print(f"已提取 {expected_tag} 更新日志（APP_PRERELEASE={APP_PRERELEASE}）")
 
 
 if __name__ == "__main__":
