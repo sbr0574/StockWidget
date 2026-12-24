@@ -286,8 +286,8 @@ class HistoryDetailsTests(HistoryTestCase):
             menu = self._open_chart_menu(popup)
             self.assertEqual(
                 ["---" if action.isSeparator() else action.text() for action in menu.actions()],
-                ["关闭图表窗口", "固定", "大盘总览", "显示数据", "成交量", "五档", "均线",
-                 "---", "背景样式", "设置", "隐藏所有浮窗"],
+                ["关闭图表", "固定", "大盘总览", "显示数据", "成交量", "五档", "均线",
+                 "---", "背景样式", "设置", "隐藏浮窗"],
             )
             self.assertFalse(menu.toolTipsVisible())
             self._choose_chart_menu_action(menu, "设置")
@@ -350,14 +350,14 @@ class HistoryDetailsTests(HistoryTestCase):
         self.assertTrue(popup.isVisible())
         self._choose_chart_menu_action(self._open_chart_menu(popup), "固定")
 
-        self._choose_chart_menu_action(self._open_chart_menu(popup), "关闭图表窗口")
+        self._choose_chart_menu_action(self._open_chart_menu(popup), "关闭图表")
         self.assertFalse(popup.isVisible())
         self.assertTrue(window.isVisible())
         history.open_row("float", 0)
         self.wait_ready(window)
         self.assertTrue(popup.pin_button.isChecked())
 
-        self._choose_chart_menu_action(self._open_chart_menu(history.dialog), "隐藏所有浮窗")
+        self._choose_chart_menu_action(self._open_chart_menu(history.dialog), "隐藏浮窗")
         self.assertFalse(history.dialog.isVisible())
         self.assertFalse(window.widget_visible)
         self.assertFalse(window.isVisible())
@@ -1790,13 +1790,13 @@ class HistoryDetailsTests(HistoryTestCase):
         self.assertEqual(history.instrument["code"], "600001")
 
         # Hide & restore via all triggers while pinned: double-click chart, double-click/hide_widget,
-        # global hotkey toggle_win, main context menu "隐藏", and chart context menu "隐藏所有浮窗".
+        # global hotkey toggle_win, main context menu "隐藏", and chart context menu "隐藏浮窗".
         def trigger_chart_dclick():
             point = popup.chart.mapTo(popup, popup.chart.rect().center())
             QTest.mouseDClick(popup.windowHandle(), Qt.LeftButton, pos=point)
 
         def trigger_chart_menu_hide():
-            self._choose_chart_menu_action(self._open_chart_menu(popup), "隐藏所有浮窗")
+            self._choose_chart_menu_action(self._open_chart_menu(popup), "隐藏浮窗")
 
         def trigger_float_menu_hide():
             menu = window.build_context_menu("float")

@@ -7818,6 +7818,13 @@
                      <property name="displayFormat">
                       <string>HH:mm</string>
                      </property>
+                     <property name="time">
+                      <time>
+                       <hour>15</hour>
+                       <minute>0</minute>
+                       <second>0</second>
+                      </time>
+                     </property>
                      <property name="focusPolicy">
                       <enum>Qt::FocusPolicy::StrongFocus</enum>
                      </property>

@@ -614,7 +614,7 @@ def build_quote_menu(source, surface="float"):
 def build_history_menu(dialog):
     menu = _QuoteMenu(dialog)
     menu.setToolTipsVisible(False)
-    menu.addAction("关闭图表窗口", dialog.close)
+    menu.addAction("关闭图表", dialog.close)
     for label, control in (
         ("固定", dialog.pin_button),
         ("大盘总览", dialog.overview_button),
@@ -656,7 +656,7 @@ def build_history_menu(dialog):
         _add_opacity_menu(menu, options.chart_opacity_pct, set_opacity, sync=options.chart_sync_opacity,
                           blur_mode=options.chart_blur_mode, blur_active=source.chart_blur_active)
     _add_settings_action(menu, source, "设置")
-    menu.addAction("隐藏所有浮窗").triggered.connect(dialog.hide_quotes_requested)
+    menu.addAction("隐藏浮窗").triggered.connect(dialog.hide_quotes_requested)
     return menu
 
 

@@ -287,6 +287,7 @@ class HideSettingsTests(SettingsTestCase):
         dialog, window = self._make_dialog(scheduled_hide_times=["15:00", "16:00"])
         dialog.show()
         dialog.ui.settings_pages.setCurrentWidget(dialog.ui.general)
+        self.assertEqual(dialog.ui.hide_time_edit.time(), QTime(15, 0))
         dialog.ui.cb_hide_enabled.setChecked(True)
         for hour in (17, 18):
             dialog.ui.hide_time_edit.setTime(QTime(hour, 0))

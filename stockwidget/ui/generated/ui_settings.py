@@ -2970,6 +2970,7 @@ class Ui_SettingDialog(object):
         self.scheduledHideControls.setContentsMargins(0, 0, 0, 0)
         self.hide_time_edit = QTimeEdit(self.scheduled_hide_row)
         self.hide_time_edit.setObjectName(u"hide_time_edit")
+        self.hide_time_edit.setTime(QTime(15, 0, 0))
         self.hide_time_edit.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.hide_time_edit.setMinimumSize(QSize(84, 28))
         self.hide_time_edit.setMaximumSize(QSize(84, 28))
