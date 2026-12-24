@@ -295,11 +295,9 @@ class TaskbarTests(QtTestCase):
                 self.assertFalse(dialog.bar_mode_settings.enabled.isChecked())
                 tray.sync_settings()
                 self.assertFalse(mode.isChecked())
-                with patch("stockwidget.ui.menus.QDesktopServices.openUrl") as open_url:
-                    actions["使用帮助"].trigger()
-                    actions["问题反馈"].trigger()
-                self.assertEqual([call.args[0].toString() for call in open_url.call_args_list],
-                                 ["https://github.com/sbr0574/StockWidget#readme", "https://github.com/sbr0574/StockWidget/issues"])
+                self.assertNotIn("使用帮助", actions)
+                self.assertNotIn("问题反馈", actions)
+                self.assertIn("重置浮窗位置", actions)
             finally:
                 delete(tray)
                 delete(dialog)

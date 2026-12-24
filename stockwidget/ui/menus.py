@@ -10,13 +10,12 @@ from functools import partial
 import sys
 import time
 
-from PySide6.QtCore import QPoint, QPointF, QRect, QRectF, QSize, Qt, QSignalBlocker, QTimer, QUrl
-from PySide6.QtGui import QAction, QActionGroup, QColor, QCursor, QDesktopServices, QPainter, QPainterPath, QPalette, QPen
+from PySide6.QtCore import QPoint, QPointF, QRect, QRectF, QSize, Qt, QSignalBlocker, QTimer
+from PySide6.QtGui import QAction, QActionGroup, QColor, QCursor, QPainter, QPainterPath, QPalette, QPen
 from PySide6.QtWidgets import QApplication, QMenu, QProxyStyle, QStyle, QStyleOptionMenuItem, QSystemTrayIcon
 from shiboken6 import isValid
 
 from stockwidget.core.quote_presentation import METRIC_SPECS, SORTABLE_HEADERS, metric_headers
-from stockwidget.data.update_check import project_links
 from stockwidget.platform.capabilities import (
     background_blur_supported,
     click_through_supported,
@@ -372,18 +371,13 @@ class TrayIcon(QSystemTrayIcon):
                  source):
         super().__init__(icon)
         self._on_toggle = on_toggle
+        self._on_open_settings = on_open_settings
         self._source = source
 
         self.setToolTip(app_name)
 
         self._menu = menu = _QuoteMenu()
         menu._theme_source = source
-        self._visibility_action = QAction("显示行情", self, triggered=self._on_toggle)
-        menu.addAction(self._visibility_action)
-        self._locate_action = QAction("显示浮窗位置", self, checkable=True)
-        self._locate_action.toggled.connect(source.position_controller.set_locating)
-        menu.addAction(self._locate_action)
-        menu.addSeparator()
         self._toggles = _view_toggles(
             menu, source,
             lambda: ("menubar" if source.display_mode == "menubar"
@@ -391,14 +385,22 @@ class TrayIcon(QSystemTrayIcon):
             include_taskbar=True,
         )
         menu.addSeparator()
+        self._settings_action = QAction("设置…", self, triggered=self._open_settings)
+        menu.addAction(self._settings_action)
+        self._view_update_action = QAction("查看更新", self, triggered=self._open_about)
+        menu.addAction(self._view_update_action)
         self._install_update_action = QAction("安装更新", self, triggered=self._install_update)
         menu.addAction(self._install_update_action)
-        self._settings_action = QAction("设置…", self, triggered=on_open_settings)
-        menu.addAction(self._settings_action)
         menu.addSeparator()
-        for title, key in (("使用帮助", "readme"), ("问题反馈", "issues")):
-            menu.addAction(QAction(title, self, triggered=lambda _checked=False, link=key:
-                                  QDesktopServices.openUrl(QUrl(project_links()[link]))))
+        self._reset_position_action = QAction(
+            "重置浮窗位置", self, triggered=lambda _checked=False: source.position_controller.reset_to_default()
+        )
+        menu.addAction(self._reset_position_action)
+        self._locate_action = QAction("显示浮窗位置", self, checkable=True)
+        self._locate_action.toggled.connect(source.position_controller.set_locating)
+        menu.addAction(self._locate_action)
+        self._visibility_action = QAction("显示行情", self, triggered=self._on_toggle)
+        menu.addAction(self._visibility_action)
         menu.addSeparator()
         menu.add_quit_action(on_quit)
         menu.aboutToShow.connect(self.sync_settings)
@@ -420,6 +422,13 @@ class TrayIcon(QSystemTrayIcon):
 
         self.activated.connect(self._on_activated)
 
+    def _open_settings(self):
+        if callable(self._on_open_settings):
+            self._on_open_settings()
+
+    def _open_about(self):
+        _trigger_open_about(self._on_open_settings, self._source)
+
     def _install_update(self):
         callback = getattr(self._source, "_install_update_cb", None)
         if callable(callback):
@@ -427,12 +436,10 @@ class TrayIcon(QSystemTrayIcon):
 
     def sync_settings(self):
         self._visibility_action.setText("隐藏行情" if self._source.widget_visible else "显示行情")
+        self._view_update_action.setVisible(bool(getattr(self._source, "has_update", False)))
         self._install_update_action.setVisible(
             bool(getattr(self._source, "update_ready", False))
             and callable(getattr(self._source, "_install_update_cb", None))
-        )
-        self._settings_action.setText(
-            "设置（更新可用）" if getattr(self._source, "has_update", False) else "设置…"
         )
         location = self._source.position_controller
         with QSignalBlocker(self._locate_action):
@@ -601,8 +608,9 @@ def build_quote_menu(source, surface="float"):
         menu.addAction(exit_menubar)
 
     menu.addSeparator()
-    _add_install_update_action(menu, source)
     _add_settings_action(menu, source)
+    _add_view_update_action(menu, source)
+    _add_install_update_action(menu, source)
 
     menu.addSeparator()
     menu.addAction(QAction("隐藏", menu, triggered=source.hide_widget))
@@ -614,7 +622,6 @@ def build_quote_menu(source, surface="float"):
 def build_history_menu(dialog):
     menu = _QuoteMenu(dialog)
     menu.setToolTipsVisible(False)
-    menu.addAction("关闭图表", dialog.close)
     for label, control in (
         ("固定", dialog.pin_button),
         ("大盘总览", dialog.overview_button),
@@ -656,6 +663,10 @@ def build_history_menu(dialog):
         _add_opacity_menu(menu, options.chart_opacity_pct, set_opacity, sync=options.chart_sync_opacity,
                           blur_mode=options.chart_blur_mode, blur_active=source.chart_blur_active)
     _add_settings_action(menu, source, "设置")
+    _add_view_update_action(menu, source)
+    _add_install_update_action(menu, source)
+    menu.addSeparator()
+    menu.addAction("关闭图表", dialog.close)
     menu.addAction("隐藏浮窗").triggered.connect(dialog.hide_quotes_requested)
     return menu
 
@@ -693,17 +704,37 @@ def _add_opacity_menu(menu, percent, setter, *, sync=None, blur_mode=None, blur_
     submenu.menuAction().setEnabled(opacity_ok or blur_ok)
 
 
+def _trigger_open_about(callback, source=None):
+    cb = callback or getattr(source, "_open_settings_cb", None)
+    if not callable(cb):
+        return
+    try:
+        cb(page="about")
+    except TypeError:
+        cb()
+
+
 def _add_install_update_action(menu, source):
     callback = getattr(source, "_install_update_cb", None)
     if getattr(source, "update_ready", False) and callable(callback):
         menu.addAction(QAction("安装更新", menu, triggered=callback))
 
 
-def _add_settings_action(menu, source, text="设置…"):
-    label = "设置（更新可用）" if getattr(source, "has_update", False) else text
-    action = menu.addAction(label)
+def _add_view_update_action(menu, source):
+    if not getattr(source, "has_update", False):
+        return
+    action = menu.addAction("查看更新")
     callback = getattr(source, "_open_settings_cb", None)
     if callable(callback):
-        action.triggered.connect(callback)
+        action.triggered.connect(lambda _checked=False: _trigger_open_about(callback, source))
+    else:
+        action.setEnabled(False)
+
+
+def _add_settings_action(menu, source, text="设置…"):
+    action = menu.addAction(text)
+    callback = getattr(source, "_open_settings_cb", None)
+    if callable(callback):
+        action.triggered.connect(lambda _checked=False: callback())
     else:
         action.setEnabled(False)

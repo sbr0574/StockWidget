@@ -14,6 +14,14 @@ from stockwidget.ui.menus import TrayIcon, build_history_menu
 from tests.support import PagingTestCase
 
 
+def visible_menu_structure(menu):
+    return [
+        "---" if action.isSeparator() else action.text()
+        for action in menu.actions()
+        if action.isSeparator() or action.isVisible()
+    ]
+
+
 def actions(menu):
     return {action.text(): action for action in menu.actions() if not action.isSeparator()}
 
@@ -382,35 +390,91 @@ class MenuBehaviorTests(PagingTestCase):
                 delete(tray.contextMenu())
                 delete(tray)
 
-    def test_update_availability_updates_settings_label_in_all_context_and_tray_menus(self):
+    def test_tray_menu_order_groups_reset_position_and_removes_help_links(self):
+        for platform, bar_label in (("win32", "任务栏行情"), ("darwin", "菜单栏行情")):
+            with self.subTest(platform=platform), patch("sys.platform", platform), \
+                    patch("stockwidget.ui.menus.taskbar_supported", return_value=(platform == "win32")), \
+                    patch("stockwidget.ui.menus.menubar_supported", return_value=(platform == "darwin")), \
+                    patch("stockwidget.ui.menus.is_cocoa", return_value=(platform == "darwin")):
+                self.win.set_widget_visible(True)
+                tray = TrayIcon(QIcon(), "Test", on_toggle=self.win.toggle_win,
+                                on_open_settings=Mock(), on_quit=Mock(), source=self.win)
+                try:
+                    menu = tray._menu
+                    self.assertEqual(
+                        visible_menu_structure(menu),
+                        [
+                            bar_label, "鼠标穿透",
+                            "---",
+                            "设置…",
+                            "---",
+                            "重置浮窗位置", "显示浮窗位置", "隐藏行情",
+                            "---",
+                            "退出",
+                        ],
+                    )
+                    self.assertNotIn("使用帮助", actions(menu))
+                    self.assertNotIn("问题反馈", actions(menu))
+                    with patch.object(self.win.position_controller, "reset_to_default") as reset_pos:
+                        actions(menu)["重置浮窗位置"].trigger()
+                        reset_pos.assert_called_once_with()
+                finally:
+                    delete(tray._menu)
+                    delete(tray)
+
+    def test_update_availability_adds_view_update_action_in_all_context_and_tray_menus(self):
         open_settings = Mock()
         self.win.set_open_settings_callback(open_settings)
         tray = TrayIcon(QIcon(), "Test", on_toggle=self.win.toggle_win,
                         on_open_settings=open_settings, on_quit=Mock(), source=self.win)
         popup = HistoryDialog(self.win)
         try:
-            self.assertIn("设置…", actions(tray.contextMenu()))
-            self.assertIn("设置…", actions(self.menu("float")))
-            self.assertIn("设置…", actions(self.menu("taskbar")))
+            self.assertIn("设置…", visible_menu_structure(tray.contextMenu()))
+            self.assertNotIn("查看更新", visible_menu_structure(tray.contextMenu()))
+            self.assertIn("设置…", visible_menu_structure(self.menu("float")))
+            self.assertNotIn("查看更新", visible_menu_structure(self.menu("float")))
+            self.assertIn("设置…", visible_menu_structure(self.menu("taskbar")))
+            self.assertNotIn("查看更新", visible_menu_structure(self.menu("taskbar")))
             chart_menu = build_history_menu(popup)
-            self.assertIn("设置", actions(chart_menu))
+            self.assertIn("设置", visible_menu_structure(chart_menu))
+            self.assertNotIn("查看更新", visible_menu_structure(chart_menu))
+            delete(chart_menu)
 
             self.win.set_has_update(True)
             for menu in (tray.contextMenu(), self.menu("float"), self.menu("taskbar")):
-                self.assertIn("设置（更新可用）", actions(menu))
-                self.assertNotIn("设置…", actions(menu))
+                items = visible_menu_structure(menu)
+                self.assertIn("设置…", items)
+                self.assertIn("查看更新", items)
+                self.assertNotIn("设置（更新可用）", items)
+                self.assertEqual(items.index("查看更新"), items.index("设置…") + 1)
             chart_menu_updated = build_history_menu(popup)
-            self.assertIn("设置（更新可用）", actions(chart_menu_updated))
-            self.assertNotIn("设置", actions(chart_menu_updated))
-            actions(chart_menu_updated)["设置（更新可用）"].trigger()
-            open_settings.assert_called_once_with()
+            chart_items = visible_menu_structure(chart_menu_updated)
+            self.assertIn("设置", chart_items)
+            self.assertIn("查看更新", chart_items)
+            self.assertNotIn("设置（更新可用）", chart_items)
+            self.assertEqual(chart_items.index("查看更新"), chart_items.index("设置") + 1)
+
+            actions(tray.contextMenu())["查看更新"].trigger()
+            open_settings.assert_called_once_with(page="about")
+            open_settings.reset_mock()
+
+            actions(self.menu("float"))["查看更新"].trigger()
+            open_settings.assert_called_once_with(page="about")
+            open_settings.reset_mock()
+
+            actions(chart_menu_updated)["查看更新"].trigger()
+            open_settings.assert_called_once_with(page="about")
+            delete(chart_menu_updated)
 
             self.win.set_has_update(False)
-            self.assertIn("设置…", actions(tray.contextMenu()))
-            self.assertIn("设置…", actions(self.menu("float")))
-            self.assertIn("设置…", actions(self.menu("taskbar")))
+            self.assertIn("设置…", visible_menu_structure(tray.contextMenu()))
+            self.assertNotIn("查看更新", visible_menu_structure(tray.contextMenu()))
+            self.assertNotIn("查看更新", visible_menu_structure(self.menu("float")))
+            self.assertNotIn("查看更新", visible_menu_structure(self.menu("taskbar")))
             chart_menu_reset = build_history_menu(popup)
-            self.assertIn("设置", actions(chart_menu_reset))
+            self.assertIn("设置", visible_menu_structure(chart_menu_reset))
+            self.assertNotIn("查看更新", visible_menu_structure(chart_menu_reset))
+            delete(chart_menu_reset)
         finally:
             delete(popup)
             delete(tray.contextMenu())
