@@ -24,6 +24,7 @@ from PySide6.QtWidgets import (
     QAbstractItemView,
     QTableWidgetItem,
     QAbstractItemDelegate,
+    QProxyStyle,
     QStyledItemDelegate,
     QStyle,
     QFrame,
@@ -72,7 +73,26 @@ COL_DAILY_PNL = 5
 COL_WEIGHT = 6
 
 
+class _WatchlistTableStyle(QProxyStyle):
+    """屏蔽系统样式自带的单元格选中高亮与竖条，选中外观完全由 _WatchlistDelegate 绘制。"""
+
+    def __init__(self, parent=None):
+        super().__init__("Fusion")
+        if parent is not None:
+            self.setParent(parent)
+
+    def drawPrimitive(self, element, option, painter, widget=None):
+        if element in (QStyle.PE_PanelItemViewItem, QStyle.PE_PanelItemViewRow):
+            return
+        super().drawPrimitive(element, option, painter, widget)
+
+
 class WatchlistTable(QTableWidget):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._table_style = _WatchlistTableStyle(self)
+        self.setStyle(self._table_style)
+
     def startDrag(self, supported_actions):
         indexes = self.selectedIndexes()
         if not indexes or not supported_actions & Qt.MoveAction:

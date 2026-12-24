@@ -1216,3 +1216,70 @@ class WatchlistDialogTests(SettingsTestCase):
         self.assertEqual(code_editor.text(), "600")
         QTest.keyClick(code_editor, Qt.Key.Key_Escape)
         self.qt_app.processEvents()
+
+    def test_selected_row_has_no_cell_vertical_bars_and_rounded_borders_have_no_corner_seams(self):
+        from PySide6.QtGui import QColor
+
+        watchlist = {
+            "sh600519": {"checked": True, "cost": 100.0, "shares": 100},
+        }
+        dialog, window = self._make_dialog(watchlist, codes=CODES)
+        dialog.show()
+        self.qt_app.processEvents()
+        table = dialog.ui.list_codes
+        summary = dialog.ui.watchlist_summary_bar
+
+        for mode, expected_border in (("light", QColor("#e0e0e0")), ("dark", QColor("#454548"))):
+            with self.subTest(mode=mode):
+                window.set_view_options(color_mode=mode)
+                table.selectRow(0)
+                self.qt_app.processEvents()
+
+                # 1. 选中行内各单元格左边缘不得出现系统样式绘制的高饱和强调色竖条。
+                vp_img = table.viewport().grab().toImage()
+                dpr = vp_img.devicePixelRatio()
+                for col in range(COL_HOLDING, COL_WEIGHT + 1):
+                    rect = table.visualRect(table.model().index(0, col))
+                    cy = int(round(rect.center().y() * dpr))
+                    # 对比单元格左侧 x+1..x+6 像素与单元格空白区背景色，不应出现高对比强调色竖线。
+                    sample_bg = vp_img.pixelColor(int(round((rect.left() + 14) * dpr)), cy)
+                    for dx in range(1, 7):
+                        px = vp_img.pixelColor(int(round((rect.left() + dx) * dpr)), cy)
+                        diff = (
+                            abs(px.red() - sample_bg.red())
+                            + abs(px.green() - sample_bg.green())
+                            + abs(px.blue() - sample_bg.blue())
+                        )
+                        self.assertLessEqual(diff, 6, f"{mode} col={col} dx={dx} px={px.name()} bg={sample_bg.name()}")
+
+                # 2. 列表与持仓汇总区的圆角边框使用不透明色，角部过渡像素不得比直边更暗/更亮（无拼接点）。
+                for name, widget, radius in (
+                    ("list_codes", table, 12),
+                    ("watchlist_summary_bar", summary, 10),
+                ):
+                    img = widget.grab().toImage()
+                    edge_c = img.pixelColor(int(round(20 * dpr)), 0)
+                    self.assertEqual(edge_c.name(), expected_border.name(), f"{mode} {name}")
+                    # 仅扫描左上角圆角外环（顶切点、45° 弧顶、左切点），避开内部文字区域。
+                    band = int(round((radius + 4) * dpr))
+                    strip = max(2, int(round(3 * dpr)))
+                    for y in range(band):
+                        for x in range(band):
+                            in_arc_band = (
+                                y < strip
+                                or x < strip
+                                or (x < int(round(radius * 0.7 * dpr)) and y < int(round(radius * 0.7 * dpr)))
+                            )
+                            if not in_arc_band:
+                                continue
+                            c = img.pixelColor(x, y)
+                            if mode == "light":
+                                self.assertGreaterEqual(
+                                    c.lightness(), expected_border.lightness() - 1,
+                                    f"light corner seam in {name} at ({x},{y}): {c.name()}",
+                                )
+                            else:
+                                self.assertLessEqual(
+                                    c.lightness(), expected_border.lightness() + 1,
+                                    f"dark corner seam in {name} at ({x},{y}): {c.name()}",
+                                )

@@ -234,6 +234,8 @@ def build_settings_stylesheet(dark: bool, *, linux_fonts: bool = False, palette:
     field_border = "rgba(255, 255, 255, 0.05)" if dark else "transparent"
     field_focus = accent_color().name()
     surface_border = "rgba(255, 255, 255, 0.12)" if dark else "rgba(0, 0, 0, 0.12)"
+    # QSS 绘制圆角边框时会分段叠加半透明描边并在衔接处留下深色接缝，圆角容器改用不透明预混边框色。
+    surface_border_solid = "#454548" if dark else "#e0e0e0"
     list_bg = "rgba(255, 255, 255, 0.05)" if dark else "rgba(255, 255, 255, 0.88)"
     if dark:
         empty_hint = "rgba(255, 255, 255, 0.28)"
@@ -491,7 +493,7 @@ QPushButton#btn_add:pressed {{
 }}
 QTableWidget#list_codes {{
     background: {"#303033" if dark else "#f9f9fa"};
-    border: 1px solid {surface_border};
+    border: 1px solid {surface_border_solid};
     border-radius: 12px;
     padding: 4px;
     outline: none;
@@ -528,7 +530,7 @@ QTableWidget#table_code_lists::item {{
 }}
 QFrame#watchlist_summary_bar {{
     background: {"#303033" if dark else "#f9f9fa"};
-    border: 1px solid {surface_border};
+    border: 1px solid {surface_border_solid};
     border-radius: 10px;
 }}
 QLabel#watchlist_summary_label {{
@@ -538,7 +540,7 @@ QLabel#watchlist_summary_label {{
 }}
 QListWidget#list_hide_times {{
     background-color: {list_bg};
-    border: 1px solid {surface_border};
+    border: 1px solid {surface_border_solid};
     border-radius: 7px;
     outline: none;
 }}
