@@ -95,12 +95,31 @@ class Ui_SettingDialog(object):
         self.watchlistContentLayout.setSpacing(14)
         self.watchlistContentLayout.setObjectName(u"watchlistContentLayout")
         self.watchlistContentLayout.setContentsMargins(20, 20, 20, 20)
+        self.watchlistHeaderLayout = QHBoxLayout()
+        self.watchlistHeaderLayout.setObjectName(u"watchlistHeaderLayout")
         self.watchlist_title = QLabel(self.watchlist_content)
         self.watchlist_title.setObjectName(u"watchlist_title")
         self.watchlist_title.setMinimumSize(QSize(0, 30))
         self.watchlist_title.setMaximumSize(QSize(16777215, 30))
 
-        self.watchlistContentLayout.addWidget(self.watchlist_title)
+        self.watchlistHeaderLayout.addWidget(self.watchlist_title)
+
+        self.watchlistHeaderSpacer = QSpacerItem(0, 0, QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
+
+        self.watchlistHeaderLayout.addItem(self.watchlistHeaderSpacer)
+
+        self.btn_clear_watchlist = QPushButton(self.watchlist_content)
+        self.btn_clear_watchlist.setObjectName(u"btn_clear_watchlist")
+        self.btn_clear_watchlist.setAutoDefault(False)
+        self.btn_clear_watchlist.setFlat(True)
+        self.btn_clear_watchlist.setMinimumSize(QSize(124, 28))
+        self.btn_clear_watchlist.setMaximumSize(QSize(124, 28))
+        self.btn_clear_watchlist.setProperty(u"destructive", True)
+
+        self.watchlistHeaderLayout.addWidget(self.btn_clear_watchlist)
+
+
+        self.watchlistContentLayout.addLayout(self.watchlistHeaderLayout)
 
         self.gb_list = QWidget(self.watchlist_content)
         self.gb_list.setObjectName(u"gb_list")
@@ -120,8 +139,8 @@ class Ui_SettingDialog(object):
         self.btn_add.setObjectName(u"btn_add")
         self.btn_add.setAutoDefault(False)
         self.btn_add.setFlat(True)
-        self.btn_add.setMinimumSize(QSize(110, 28))
-        self.btn_add.setMaximumSize(QSize(110, 28))
+        self.btn_add.setMinimumSize(QSize(72, 28))
+        self.btn_add.setMaximumSize(QSize(72, 28))
 
         self.watchlistToolbar.addWidget(self.btn_add)
 
@@ -129,8 +148,8 @@ class Ui_SettingDialog(object):
         self.btn_del.setObjectName(u"btn_del")
         self.btn_del.setAutoDefault(False)
         self.btn_del.setFlat(True)
-        self.btn_del.setMinimumSize(QSize(110, 28))
-        self.btn_del.setMaximumSize(QSize(110, 28))
+        self.btn_del.setMinimumSize(QSize(72, 28))
+        self.btn_del.setMaximumSize(QSize(72, 28))
 
         self.watchlistToolbar.addWidget(self.btn_del)
 
@@ -138,8 +157,8 @@ class Ui_SettingDialog(object):
         self.btn_top.setObjectName(u"btn_top")
         self.btn_top.setAutoDefault(False)
         self.btn_top.setFlat(True)
-        self.btn_top.setMinimumSize(QSize(110, 28))
-        self.btn_top.setMaximumSize(QSize(110, 28))
+        self.btn_top.setMinimumSize(QSize(72, 28))
+        self.btn_top.setMaximumSize(QSize(72, 28))
 
         self.watchlistToolbar.addWidget(self.btn_top)
 
@@ -147,15 +166,15 @@ class Ui_SettingDialog(object):
 
         self.watchlistToolbar.addItem(self.watchlistToolbarSpacer)
 
-        self.btn_clear_watchlist = QPushButton(self.gb_list)
-        self.btn_clear_watchlist.setObjectName(u"btn_clear_watchlist")
-        self.btn_clear_watchlist.setAutoDefault(False)
-        self.btn_clear_watchlist.setFlat(True)
-        self.btn_clear_watchlist.setMinimumSize(QSize(110, 28))
-        self.btn_clear_watchlist.setMaximumSize(QSize(110, 28))
-        self.btn_clear_watchlist.setProperty(u"destructive", True)
+        self.btn_clear_holdings = QPushButton(self.gb_list)
+        self.btn_clear_holdings.setObjectName(u"btn_clear_holdings")
+        self.btn_clear_holdings.setAutoDefault(False)
+        self.btn_clear_holdings.setFlat(True)
+        self.btn_clear_holdings.setMinimumSize(QSize(124, 28))
+        self.btn_clear_holdings.setMaximumSize(QSize(124, 28))
+        self.btn_clear_holdings.setProperty(u"destructive", True)
 
-        self.watchlistToolbar.addWidget(self.btn_clear_watchlist, 0, Qt.AlignmentFlag.AlignRight)
+        self.watchlistToolbar.addWidget(self.btn_clear_holdings, 0, Qt.AlignmentFlag.AlignRight)
 
 
         self.gb_listLayout.addLayout(self.watchlistToolbar)
@@ -229,12 +248,31 @@ class Ui_SettingDialog(object):
         self.dataContentLayout.setSpacing(14)
         self.dataContentLayout.setObjectName(u"dataContentLayout")
         self.dataContentLayout.setContentsMargins(20, 20, 20, 20)
+        self.dataHeaderLayout = QHBoxLayout()
+        self.dataHeaderLayout.setObjectName(u"dataHeaderLayout")
         self.data_title = QLabel(self.data_content)
         self.data_title.setObjectName(u"data_title")
         self.data_title.setMinimumSize(QSize(0, 30))
         self.data_title.setMaximumSize(QSize(16777215, 30))
 
-        self.dataContentLayout.addWidget(self.data_title)
+        self.dataHeaderLayout.addWidget(self.data_title)
+
+        self.dataHeaderSpacer = QSpacerItem(0, 0, QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
+
+        self.dataHeaderLayout.addItem(self.dataHeaderSpacer)
+
+        self.btn_reset_data = QPushButton(self.data_content)
+        self.btn_reset_data.setObjectName(u"btn_reset_data")
+        self.btn_reset_data.setAutoDefault(False)
+        self.btn_reset_data.setFlat(True)
+        self.btn_reset_data.setMinimumSize(QSize(124, 28))
+        self.btn_reset_data.setMaximumSize(QSize(124, 28))
+        self.btn_reset_data.setProperty(u"destructive", True)
+
+        self.dataHeaderLayout.addWidget(self.btn_reset_data)
+
+
+        self.dataContentLayout.addLayout(self.dataHeaderLayout)
 
         self.gb_data_setting = QGroupBox(self.data_content)
         self.gb_data_setting.setObjectName(u"gb_data_setting")
@@ -1453,8 +1491,8 @@ class Ui_SettingDialog(object):
         self.btn_reset_appearance.setObjectName(u"btn_reset_appearance")
         self.btn_reset_appearance.setAutoDefault(False)
         self.btn_reset_appearance.setFlat(True)
-        self.btn_reset_appearance.setMinimumSize(QSize(110, 28))
-        self.btn_reset_appearance.setMaximumSize(QSize(110, 28))
+        self.btn_reset_appearance.setMinimumSize(QSize(124, 28))
+        self.btn_reset_appearance.setMaximumSize(QSize(124, 28))
         self.btn_reset_appearance.setProperty(u"destructive", True)
 
         self.appearanceHeaderLayout.addWidget(self.btn_reset_appearance)
@@ -2596,12 +2634,31 @@ class Ui_SettingDialog(object):
         self.generalContentLayout.setSpacing(14)
         self.generalContentLayout.setObjectName(u"generalContentLayout")
         self.generalContentLayout.setContentsMargins(20, 20, 20, 20)
+        self.generalHeaderLayout = QHBoxLayout()
+        self.generalHeaderLayout.setObjectName(u"generalHeaderLayout")
         self.general_title = QLabel(self.general_content)
         self.general_title.setObjectName(u"general_title")
         self.general_title.setMinimumSize(QSize(0, 30))
         self.general_title.setMaximumSize(QSize(16777215, 30))
 
-        self.generalContentLayout.addWidget(self.general_title)
+        self.generalHeaderLayout.addWidget(self.general_title)
+
+        self.generalHeaderSpacer = QSpacerItem(0, 0, QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
+
+        self.generalHeaderLayout.addItem(self.generalHeaderSpacer)
+
+        self.btn_reset_general = QPushButton(self.general_content)
+        self.btn_reset_general.setObjectName(u"btn_reset_general")
+        self.btn_reset_general.setAutoDefault(False)
+        self.btn_reset_general.setFlat(True)
+        self.btn_reset_general.setMinimumSize(QSize(124, 28))
+        self.btn_reset_general.setMaximumSize(QSize(124, 28))
+        self.btn_reset_general.setProperty(u"destructive", True)
+
+        self.generalHeaderLayout.addWidget(self.btn_reset_general)
+
+
+        self.generalContentLayout.addLayout(self.generalHeaderLayout)
 
         self.gb_app = QGroupBox(self.general_content)
         self.gb_app.setObjectName(u"gb_app")
@@ -3692,8 +3749,8 @@ class Ui_SettingDialog(object):
         self.btn_reset_settings.setObjectName(u"btn_reset_settings")
         self.btn_reset_settings.setAutoDefault(False)
         self.btn_reset_settings.setFlat(True)
-        self.btn_reset_settings.setMinimumSize(QSize(140, 28))
-        self.btn_reset_settings.setMaximumSize(QSize(140, 28))
+        self.btn_reset_settings.setMinimumSize(QSize(124, 28))
+        self.btn_reset_settings.setMaximumSize(QSize(124, 28))
         self.btn_reset_settings.setProperty(u"destructive", True)
 
         self.aboutHeaderLayout.addWidget(self.btn_reset_settings)
@@ -4079,18 +4136,26 @@ class Ui_SettingDialog(object):
 #if QT_CONFIG(accessibility)
         self.watchlist_title.setAccessibleName(QCoreApplication.translate("SettingDialog", u"\u81ea\u9009\u5217\u8868\u8bbe\u7f6e", None))
 #endif // QT_CONFIG(accessibility)
-        self.btn_add.setText(QCoreApplication.translate("SettingDialog", u"\u6dfb\u52a0", None))
-        self.btn_del.setText(QCoreApplication.translate("SettingDialog", u"\u5220\u9664", None))
-        self.btn_top.setText(QCoreApplication.translate("SettingDialog", u"\u7f6e\u9876", None))
         self.btn_clear_watchlist.setText(QCoreApplication.translate("SettingDialog", u"\u6e05\u7a7a\u81ea\u9009\u5217\u8868", None))
 #if QT_CONFIG(tooltip)
         self.btn_clear_watchlist.setToolTip(QCoreApplication.translate("SettingDialog", u"\u6e05\u9664\u6240\u6709\u81ea\u9009\u6761\u76ee\u3001\u6301\u4ed3\u53ca\u6210\u672c", None))
+#endif // QT_CONFIG(tooltip)
+        self.btn_add.setText(QCoreApplication.translate("SettingDialog", u"\u6dfb\u52a0", None))
+        self.btn_del.setText(QCoreApplication.translate("SettingDialog", u"\u5220\u9664", None))
+        self.btn_top.setText(QCoreApplication.translate("SettingDialog", u"\u7f6e\u9876", None))
+        self.btn_clear_holdings.setText(QCoreApplication.translate("SettingDialog", u"\u6e05\u7a7a\u6301\u4ed3\u4fe1\u606f", None))
+#if QT_CONFIG(tooltip)
+        self.btn_clear_holdings.setToolTip(QCoreApplication.translate("SettingDialog", u"\u6e05\u9664\u6240\u6709\u81ea\u9009\u6761\u76ee\u7684\u6301\u4ed3\u6570\u91cf\u4e0e\u6210\u672c\u4ef7", None))
 #endif // QT_CONFIG(tooltip)
         self.watchlist_summary_label.setText(QCoreApplication.translate("SettingDialog", u"\u6682\u65e0\u6301\u4ed3", None))
         self.data_title.setText(QCoreApplication.translate("SettingDialog", u"\u6570\u636e\u4e0e\u663e\u793a", None))
 #if QT_CONFIG(accessibility)
         self.data_title.setAccessibleName(QCoreApplication.translate("SettingDialog", u"\u6570\u636e\u8bbe\u7f6e", None))
 #endif // QT_CONFIG(accessibility)
+        self.btn_reset_data.setText(QCoreApplication.translate("SettingDialog", u"\u6062\u590d\u9ed8\u8ba4\u663e\u793a", None))
+#if QT_CONFIG(tooltip)
+        self.btn_reset_data.setToolTip(QCoreApplication.translate("SettingDialog", u"\u6062\u590d\u884c\u60c5\u6570\u636e\u3001\u6307\u6807\u663e\u793a\u3001\u5e03\u5c40\u7ffb\u9875\u4e0e\u6307\u6807\u8bbe\u7f6e\u4e3a\u9ed8\u8ba4\u8bbe\u7f6e", None))
+#endif // QT_CONFIG(tooltip)
         self.gb_data_setting.setTitle(QCoreApplication.translate("SettingDialog", u"\u884c\u60c5\u6570\u636e", None))
         self.label_interval.setText(QCoreApplication.translate("SettingDialog", u"\u6570\u636e\u5237\u65b0\u95f4\u9694", None))
         self.sb_interval.setSuffix(QCoreApplication.translate("SettingDialog", u" \u79d2", None))
@@ -4380,6 +4445,10 @@ class Ui_SettingDialog(object):
 #if QT_CONFIG(accessibility)
         self.general_title.setAccessibleName(QCoreApplication.translate("SettingDialog", u"\u5e38\u89c4\u8bbe\u7f6e", None))
 #endif // QT_CONFIG(accessibility)
+        self.btn_reset_general.setText(QCoreApplication.translate("SettingDialog", u"\u6062\u590d\u9ed8\u8ba4\u914d\u7f6e", None))
+#if QT_CONFIG(tooltip)
+        self.btn_reset_general.setToolTip(QCoreApplication.translate("SettingDialog", u"\u6062\u590d\u7a0b\u5e8f\u3001\u7a97\u53e3\u884c\u4e3a\u4e0e\u81ea\u52a8\u9690\u85cf\u4e3a\u9ed8\u8ba4\u8bbe\u7f6e", None))
+#endif // QT_CONFIG(tooltip)
         self.gb_app.setTitle(QCoreApplication.translate("SettingDialog", u"\u7a0b\u5e8f", None))
         self.cb_auto_start_title.setText(QCoreApplication.translate("SettingDialog", u"\u5f00\u673a\u542f\u52a8", None))
         self.cb_auto_start.setText(QCoreApplication.translate("SettingDialog", u"\u5f00\u673a\u542f\u52a8", None))
@@ -4511,9 +4580,9 @@ class Ui_SettingDialog(object):
 #if QT_CONFIG(accessibility)
         self.about_title.setAccessibleName(QCoreApplication.translate("SettingDialog", u"\u5173\u4e8e\u8bbe\u7f6e", None))
 #endif // QT_CONFIG(accessibility)
-        self.btn_reset_settings.setText(QCoreApplication.translate("SettingDialog", u"\u6062\u590d\u6240\u6709\u8bbe\u7f6e", None))
+        self.btn_reset_settings.setText(QCoreApplication.translate("SettingDialog", u"\u6e05\u7a7a\u6240\u6709\u8bbe\u7f6e", None))
 #if QT_CONFIG(tooltip)
-        self.btn_reset_settings.setToolTip(QCoreApplication.translate("SettingDialog", u"\u6062\u590d\u5e38\u89c4\u3001\u6570\u636e\u3001\u5feb\u6377\u952e\u548c\u66f4\u65b0\u8bbe\u7f6e\uff0c\u4fdd\u7559\u81ea\u9009\u3001\u5916\u89c2\u548c\u6570\u636e\u76ee\u5f55", None))
+        self.btn_reset_settings.setToolTip(QCoreApplication.translate("SettingDialog", u"\u6e05\u7a7a\u6240\u6709\u9875\u9762\u914d\u7f6e\u3001\u81ea\u9009\u5217\u8868\u5e76\u91cd\u7f6e\u6d6e\u7a97\u4f4d\u7f6e", None))
 #endif // QT_CONFIG(tooltip)
         self.gb_update.setTitle(QCoreApplication.translate("SettingDialog", u"\u66f4\u65b0", None))
         self.label_version_state.setText(QCoreApplication.translate("SettingDialog", u"\u5f53\u524d\u7248\u672c", None))

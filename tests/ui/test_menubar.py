@@ -727,22 +727,26 @@ class MenuBarSettingsTests(SettingsTestCase):
             self.assertEqual(window.view_options.menubar_item_spacing, 14)
             self.assertEqual(dialog.ui.menubar_item_spacing_label.text(), "14 px")
 
-            # 恢复默认外观重置菜单栏外观项（含显示数量）和分隔线，恢复默认设置重置全部功能项
+            # 恢复默认外观重置菜单栏外观项（保留数据与显示页的分隔线/间距/数量），恢复默认显示重置数据与显示页，清空所有设置重置全部项
             window.set_view_options(menubar_opacity_pct=40, menubar_auto_color=False, menubar_color="#123456")
             dialog.ui.btn_reset_appearance.click()
             self.assertEqual(window.view_options.menubar_opacity_pct, 100)
             self.assertEqual(window.view_options.menubar_font_size, 9)
             self.assertTrue(window.view_options.menubar_auto_color)
+            self.assertTrue(window.grid_visible)
+            self.assertEqual(window.view_options.menubar_item_spacing, 14)
+
+            dialog.ui.btn_reset_data.click()
             self.assertFalse(window.grid_visible)
             self.assertEqual(window.view_options.menubar_item_spacing, 4)
             self.assertEqual(window.view_options.menubar_max_items, 4)
-
-            dialog.ui.btn_reset_settings.click()
             self.assertFalse(window.view_options.menubar_enabled)
-            self.assertEqual(window.view_options.menubar_max_items, 4)
             self.assertEqual(window.view_options.menubar_lines, 1)
             self.assertFalse(window.view_options.menubar_sync_metrics)
             self.assertEqual(window.display_mode, "float")
+
+            dialog.ui.btn_reset_settings.click()
+            self.assertFalse(window.view_options.hide_tray_icon)
             self.assertEqual(dialog.ui.floating_scroll.horizontalScrollBar().maximum(), 0)
             self.assertEqual(dialog.ui.general_scroll.horizontalScrollBar().maximum(), 0)
             self.assertEqual(dialog.ui.data_scroll.horizontalScrollBar().maximum(), 0)

@@ -14,7 +14,8 @@ from stockwidget.core.quote_presentation import (
     visible_metrics_from_config,
 )
 from stockwidget.core.view_options import (
-    APPEARANCE_OPTION_KEYS, CHART_SHORTCUT_DEFAULTS, MAX_FONT_PT, MIN_BG_ALPHA_PCT, MIN_FONT_PT, MIN_OPACITY_PCT,
+    APPEARANCE_OPTION_KEYS, CHART_SHORTCUT_DEFAULTS, DATA_DISPLAY_OPTION_KEYS, GENERAL_OPTION_KEYS,
+    MAX_FONT_PT, MIN_BG_ALPHA_PCT, MIN_FONT_PT, MIN_OPACITY_PCT,
     ViewOptions, bounded_int, menubar_font_point_limit, normalize_metric_rows,
     split_metric_ids, taskbar_font_point_limit,
 )
@@ -274,12 +275,9 @@ class FloatLabel(DragBehaviorMixin, QWidget):
         self._register_current()
 
     def _load_appearance_config(self, cfg: dict):
-        self.header_visible = bool(cfg.get("header_visible", False))
-        self.grid_visible = bool(cfg.get("grid_visible", False))
         font_family = cfg.get("font_family", default_font_family())
         font_size = int(cfg.get("font_size", 10))
         self.font = QFont(font_family, max(MIN_FONT_PT, min(MAX_FONT_PT, font_size)))
-        self.line_extra_px = int(cfg.get("line_extra_px", 1))
         self.fg = QColor(cfg.get("fg", "#FFFFFF"))
         bg = cfg.get("bg", {"r":0,"g":0,"b":0,"a":191})
         self.bg = QColor(bg["r"], bg["g"], bg["b"], bounded_int(bg["a"], 191, round(MIN_BG_ALPHA_PCT * 2.55), 255))
@@ -290,7 +288,10 @@ class FloatLabel(DragBehaviorMixin, QWidget):
         self.neutral_color = _config_color(cfg.get("neutral_color"), DEFAULT_NEUTRAL_COLOR)
 
     def _load_settings_config(self, cfg: dict):
-        # 加载面板配置
+        # 加载数据与显示配置
+        self.header_visible = bool(cfg.get("header_visible", False))
+        self.grid_visible = bool(cfg.get("grid_visible", False))
+        self.line_extra_px = int(cfg.get("line_extra_px", 1))
         self.code_visible = bool(cfg.get("code_visible", False))
         self.type_visible = bool(cfg.get("type_visible", False))
         self.name_length = int(cfg.get("name_length", -1))
@@ -346,7 +347,42 @@ class FloatLabel(DragBehaviorMixin, QWidget):
         else:
             self.display_mode = "float"
 
+    def reset_data_display(self):
+        """恢复“数据与显示”页的所有设置为默认值，保留自选、外观、常规、快捷键与更新配置。"""
+        self.position_controller.set_locating(False)
+        if self._drag_pos is not None:
+            self.finish_drag(False)
+        previous = ViewOptions.from_config(self.view_options.to_config())
+        defaults = ViewOptions.from_config({})
+        self.refresh_seconds = 2
+        self.visible_metrics = visible_metrics_from_config({})
+        self.header_visible = False
+        self.grid_visible = False
+        self.line_extra_px = 1
+        self.name_length = -1
+        self.code_visible = False
+        self.type_visible = False
+        self.unit_mode = "auto"
+        self.display_mode = "float"
+        self.taskbar_preview_active = False
+        for key in DATA_DISPLAY_OPTION_KEYS:
+            value = getattr(defaults, key)
+            setattr(self.view_options, key, list(value) if isinstance(value, list) else value)
+        self._sync_float_headers()
+        self.apply_style()
+        self.quotes.clear_sort()
+        self.quotes.invalidate(reset_pages=True)
+        self.quotes.view_options_changed(previous)
+        self.timer.setInterval(max(1, self.refresh_seconds) * 1000)
+        self.quotes.refresh()
+        self.view_options_changed.emit()
+        self.taskbar_options_changed.emit()
+        self.menubar_options_changed.emit()
+        self.display_flags_changed.emit()
+        self._notify_change()
+
     def reset_appearance(self):
+        """恢复“外观”页的所有设置为默认值。"""
         previous = ViewOptions.from_config(self.view_options.to_config())
         self._load_appearance_config({})
         defaults = ViewOptions.from_config({})
@@ -364,6 +400,36 @@ class FloatLabel(DragBehaviorMixin, QWidget):
         self.taskbar_options_changed.emit()
         self.menubar_options_changed.emit()
         self.display_flags_changed.emit()
+
+    def reset_general(self):
+        """恢复“常规”页的所有设置为默认值，保留数据与缓存目录。"""
+        self.position_controller.set_locating(False)
+        if self._drag_pos is not None:
+            self.finish_drag(False)
+        defaults = ViewOptions.from_config({})
+        self.start_on_boot = False
+        for key in GENERAL_OPTION_KEYS:
+            setattr(self.view_options, key, getattr(defaults, key))
+        self.float_on_top = True
+        self.force_top = False
+        self.click_through = False
+        self.boundary_check_enabled = False
+        self.edge_hide_enabled = False
+        self.hide_enabled = False
+        self.scheduled_hide_enabled = False
+        self.scheduled_hide_times = []
+        self.auto_hide_enabled = False
+        self.position_controller.recheck()
+        self.position_options_changed.emit()
+        self._apply_window_options()
+        self.topmost_changed.emit()
+        self._keep_top_timer.stop()
+        apply_click_through(self, self._float_click_through())
+        self.click_through_changed.emit(self.click_through)
+        self.hide_controller.configure()
+        self.hide_options_changed.emit()
+        self.view_options_changed.emit()
+        self._notify_change()
 
     def reset_shortcuts(self):
         for key, default in HOTKEY_DEFAULTS.items():
@@ -406,16 +472,24 @@ class FloatLabel(DragBehaviorMixin, QWidget):
         self.update_ready_changed.emit(ready)
 
     def reset_settings(self):
+        """清空所有页面配置、自选列表及浮窗位置，恢复到与删除并新建配置文件一致的初始状态。"""
         self.position_controller.set_locating(False)
         if self._drag_pos is not None:
             self.finish_drag(False)
         previous = ViewOptions.from_config(self.view_options.to_config())
-        self._load_settings_config({key: getattr(self.view_options, key) for key in APPEARANCE_OPTION_KEYS})
+        self.watchlist = {}
+        self._load_appearance_config({})
+        self._load_settings_config({})
+        self.taskbar_preview_active = False
+        self._sync_colors_to_views()
+        self.k_delegate.set_point_size(self.font.pointSize())
+        self.card_k_delegate.set_point_size(self.font.pointSize())
         self._sync_float_headers()
-        self.position_controller.recheck()
-        self.position_options_changed.emit()
+        self.apply_style()
+        self._apply_window_opacity()
         self._apply_window_options()
         self.topmost_changed.emit()
+        self.quotes.clear_sort()
         self.quotes.invalidate(reset_pages=True)
         self.hide_controller.configure()
         self.hide_options_changed.emit()
@@ -423,13 +497,15 @@ class FloatLabel(DragBehaviorMixin, QWidget):
         self.view_options_changed.emit()
         self.taskbar_options_changed.emit()
         self.menubar_options_changed.emit()
-        self.quotes.clear_sort()
         self._register_current()
         self._keep_top_timer.stop()
         apply_click_through(self, self._float_click_through())
         self.click_through_changed.emit(self.click_through)
         self.timer.setInterval(max(1, self.refresh_seconds) * 1000)
+        self.sync_refresh_timer()
         self.quotes.refresh()
+        self.position_controller.reset_to_default(notify=False)
+        self.position_options_changed.emit()
         self.display_flags_changed.emit()
         self._notify_change()
 

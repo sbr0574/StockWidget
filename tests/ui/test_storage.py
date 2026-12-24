@@ -207,9 +207,13 @@ class StorageSettingsTests(SettingsTestCase):
             self.assertGreaterEqual(positions[0].y(), 25)
             self.assertGreaterEqual(positions[0].x(), 10)
             self.assertEqual(dialog.ui.general_scroll.horizontalScrollBar().maximum(), 0)
-            for page, button in ((dialog.ui.about, dialog.ui.btn_reset_settings),
+            for page, button in ((dialog.ui.watchlist, dialog.ui.btn_clear_watchlist),
+                                 (dialog.ui.watchlist, dialog.ui.btn_clear_holdings),
+                                 (dialog.ui.data, dialog.ui.btn_reset_data),
                                  (dialog.ui.floating, dialog.ui.btn_reset_appearance),
-                                 (dialog.ui.watchlist, dialog.ui.btn_clear_watchlist)):
+                                 (dialog.ui.general, dialog.ui.btn_reset_general),
+                                 (dialog.ui.shortcuts, dialog.ui.btn_reset_shortcuts),
+                                 (dialog.ui.about, dialog.ui.btn_reset_settings)):
                 with self.subTest(mode=mode, button=button.objectName()):
                     dialog.ui.settings_pages.setCurrentWidget(page)
                     self.qt_app.processEvents()

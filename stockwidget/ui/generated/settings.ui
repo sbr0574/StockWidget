@@ -232,26 +232,74 @@
             <number>14</number>
            </property>
            <item>
-            <widget class="QLabel" name="watchlist_title">
-             <property name="text">
-              <string>自选列表</string>
-             </property>
-             <property name="accessibleName">
-              <string>自选列表设置</string>
-             </property>
-             <property name="minimumSize">
-              <size>
-               <width>0</width>
-               <height>30</height>
-              </size>
-             </property>
-             <property name="maximumSize">
-              <size>
-               <width>16777215</width>
-               <height>30</height>
-              </size>
-             </property>
-            </widget>
+            <layout class="QHBoxLayout" name="watchlistHeaderLayout">
+             <item>
+              <widget class="QLabel" name="watchlist_title">
+               <property name="text">
+                <string>自选列表</string>
+               </property>
+               <property name="accessibleName">
+                <string>自选列表设置</string>
+               </property>
+               <property name="minimumSize">
+                <size>
+                 <width>0</width>
+                 <height>30</height>
+                </size>
+               </property>
+               <property name="maximumSize">
+                <size>
+                 <width>16777215</width>
+                 <height>30</height>
+                </size>
+               </property>
+              </widget>
+             </item>
+             <item>
+              <spacer name="watchlistHeaderSpacer">
+               <property name="orientation">
+                <enum>Qt::Orientation::Horizontal</enum>
+               </property>
+               <property name="sizeHint" stdset="0">
+                <size>
+                 <width>0</width>
+                 <height>0</height>
+                </size>
+               </property>
+              </spacer>
+             </item>
+             <item>
+              <widget class="QPushButton" name="btn_clear_watchlist">
+               <property name="text">
+                <string>清空自选列表</string>
+               </property>
+               <property name="toolTip">
+                <string>清除所有自选条目、持仓及成本</string>
+               </property>
+               <property name="autoDefault">
+                <bool>false</bool>
+               </property>
+               <property name="flat">
+                <bool>true</bool>
+               </property>
+               <property name="minimumSize">
+                <size>
+                 <width>124</width>
+                 <height>28</height>
+                </size>
+               </property>
+               <property name="maximumSize">
+                <size>
+                 <width>124</width>
+                 <height>28</height>
+                </size>
+               </property>
+               <property name="destructive" stdset="0">
+                <bool>true</bool>
+               </property>
+              </widget>
+             </item>
+            </layout>
            </item>
            <item>
             <widget class="QWidget" name="gb_list">
@@ -295,13 +343,13 @@
                   </property>
                   <property name="minimumSize">
                    <size>
-                    <width>110</width>
+                    <width>72</width>
                     <height>28</height>
                    </size>
                   </property>
                   <property name="maximumSize">
                    <size>
-                    <width>110</width>
+                    <width>72</width>
                     <height>28</height>
                    </size>
                   </property>
@@ -320,13 +368,13 @@
                   </property>
                   <property name="minimumSize">
                    <size>
-                    <width>110</width>
+                    <width>72</width>
                     <height>28</height>
                    </size>
                   </property>
                   <property name="maximumSize">
                    <size>
-                    <width>110</width>
+                    <width>72</width>
                     <height>28</height>
                    </size>
                   </property>
@@ -345,13 +393,13 @@
                   </property>
                   <property name="minimumSize">
                    <size>
-                    <width>110</width>
+                    <width>72</width>
                     <height>28</height>
                    </size>
                   </property>
                   <property name="maximumSize">
                    <size>
-                    <width>110</width>
+                    <width>72</width>
                     <height>28</height>
                    </size>
                   </property>
@@ -371,12 +419,12 @@
                  </spacer>
                 </item>
                 <item alignment="Qt::AlignmentFlag::AlignRight">
-                 <widget class="QPushButton" name="btn_clear_watchlist">
+                 <widget class="QPushButton" name="btn_clear_holdings">
                   <property name="text">
-                   <string>清空自选列表</string>
+                   <string>清空持仓信息</string>
                   </property>
                   <property name="toolTip">
-                   <string>清除所有自选条目、持仓及成本</string>
+                   <string>清除所有自选条目的持仓数量与成本价</string>
                   </property>
                   <property name="autoDefault">
                    <bool>false</bool>
@@ -386,13 +434,13 @@
                   </property>
                   <property name="minimumSize">
                    <size>
-                    <width>110</width>
+                    <width>124</width>
                     <height>28</height>
                    </size>
                   </property>
                   <property name="maximumSize">
                    <size>
-                    <width>110</width>
+                    <width>124</width>
                     <height>28</height>
                    </size>
                   </property>
@@ -569,26 +617,74 @@
             <number>14</number>
            </property>
            <item>
-            <widget class="QLabel" name="data_title">
-             <property name="text">
-              <string>数据与显示</string>
-             </property>
-             <property name="accessibleName">
-              <string>数据设置</string>
-             </property>
-             <property name="minimumSize">
-              <size>
-               <width>0</width>
-               <height>30</height>
-              </size>
-             </property>
-             <property name="maximumSize">
-              <size>
-               <width>16777215</width>
-               <height>30</height>
-              </size>
-             </property>
-            </widget>
+            <layout class="QHBoxLayout" name="dataHeaderLayout">
+             <item>
+              <widget class="QLabel" name="data_title">
+               <property name="text">
+                <string>数据与显示</string>
+               </property>
+               <property name="accessibleName">
+                <string>数据设置</string>
+               </property>
+               <property name="minimumSize">
+                <size>
+                 <width>0</width>
+                 <height>30</height>
+                </size>
+               </property>
+               <property name="maximumSize">
+                <size>
+                 <width>16777215</width>
+                 <height>30</height>
+                </size>
+               </property>
+              </widget>
+             </item>
+             <item>
+              <spacer name="dataHeaderSpacer">
+               <property name="orientation">
+                <enum>Qt::Orientation::Horizontal</enum>
+               </property>
+               <property name="sizeHint" stdset="0">
+                <size>
+                 <width>0</width>
+                 <height>0</height>
+                </size>
+               </property>
+              </spacer>
+             </item>
+             <item>
+              <widget class="QPushButton" name="btn_reset_data">
+               <property name="text">
+                <string>恢复默认显示</string>
+               </property>
+               <property name="toolTip">
+                <string>恢复行情数据、指标显示、布局翻页与指标设置为默认设置</string>
+               </property>
+               <property name="autoDefault">
+                <bool>false</bool>
+               </property>
+               <property name="flat">
+                <bool>true</bool>
+               </property>
+               <property name="minimumSize">
+                <size>
+                 <width>124</width>
+                 <height>28</height>
+                </size>
+               </property>
+               <property name="maximumSize">
+                <size>
+                 <width>124</width>
+                 <height>28</height>
+                </size>
+               </property>
+               <property name="destructive" stdset="0">
+                <bool>true</bool>
+               </property>
+              </widget>
+             </item>
+            </layout>
            </item>
            <item>
             <widget class="QGroupBox" name="gb_data_setting">
@@ -3791,13 +3887,13 @@
                </property>
                <property name="minimumSize">
                 <size>
-                 <width>110</width>
+                 <width>124</width>
                  <height>28</height>
                 </size>
                </property>
                <property name="maximumSize">
                 <size>
-                 <width>110</width>
+                 <width>124</width>
                  <height>28</height>
                 </size>
                </property>
@@ -6755,26 +6851,74 @@
             <number>14</number>
            </property>
            <item>
-            <widget class="QLabel" name="general_title">
-             <property name="text">
-              <string>常规</string>
-             </property>
-             <property name="accessibleName">
-              <string>常规设置</string>
-             </property>
-             <property name="minimumSize">
-              <size>
-               <width>0</width>
-               <height>30</height>
-              </size>
-             </property>
-             <property name="maximumSize">
-              <size>
-               <width>16777215</width>
-               <height>30</height>
-              </size>
-             </property>
-            </widget>
+            <layout class="QHBoxLayout" name="generalHeaderLayout">
+             <item>
+              <widget class="QLabel" name="general_title">
+               <property name="text">
+                <string>常规</string>
+               </property>
+               <property name="accessibleName">
+                <string>常规设置</string>
+               </property>
+               <property name="minimumSize">
+                <size>
+                 <width>0</width>
+                 <height>30</height>
+                </size>
+               </property>
+               <property name="maximumSize">
+                <size>
+                 <width>16777215</width>
+                 <height>30</height>
+                </size>
+               </property>
+              </widget>
+             </item>
+             <item>
+              <spacer name="generalHeaderSpacer">
+               <property name="orientation">
+                <enum>Qt::Orientation::Horizontal</enum>
+               </property>
+               <property name="sizeHint" stdset="0">
+                <size>
+                 <width>0</width>
+                 <height>0</height>
+                </size>
+               </property>
+              </spacer>
+             </item>
+             <item>
+              <widget class="QPushButton" name="btn_reset_general">
+               <property name="text">
+                <string>恢复默认配置</string>
+               </property>
+               <property name="toolTip">
+                <string>恢复程序、窗口行为与自动隐藏为默认设置</string>
+               </property>
+               <property name="autoDefault">
+                <bool>false</bool>
+               </property>
+               <property name="flat">
+                <bool>true</bool>
+               </property>
+               <property name="minimumSize">
+                <size>
+                 <width>124</width>
+                 <height>28</height>
+                </size>
+               </property>
+               <property name="maximumSize">
+                <size>
+                 <width>124</width>
+                 <height>28</height>
+                </size>
+               </property>
+               <property name="destructive" stdset="0">
+                <bool>true</bool>
+               </property>
+              </widget>
+             </item>
+            </layout>
            </item>
            <item>
             <widget class="QGroupBox" name="gb_app">
@@ -9609,10 +9753,10 @@
              <item>
               <widget class="QPushButton" name="btn_reset_settings">
                <property name="text">
-                <string>恢复所有设置</string>
+                <string>清空所有设置</string>
                </property>
                <property name="toolTip">
-                <string>恢复常规、数据、快捷键和更新设置，保留自选、外观和数据目录</string>
+                <string>清空所有页面配置、自选列表并重置浮窗位置</string>
                </property>
                <property name="autoDefault">
                 <bool>false</bool>
@@ -9622,13 +9766,13 @@
                </property>
                <property name="minimumSize">
                 <size>
-                 <width>140</width>
+                 <width>124</width>
                  <height>28</height>
                 </size>
                </property>
                <property name="maximumSize">
                 <size>
-                 <width>140</width>
+                 <width>124</width>
                  <height>28</height>
                 </size>
                </property>

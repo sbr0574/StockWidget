@@ -131,41 +131,56 @@ class SettingsLayoutTests(SettingsTestCase):
     def test_page_reset_actions_live_in_headers_and_update_check_lives_in_update_group(self):
         dialog, window = self._make_dialog()
         dialog.show()
-        dialog.ui.settings_pages.setCurrentWidget(dialog.ui.floating)
+        ui = dialog.ui
+        expected_headers = (
+            (ui.watchlist, ui.watchlist_scroll, ui.watchlist_title, ui.btn_clear_watchlist, "清空自选列表"),
+            (ui.data, ui.data_scroll, ui.data_title, ui.btn_reset_data, "恢复默认显示"),
+            (ui.floating, ui.floating_scroll, ui.floating_title, ui.btn_reset_appearance, "恢复默认外观"),
+            (ui.general, ui.general_scroll, ui.general_title, ui.btn_reset_general, "恢复默认配置"),
+            (ui.shortcuts, ui.shortcuts_scroll, ui.shortcuts_title, ui.btn_reset_shortcuts, "恢复默认快捷键"),
+            (ui.about, ui.about_scroll, ui.about_title, ui.btn_reset_settings, "清空所有设置"),
+        )
+        for page, scroll, title, button, text in expected_headers:
+            with self.subTest(page=page.objectName()):
+                ui.settings_pages.setCurrentWidget(page)
+                scroll.ensureWidgetVisible(button)
+                self.qt_app.processEvents()
+                self.assertEqual(button.text(), text)
+                self.assertEqual((button.width(), button.height()), (124, 28))
+                self.assertTrue(button.property("destructive"))
+                self.assertGreaterEqual(button.width(), button.sizeHint().width())
+                self.assertLessEqual(abs(button.geometry().center().y() - title.geometry().center().y()), 2)
+                self.assertGreater(button.geometry().left(), title.geometry().right())
+                self.assertTrue(scroll.viewport().rect().contains(
+                    button.mapTo(scroll.viewport(), button.rect().bottomRight())))
+                self.assertEqual(scroll.horizontalScrollBar().maximum(), 0)
+
+        # 自选列表工具栏：左侧添加/删除/置顶缩小为紧凑宽度，右侧“清空持仓信息”与页眉重置按钮同宽对齐。
+        ui.settings_pages.setCurrentWidget(ui.watchlist)
         self.qt_app.processEvents()
-        button, title = dialog.ui.btn_reset_appearance, dialog.ui.floating_title
-        self.assertLessEqual(abs(button.geometry().center().y() - title.geometry().center().y()), 2)
-        self.assertGreater(button.geometry().left(), title.geometry().right())
-        self.assertTrue(dialog.ui.floating_scroll.viewport().rect().contains(
-            button.mapTo(dialog.ui.floating_scroll.viewport(), button.rect().bottomRight())))
-        dialog.ui.settings_pages.setCurrentWidget(dialog.ui.shortcuts)
-        self.qt_app.processEvents()
-        reset_btn, shortcuts_title = dialog.ui.btn_reset_shortcuts, dialog.ui.shortcuts_title
-        self.assertTrue(reset_btn.property("destructive"))
-        self.assertGreaterEqual(reset_btn.width(), reset_btn.sizeHint().width())
-        self.assertLessEqual(abs(reset_btn.geometry().center().y() - shortcuts_title.geometry().center().y()), 2)
-        self.assertGreater(reset_btn.geometry().left(), shortcuts_title.geometry().right())
-        self.assertTrue(dialog.ui.shortcuts_scroll.viewport().rect().contains(
-            reset_btn.mapTo(dialog.ui.shortcuts_scroll.viewport(), reset_btn.rect().bottomRight())))
+        for compact_btn in (ui.btn_add, ui.btn_del, ui.btn_top):
+            self.assertEqual((compact_btn.width(), compact_btn.height()), (72, 28))
+        self.assertEqual(ui.btn_clear_holdings.text(), "清空持仓信息")
+        self.assertEqual((ui.btn_clear_holdings.width(), ui.btn_clear_holdings.height()), (124, 28))
+        self.assertTrue(ui.btn_clear_holdings.property("destructive"))
+        self.assertGreater(ui.btn_clear_holdings.geometry().left(), ui.btn_top.geometry().right())
+
         window.set_has_update(True)
         self.qt_app.processEvents()
-        nav = dialog.ui.settings_navigation
+        nav = ui.settings_navigation
         from stockwidget.ui.controls.settings_widgets import NavigationItemDelegate
         self.assertEqual(nav.item(5).text(), "关于")
         self.assertEqual(nav.item(5).data(NavigationItemDelegate.STATUS_DOT_ROLE), "yellow")
         self.assertLessEqual(nav.sizeHintForColumn(0), nav.viewport().width())
-        dialog.ui.settings_pages.setCurrentWidget(dialog.ui.about)
-        dialog.ui.about_scroll.ensureWidgetVisible(dialog.ui.btn_reset_settings)
+        ui.settings_pages.setCurrentWidget(ui.about)
+        ui.about_scroll.ensureWidgetVisible(ui.btn_reset_settings)
         self.qt_app.processEvents()
-        reset, title = dialog.ui.btn_reset_settings, dialog.ui.about_title
-        self.assertLessEqual(abs(reset.geometry().center().y() - title.geometry().center().y()), 2)
-        self.assertGreater(reset.geometry().left(), title.geometry().right())
-        self.assertTrue(dialog.ui.gb_update.isAncestorOf(dialog.ui.btn_check_update))
-        self.assertLess(reset.geometry().bottom(), dialog.ui.gb_update.geometry().top())
-        for button in (dialog.ui.btn_check_update, reset):
-            self.assertTrue(dialog.ui.about_scroll.viewport().rect().contains(
-                button.mapTo(dialog.ui.about_scroll.viewport(), button.rect().bottomRight())))
-        self.assertEqual(dialog.ui.about_scroll.horizontalScrollBar().maximum(), 0)
+        self.assertTrue(ui.gb_update.isAncestorOf(ui.btn_check_update))
+        self.assertLess(ui.btn_reset_settings.geometry().bottom(), ui.gb_update.geometry().top())
+        for button in (ui.btn_check_update, ui.btn_reset_settings):
+            self.assertTrue(ui.about_scroll.viewport().rect().contains(
+                button.mapTo(ui.about_scroll.viewport(), button.rect().bottomRight())))
+        self.assertEqual(ui.about_scroll.horizontalScrollBar().maximum(), 0)
 
     def test_settings_remains_an_independent_window_when_quotes_are_hidden_or_minimized(self):
         dialog, window = self._make_dialog(float_on_top=True)

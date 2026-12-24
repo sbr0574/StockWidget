@@ -14,7 +14,12 @@ from shiboken6 import delete
 
 import resources.resources_rc  # noqa: F401
 
-from stockwidget.core.view_options import APPEARANCE_OPTION_KEYS, CHART_SHORTCUT_DEFAULTS
+from stockwidget.core.view_options import (
+    APPEARANCE_OPTION_KEYS,
+    CHART_SHORTCUT_DEFAULTS,
+    DATA_DISPLAY_OPTION_KEYS,
+    GENERAL_OPTION_KEYS,
+)
 from stockwidget.platform.hotkeys import HotkeyResult
 from stockwidget.ui.controls.style import COLOR_SWATCH_SIZE, color_swatch_icon
 from stockwidget.ui.floating.presenter import QuotePresenter
@@ -657,20 +662,21 @@ class SettingsDialogTests(SettingsTestCase):
         app = self._make_icon_app(choice="Dark_Glass")
         dialog, window = self._make_dialog(
             {"sh600519": {"checked": False, "cost": 100}}, app=app,
+            pos={"x": 120, "y": 140},
             fg="#123456", bg={"r": 30, "g": 40, "b": 50, "a": 100},
             up_color="#123456", down_color="#abcdef", neutral_color="#654321",
             opacity_pct=45, font_family="Arial", font_size=14, line_extra_px=9,
             unicolor=False, header_visible=True, grid_visible=True,
             refresh_seconds=10, visible_metrics=["price"],
             hotkey="Ctrl+Alt+G",
-
+            taskbar_rows=2, menubar_item_spacing=12,
             taskbar_color="#aabbcc", color_mode="dark", accent_follow_system=False, accent_color="#abcdef",
         )
         _, defaults = self._make_dialog()
         before = window.current_config()
         appearance_keys = (
             "fg", "bg", "up_color", "down_color", "neutral_color", "opacity_pct",
-            "font_family", "font_size", "line_extra_px", "unicolor", "header_visible", "grid_visible",
+            "font_family", "font_size", "unicolor",
         ) + APPEARANCE_OPTION_KEYS
         dialog.ui.btn_reset_appearance.click()
         expected = {**before, **{key: defaults.current_config()[key] for key in appearance_keys}}
@@ -678,26 +684,92 @@ class SettingsDialogTests(SettingsTestCase):
         self.assertEqual(dialog.ui.slider_font_size.value(), 10)
         self.assertEqual(dialog.ui.slider_bg_alpha.value(), 75)
         self.assertEqual(dialog.ui.slider_all_alpha.value(), 90)
+        # 数据与显示页的选项（表头、分隔线、行间距、栏排布）由外观重置保留。
+        self.assertTrue(window.header_visible)
+        self.assertTrue(window.grid_visible)
+        self.assertEqual(window.line_extra_px, 9)
+        self.assertEqual(window.view_options.taskbar_rows, 2)
+        self.assertEqual(window.view_options.menubar_item_spacing, 12)
         self.assertTrue(dialog.ui.btn_icon_lightClassic.isChecked())
         self.assertEqual(app._icon_choice, "Light_Classic")
         self.assertEqual(app._custom_icon_path, "")
         app.save_now.assert_called()
 
-    def test_reset_settings_preserves_appearance_and_watchlist(self):
+    def test_reset_data_display_and_reset_general_only_affect_their_own_pages(self):
         app = self._make_icon_app(choice="Dark_Glass")
         dialog, window = self._make_dialog(
             {"sh600519": {"checked": False, "cost": 100}}, app=app,
-            fg="#123456", opacity_pct=45, font_size=14, header_visible=True,
+            pos={"x": 120, "y": 140},
+            fg="#123456", opacity_pct=45, font_size=14, color_mode="dark",
+            refresh_seconds=10, visible_metrics=["volume", "price"],
+            header_visible=True, grid_visible=True, line_extra_px=9,
+            code_visible=True, type_visible=True, name_length=3, unit_mode="en",
+            chart_enabled=False, mini_chart_type="trend", average_period=10,
+            float_layout_mode="matrix", float_limit_enabled=True, float_max_items=6,
+            taskbar_rows=2, taskbar_page_mode="auto", menubar_item_spacing=12,
+            start_on_boot=True, hide_tray_icon=True, show_dock_icon=True,
+            float_on_top=False, boundary_check_enabled=True,
+            hide_enabled=True, auto_hide_enabled=True, scheduled_hide_enabled=True,
+            scheduled_hide_times=["11:30"],
+            hotkey="Ctrl+Alt+G", update_channel="development",
+        )
+        _, defaults = self._make_dialog()
+        default_cfg = defaults.current_config()
+
+        # 1. 数据与显示页“恢复默认显示”仅重置本页配置，保留外观、常规、快捷键、更新与自选。
+        before_data = window.current_config()
+        dialog.ui.btn_reset_data.click()
+        from stockwidget.core.quote_presentation import legacy_visibility
+        data_keys = (
+            "refresh_seconds", "visible_metrics", "header_visible", "grid_visible", "line_extra_px",
+            "name_length", "code_visible", "type_visible", "unit_mode", "display_mode",
+        ) + DATA_DISPLAY_OPTION_KEYS
+        expected_after_data = {**before_data, **{key: default_cfg[key] for key in data_keys}}
+        expected_after_data.update(legacy_visibility(defaults.visible_metrics))
+        self.assertEqual(window.current_config(), expected_after_data)
+        self.assertEqual(window.timer.interval(), 2000)
+        self.assertEqual(app._icon_choice, "Dark_Glass")
+        self.assertTrue(window.start_on_boot)
+        self.assertEqual(window.hotkey, "Ctrl+Alt+G")
+
+        # 2. 常规页“恢复默认配置”仅重置常规页选项，保留其他页配置与自选。
+        before_general = window.current_config()
+        window.force_top = window.click_through = True
+        window._keep_top_timer.start()
+        with patch("stockwidget.ui.floating.widget.apply_click_through") as click_through:
+            dialog.ui.btn_reset_general.click()
+        general_keys = (
+            "start_on_boot", "float_on_top", "force_top", "click_through",
+            "boundary_check_enabled", "edge_hide_enabled",
+            "hide_enabled", "scheduled_hide_enabled", "scheduled_hide_times", "auto_hide_enabled",
+        ) + GENERAL_OPTION_KEYS
+        expected_after_general = {**before_general, **{key: default_cfg[key] for key in general_keys}}
+        self.assertEqual(window.current_config(), expected_after_general)
+        self.assertFalse(window._keep_top_timer.isActive())
+        self.assertFalse(dialog.ui.cb_auto_start.isChecked())
+        click_through.assert_called_once_with(window, False)
+        app.set_start_on_boot.assert_called_once_with(False)
+        self.assertEqual(window.fg.name(), "#123456")
+        self.assertEqual(window.hotkey, "Ctrl+Alt+G")
+        self.assertEqual(window.update_channel, "development")
+
+    def test_clear_all_settings_resets_every_page_watchlist_icon_and_float_position(self):
+        app = self._make_icon_app(choice="Dark_Glass")
+        dialog, window = self._make_dialog(
+            {"sh600519": {"checked": True, "cost": 100, "shares": 50}}, app=app,
+            pos={"x": 45, "y": 55},
+            fg="#123456", opacity_pct=45, font_size=14, header_visible=True, grid_visible=True,
+            line_extra_px=9, unicolor=False,
             refresh_seconds=10, visible_metrics=["volume", "price"],
             code_visible=True, type_visible=True, name_length=3, unit_mode="en",
             start_on_boot=True, hotkey="Ctrl+Alt+G", hotkey_click_through="Ctrl+Alt+D",
-            taskbar_rows=3, taskbar_page_mode="auto", taskbar_metrics=["price"],
+            taskbar_rows=2, taskbar_page_mode="auto", taskbar_metrics=["price"],
             taskbar_color="#aabbcc", float_max_rows=4, color_mode="dark", hide_tray_icon=True,
             accent_follow_system=False, accent_color="#345678",
+            update_channel="development", auto_download_update=False,
         )
         _, defaults = self._make_dialog()
-        before = window.current_config()
-        # 模拟已经启用的系统功能，避免测试实际注册全局快捷键或改变鼠标穿透。
+        self.assertEqual(window.current_config()["pos"], {"x": 45, "y": 55})
         window.hotkey_enabled = window.hotkey_click_through_enabled = True
         window.force_top = window.click_through = True
         window._keep_top_timer.start()
@@ -706,24 +778,28 @@ class SettingsDialogTests(SettingsTestCase):
             patch("stockwidget.ui.floating.widget.apply_click_through") as click_through,
         ):
             dialog.ui.btn_reset_settings.click()
-        settings_keys = (
-            "refresh_seconds", "visible_metrics", "code_visible", "type_visible",
-            "name_length", "unit_mode", "start_on_boot", "force_top", "click_through",
-            "hotkey", "hotkey_click_through", "hotkey_enabled", "hotkey_click_through_enabled",
+
+        cfg = window.current_config()
+        default_cfg = defaults.current_config()
+        self.assertEqual(
+            {k: v for k, v in cfg.items() if k != "pos"},
+            {k: v for k, v in default_cfg.items() if k != "pos"},
         )
-        expected = {**before, **{key: defaults.current_config()[key] for key in settings_keys}}
-        expected.update({key: defaults.current_config()[key] for key in defaults.view_options.to_config()
-                         if key not in APPEARANCE_OPTION_KEYS})
-        from stockwidget.core.quote_presentation import legacy_visibility
-        expected.update(legacy_visibility(defaults.visible_metrics))
-        self.assertEqual(window.current_config(), expected)
+        avail = QApplication.primaryScreen().availableGeometry()
+        full_geo = window.position_controller.full_geometry()
+        self.assertTrue(avail.contains(full_geo))
+        self.assertTrue(window.position_controller._anchored_default)
+        self.assertEqual(window.watchlist, {})
+        self.assertEqual(dialog.ui.list_codes.rowCount(), 0)
         self.assertEqual(window.timer.interval(), 2000)
         self.assertFalse(window._keep_top_timer.isActive())
         self.assertEqual(dialog.ui.keyseq_hide.isEnabled(), dialog.ui.cb_hotkey_hide.isEnabled())
         self.assertFalse(dialog.ui.cb_auto_start.isChecked())
         self.assertNotIn("data_source", window.current_config())
         self.assertEqual(dialog.metric_pool.visible_metrics, list(defaults.visible_metrics))
-        self.assertEqual(app._icon_choice, "Dark_Glass")
+        self.assertEqual(app._icon_choice, "Light_Classic")
+        self.assertEqual(app._custom_icon_path, "")
+        self.assertNotEqual(window.current_config()["pos"], {"x": 45, "y": 55})
         unregister.assert_called_once()
         click_through.assert_called_once_with(window, False)
         app.set_start_on_boot.assert_called_once_with(False)

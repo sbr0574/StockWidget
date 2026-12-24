@@ -1098,19 +1098,60 @@ class WatchlistEditor(QObject):
         self.list_codes.setCurrentCell(0, 1)
         self._on_codes_changed(None)
 
+    def _close_active_editors(self, *, cancel_search: bool = False):
+        for editor in self.list_codes.findChildren(QLineEdit):
+            if isinstance(editor, CodeSearchEditor):
+                editor.setProperty("_code_editor_committed", True)
+                editor._code_completer.popup().hide()
+                if cancel_search:
+                    row = editor.property("_row")
+                    row = int(row) if row is not None else -1
+                    if row >= 0:
+                        self._restore_or_remove_row(row, editor.property("_previous_editor_value"))
+            self.list_codes.closeEditor(
+                editor, QAbstractItemDelegate.EndEditHint.RevertModelCache
+            )
+
     def clear_watchlist(self):
         self.add_code_panel.hide()
         with QSignalBlocker(self.list_codes):
-            for editor in self.list_codes.findChildren(QLineEdit):
-                if isinstance(editor, CodeSearchEditor):
-                    editor.setProperty("_code_editor_committed", True)
-                    editor._code_completer.popup().hide()
-                self.list_codes.closeEditor(
-                    editor, QAbstractItemDelegate.EndEditHint.RevertModelCache
-                )
+            self._close_active_editors()
             self.list_codes.setRowCount(0)
         self._update_watchlist_action_buttons()
         self._on_codes_changed(None)
+
+    def clear_holdings(self):
+        """清除所有自选条目的持仓数量与成本价，保留条目、顺序与勾选状态。"""
+        self.add_code_panel.hide()
+        with QSignalBlocker(self.list_codes):
+            self._close_active_editors(cancel_search=True)
+            for row in range(self.list_codes.rowCount()):
+                for col in (COL_HOLDING, COL_COST_PRICE):
+                    item = self.list_codes.item(row, col)
+                    if item is not None:
+                        item.setText("")
+                        item.setData(Qt.UserRole, None)
+        self._update_watchlist_action_buttons()
+        self._on_codes_changed(None)
+
+    def sync_from_watchlist(self, watchlist: dict):
+        """按外部自选字典刷新表格内容（如清空所有设置时），不反向触发 watchlist_changed。"""
+        self.add_code_panel.hide()
+        with QSignalBlocker(self.list_codes):
+            self._close_active_editors()
+            self.list_codes.setRowCount(0)
+            for code, entry in (watchlist or {}).items():
+                self._append_code_row(
+                    code,
+                    entry.get("name", ""),
+                    bool(entry.get("checked", True)),
+                    entry.get("cost"),
+                    entry.get("shares"),
+                )
+            self.list_codes.setCurrentCell(-1, -1)
+        self._update_watchlist_action_buttons()
+        self._refresh_holdings_display(watchlist)
+        self._refresh_empty_watchlist_hint()
 
     def _del_code(self):
         row = self.list_codes.currentRow()

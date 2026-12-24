@@ -538,8 +538,11 @@ class SettingsDialog(QDialog):
         self.ui.btn_check_update.clicked.connect(self._check_update_manually)
         self.ui.btn_toggle_code_lists.toggled.connect(self._on_code_lists_toggled)
         self.ui.btn_clear_watchlist.clicked.connect(self.watchlist_editor.clear_watchlist)
-        self.ui.btn_reset_shortcuts.clicked.connect(self._reset_shortcuts)
+        self.ui.btn_clear_holdings.clicked.connect(self.watchlist_editor.clear_holdings)
+        self.ui.btn_reset_data.clicked.connect(self._reset_data_display)
         self.ui.btn_reset_appearance.clicked.connect(self._reset_appearance)
+        self.ui.btn_reset_general.clicked.connect(self._reset_general)
+        self.ui.btn_reset_shortcuts.clicked.connect(self._reset_shortcuts)
         self.ui.btn_reset_settings.clicked.connect(self._reset_settings)
         if hasattr(self.win, "update_availability_changed"):
             self.win.update_availability_changed.connect(self._sync_about_navigation)
@@ -850,6 +853,10 @@ class SettingsDialog(QDialog):
             self.win.set_hide_options(scheduled_hide_times=[value for value in self.win.scheduled_hide_times
                                                               if value != time])
 
+    def _reset_data_display(self):
+        self.win.reset_data_display()
+        self._load_settings()
+
     def _reset_shortcuts(self):
         self.win.reset_shortcuts()
         self._init_code_lists_table()
@@ -861,11 +868,19 @@ class SettingsDialog(QDialog):
         self._init_code_lists_table()
         self._load_settings()
 
+    def _reset_general(self):
+        self.win.reset_general()
+        self._on_start_on_boot_toggled(self.win.start_on_boot)
+        self._load_settings()
+
     def _reset_settings(self):
         self.win.reset_settings()
+        self.watchlist_editor.sync_from_watchlist(self.win.watchlist)
+        self._clear_custom_icon()
         self._on_start_on_boot_toggled(self.win.start_on_boot)
         self._init_code_lists_table()
         self._load_settings()
+        self._apply_theme_stylesheet()
 
     def _apply_platform_limits(self):
         """隐藏其他平台的专属设置；受会话限制的通用功能保留说明。"""

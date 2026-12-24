@@ -399,6 +399,39 @@ class WatchlistDialogTests(SettingsTestCase):
         self.assertEqual(window.current_config(), {**before, "watchlist": {}})
         changes.assert_called_once()
 
+    def test_clear_holdings_clears_shares_and_cost_while_preserving_watchlist_and_checks(self):
+        watchlist = {
+            "sh600519": {"checked": True, "cost": 1500.0, "shares": 100},
+            "sz000001": {"checked": False, "cost": 12.5, "shares": 500},
+        }
+        dialog, window = self._make_dialog(watchlist, codes=CODES)
+        dialog.show()
+        self.qt_app.processEvents()
+        dialog.watchlist_editor.set_quotes({
+            "sh600519": {"current_price": 1600.0, "prev_close": 1550.0},
+            "sz000001": {"current_price": 13.0, "prev_close": 12.8},
+        })
+        self.qt_app.processEvents()
+        self.assertIn("总市值", dialog.ui.watchlist_summary_label.text())
+
+        # 打开未完成快速添加行后点击“清空持仓信息”，仅清零持仓与成本并移除临时空行。
+        dialog.watchlist_editor._start_quick_add()
+        self.qt_app.processEvents()
+        dialog.ui.btn_clear_holdings.click()
+        self.qt_app.processEvents()
+
+        self.assertEqual(list(window.watchlist), ["sh600519", "sz000001"])
+        self.assertTrue(window.watchlist["sh600519"]["checked"])
+        self.assertFalse(window.watchlist["sz000001"]["checked"])
+        for key in ("sh600519", "sz000001"):
+            self.assertIsNone(window.watchlist[key]["shares"])
+            self.assertIsNone(window.watchlist[key]["cost"])
+        self.assertEqual(dialog.ui.list_codes.rowCount(), 2)
+        for row in range(2):
+            self.assertEqual(dialog.ui.list_codes.item(row, COL_HOLDING).text(), "")
+            self.assertEqual(dialog.ui.list_codes.item(row, COL_COST_PRICE).text(), "")
+        self.assertIn("暂无持仓", dialog.ui.watchlist_summary_label.text())
+
     def test_drop_preserves_dragged_row_selection(self):
         for target in (0, 1):
             with self.subTest(target=target):

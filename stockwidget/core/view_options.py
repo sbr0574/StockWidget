@@ -32,20 +32,36 @@ FLOAT_LAYOUT_KEYS = (
     "float_metric_direction", "float_dual_direction", "float_dual_row_align",
 )
 TASKBAR_STYLE_KEYS = (
-    "taskbar_rows", "taskbar_color", "taskbar_auto_color",
+    "taskbar_color", "taskbar_auto_color",
     "taskbar_opacity_pct", "taskbar_font_size",
 )
 MENUBAR_STYLE_KEYS = (
-    "menubar_max_items", "menubar_color", "menubar_auto_color",
-    "menubar_opacity_pct", "menubar_font_size", "menubar_item_spacing",
+    "menubar_color", "menubar_auto_color",
+    "menubar_opacity_pct", "menubar_font_size",
 )
 APPEARANCE_OPTION_KEYS = (
     "color_mode", "accent_follow_system", "accent_color",
     "float_bg_blur", "float_blur_mode", "chart_sync_opacity", "chart_bg_blur", "chart_blur_mode",
     "chart_bg_alpha_pct", "chart_opacity_pct",
-    *FLOAT_LAYOUT_KEYS,
     *TASKBAR_STYLE_KEYS,
     *MENUBAR_STYLE_KEYS,
+)
+DATA_DISPLAY_OPTION_KEYS = (
+    "chart_enabled", "mini_chart_type", "average_period",
+    *FLOAT_LAYOUT_KEYS,
+    "float_lines", "float_top_metrics", "float_bottom_metrics",
+    "float_page_mode", "float_page_interval",
+    "taskbar_enabled", "taskbar_dual_open", "taskbar_drag_enable", "taskbar_rows",
+    "taskbar_page_mode", "taskbar_page_interval", "taskbar_sync_paging",
+    "taskbar_metrics", "taskbar_lines", "taskbar_top_metrics", "taskbar_bottom_metrics",
+    "taskbar_sync_metrics",
+    "menubar_enabled", "menubar_dual_open", "menubar_max_items", "menubar_item_spacing",
+    "menubar_lines", "menubar_page_mode", "menubar_page_interval",
+    "menubar_metrics", "menubar_top_metrics", "menubar_bottom_metrics",
+    "menubar_sync_metrics",
+)
+GENERAL_OPTION_KEYS = (
+    "hide_tray_icon", "show_dock_icon",
 )
 CHART_SHORTCUT_DEFAULTS = {
     "prev_stock": "Left",
