@@ -159,7 +159,7 @@ jobs:
             exit 1
           fi
 
-          args=(--title "$TAG" --notes-file "$NOTES_FILE" --prerelease="$PRERELEASE")
+          args=(--title "Stock Widget $TAG" --notes-file "$NOTES_FILE" --prerelease="$PRERELEASE")
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release edit "$TAG" "${args[@]}"
             gh release upload "$TAG" --clobber "${assets[@]}"
