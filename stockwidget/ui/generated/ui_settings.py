@@ -3,7 +3,7 @@
 ################################################################################
 ## Form generated from reading UI file 'settings.ui'
 ##
-## Created by: Qt User Interface Compiler version 6.9.3
+## Created by: Qt User Interface Compiler version 6.11.3
 ##
 ## WARNING! All changes made in this file will be lost when recompiling UI file!
 ################################################################################
@@ -3715,11 +3715,14 @@ class Ui_SettingDialog(object):
         self.about_version_row.setObjectName(u"about_version_row")
         sizePolicy2.setHeightForWidth(self.about_version_row.sizePolicy().hasHeightForWidth())
         self.about_version_row.setSizePolicy(sizePolicy2)
-        self.aboutVersionLayout = QGridLayout(self.about_version_row)
+        self.aboutVersionLayout = QVBoxLayout(self.about_version_row)
+        self.aboutVersionLayout.setSpacing(6)
         self.aboutVersionLayout.setObjectName(u"aboutVersionLayout")
-        self.aboutVersionLayout.setHorizontalSpacing(12)
-        self.aboutVersionLayout.setVerticalSpacing(4)
         self.aboutVersionLayout.setContentsMargins(0, 0, 0, 0)
+        self.aboutVersionHeaderLayout = QHBoxLayout()
+        self.aboutVersionHeaderLayout.setSpacing(12)
+        self.aboutVersionHeaderLayout.setObjectName(u"aboutVersionHeaderLayout")
+        self.aboutVersionHeaderLayout.setContentsMargins(0, 0, 0, 0)
         self.versionStateRowLayout = QHBoxLayout()
         self.versionStateRowLayout.setSpacing(6)
         self.versionStateRowLayout.setObjectName(u"versionStateRowLayout")
@@ -3743,7 +3746,7 @@ class Ui_SettingDialog(object):
         self.versionStateRowLayout.addWidget(self.label_version_state)
 
 
-        self.aboutVersionLayout.addLayout(self.versionStateRowLayout, 0, 0, 1, 1)
+        self.aboutVersionHeaderLayout.addLayout(self.versionStateRowLayout)
 
         self.aboutVersionButtonsLayout = QHBoxLayout()
         self.aboutVersionButtonsLayout.setSpacing(8)
@@ -3768,7 +3771,11 @@ class Ui_SettingDialog(object):
         self.aboutVersionButtonsLayout.addWidget(self.btn_check_update)
 
 
-        self.aboutVersionLayout.addLayout(self.aboutVersionButtonsLayout, 0, 1, 1, 1, Qt.AlignmentFlag.AlignRight|Qt.AlignmentFlag.AlignVCenter)
+        self.aboutVersionHeaderLayout.addLayout(self.aboutVersionButtonsLayout)
+
+        self.aboutVersionHeaderLayout.setStretch(0, 1)
+
+        self.aboutVersionLayout.addLayout(self.aboutVersionHeaderLayout)
 
         self.label_latest_version = QLabel(self.about_version_row)
         self.label_latest_version.setObjectName(u"label_latest_version")
@@ -3780,9 +3787,47 @@ class Ui_SettingDialog(object):
         self.label_latest_version.setSizePolicy(sizePolicy4)
         self.label_latest_version.setMinimumSize(QSize(0, 0))
 
-        self.aboutVersionLayout.addWidget(self.label_latest_version, 1, 0, 1, 2)
+        self.aboutVersionLayout.addWidget(self.label_latest_version)
 
-        self.aboutVersionLayout.setColumnStretch(0, 1)
+        self.update_progress = QProgressBar(self.about_version_row)
+        self.update_progress.setObjectName(u"update_progress")
+        self.update_progress.setMinimumSize(QSize(0, 6))
+        self.update_progress.setMaximumSize(QSize(16777215, 6))
+        self.update_progress.setTextVisible(False)
+        self.update_progress.setValue(0)
+
+        self.aboutVersionLayout.addWidget(self.update_progress)
+
+        self.update_status_row = QWidget(self.about_version_row)
+        self.update_status_row.setObjectName(u"update_status_row")
+        sizePolicy2.setHeightForWidth(self.update_status_row.sizePolicy().hasHeightForWidth())
+        self.update_status_row.setSizePolicy(sizePolicy2)
+        self.updateStatusLayout = QHBoxLayout(self.update_status_row)
+        self.updateStatusLayout.setSpacing(10)
+        self.updateStatusLayout.setObjectName(u"updateStatusLayout")
+        self.updateStatusLayout.setContentsMargins(0, 0, 0, 0)
+        self.label_update_status = QLabel(self.update_status_row)
+        self.label_update_status.setObjectName(u"label_update_status")
+        self.label_update_status.setTextFormat(Qt.TextFormat.PlainText)
+        self.label_update_status.setWordWrap(True)
+        self.label_update_status.setProperty(u"settingDescription", True)
+        sizePolicy4.setHeightForWidth(self.label_update_status.sizePolicy().hasHeightForWidth())
+        self.label_update_status.setSizePolicy(sizePolicy4)
+
+        self.updateStatusLayout.addWidget(self.label_update_status)
+
+        self.btn_update_action = QPushButton(self.update_status_row)
+        self.btn_update_action.setObjectName(u"btn_update_action")
+        self.btn_update_action.setAutoDefault(False)
+        self.btn_update_action.setFlat(True)
+        self.btn_update_action.setMinimumSize(QSize(116, 28))
+        self.btn_update_action.setMaximumSize(QSize(116, 28))
+
+        self.updateStatusLayout.addWidget(self.btn_update_action, 0, Qt.AlignmentFlag.AlignRight|Qt.AlignmentFlag.AlignVCenter)
+
+
+        self.aboutVersionLayout.addWidget(self.update_status_row)
+
 
         self.gb_updateLayout.addWidget(self.about_version_row)
 
@@ -3884,45 +3929,6 @@ class Ui_SettingDialog(object):
 
 
         self.gb_updateLayout.addWidget(self.cb_auto_install_row)
-
-        self.update_progress = QProgressBar(self.gb_update)
-        self.update_progress.setObjectName(u"update_progress")
-        self.update_progress.setMinimumSize(QSize(0, 6))
-        self.update_progress.setMaximumSize(QSize(16777215, 6))
-        self.update_progress.setTextVisible(False)
-        self.update_progress.setValue(0)
-
-        self.gb_updateLayout.addWidget(self.update_progress)
-
-        self.update_status_row = QWidget(self.gb_update)
-        self.update_status_row.setObjectName(u"update_status_row")
-        sizePolicy2.setHeightForWidth(self.update_status_row.sizePolicy().hasHeightForWidth())
-        self.update_status_row.setSizePolicy(sizePolicy2)
-        self.updateStatusLayout = QHBoxLayout(self.update_status_row)
-        self.updateStatusLayout.setSpacing(10)
-        self.updateStatusLayout.setObjectName(u"updateStatusLayout")
-        self.updateStatusLayout.setContentsMargins(0, 0, 0, 0)
-        self.label_update_status = QLabel(self.update_status_row)
-        self.label_update_status.setObjectName(u"label_update_status")
-        self.label_update_status.setTextFormat(Qt.TextFormat.PlainText)
-        self.label_update_status.setWordWrap(True)
-        self.label_update_status.setProperty(u"settingDescription", True)
-        sizePolicy4.setHeightForWidth(self.label_update_status.sizePolicy().hasHeightForWidth())
-        self.label_update_status.setSizePolicy(sizePolicy4)
-
-        self.updateStatusLayout.addWidget(self.label_update_status)
-
-        self.btn_update_action = QPushButton(self.update_status_row)
-        self.btn_update_action.setObjectName(u"btn_update_action")
-        self.btn_update_action.setAutoDefault(False)
-        self.btn_update_action.setFlat(True)
-        self.btn_update_action.setMinimumSize(QSize(116, 28))
-        self.btn_update_action.setMaximumSize(QSize(116, 28))
-
-        self.updateStatusLayout.addWidget(self.btn_update_action, 0, Qt.AlignmentFlag.AlignRight|Qt.AlignmentFlag.AlignVCenter)
-
-
-        self.gb_updateLayout.addWidget(self.update_status_row)
 
 
         self.aboutContentLayout.addWidget(self.gb_update)
@@ -4053,17 +4059,17 @@ class Ui_SettingDialog(object):
         __sortingEnabled = self.settings_navigation.isSortingEnabled()
         self.settings_navigation.setSortingEnabled(False)
         ___qlistwidgetitem = self.settings_navigation.item(0)
-        ___qlistwidgetitem.setText(QCoreApplication.translate("SettingDialog", u"\u81ea\u9009\u5217\u8868", None));
+        ___qlistwidgetitem.setText(QCoreApplication.translate("SettingDialog", u"\u81ea\u9009\u5217\u8868", None))
         ___qlistwidgetitem1 = self.settings_navigation.item(1)
-        ___qlistwidgetitem1.setText(QCoreApplication.translate("SettingDialog", u"\u6570\u636e\u4e0e\u663e\u793a", None));
+        ___qlistwidgetitem1.setText(QCoreApplication.translate("SettingDialog", u"\u6570\u636e\u4e0e\u663e\u793a", None))
         ___qlistwidgetitem2 = self.settings_navigation.item(2)
-        ___qlistwidgetitem2.setText(QCoreApplication.translate("SettingDialog", u"\u5916\u89c2", None));
+        ___qlistwidgetitem2.setText(QCoreApplication.translate("SettingDialog", u"\u5916\u89c2", None))
         ___qlistwidgetitem3 = self.settings_navigation.item(3)
-        ___qlistwidgetitem3.setText(QCoreApplication.translate("SettingDialog", u"\u5e38\u89c4", None));
+        ___qlistwidgetitem3.setText(QCoreApplication.translate("SettingDialog", u"\u5e38\u89c4", None))
         ___qlistwidgetitem4 = self.settings_navigation.item(4)
-        ___qlistwidgetitem4.setText(QCoreApplication.translate("SettingDialog", u"\u5feb\u6377\u952e", None));
+        ___qlistwidgetitem4.setText(QCoreApplication.translate("SettingDialog", u"\u5feb\u6377\u952e", None))
         ___qlistwidgetitem5 = self.settings_navigation.item(5)
-        ___qlistwidgetitem5.setText(QCoreApplication.translate("SettingDialog", u"\u5173\u4e8e", None));
+        ___qlistwidgetitem5.setText(QCoreApplication.translate("SettingDialog", u"\u5173\u4e8e", None))
         self.settings_navigation.setSortingEnabled(__sortingEnabled)
 
 #if QT_CONFIG(accessibility)
@@ -4514,6 +4520,11 @@ class Ui_SettingDialog(object):
         self.btn_manual_download.setText(QCoreApplication.translate("SettingDialog", u"\u624b\u52a8\u4e0b\u8f7d", None))
         self.btn_check_update.setText(QCoreApplication.translate("SettingDialog", u"\u68c0\u67e5\u66f4\u65b0", None))
         self.label_latest_version.setText("")
+#if QT_CONFIG(accessibility)
+        self.update_progress.setAccessibleName(QCoreApplication.translate("SettingDialog", u"\u4e0b\u8f7d\u8fdb\u5ea6", None))
+#endif // QT_CONFIG(accessibility)
+        self.label_update_status.setText("")
+        self.btn_update_action.setText(QCoreApplication.translate("SettingDialog", u"\u4e0b\u8f7d\u66f4\u65b0", None))
         self.update_channel_title.setText(QCoreApplication.translate("SettingDialog", u"\u68c0\u67e5\u8303\u56f4", None))
         self.rb_update_stable.setText(QCoreApplication.translate("SettingDialog", u"\u7a33\u5b9a\u7248", None))
 #if QT_CONFIG(tooltip)
@@ -4533,20 +4544,15 @@ class Ui_SettingDialog(object):
 #if QT_CONFIG(accessibility)
         self.cb_auto_install.setAccessibleName(QCoreApplication.translate("SettingDialog", u"\u81ea\u52a8\u5b89\u88c5\u66f4\u65b0", None))
 #endif // QT_CONFIG(accessibility)
-#if QT_CONFIG(accessibility)
-        self.update_progress.setAccessibleName(QCoreApplication.translate("SettingDialog", u"\u4e0b\u8f7d\u8fdb\u5ea6", None))
-#endif // QT_CONFIG(accessibility)
-        self.label_update_status.setText("")
-        self.btn_update_action.setText(QCoreApplication.translate("SettingDialog", u"\u4e0b\u8f7d\u66f4\u65b0", None))
         self.gb_code_lists.setTitle(QCoreApplication.translate("SettingDialog", u"\u8bc1\u5238\u6570\u636e", None))
         self.label_data_state.setText(QCoreApplication.translate("SettingDialog", u"\u5e02\u573a\u4ee3\u7801\u6570\u636e", None))
         self.btn_toggle_code_lists.setText(QCoreApplication.translate("SettingDialog", u"\u5c55\u5f00\u8be6\u60c5", None))
         ___qtablewidgetitem = self.table_code_lists.horizontalHeaderItem(0)
-        ___qtablewidgetitem.setText(QCoreApplication.translate("SettingDialog", u"\u7c7b\u522b", None));
+        ___qtablewidgetitem.setText(QCoreApplication.translate("SettingDialog", u"\u7c7b\u522b", None))
         ___qtablewidgetitem1 = self.table_code_lists.horizontalHeaderItem(1)
-        ___qtablewidgetitem1.setText(QCoreApplication.translate("SettingDialog", u"\u8bc1\u5238\u6570\u91cf", None));
+        ___qtablewidgetitem1.setText(QCoreApplication.translate("SettingDialog", u"\u8bc1\u5238\u6570\u91cf", None))
         ___qtablewidgetitem2 = self.table_code_lists.horizontalHeaderItem(2)
-        ___qtablewidgetitem2.setText(QCoreApplication.translate("SettingDialog", u"\u66f4\u65b0\u65f6\u95f4", None));
-        self.gb_about.setTitle(QCoreApplication.translate("SettingDialog", u"\u9879\u76ee\u4fe1\u606f", None))
+        ___qtablewidgetitem2.setText(QCoreApplication.translate("SettingDialog", u"\u66f4\u65b0\u65f6\u95f4", None))
+        self.gb_about.setTitle(QCoreApplication.translate("SettingDialog", u"\u8f6f\u4ef6\u4fe1\u606f", None))
         self.label_about_info.setText("")
     # retranslateUi

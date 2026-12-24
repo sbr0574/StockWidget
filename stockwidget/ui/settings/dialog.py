@@ -1582,10 +1582,13 @@ class SettingsDialog(QDialog):
         dot_tip = {"green": "已是最新", "red": "检查失败", "yellow": "待更新"}[dot_status]
         self.ui.version_status_dot.set_status(dot_status, dot_tip)
         lines = [
-            "<b>StockWidget</b>　极简桌面盯盘",
-            f'{link(github_links["project"], "GitHub 仓库")}&nbsp; · &nbsp;{link(gitee_links["project"], "Gitee 镜像")}',
-            f'{link(links["readme"], "使用帮助")}&nbsp; · &nbsp;{link(links["issues"], "问题反馈")}',
-            f'© 2026 sbr0574　{link(links["license"], "Apache-2.0 License")}',
+            f'<b>StockWidget</b>　极简桌面盯盘&nbsp; · &nbsp;© 2026 sbr0574&nbsp; · &nbsp;{link(links["license"], "Apache-2.0 License")}',
+            (
+                f'{link(github_links["project"], "GitHub 仓库")}&nbsp; · &nbsp;'
+                f'{link(gitee_links["project"], "Gitee 镜像")}&nbsp; · &nbsp;'
+                f'{link(links["readme"], "使用帮助")}&nbsp; · &nbsp;'
+                f'{link(links["issues"], "问题反馈")}'
+            ),
         ]
         html = "<br>".join(lines)
         label.setTextFormat(Qt.RichText)

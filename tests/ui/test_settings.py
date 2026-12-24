@@ -1352,11 +1352,20 @@ class SettingsDialogTests(SettingsTestCase):
             window.set_view_options(color_mode=mode)
             self.qt_app.processEvents()
             groups = (ui.gb_update, ui.gb_code_lists, ui.gb_about)
-            self.assertEqual([group.title() for group in groups], ["更新", "证券数据", "项目信息"])
+            self.assertEqual([group.title() for group in groups], ["更新", "证券数据", "软件信息"])
             self.assertTrue(ui.table_code_lists.isHidden())
             self.assertEqual(ui.label_about_info.minimumHeight(), 0)
             self.assertNotIn("<p", ui.label_about_info.text())
             self.assertNotIn("手动下载", ui.label_about_info.text())
+            info_lines = ui.label_about_info.text().split("<br>")
+            self.assertEqual(len(info_lines), 2)
+            for token in ("StockWidget", "© 2026 sbr0574", "Apache-2.0 License"):
+                self.assertIn(token, info_lines[0])
+            for token in ("GitHub 仓库", "Gitee 镜像", "使用帮助", "问题反馈"):
+                self.assertIn(token, info_lines[1])
+            self.assertTrue(ui.about_version_row.isAncestorOf(ui.update_progress))
+            self.assertTrue(ui.about_version_row.isAncestorOf(ui.update_status_row))
+            self.assertLess(ui.about_version_row.geometry().bottom(), ui.update_channel_row.geometry().top())
             for first, second in zip(groups, groups[1:]):
                 self.assertLess(first.geometry().bottom(), second.geometry().top())
             for widget in (ui.btn_reset_settings, ui.rb_update_development, ui.btn_manual_download,

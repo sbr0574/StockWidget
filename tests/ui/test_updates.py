@@ -144,9 +144,24 @@ class UpdateSettingsTests(SettingsTestCase):
         task.state = "downloading"
         serial = task._serial
         task._receive(serial, "progress", Progress("Gitee", 12, 24, 60000))
+        self.qt_app.processEvents()
         self.assertEqual(ui.update_progress.value(), 50)
         self.assertIn("Gitee", ui.label_update_status.text())
         self.assertFalse(ui.update_progress.isHidden())
+        self.assertTrue(ui.about_version_row.isAncestorOf(ui.update_progress))
+        self.assertTrue(ui.about_version_row.isAncestorOf(ui.update_status_row))
+        self.assertLess(
+            ui.label_version_state.mapTo(ui.gb_update, ui.label_version_state.rect().bottomLeft()).y(),
+            ui.update_progress.mapTo(ui.gb_update, ui.update_progress.rect().topLeft()).y(),
+        )
+        self.assertLess(
+            ui.update_progress.mapTo(ui.gb_update, ui.update_progress.rect().bottomLeft()).y(),
+            ui.update_status_row.mapTo(ui.gb_update, ui.update_status_row.rect().topLeft()).y(),
+        )
+        self.assertLess(
+            ui.update_status_row.mapTo(ui.gb_update, ui.update_status_row.rect().bottomLeft()).y(),
+            ui.update_channel_row.mapTo(ui.gb_update, ui.update_channel_row.rect().topLeft()).y(),
+        )
         ui.btn_update_action.click()
         task._receive(serial, "downloading", (Path("test.zip"), Package("test.zip", 1, "a" * 64)))
         self.assertEqual(task.state, "available")
