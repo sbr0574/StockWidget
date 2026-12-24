@@ -109,6 +109,8 @@ class MacosSurfaceOverlay(QObject):
         self._slots: dict[tuple[str, str], dict] = {}
         self._attached = False
         self._closed = False
+        self._origin_offset: tuple[float, float] = (self._padding, self._padding)
+        self._host_height: float = 0.0
         host_widget.installEventFilter(self)
         host_widget.destroyed.connect(self.close)
 
@@ -279,11 +281,28 @@ class MacosSurfaceOverlay(QObject):
         return slot
 
     def _qt_to_cocoa_rect(self, rect: QRectF, host_height: float) -> _NSRect:
-        pad = self._padding
+        off_x, off_y = self._origin_offset
         return _NSRect(
-            _NSPoint(pad + float(rect.x()), pad + host_height - float(rect.y()) - float(rect.height())),
+            _NSPoint(off_x + float(rect.x()), off_y + host_height - float(rect.y()) - float(rect.height())),
             _NSSize(max(1.0, float(rect.width())), max(1.0, float(rect.height()))),
         )
+
+    def _reposition_visible_slots(self, *, exclude_group: str | None = None) -> None:
+        if self._bridge is None or not self._slots:
+            return
+        sel = self._bridge["sel"]
+        host_h = self._host_height or float(self._host.height())
+        for (slot_group, _slot_key), slot in self._slots.items():
+            if exclude_group is not None and slot_group == exclude_group:
+                continue
+            if slot["visible"] and slot["rect"] is not None:
+                frame = self._qt_to_cocoa_rect(slot["rect"], host_h)
+                self._bridge["void_rect"](slot["view"], sel(b"setFrame:"), frame)
+                self._bridge["void_rect"](
+                    slot["content"],
+                    sel(b"setFrame:"),
+                    _NSRect(_NSPoint(0.0, 0.0), frame.size),
+                )
 
     def _sync_window(self, host_ns_window) -> None:
         if not self._overlay_win or not host_ns_window:
@@ -316,6 +335,13 @@ class MacosSurfaceOverlay(QObject):
         wnum = bridge["long"](host_ns_window, sel(b"windowNumber"))
         if wnum > 0:
             bridge["order_window"](self._overlay_win, sel(b"orderWindow:relativeTo:"), NSWindowAbove, wnum)
+        actual_host = bridge["rect"](host_ns_window, sel(b"frame"))
+        actual_overlay = bridge["rect"](self._overlay_win, sel(b"frame"))
+        self._origin_offset = (
+            actual_host.origin.x - actual_overlay.origin.x,
+            actual_host.origin.y - actual_overlay.origin.y,
+        )
+        self._host_height = float(self._host.height())
         self._attached = True
 
     def _detach_window(self) -> None:
@@ -368,10 +394,18 @@ class MacosSurfaceOverlay(QObject):
 
         cat = self._begin_no_anim()
         try:
+            valid_items = [
+                (key, rect, radius, image)
+                for key, rect, radius, image in items
+                if rect is not None and image is not None and not image.isNull() and rect.width() > 0 and rect.height() > 0
+            ]
+            prev_offset = self._origin_offset
+            offset_changed = False
+            if valid_items:
+                self._sync_window(host_ns_window)
+                offset_changed = self._origin_offset != prev_offset
             seen: set[str] = set()
-            for key, rect, radius, image in items:
-                if rect is None or image is None or image.isNull() or rect.width() <= 0 or rect.height() <= 0:
-                    continue
+            for key, rect, radius, image in valid_items:
                 seen.add(key)
                 cocoa_frame = self._qt_to_cocoa_rect(rect, host_h)
                 slot = self._slots.get((group, key))
@@ -419,7 +453,11 @@ class MacosSurfaceOverlay(QObject):
 
             any_visible = any(slot["visible"] for slot in self._slots.values())
             if any_visible:
-                self._sync_window(host_ns_window)
+                if not valid_items:
+                    self._sync_window(host_ns_window)
+                    offset_changed = self._origin_offset != prev_offset
+                if offset_changed:
+                    self._reposition_visible_slots(exclude_group=group if valid_items else None)
                 if want_glass:
                     _set_macos_active_glass_window(bridge, self._overlay_win, True)
                     for slot in self._slots.values():
@@ -469,19 +507,12 @@ class MacosSurfaceOverlay(QObject):
             if host_ns_window:
                 cat = self._begin_no_anim()
                 try:
+                    prev_offset = self._origin_offset
                     self._sync_window(host_ns_window)
-                    if etype == QEvent.Type.Resize:
-                        host_h = float(self._host.height())
-                        sel = self._bridge["sel"]
-                        for slot in self._slots.values():
-                            if slot["visible"] and slot["rect"] is not None:
-                                frame = self._qt_to_cocoa_rect(slot["rect"], host_h)
-                                self._bridge["void_rect"](slot["view"], sel(b"setFrame:"), frame)
-                                self._bridge["void_rect"](
-                                    slot["content"],
-                                    sel(b"setFrame:"),
-                                    _NSRect(_NSPoint(0.0, 0.0), frame.size),
-                                )
+                    if etype == QEvent.Type.Resize or self._origin_offset != prev_offset:
+                        self._reposition_visible_slots()
+                        if self._overlay_win:
+                            self._bridge["void"](self._overlay_win, self._bridge["sel"](b"displayIfNeeded"))
                 finally:
                     self._end_no_anim(cat)
         return False

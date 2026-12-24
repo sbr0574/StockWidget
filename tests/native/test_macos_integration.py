@@ -1245,6 +1245,112 @@ class CocoaBackgroundBlurTests(QtTestCase):
                     delete(window)
                     self.app.processEvents()
 
+    def test_history_overlay_and_backdrop_stay_aligned_near_menu_bar(self):
+        import tempfile
+        from PySide6.QtCore import QEvent, QEventLoop, QPoint, QPointF, Qt, QTimer
+        from PySide6.QtGui import QMouseEvent
+        from PySide6.QtWidgets import QApplication
+        from stockwidget.data.bars import Bar
+        from stockwidget.platform.window import _MACOS_GLASS_BACKDROPS, _macos_blur_bridge
+        from tests.support import CODES
+
+        bridge = _macos_blur_bridge()
+        self.assertIsNotNone(bridge)
+        sel = bridge["sel"]
+
+        def wait_ms(ms):
+            loop = QEventLoop()
+            QTimer.singleShot(ms, loop.quit)
+            loop.exec()
+
+        bars = tuple(
+            Bar(f"2026-09-30 09:{31 + i:02d}:00", 10 + i * 0.1, 10.2 + i * 0.1, 9.9 + i * 0.1, 10.1 + i * 0.1, 100, 1000)
+            for i in range(15)
+        )
+        screen = self.app.primaryScreen()
+        avail = screen.availableGeometry()
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg_dir = os.path.join(tmp, "StockWidget")
+            with (
+                patch("stockwidget.core.config_store.config_paths", return_value=cfg_dir),
+                patch.object(QuotePresenter, "refresh"),
+                patch("stockwidget.ui.floating.widget.GlobalHotkeyManager", return_value=Mock()),
+            ):
+                window = FloatLabel(
+                    {
+                        "watchlist": {"sh600519": {"checked": True}},
+                        "chart_bg_blur": True,
+                        "chart_blur_mode": "glass",
+                        "chart_details_enabled": True,
+                        "chart_popup_pinned": True,
+                    },
+                    dict(CODES),
+                )
+                try:
+                    window.show()
+                    wait_ms(40)
+                    window.history._open(CODES["sh600519"])
+                    wait_ms(80)
+                    dialog = window.history.dialog
+                    self.assertIsNotNone(dialog)
+                    dialog.chart.set_data(bars, "intraday", CODES["sh600519"], reference_price=10.0)
+                    dialog.set_extended_details_visible(True)
+                    wait_ms(50)
+                    overlay = dialog._surface_overlay
+                    self.assertTrue(overlay.active)
+                    dialog_ns = bridge["ptr"](int(dialog.winId()), sel(b"window"))
+
+                    def send_hover():
+                        hover_pt = QPointF(dialog.chart._plot.left() + 24.0, dialog.chart._plot.center().y())
+                        move_event = QMouseEvent(
+                            QEvent.Type.MouseMove,
+                            hover_pt,
+                            QPointF(dialog.chart.mapToGlobal(hover_pt.toPoint())),
+                            Qt.MouseButton.NoButton,
+                            Qt.MouseButton.NoButton,
+                            Qt.KeyboardModifier.NoModifier,
+                        )
+                        QApplication.sendEvent(dialog.chart, move_event)
+                        dialog.chart.repaint()
+                        wait_ms(50)
+
+                    for mode in ("glass", "blur"):
+                        window.set_view_options(chart_blur_mode=mode)
+                        wait_ms(40)
+                        for dy in (60, 10, 0, 60):
+                            with self.subTest(mode=mode, dy=dy):
+                                dialog.move(QPoint(avail.left() + 120, avail.top() + dy))
+                                wait_ms(50)
+                                send_hover()
+                                host_frame = bridge["rect"](dialog_ns, sel(b"frame"))
+                                overlay_frame = bridge["rect"](overlay._overlay_win, sel(b"frame"))
+                                visible_slots = [
+                                    (grp_key, slot)
+                                    for grp_key, slot in overlay._slots.items()
+                                    if slot["visible"] and slot["rect"] is not None
+                                ]
+                                self.assertGreaterEqual(len(visible_slots), 4)
+                                host_h = float(dialog.height())
+                                for grp_key, slot in visible_slots:
+                                    srect = slot["rect"]
+                                    sframe = bridge["rect"](slot["view"], sel(b"frame"))
+                                    expected_x = host_frame.origin.x + float(srect.x())
+                                    expected_y = host_frame.origin.y + host_h - float(srect.y()) - float(srect.height())
+                                    actual_x = overlay_frame.origin.x + sframe.origin.x
+                                    actual_y = overlay_frame.origin.y + sframe.origin.y
+                                    self.assertAlmostEqual(actual_x, expected_x, delta=0.5, msg=f"{grp_key}")
+                                    self.assertAlmostEqual(actual_y, expected_y, delta=0.5, msg=f"{grp_key}")
+                                backdrop_entry = _MACOS_GLASS_BACKDROPS.get(dialog)
+                                if backdrop_entry is not None:
+                                    glass_win, event_filter, _teardown = backdrop_entry
+                                    gframe = bridge["rect"](glass_win, sel(b"frame"))
+                                    eframe = bridge["rect"](event_filter._effect, sel(b"frame"))
+                                    self.assertAlmostEqual(gframe.origin.x + eframe.origin.x, host_frame.origin.x, delta=0.5)
+                                    self.assertAlmostEqual(gframe.origin.y + eframe.origin.y, host_frame.origin.y, delta=0.5)
+                finally:
+                    delete(window)
+                    self.app.processEvents()
+
 
 @unittest.skipUnless(sys.platform == "darwin" and os.environ.get("STOCKWIDGET_TEST_MACOS") == "1",
                      "Requires opt-in macOS Cocoa desktop session")

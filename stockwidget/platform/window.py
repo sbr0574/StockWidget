@@ -644,11 +644,6 @@ def _sync_macos_glass_backdrop(bridge, ns_window, glass_win, effect, padding: fl
         _NSSize(wframe.size.width + 2.0 * padding, wframe.size.height + 2.0 * padding),
     )
     bridge["set_frame_display"](glass_win, sel(b"setFrame:display:"), cframe, False)
-    bridge["void_rect"](
-        effect,
-        sel(b"setFrame:"),
-        _NSRect(_NSPoint(padding, padding), wframe.size),
-    )
     bridge["void_long"](glass_win, sel(b"setLevel:"), bridge["long"](ns_window, sel(b"level")))
     bridge["void_ulong"](
         glass_win,
@@ -664,6 +659,19 @@ def _sync_macos_glass_backdrop(bridge, ns_window, glass_win, effect, padding: fl
     wnum = bridge["long"](ns_window, sel(b"windowNumber"))
     if wnum > 0:
         bridge["order_window"](glass_win, sel(b"orderWindow:relativeTo:"), NSWindowBelow, wnum)
+    actual_wframe = bridge["rect"](ns_window, sel(b"frame"))
+    actual_gframe = bridge["rect"](glass_win, sel(b"frame"))
+    bridge["void_rect"](
+        effect,
+        sel(b"setFrame:"),
+        _NSRect(
+            _NSPoint(
+                actual_wframe.origin.x - actual_gframe.origin.x,
+                actual_wframe.origin.y - actual_gframe.origin.y,
+            ),
+            actual_wframe.size,
+        ),
+    )
     responds = sel(b"respondsToSelector:")
     changed_key = sel(b"_windowChangedKeyState")
     if bridge["bool_sel"](effect, responds, changed_key):
