@@ -435,14 +435,19 @@ class PageMathTests(unittest.TestCase):
     def test_unified_sync_preferences_migrate_legacy_appearance_and_paging(self):
         defaults = ViewOptions.from_config({})
         self.assertEqual(defaults.taskbar_opacity_pct, 50)
-        self.assertTrue(defaults.taskbar_sync_paging)
+        self.assertEqual(defaults.taskbar_page_mode, "first")
+        self.assertNotIn("taskbar_sync_paging", defaults.to_config())
         legacy = ViewOptions.from_config({"taskbar_sync_font": True, "taskbar_sync_color": False,
                                           "taskbar_page_mode": "auto"})
-        self.assertFalse(legacy.taskbar_sync_paging)
+        self.assertEqual(legacy.taskbar_page_mode, "auto")
         explicit = ViewOptions.from_config({**legacy.to_config(), "taskbar_sync_appearance": True,
                                             "taskbar_sync_paging": True, "taskbar_auto_color": True,
+                                            "float_limit_enabled": True, "float_page_mode": "manual",
+                                            "float_page_interval": 12,
                                             "fg": "#123456", "opacity_pct": 42})
-        self.assertTrue(explicit.taskbar_sync_paging)
+        self.assertEqual(explicit.taskbar_page_mode, "manual")
+        self.assertEqual(explicit.taskbar_page_interval, 12)
+        self.assertNotIn("taskbar_sync_paging", explicit.to_config())
         self.assertEqual(explicit.taskbar_opacity_pct, 42)
         self.assertEqual(explicit.taskbar_color, "#123456")
         self.assertFalse(explicit.taskbar_auto_color)

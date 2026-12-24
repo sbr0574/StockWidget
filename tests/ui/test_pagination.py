@@ -214,7 +214,7 @@ class PagingInteractionTests(PagingTestCase):
         self.assertEqual(self.win.taskbar_model.rowCount(), 1)
         self.assertTrue(self.win.pager.isHidden())
 
-    def test_synced_paging_uses_float_mode_and_interval_with_own_row_limit(self):
+    def test_taskbar_and_float_paging_are_independent_with_own_row_limits(self):
         w = self.win
         w.set_taskbar_visibility_provider(lambda: True)
         w.show()
@@ -223,30 +223,35 @@ class PagingInteractionTests(PagingTestCase):
             w.set_display_mode("both")
         w.set_view_options(
             taskbar_rows=4,
-            taskbar_sync_paging=True,
-            taskbar_page_mode="manual",
-            taskbar_page_interval=17,
+            taskbar_page_mode="auto",
+            taskbar_page_interval=11,
             float_limit_enabled=True,
             float_max_items=2,
-            float_page_mode="auto",
+            float_page_mode="manual",
             float_page_interval=11,
         )
         self.assertEqual(w.view_options.page_settings("taskbar"), ("auto", 11))
+        self.assertEqual(w.view_options.page_settings("float"), ("manual", 11))
         self.assertEqual(w.taskbar_model.rowCount(), 4)
         self.assertEqual(w.quotes.page_timers["taskbar"].interval(), 11000)
         self.assertTrue(w.quotes.page_timers["taskbar"].isActive())
+        self.assertFalse(w.quotes.page_timers["float"].isActive())
         w.quotes.change_page("taskbar", 1)
         self.assertEqual(w.taskbar_model.index(0, 0).data(), "标的5")
         self.assertEqual(w.quotes.float_page, 0)
+        # 关闭浮窗行数限制不影响任务栏独立自动翻页及当前页码（仍在第 2 页显示标的5）。
         w.set_view_options(float_limit_enabled=False)
-        self.assertEqual(w.view_options.page_settings("taskbar"), ("first", 11))
+        self.assertEqual(w.view_options.page_settings("float"), ("first", 11))
+        self.assertEqual(w.view_options.page_settings("taskbar"), ("auto", 11))
         self.assertEqual(w.model.rowCount(), 5)
-        self.assertEqual(w.taskbar_model.rowCount(), 4)
-        self.assertFalse(w.quotes.get_page("taskbar").controls)
-        self.assertFalse(w.quotes.page_timers["taskbar"].isActive())
-        w.set_view_options(taskbar_sync_paging=False)
-        self.assertEqual(w.view_options.page_settings("taskbar"), ("manual", 17))
+        self.assertEqual(w.taskbar_model.rowCount(), 1)
+        self.assertEqual(w.taskbar_model.index(0, 0).data(), "标的5")
+        self.assertTrue(w.quotes.page_timers["taskbar"].isActive())
+        w.set_view_options(taskbar_page_mode="manual")
+        self.assertEqual(w.view_options.page_settings("taskbar"), ("manual", 11))
         self.assertTrue(w.quotes.get_page("taskbar").controls)
+        self.assertFalse(w.quotes.page_timers["taskbar"].isActive())
+        self.assertEqual(w.taskbar_model.rowCount(), 4)
         self.assertEqual(w.current_config()["taskbar_rows"], 4)
 
     def test_taskbar_dual_row_render_caps_rows_at_two_and_draws_separator(self):

@@ -2414,12 +2414,12 @@
               <item>
                <widget class="QWidget" name="taskbar_paging_settings">
                 <property name="sizePolicy">
-                 <sizepolicy hsizetype="Expanding" vsizetype="Preferred">
+                 <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
                   <horstretch>0</horstretch>
                   <verstretch>0</verstretch>
                  </sizepolicy>
                 </property>
-                <layout class="QVBoxLayout" name="taskbar_paging_settings_layout">
+                <layout class="QGridLayout" name="taskbar_paging_settings_layout">
                  <property name="leftMargin">
                   <number>0</number>
                  </property>
@@ -2433,110 +2433,36 @@
                   <number>0</number>
                  </property>
                  <property name="spacing">
-                  <number>10</number>
+                  <number>5</number>
                  </property>
-                 <item>
-                  <widget class="QWidget" name="taskbar_sync_paging_row">
-                   <property name="sizePolicy">
-                    <sizepolicy hsizetype="Expanding" vsizetype="Maximum">
-                     <horstretch>0</horstretch>
-                     <verstretch>0</verstretch>
-                    </sizepolicy>
+                 <property name="horizontalSpacing">
+                  <number>12</number>
+                 </property>
+                 <item row="0" column="0">
+                  <widget class="QLabel" name="taskbar_paging_mode_label">
+                   <property name="text">
+                    <string>任务栏翻页方式</string>
                    </property>
-                   <layout class="QGridLayout" name="taskbar_sync_paging_row_layout">
-                    <property name="leftMargin">
-                     <number>0</number>
-                    </property>
-                    <property name="topMargin">
-                     <number>0</number>
-                    </property>
-                    <property name="rightMargin">
-                     <number>0</number>
-                    </property>
-                    <property name="bottomMargin">
-                     <number>0</number>
-                    </property>
-                    <property name="spacing">
-                     <number>5</number>
-                    </property>
-                    <property name="horizontalSpacing">
-                     <number>12</number>
-                    </property>
-                    <item row="0" column="0">
-                     <widget class="QLabel" name="taskbar_sync_paging_title">
-                      <property name="text">
-                       <string>任务栏同步浮窗翻页</string>
-                      </property>
-                      <property name="minimumSize">
-                       <size>
-                        <width>0</width>
-                        <height>28</height>
-                       </size>
-                      </property>
-                      <property name="maximumSize">
-                       <size>
-                        <width>16777215</width>
-                        <height>28</height>
-                       </size>
-                      </property>
-                      <property name="settingTitle" stdset="0">
-                       <bool>true</bool>
-                      </property>
-                     </widget>
-                    </item>
-                    <item row="1" column="0">
-                     <widget class="QLabel" name="taskbar_sync_paging_description">
-                      <property name="text">
-                       <string>跟随浮窗的翻页方式及自动翻页间隔。</string>
-                      </property>
-                      <property name="wordWrap">
-                       <bool>true</bool>
-                      </property>
-                      <property name="settingDescription" stdset="0">
-                       <bool>true</bool>
-                      </property>
-                      <property name="alignment">
-                       <set>Qt::AlignmentFlag::AlignLeft|Qt::AlignmentFlag::AlignTop</set>
-                      </property>
-                     </widget>
-                    </item>
-                    <item row="0" column="1" rowspan="2" alignment="Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignVCenter">
-                     <widget class="ToggleSwitch" name="taskbar_sync_paging">
-                      <property name="text">
-                       <string>任务栏同步浮窗翻页</string>
-                      </property>
-                      <property name="minimumSize">
-                       <size>
-                        <width>44</width>
-                        <height>26</height>
-                       </size>
-                      </property>
-                      <property name="maximumSize">
-                       <size>
-                        <width>44</width>
-                        <height>26</height>
-                       </size>
-                      </property>
-                      <property name="accessibleName">
-                       <string>任务栏同步浮窗翻页</string>
-                      </property>
-                      <property name="accessibleDescription">
-                       <string>跟随浮窗的翻页方式及自动翻页间隔。</string>
-                      </property>
-                     </widget>
-                    </item>
-                   </layout>
+                   <property name="minimumSize">
+                    <size>
+                     <width>0</width>
+                     <height>28</height>
+                    </size>
+                   </property>
+                   <property name="maximumSize">
+                    <size>
+                     <width>16777215</width>
+                     <height>28</height>
+                    </size>
+                   </property>
+                   <property name="settingTitle" stdset="0">
+                    <bool>true</bool>
+                   </property>
                   </widget>
                  </item>
-                 <item>
-                  <widget class="QWidget" name="taskbar_paging_settings_body">
-                   <property name="sizePolicy">
-                    <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
-                     <horstretch>0</horstretch>
-                     <verstretch>0</verstretch>
-                    </sizepolicy>
-                   </property>
-                   <layout class="QGridLayout" name="taskbar_paging_settings_body_layout">
+                 <item row="0" column="1" alignment="Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignVCenter">
+                  <widget class="QWidget" name="taskbar_page_mode_options">
+                   <layout class="QHBoxLayout" name="taskbar_page_mode_options_layout">
                     <property name="leftMargin">
                      <number>0</number>
                     </property>
@@ -2550,109 +2476,63 @@
                      <number>0</number>
                     </property>
                     <property name="spacing">
-                     <number>5</number>
+                     <number>2</number>
                     </property>
-                    <property name="horizontalSpacing">
-                     <number>12</number>
-                    </property>
-                    <item row="0" column="0">
-                     <widget class="QLabel" name="taskbar_paging_mode_label">
+                    <item>
+                     <widget class="QRadioButton" name="rb_taskbar_page_first">
                       <property name="text">
-                       <string>任务栏翻页方式</string>
+                       <string>不翻页</string>
                       </property>
                       <property name="minimumSize">
                        <size>
-                        <width>0</width>
-                        <height>28</height>
+                        <width>60</width>
+                        <height>26</height>
                        </size>
                       </property>
                       <property name="maximumSize">
                        <size>
                         <width>16777215</width>
-                        <height>28</height>
+                        <height>26</height>
                        </size>
-                      </property>
-                      <property name="settingTitle" stdset="0">
-                       <bool>true</bool>
                       </property>
                      </widget>
                     </item>
-                    <item row="0" column="1" alignment="Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignVCenter">
-                     <widget class="QWidget" name="taskbar_page_mode_options">
-                      <layout class="QHBoxLayout" name="taskbar_page_mode_options_layout">
-                       <property name="leftMargin">
-                        <number>0</number>
-                       </property>
-                       <property name="topMargin">
-                        <number>0</number>
-                       </property>
-                       <property name="rightMargin">
-                        <number>0</number>
-                       </property>
-                       <property name="bottomMargin">
-                        <number>0</number>
-                       </property>
-                       <property name="spacing">
-                        <number>2</number>
-                       </property>
-                       <item>
-                        <widget class="QRadioButton" name="rb_taskbar_page_first">
-                         <property name="text">
-                          <string>不翻页</string>
-                         </property>
-                         <property name="minimumSize">
-                          <size>
-                           <width>60</width>
-                           <height>26</height>
-                          </size>
-                         </property>
-                         <property name="maximumSize">
-                          <size>
-                           <width>16777215</width>
-                           <height>26</height>
-                          </size>
-                         </property>
-                        </widget>
-                       </item>
-                       <item>
-                        <widget class="QRadioButton" name="rb_taskbar_page_manual">
-                         <property name="text">
-                          <string>手动翻页</string>
-                         </property>
-                         <property name="minimumSize">
-                          <size>
-                           <width>60</width>
-                           <height>26</height>
-                          </size>
-                         </property>
-                         <property name="maximumSize">
-                          <size>
-                           <width>16777215</width>
-                           <height>26</height>
-                          </size>
-                         </property>
-                        </widget>
-                       </item>
-                       <item>
-                        <widget class="QRadioButton" name="rb_taskbar_page_auto">
-                         <property name="text">
-                          <string>自动翻页</string>
-                         </property>
-                         <property name="minimumSize">
-                          <size>
-                           <width>60</width>
-                           <height>26</height>
-                          </size>
-                         </property>
-                         <property name="maximumSize">
-                          <size>
-                           <width>16777215</width>
-                           <height>26</height>
-                          </size>
-                         </property>
-                        </widget>
-                       </item>
-                      </layout>
+                    <item>
+                     <widget class="QRadioButton" name="rb_taskbar_page_manual">
+                      <property name="text">
+                       <string>手动翻页</string>
+                      </property>
+                      <property name="minimumSize">
+                       <size>
+                        <width>60</width>
+                        <height>26</height>
+                       </size>
+                      </property>
+                      <property name="maximumSize">
+                       <size>
+                        <width>16777215</width>
+                        <height>26</height>
+                       </size>
+                      </property>
+                     </widget>
+                    </item>
+                    <item>
+                     <widget class="QRadioButton" name="rb_taskbar_page_auto">
+                      <property name="text">
+                       <string>自动翻页</string>
+                      </property>
+                      <property name="minimumSize">
+                       <size>
+                        <width>60</width>
+                        <height>26</height>
+                       </size>
+                      </property>
+                      <property name="maximumSize">
+                       <size>
+                        <width>16777215</width>
+                        <height>26</height>
+                       </size>
+                      </property>
                      </widget>
                     </item>
                    </layout>

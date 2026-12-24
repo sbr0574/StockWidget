@@ -286,8 +286,6 @@ class PagingSettings(_SettingsGroup):
             float_mode_label=self._control(QLabel, "float_paging_mode_label"),
             menubar_section=self._control(QWidget, "menubar_paging_settings"),
             taskbar_section=self._control(QWidget, "taskbar_paging_settings"),
-            taskbar_sync=self._control(QCheckBox, "taskbar_sync_paging"),
-            taskbar_body=self._control(QWidget, "taskbar_paging_settings_body"),
             interval_row=self._control(QWidget, "page_interval_row"),
             interval=self._control(QSlider, "slider_page_interval"),
             interval_label=self._control(QLabel, "label_page_interval"),
@@ -316,9 +314,6 @@ class PagingSettings(_SettingsGroup):
             ),
             "taskbar_page_mode",
         )
-        self.taskbar_sync.toggled.connect(
-            lambda checked: self.source.set_view_options(taskbar_sync_paging=bool(checked))
-        )
         self.interval.valueChanged.connect(self._on_interval_changed)
         self.interval.sliderMoved.connect(lambda value: self.interval_label.setText(f"{value} 秒"))
         self._connect_sync()
@@ -346,9 +341,6 @@ class PagingSettings(_SettingsGroup):
         self.taskbar_section.setVisible(show_tb)
         tb_auto = False
         if show_tb:
-            self.taskbar_sync.setChecked(options.taskbar_sync_paging)
-            self.taskbar_body.setVisible(not options.taskbar_sync_paging)
-            self.taskbar_body.setEnabled(not options.taskbar_sync_paging)
             tb_mode, _tb_seconds = options.page_settings("taskbar")
             self._select_radio(self.taskbar_page_buttons, tb_mode)
             tb_auto = tb_mode == "auto"
@@ -364,8 +356,14 @@ class PagingSettings(_SettingsGroup):
         float_auto = paging_active and options.float_page_mode == "auto"
         any_auto = float_auto or mb_auto or tb_auto
         if not self.interval.isSliderDown():
-            self.interval.setValue(options.float_page_interval)
-            self.interval_label.setText(f"{options.float_page_interval} 秒")
+            interval = (
+                options.float_page_interval if float_auto
+                else options.taskbar_page_interval if tb_auto
+                else options.menubar_page_interval if mb_auto
+                else options.float_page_interval
+            )
+            self.interval.setValue(interval)
+            self.interval_label.setText(f"{interval} 秒")
         self.interval_row.setEnabled(any_auto)
         self.interval_row.setToolTip("" if any_auto else "选择“自动翻页”后可调整翻页间隔")
 

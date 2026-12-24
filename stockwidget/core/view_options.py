@@ -52,7 +52,7 @@ DATA_DISPLAY_OPTION_KEYS = (
     "float_lines", "float_top_metrics", "float_bottom_metrics",
     "float_page_mode", "float_page_interval",
     "taskbar_enabled", "taskbar_dual_open", "taskbar_drag_enable", "taskbar_rows",
-    "taskbar_page_mode", "taskbar_page_interval", "taskbar_sync_paging",
+    "taskbar_page_mode", "taskbar_page_interval",
     "taskbar_metrics", "taskbar_lines", "taskbar_top_metrics", "taskbar_bottom_metrics",
     "taskbar_sync_metrics",
     "menubar_enabled", "menubar_dual_open", "menubar_max_items", "menubar_item_spacing",
@@ -208,7 +208,6 @@ class ViewOptions:
     taskbar_rows: int = 3
     taskbar_page_mode: str = "first"
     taskbar_page_interval: int = 5
-    taskbar_sync_paging: bool = True
     taskbar_metrics: list[str] = field(default_factory=lambda: list(DEFAULT_VISIBLE_METRICS))
     taskbar_lines: int = 1
     taskbar_top_metrics: list[str] = field(default_factory=lambda: ["name"])
@@ -413,8 +412,6 @@ class ViewOptions:
             result.taskbar_color = cfg.get("fg", defaults.taskbar_color)
             result.taskbar_opacity_pct = bounded_int(cfg.get("opacity_pct", 90), 90, MIN_OPACITY_PCT, 100)
             result.taskbar_auto_color = False
-        if "taskbar_sync_paging" not in cfg:
-            result.taskbar_sync_paging = "taskbar_page_mode" not in cfg
         if not isinstance(result.taskbar_color, str):
             result.taskbar_color = defaults.taskbar_color
         if not isinstance(result.menubar_color, str):
@@ -423,9 +420,13 @@ class ViewOptions:
                     "chart_details_enabled", "chart_average_enabled", "chart_volume_enabled", "chart_order_book_enabled",
                     "accent_follow_system", "hide_tray_icon", "show_dock_icon",
                     "float_limit_enabled", "taskbar_enabled", "taskbar_drag_enable",
-                    "taskbar_sync_metrics", "taskbar_sync_paging", "taskbar_auto_color", "taskbar_dual_open",
+                    "taskbar_sync_metrics", "taskbar_auto_color", "taskbar_dual_open",
                     "menubar_enabled", "menubar_dual_open", "menubar_sync_metrics", "menubar_auto_color"):
             setattr(result, key, bool(getattr(result, key)))
+        # 兼容旧配置中的“任务栏同步浮窗翻页”：迁移时继承浮窗当时生效的翻页方式与间隔，之后两边独立设置。
+        if cfg.get("taskbar_sync_paging") is True:
+            result.taskbar_page_mode = result.float_page_mode if result.float_paging_active else "first"
+            result.taskbar_page_interval = result.float_page_interval
         if "taskbar_dual_open" not in cfg:
             result.taskbar_dual_open = cfg.get("display_mode") == "both"
         if "menubar_dual_open" not in cfg and cfg.get("menubar_enabled"):
@@ -507,10 +508,10 @@ class ViewOptions:
         """读取指定显示面的有效翻页配置，保留未启用的独立偏好。"""
         if surface == "menubar":
             return self.menubar_page_mode, self.menubar_page_interval
-        if surface == "float" or self.taskbar_sync_paging:
-            return (self.float_page_mode if self.float_paging_active else "first",
-                    self.float_page_interval)
-        return self.taskbar_page_mode, self.taskbar_page_interval
+        if surface == "taskbar":
+            return self.taskbar_page_mode, self.taskbar_page_interval
+        return (self.float_page_mode if self.float_paging_active else "first",
+                self.float_page_interval)
 
 
 @dataclass(frozen=True)

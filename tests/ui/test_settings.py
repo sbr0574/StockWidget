@@ -1006,7 +1006,6 @@ class SettingsDialogTests(SettingsTestCase):
         ui.sb_float_max_items.setValue(3)
         ui.rb_float_page_auto.setChecked(True)
         ui.slider_page_interval.setValue(10)
-        ui.taskbar_sync_paging.setChecked(False)
         ui.taskbar_rows.setValue(1)
         ui.rb_taskbar_page_manual.setChecked(True)
         self.assertEqual(window.view_options.float_max_items, 3)
@@ -1057,50 +1056,60 @@ class SettingsDialogTests(SettingsTestCase):
                 self.assertFalse(ui.page_interval_row.isEnabled())
                 self.assertEqual(window.view_options.float_page_interval, 17)
 
-    def test_paging_mode_combo_controls_first_manual_auto_and_synced_taskbar(self):
-        dialog, window = self._make_dialog(float_limit_enabled=True, float_page_mode="first")
+    def test_paging_mode_controls_independent_float_and_taskbar_with_shared_interval(self):
+        self.enable_windows_taskbar()
+        dialog, window = self._make_dialog(float_limit_enabled=True, float_page_mode="first", taskbar_page_mode="first")
         dialog.ui.settings_pages.setCurrentWidget(dialog.ui.data)
         dialog.show()
         self.qt_app.processEvents()
         ui = dialog.ui
+        self.assertIsNone(dialog.findChild(QWidget, "taskbar_sync_paging"))
         self.assertTrue(ui.sb_float_max_items.isEnabled())
         self.assertTrue(ui.rb_float_page_first.isEnabled())
+        self.assertTrue(ui.rb_taskbar_page_first.isChecked())
         self.assertFalse(ui.page_interval_row.isEnabled())
 
+        # 仅浮窗自动翻页时可调整时间间隔，任务栏保持独立。
         ui.rb_float_page_manual.setChecked(True)
         self.assertFalse(ui.page_interval_row.isEnabled())
         self.assertEqual(window.view_options.page_settings("float")[0], "manual")
         ui.rb_float_page_auto.setChecked(True)
+        self.assertTrue(ui.page_interval_row.isEnabled())
         ui.slider_page_interval.setValue(60)
         self.assertEqual(window.view_options.page_settings("float"), ("auto", 60))
-        self.assertEqual(window.view_options.page_settings("taskbar"), ("auto", 60))
+        self.assertEqual(window.view_options.page_settings("taskbar"), ("first", 60))
+
+        # 仅任务栏自动翻页（浮窗关闭限行或不翻页）时同样可调整时间间隔。
         ui.rb_float_page_first.setChecked(True)
         self.assertFalse(ui.page_interval_row.isEnabled())
-        self.assertEqual(window.view_options.page_settings("float"), ("first", 60))
-        self.assertEqual(window.view_options.page_settings("taskbar"), ("first", 60))
+        ui.cb_float_limit_enabled.setChecked(False)
+        ui.rb_taskbar_page_auto.setChecked(True)
+        self.assertTrue(ui.page_interval_row.isEnabled())
+        ui.slider_page_interval.setValue(15)
+        self.assertEqual(window.view_options.page_settings("taskbar"), ("auto", 15))
+        self.assertEqual(window.view_options.float_page_interval, 15)
+
+        # 两边均非自动翻页时禁用时间间隔滑块。
+        ui.rb_taskbar_page_manual.setChecked(True)
+        self.assertFalse(ui.page_interval_row.isEnabled())
+        self.assertEqual(window.view_options.page_settings("taskbar"), ("manual", 15))
         dialog._apply_theme_stylesheet()
         self.qt_app.processEvents()
         self.assertFalse(ui.page_interval_row.isEnabled())
-        ui.rb_float_page_manual.setChecked(True)
-        self.assertEqual(window.view_options.page_settings("float"), ("manual", 60))
 
     def test_taskbar_switches_always_remain_visible_and_preserve_independent_values(self):
         self.enable_windows_taskbar()
         dialog, window = self._make_dialog(
             taskbar_enabled=False,
             taskbar_sync_metrics=False,
-            taskbar_sync_paging=False,
         )
         ui = dialog.ui
         dialog.show()
         dialog.ui.settings_pages.setCurrentWidget(ui.data)
         self.qt_app.processEvents()
         self.assertFalse(ui.taskbar_paging_settings.isHidden())
-        self.assertTrue(ui.taskbar_paging_settings_body.isVisible())
-        ui.taskbar_sync_paging.setChecked(True)
-        self.assertTrue(ui.taskbar_paging_settings_body.isHidden())
-        ui.taskbar_sync_paging.setChecked(False)
-        self.assertTrue(ui.taskbar_paging_settings_body.isVisible())
+        self.assertTrue(ui.rb_taskbar_page_first.isVisible())
+        self.assertTrue(ui.rb_taskbar_page_auto.isEnabled())
 
         dialog.ui.settings_pages.setCurrentWidget(ui.data)
         self.qt_app.processEvents()
