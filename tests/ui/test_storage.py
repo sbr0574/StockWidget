@@ -2,6 +2,7 @@
 
 from datetime import datetime, timezone
 from pathlib import Path
+import platform
 from unittest.mock import Mock, patch
 
 from PySide6.QtCore import QObject, QPoint, Qt, Signal, QTimer
@@ -10,10 +11,9 @@ from PySide6.QtWidgets import QApplication, QLabel, QMessageBox
 from shiboken6 import delete
 
 from stockwidget.app import App
-from stockwidget.constants import CONFIG_FILE, CODE_LIST_FILES
+from stockwidget.constants import APP_VERSION, CONFIG_FILE, CODE_LIST_FILES
 from stockwidget.core.config_store import data_cache_dir, load_file, save_file, staged_update_dir
 from stockwidget.data.bars import BarResult
-from stockwidget.ui.controls.settings_widgets import UpdateCheckDialog
 from stockwidget.ui.history import HistoryDialog
 from tests.data.test_bars import A_SHARE, sample_bars
 from tests.support import SettingsTestCase
@@ -221,51 +221,93 @@ class StorageSettingsTests(SettingsTestCase):
                     finally:
                         button.setStyleSheet(original)
 
-    def test_update_prompt_renders_modern_card_and_platform_buttons(self):
+    def test_update_prompt_uses_native_message_box_without_icon_and_platform_copy(self):
         dialog, _ = self._make_dialog()
         observed = {}
 
         def inspect_and_update():
             box = QApplication.activeModalWidget()
-            if not isinstance(box, UpdateCheckDialog):
+            if not isinstance(box, QMessageBox):
                 return
+            buttons = {btn.text(): btn for btn in box.buttons()}
             observed.update(
-                title=box.title_label.text(),
-                body=box.message_label.text(),
-                close_text=box.btn_close.text(),
-                has_update_btn=box.btn_update_now is not None,
+                title=box.windowTitle(),
+                text=box.text(),
+                info=box.informativeText(),
+                icon=box.icon(),
+                icon_null=box.iconPixmap().isNull(),
+                buttons=list(buttons),
             )
-            box.btn_update_now.click()
+            buttons["立即更新"].click()
 
-        with patch("stockwidget.ui.controls.settings_widgets.sys.platform", "darwin"), \
-                patch("stockwidget.ui.settings.dialog.QDesktopServices.openUrl") as open_url:
+        with (
+            patch("stockwidget.ui.settings.dialog.sys.platform", "darwin"),
+            patch("stockwidget.ui.settings.dialog.platform_arch_label", return_value="macOS arm64"),
+            patch("stockwidget.ui.settings.dialog.QDesktopServices.openUrl") as open_url,
+        ):
             QTimer.singleShot(0, inspect_and_update)
             dialog._on_update_check_finished((True, "9.9.9"))
             open_url.assert_called_once()
-        self.assertEqual(observed["close_text"], "好")
-        self.assertTrue(observed["has_update_btn"])
-        self.assertIn("发现新版本", observed["title"])
-        self.assertIn("9.9.9", observed["body"])
+        expected_title = "" if platform.system() == "Darwin" else "检查更新"
+        self.assertEqual(observed["title"], expected_title)
+        self.assertEqual(observed["text"], "Stock Widget 有更新可用")
+        self.assertEqual(observed["info"], f"最新版本 v9.9.9，当前版本 v{APP_VERSION} (macOS arm64)")
+        self.assertEqual(observed["icon"], QMessageBox.Icon.NoIcon)
+        self.assertTrue(observed["icon_null"])
+        self.assertCountEqual(observed["buttons"], ["立即更新", "好"])
 
         observed_win = {}
 
         def inspect_win_current():
             box = QApplication.activeModalWidget()
-            if not isinstance(box, UpdateCheckDialog):
+            if not isinstance(box, QMessageBox):
                 return
+            buttons = {btn.text(): btn for btn in box.buttons()}
             observed_win.update(
-                title=box.title_label.text(),
-                close_text=box.btn_close.text(),
-                has_update_btn=box.btn_update_now is not None,
+                title=box.windowTitle(),
+                text=box.text(),
+                info=box.informativeText(),
+                icon=box.icon(),
+                icon_null=box.iconPixmap().isNull(),
+                buttons=list(buttons),
             )
-            box.btn_close.click()
+            buttons["关闭"].click()
 
-        with patch("stockwidget.ui.controls.settings_widgets.sys.platform", "win32"):
+        with (
+            patch("stockwidget.ui.settings.dialog.sys.platform", "win32"),
+            patch("stockwidget.ui.settings.dialog.platform_arch_label", return_value="Windows x64"),
+        ):
             QTimer.singleShot(0, inspect_win_current)
             dialog._on_update_check_finished((False, "2.2"))
-        self.assertEqual(observed_win["close_text"], "关闭")
-        self.assertFalse(observed_win["has_update_btn"])
-        self.assertIn("最新版", observed_win["title"])
+        self.assertEqual(observed_win["title"], expected_title)
+        self.assertEqual(observed_win["text"], "Stock Widget 已是最新版本")
+        self.assertEqual(observed_win["info"], f"当前版本 v{APP_VERSION} (Windows x64)")
+        self.assertEqual(observed_win["icon"], QMessageBox.Icon.NoIcon)
+        self.assertTrue(observed_win["icon_null"])
+        self.assertEqual(observed_win["buttons"], ["关闭"])
+
+        observed_err = {}
+
+        def inspect_error():
+            box = QApplication.activeModalWidget()
+            if not isinstance(box, QMessageBox):
+                return
+            buttons = {btn.text(): btn for btn in box.buttons()}
+            observed_err.update(
+                text=box.text(),
+                info=box.informativeText(),
+                icon=box.icon(),
+                buttons=list(buttons),
+            )
+            buttons["好"].click()
+
+        with patch("stockwidget.ui.settings.dialog.sys.platform", "linux"):
+            QTimer.singleShot(0, inspect_error)
+            dialog._on_update_check_finished((False, None, "网络超时"))
+        self.assertEqual(observed_err["text"], "检查更新失败")
+        self.assertEqual(observed_err["info"], "网络超时")
+        self.assertEqual(observed_err["icon"], QMessageBox.Icon.NoIcon)
+        self.assertEqual(observed_err["buttons"], ["好"])
 
     def test_clear_cache_button_displays_size_and_keeps_staged_updates(self):
         dialog, window = self._make_dialog(watchlist={"sh600519": {"checked": True}})

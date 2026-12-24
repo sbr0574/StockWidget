@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 from stockwidget.constants import APP_VERSION, UPDATE_PUBLIC_KEY
 from stockwidget.core.updates import (
-    MAX_PACKAGE_BYTES, REPOSITORY, Release, UpdateError, is_preview, package_name, verify_manifest,
+    MAX_PACKAGE_BYTES, REPOSITORY, Release, UpdateError, package_name, verify_manifest,
 )
 
 
@@ -50,7 +50,7 @@ def github_signing_key():
 def sign(directory, key, public_key, version, prerelease=False):
     if key.public_key().public_bytes_raw().hex() != public_key:
         raise ValueError("签名私钥与客户端内置公钥不匹配")
-    release = Release(f"v{version}", "GitHub", is_preview(version) or prerelease)
+    release = Release(f"v{version}", "GitHub", bool(prerelease))
     files = {}
     for system in ("win32", "darwin"):
         for arch in ("x64", "arm64"):
@@ -82,7 +82,7 @@ def verify_published(prerelease):
     failures = []
     expected = None
     for source in ("GitHub", "Gitee"):
-        release = Release(f"v{APP_VERSION}", source, prerelease or is_preview(APP_VERSION))
+        release = Release(f"v{APP_VERSION}", source, bool(prerelease))
         try:
             body = _metadata(source, release.tag, "update.json", cancel)
             signature = _metadata(source, release.tag, "update.json.sig", cancel)
@@ -112,7 +112,7 @@ def main():
     action.add_argument("--generate-key", action="store_true")
     action.add_argument("--directory", type=Path, help="四个已审核、未重新打包的发布文件所在目录")
     action.add_argument("--verify-published", action="store_true", help="逐一下载两站四个更新包并校验，约 350 MB")
-    parser.add_argument("--prerelease", action="store_true", help="纯数字版本标为预发布时使用")
+    parser.add_argument("--prerelease", action="store_true", help="将该版本标记为预发布（Pre-release）")
     parser.add_argument("--github-actions", action="store_true", help="从 update-signing 环境读取签名密钥")
     args = parser.parse_args()
     if args.github_actions and args.directory is None:

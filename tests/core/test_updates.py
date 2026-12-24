@@ -12,7 +12,8 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 import package
 from stockwidget.core.updates import (
-    DEVELOPMENT, REPOSITORY, STABLE, Release, UpdateError, package_name, select_release, verify_manifest, version_key,
+    DEVELOPMENT, REPOSITORY, STABLE, Release, UpdateError, package_name,
+    platform_arch_label, select_release, verify_manifest, version_key,
 )
 from stockwidget.data.update_check import find_release
 
@@ -22,37 +23,56 @@ SIGN = runpy.run_path(str(Path(__file__).resolve().parents[2] / ".github/scripts
 class ReleaseTests(unittest.TestCase):
     def test_version_order_and_rejection(self):
         self.assertEqual(version_key("v2.2"), version_key("2.2.0.0"))
-        versions = ["2.2", "2.2.0.1", "2.3-dev.1", "2.3-alpha", "2.3-beta.2", "2.3-beta10", "2.3-rc1", "2.3"]
+        versions = ["2.2", "2.2.0.1", "2.3", "2.3.1", "2.4", "10.0"]
         self.assertEqual(sorted(reversed(versions), key=version_key), versions)
-        for invalid in ("", None, "latest", "v2.2/other", "v1.x", "1.2.3.4.5", "65536", "v2.2\n"):
+        for invalid in (
+            "", None, "latest", "v2.2/other", "v1.x", "1.2.3.4.5", "65536", "v2.2\n",
+            "2.3-dev.1", "2.3-alpha", "2.3-beta.2", "2.3-rc1",
+        ):
             with self.subTest(invalid=invalid), self.assertRaises(ValueError):
                 version_key(invalid)
 
     def test_channel_filters_drafts_and_previews(self):
-        entries = [{"tag_name": "v2.3.1", "prerelease": True},
-                   {"tag_name": "v2.3"}, {"tag_name": "v2.4-beta.1"},
-                   {"tag_name": "v3", "draft": True}, {"tag_name": "../../v5"}]
+        entries = [
+            {"tag_name": "v2.3.1", "prerelease": True},
+            {"tag_name": "v2.3"},
+            {"tag_name": "v2.4", "prerelease": True},
+            {"tag_name": "v2.4-beta.1", "prerelease": True},
+            {"tag_name": "v3", "draft": True},
+            {"tag_name": "../../v5"},
+        ]
         self.assertEqual(select_release(entries, STABLE, "GitHub").version, "2.3")
         newer = select_release(entries, DEVELOPMENT, "GitHub")
         self.assertTrue(newer.preview)
-        self.assertEqual(newer.version, "2.4-beta.1")
+        self.assertEqual(newer.version, "2.4")
         self.assertFalse(newer.newer_than("2.4"))
         self.assertTrue(newer.newer_than("2.3.9"))
-        self.assertTrue(Release("v2.4", "GitHub").newer_than("2.4-rc1"))
+        self.assertTrue(Release("v2.4.1", "GitHub").newer_than("2.4"))
+
+    def test_platform_arch_label(self):
+        self.assertEqual(platform_arch_label("darwin", "arm64"), "macOS arm64")
+        self.assertEqual(platform_arch_label("darwin", "x86_64"), "macOS x64")
+        self.assertEqual(platform_arch_label("win32", "AMD64"), "Windows x64")
+        self.assertEqual(platform_arch_label("win32", "ARM64"), "Windows arm64")
+        self.assertEqual(platform_arch_label("linux", "x86_64"), "Linux x64")
+        self.assertEqual(platform_arch_label("linux", "aarch64"), "Linux arm64")
 
     def test_dev_query_keeps_channel_on_fallback(self):
         response = Mock(status_code=200)
-        response.json.return_value = [{"tag_name": "v2.3.1-dev.2", "prerelease": True}]
+        response.json.return_value = [{"tag_name": "v2.3.1", "prerelease": True}]
         with patch("stockwidget.data.update_check.requests.get",
                    side_effect=[Mock(status_code=503), response]) as get:
             release = find_release(DEVELOPMENT)
         self.assertEqual(release.source, "Gitee")
+        self.assertTrue(release.preview)
         for call in get.call_args_list:
             self.assertIn("/releases?", call.args[0])
 
     def test_native_versions_use_digits(self):
-        command = package.build_nuitka_command(system="win32", app_name="StockWidget", app_version="2.3-beta.1")
-        self.assertIn("--file-version=2.3", command)
+        command = package.build_nuitka_command(system="win32", app_name="StockWidget", app_version="2.3.1")
+        self.assertIn("--file-version=2.3.1", command)
+        with self.assertRaises(ValueError):
+            package.build_nuitka_command(system="win32", app_name="StockWidget", app_version="2.3-beta.1")
 
     def test_package_names(self):
         self.assertEqual(package_name("win32", "AMD64"), "StockWidget-Windows-x64.zip")
@@ -71,11 +91,11 @@ class ReleaseTests(unittest.TestCase):
         for os_name in ("win32", "darwin"):
             for arch in ("x64", "arm64"):
                 (root / package_name(os_name, arch)).write_bytes(arch.encode())
-        SIGN["sign"](root, key, public, "2.3-beta.1")
+        SIGN["sign"](root, key, public, "2.3.1", prerelease=True)
         body = (root / "update.json").read_bytes()
         sig = (root / "update.json.sig").read_bytes()
         name = package_name("darwin", "arm64")
-        good = Release("v2.3-beta.1", "Gitee", True)
+        good = Release("v2.3.1", "Gitee", True)
         asset = verify_manifest(body, sig, public, good, name)
         asset.check_file(root / name)
         (root / name).write_bytes(b"WRONG")
@@ -154,7 +174,7 @@ class ActionsSigningTests(unittest.TestCase):
     def test_release_artifacts_verify_with_the_client(self):
         for version, ref, options, preview in (
             ("2.3", "refs/tags/v2.3", [], False),
-            ("2.4-beta.1", "refs/tags/v2.4-beta.1", [], True),
+            ("2.4", "refs/tags/v2.4", ["--prerelease"], True),
             ("2.4", "refs/heads/dev", ["--prerelease"], True),
             ("2.4", "refs/heads/main", [], False),
         ):
@@ -253,6 +273,10 @@ class ChangelogAndReleaseWorkflowTests(unittest.TestCase):
         self.assertNotIn("tags:", linux_wf)
         self.assertIn("uses: ./.github/workflows/build-linux.yml", release_wf)
         self.assertIn("needs: [windows, macos, linux, sign]", release_wf)
+        self.assertIn("prerelease: ${{ steps.meta.outputs.prerelease }}", release_wf)
+        self.assertIn("needs.sign.outputs.prerelease == 'true' && '--prerelease'", release_wf)
+        self.assertIn("steps.meta.outputs.prerelease == 'true' && '--prerelease'", release_wf)
+        self.assertIn("gh release view \"$tag\" --repo \"$GITHUB_REPOSITORY\" --json isPrerelease", release_wf)
         self.assertIn("pattern: StockWidget-Windows-*", release_wf)
         self.assertIn("pattern: StockWidget-macOS-*", release_wf)
         self.assertIn("extract-changelog.py", release_wf)

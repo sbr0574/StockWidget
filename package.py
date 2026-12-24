@@ -72,8 +72,6 @@ def build_nuitka_command(
 ) -> list[str]:
     """生成对应平台的 Nuitka standalone 编译参数列表。"""
     version_key(app_version)
-    # 预发布后缀保留在应用版本及 Info.plist，原生文件版本只接受数字。
-    app_version = re.split(r"[a-zA-Z]", app_version, maxsplit=1)[0].rstrip(".-")
     parse_numeric_version(app_version)
     output_dir = build_dir or (root / "build" / "nuitka")
 

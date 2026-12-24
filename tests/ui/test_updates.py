@@ -140,7 +140,7 @@ class UpdateSettingsTests(SettingsTestCase):
     def test_cancel_and_channel_change_discard_delayed_events(self):
         dialog, win, task = self.build()
         ui = dialog.ui
-        task.release = Release("v9-beta.1", "GitHub", True)
+        task.release = Release("v9.0", "GitHub", True)
         task.state = "downloading"
         serial = task._serial
         task._receive(serial, "progress", Progress("Gitee", 12, 24, 60000))

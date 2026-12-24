@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       prerelease:
-        description: "将纯数字版本标记为预发布（dev、alpha、beta、rc 自动识别）"
+        description: "将该版本标记为预发布（Pre-release）"
         type: boolean
         default: false
 
@@ -33,11 +33,30 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     environment: update-signing
+    outputs:
+      prerelease: ${{ steps.meta.outputs.prerelease }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
+      - name: Resolve prerelease flag
+        id: meta
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_PRERELEASE: ${{ inputs.prerelease || false }}
+        run: |
+          set -euo pipefail
+          prerelease="$INPUT_PRERELEASE"
+          if [[ "$prerelease" != "true" && "${GITHUB_REF}" == refs/tags/v* ]]; then
+            tag="${GITHUB_REF#refs/tags/}"
+            existing="$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isPrerelease -q .isPrerelease 2>/dev/null || echo false)"
+            if [[ "$existing" == "true" ]]; then
+              prerelease="true"
+            fi
+          fi
+          echo "prerelease=$prerelease" >> "$GITHUB_OUTPUT"
 
       - name: Setup Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -72,7 +91,7 @@ jobs:
           STOCKWIDGET_UPDATE_PRIVATE_KEY: ${{ secrets.STOCKWIDGET_UPDATE_PRIVATE_KEY }}
         run: >-
           python -I .github/scripts/sign-updates.py --github-actions
-          --directory "$RUNNER_TEMP/release" ${{ inputs.prerelease && '--prerelease' || '' }}
+          --directory "$RUNNER_TEMP/release" ${{ steps.meta.outputs.prerelease == 'true' && '--prerelease' || '' }}
 
       - name: Upload update.json
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -117,7 +136,7 @@ jobs:
           --tag "$GITHUB_REF_NAME"
           --output "$RUNNER_TEMP/release-notes.md"
           --github-output "$GITHUB_OUTPUT"
-          ${{ inputs.prerelease && '--prerelease' || '' }}
+          ${{ needs.sign.outputs.prerelease == 'true' && '--prerelease' || '' }}
 
       - name: Download release assets from this run
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2

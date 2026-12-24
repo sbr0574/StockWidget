@@ -4,37 +4,50 @@ from dataclasses import dataclass
 import hashlib
 import json
 from pathlib import Path
+import platform
 import re
+import sys
 
 
 REPOSITORY = "sbr0574/StockWidget"
 STABLE = "stable"
 DEVELOPMENT = "development"
 MAX_PACKAGE_BYTES = 512 * 1024 * 1024
-_VERSION = re.compile(
-    r"[vV]?([0-9]{1,5}(?:\.[0-9]{1,5}){0,3})(?:[-.]?(dev|alpha|beta|rc)[.-]?([0-9]{1,8})?)?",
-    re.ASCII | re.IGNORECASE,
-)
-_STAGES = ("dev", "alpha", "beta", "rc", "")
+_VERSION = re.compile(r"[vV]?([0-9]{1,5}(?:\.[0-9]{1,5}){0,3})", re.ASCII)
 
 
 class UpdateError(Exception):
     """只携带可以直接向用户展示的短提示。"""
 
 
-def version_key(value: str) -> tuple[int, ...]:
+def version_key(value: str) -> tuple[int, int, int, int]:
     match = _VERSION.fullmatch(value) if isinstance(value, str) else None
     if not match:
         raise ValueError("版本格式无效")
     parts = tuple(int(part) for part in match[1].split("."))
     if max(parts) > 65535:
         raise ValueError("版本号超出范围")
-    stage = _STAGES.index((match[2] or "").lower())
-    return parts + (0,) * (4 - len(parts)) + (stage, int(match[3] or 0))
+    return parts + (0,) * (4 - len(parts))
 
 
-def is_preview(value: str) -> bool:
-    return version_key(value)[4] != _STAGES.index("")
+def platform_arch_label(system: str | None = None, machine: str | None = None) -> str:
+    """返回更新提示使用的系统与架构名称，如 macOS arm64、Windows x64、Linux x64。"""
+    sys_name = sys.platform if system is None else system
+    mach_name = (platform.machine() if machine is None else machine).lower()
+    os_label = (
+        "Windows" if sys_name == "win32"
+        else "macOS" if sys_name == "darwin"
+        else "Linux" if sys_name.startswith("linux")
+        else sys_name
+    )
+    arch_label = {
+        "amd64": "x64",
+        "x86_64": "x64",
+        "x64": "x64",
+        "arm64": "arm64",
+        "aarch64": "arm64",
+    }.get(mach_name, mach_name or "unknown")
+    return f"{os_label} {arch_label}"
 
 
 @dataclass(frozen=True)
@@ -58,9 +71,10 @@ def select_release(entries, channel: str, source: str) -> Release | None:
             continue
         tag = entry.get("tag_name")
         try:
-            preview = is_preview(tag) or bool(entry.get("prerelease"))
+            version_key(tag)
         except ValueError:
             continue
+        preview = bool(entry.get("prerelease"))
         if not preview or channel == DEVELOPMENT:
             candidates.append(Release(tag, source, preview))
     return max(candidates, key=lambda r: (version_key(r.tag), not r.preview), default=None)

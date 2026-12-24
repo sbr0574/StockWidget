@@ -36,6 +36,7 @@ from PySide6.QtWidgets import (
 from shiboken6 import isValid
 
 from stockwidget.constants import APP_VERSION, CODE_LIST_FILES, CODE_LIST_LABELS, DEFAULT_APP_ICON
+from stockwidget.core.updates import platform_arch_label
 from stockwidget.core.view_options import CHART_SHORTCUT_DEFAULTS
 from stockwidget.core.window_rules import MAX_HIDE_TIMES
 from stockwidget.data.update_check import get_update_info, github_available, project_links
@@ -63,7 +64,7 @@ from stockwidget.platform.titlebar import (
     integrated_titlebar_mode,
 )
 from stockwidget.platform.window import sync_macos_dock_icon
-from stockwidget.ui.controls.settings_widgets import UpdateCheckDialog, WindowCaptionBar
+from stockwidget.ui.controls.settings_widgets import WindowCaptionBar
 from stockwidget.ui.controls.style import (
     LINUX_FONT_RULES,
     accent_color,
@@ -1430,18 +1431,6 @@ class SettingsDialog(QDialog):
         url = project_links(use_gitee=self._use_gitee_links)["releases"]
         QDesktopServices.openUrl(QUrl(url))
 
-    def _current_app_icon(self) -> QIcon:
-        app = self.app
-        if app is not None and hasattr(app, "find_icon"):
-            try:
-                icon = app.find_icon(getattr(app, "_icon_choice", DEFAULT_APP_ICON))
-                if isinstance(icon, QIcon) and not icon.isNull():
-                    return icon
-            except Exception:
-                pass
-        qt_app = QApplication.instance()
-        return qt_app.windowIcon() if qt_app is not None else QIcon()
-
     def _exec_update_dialog(
         self,
         *,
@@ -1453,20 +1442,38 @@ class SettingsDialog(QDialog):
         supported: bool,
         download_url: str,
     ) -> str:
-        dialog = UpdateCheckDialog(
-            self,
-            has_update=has_update,
-            current_version=current_version,
-            latest_version=latest_version,
-            error=error,
-            state=state,
-            supported=supported,
-            download_url=download_url,
-            icon=self._current_app_icon(),
-            dark=self._applied_dark,
-        )
-        dialog.exec()
-        return dialog.action_chosen
+        del state, supported, download_url
+        cur_v = str(current_version).lstrip("vV")
+        latest_v = str(latest_version).lstrip("vV") if latest_version else ""
+        env_label = platform_arch_label()
+        close_text = "关闭" if sys.platform == "win32" else "好"
+
+        box = QMessageBox(None)
+        box.setWindowModality(Qt.WindowModality.ApplicationModal)
+        box.setWindowTitle("检查更新")
+        box.setIcon(QMessageBox.Icon.NoIcon)
+
+        if has_update and latest_v:
+            box.setText("Stock Widget 有更新可用")
+            box.setInformativeText(f"最新版本 v{latest_v}，当前版本 v{cur_v} ({env_label})")
+            update_btn = box.addButton("立即更新", QMessageBox.ButtonRole.AcceptRole)
+            close_btn = box.addButton(close_text, QMessageBox.ButtonRole.RejectRole)
+            box.setDefaultButton(update_btn)
+            box.setEscapeButton(close_btn)
+            box.exec()
+            return "update" if box.clickedButton() is update_btn else "close"
+
+        if latest_v:
+            box.setText("Stock Widget 已是最新版本")
+            box.setInformativeText(f"当前版本 v{cur_v} ({env_label})")
+        else:
+            box.setText("检查更新失败")
+            box.setInformativeText(error or "未获取到版本信息，请稍后重试。")
+        close_btn = box.addButton(close_text, QMessageBox.ButtonRole.AcceptRole)
+        box.setDefaultButton(close_btn)
+        box.setEscapeButton(close_btn)
+        box.exec()
+        return "close"
 
     def _setup_about(self):
         label = self.ui.label_about_info
