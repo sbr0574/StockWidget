@@ -404,6 +404,7 @@ class WidgetTopmostTests(QtTestCase):
 
     def test_hidden_topmost_toggle_and_restore_keep_mode_and_position(self):
         window = self.window
+        window.move(120, 140)
         for mode in ("float", "taskbar", "both"):
             with self.subTest(mode=mode):
                 window.display_mode = mode
