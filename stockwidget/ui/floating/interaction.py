@@ -10,7 +10,7 @@ from PySide6.QtGui import QCursor, QScreen
 from PySide6.QtWidgets import QApplication, QFrame, QWidget
 
 from stockwidget.core.window_rules import (
-    best_screen, clamp_point, all_quotes_stale, due_hide_times, resolve_restore_position,
+    best_screen, clamp_point, default_float_position, all_quotes_stale, due_hide_times,
 )
 from stockwidget.ui.controls.style import accent_color
 
@@ -200,6 +200,8 @@ class PositionController(QObject):
         self._full = None
         self._applying = False
         self._restored = False
+        self._anchored_default = False
+        self._applied_pos = None
         self._drag_origin = None
         self._panel_origin = QPoint(source.panel.pos())
         self.location_surface = None
@@ -336,6 +338,7 @@ class PositionController(QObject):
 
     def _apply(self, rect):
         self._applying = True
+        self._applied_pos = QPoint(rect.topLeft())
         try:
             if self.source.minimumSize() != rect.size() or self.source.maximumSize() != rect.size():
                 self.source.setFixedSize(rect.size())
@@ -377,16 +380,51 @@ class PositionController(QObject):
                 strip.moveRight(self._full.right())
         return strip
 
+    @staticmethod
+    def _default_corner():
+        return "top_right" if sys.platform == "darwin" else "bottom_right"
+
+    def _default_position(self, size=None):
+        screen = QApplication.primaryScreen()
+        if screen is None:
+            screens = QApplication.screens()
+            screen = screens[0] if screens else None
+        if screen is None:
+            return QPoint(0, 0)
+        primary = screen.availableGeometry().getRect()
+        target_size = size if size is not None else self.full_geometry().size()
+        return QPoint(*default_float_position(
+            primary,
+            target_size.width(),
+            target_size.height(),
+            corner=self._default_corner(),
+        ))
+
     def restore_config(self, position):
         """从配置恢复完整位置，缺少位置时按主屏计算默认位置。"""
         if isinstance(position, dict) and "x" in position and "y" in position:
+            self._anchored_default = False
             point = QPoint(int(position["x"]), int(position["y"]))
         else:
-            screens = [screen.availableGeometry().getRect() for screen in QApplication.screens()]
-            primary = QApplication.primaryScreen().availableGeometry().getRect()
-            point = QPoint(*resolve_restore_position(
-                None, screens, primary, self.source.width(), self.source.height()))
+            self._anchored_default = True
+            point = self._default_position(self.source.size())
         self.restore_position(point)
+
+    def reset_to_default(self, *, notify=True):
+        """将浮窗恢复到主屏默认角落（Windows/Linux 右下角紧贴任务栏与右边缘，macOS 右上角）。"""
+        if self.source._drag_pos is not None:
+            self.source.finish_drag(False)
+        if self.collapsed:
+            self.expand()
+        self._anchored_default = True
+        self.source._fit_to_contents()
+        point = self._default_position(self.full_geometry().size())
+        self.restore_position(point)
+        self.recheck()
+        if self.source.isVisible():
+            self.source.raise_()
+        if notify:
+            self.source._notify_change()
 
     def restore_position(self, point):
         if QApplication.platformName() == "windows":
@@ -403,7 +441,9 @@ class PositionController(QObject):
         before = self.full_geometry()
         rect = QRect(before)
         rect.setSize(size)
-        if self.edge == "right":
+        if self._anchored_default and self._restored:
+            rect.moveTopLeft(self._default_position(size))
+        elif self.edge == "right":
             rect.moveRight(before.right())
         elif self.edge == "bottom":
             rect.moveBottom(before.bottom())
@@ -479,7 +519,8 @@ class PositionController(QObject):
         self.source.sync_refresh_timer()
 
     def prepare_drag(self):
-        self._drag_origin = (self.full_geometry(), self.collapsed, self.edge)
+        self._drag_origin = (self.full_geometry(), self.collapsed, self.edge, self._anchored_default)
+        self._anchored_default = False
         self.hover_timer.stop()
         self.expand()
         self.edge = None
@@ -488,7 +529,8 @@ class PositionController(QObject):
         origin = self._drag_origin
         self._drag_origin = None
         if not accepted and origin is not None:
-            rect, collapsed, edge = origin
+            rect, collapsed, edge, anchored = origin
+            self._anchored_default = anchored
             self._apply(rect)
             self.edge = edge
             if collapsed:
@@ -507,6 +549,8 @@ class PositionController(QObject):
         elif kind == QEvent.Resize and self.location_surface == "float":
             self._location_border.setGeometry(self.source.rect())
         elif kind == QEvent.Move and not self._applying and not self.source._updating_topmost:
+            if self._applied_pos is None or self.source.pos() != self._applied_pos:
+                self._anchored_default = False
             if self.collapsed:
                 self._full.translate(self.source.pos() - self._strip_geometry().topLeft())
             self.recheck()

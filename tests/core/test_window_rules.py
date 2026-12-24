@@ -8,6 +8,7 @@ from stockwidget.core.window_rules import (
     adjacent_popup_size,
     best_screen,
     clamp_point,
+    default_float_position,
     resolve_restore_position,
     screen_containing,
     QUOTE_TIMEZONE,
@@ -96,11 +97,20 @@ class ResolveRestorePositionTests(unittest.TestCase):
             ((500, 300), RECTS, (500, 300)),
             ((-1500, 200), [PRIMARY], (0, 200)),
             ((-150, 200), RECTS, (-200, 200)),
-            (None, RECTS, (1680, 900)),
+            (None, RECTS, (1720, 980)),
         )
         for saved, screens, expected in cases:
             with self.subTest(saved=saved, screens=screens):
                 self.assertEqual(resolve_restore_position(saved, screens, PRIMARY, WIDTH, HEIGHT), expected)
+
+    def test_default_float_position_anchors_bottom_right_or_top_right_within_primary(self):
+        win_avail = (0, 0, 1920, 1032)
+        mac_avail = (0, 25, 1440, 875)
+        self.assertEqual(default_float_position(win_avail, WIDTH, HEIGHT, corner="bottom_right"), (1720, 932))
+        self.assertEqual(default_float_position(mac_avail, WIDTH, HEIGHT, corner="top_right"), (1240, 25))
+        # 超大窗口不会越出屏幕左上边界。
+        self.assertEqual(default_float_position((10, 25, 150, 80), 300, 200, corner="bottom_right"), (10, 25))
+        self.assertEqual(default_float_position((10, 25, 150, 80), 300, 200, corner="top_right"), (10, 25))
 
 
 NOW = datetime(2026, 9, 30, 15, 0, 0, tzinfo=QUOTE_TIMEZONE)

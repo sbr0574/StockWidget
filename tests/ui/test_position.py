@@ -185,9 +185,55 @@ class WidgetPositionTests(unittest.TestCase):
             window.quotes.accept_result((True, {"test": {}}, None))
             self.assertEqual(window.size(), compact)
 
+    def test_default_initial_position_and_reset_keep_window_inside_primary_available_area(self):
+        win_avail = QRect(0, 0, 1280, 720)
+        mac_avail = QRect(0, 25, 1440, 875)
+        for platform, avail, expect_top in (("win32", win_avail, False), ("darwin", mac_avail, True)):
+            with self.subTest(platform=platform), patch("sys.platform", platform):
+                screen = Mock()
+                screen.geometry.return_value = QRect(0, 0, avail.width(), avail.bottom() + 48)
+                screen.availableGeometry.return_value = avail
+                with patch("stockwidget.ui.floating.interaction.QApplication.primaryScreen", return_value=screen), \
+                        patch("stockwidget.ui.floating.interaction.QApplication.screens", return_value=[screen]):
+                    window = self.window()
+                    self.assertTrue(avail.contains(window.geometry()))
+                    self.assertEqual(window.geometry().right(), avail.right())
+                    if expect_top:
+                        self.assertEqual(window.geometry().top(), avail.top())
+                    else:
+                        self.assertEqual(window.geometry().bottom(), avail.bottom())
+
+                    # 内容从“加载中…”扩展为较长提示时，仍保持紧贴默认角落不越界。
+                    window._show_message("请在设置面板中添加自选股票！", is_error=True)
+                    self.app.processEvents()
+                    self.assertTrue(avail.contains(window.geometry()))
+                    self.assertEqual(window.geometry().right(), avail.right())
+                    if expect_top:
+                        self.assertEqual(window.geometry().top(), avail.top())
+                    else:
+                        self.assertEqual(window.geometry().bottom(), avail.bottom())
+
+                    # 手动移动后不再自动吸附，点击重置浮窗位置后恢复默认角落并保存。
+                    window.move(120, 150)
+                    self.app.processEvents()
+                    self.assertEqual(window.pos(), QPoint(120, 150))
+                    changes = Mock()
+                    window.set_on_change(changes)
+                    window.position_controller.reset_to_default()
+                    self.app.processEvents()
+                    self.assertTrue(avail.contains(window.geometry()))
+                    self.assertEqual(window.geometry().right(), avail.right())
+                    if expect_top:
+                        self.assertEqual(window.geometry().top(), avail.top())
+                    else:
+                        self.assertEqual(window.geometry().bottom(), avail.bottom())
+                    self.assertEqual(window.current_config()["pos"], {"x": window.x(), "y": window.y()})
+                    changes.assert_called()
+
     def test_right_edge_stays_attached_while_quotes_grow_and_shrink(self):
         window = self.window(visible_metrics=["name", "price"], name_visible=True,
-                             boundary_check_enabled=True, edge_hide_enabled=True)
+                             boundary_check_enabled=True, edge_hide_enabled=True,
+                             pos={"x": 80, "y": 100})
         window.watchlist = {"test": {"checked": True}}
         window.move(80, 100)
         def quotes(name, price):
@@ -279,7 +325,8 @@ class WidgetPositionTests(unittest.TestCase):
     def test_four_edges_shrink_pause_hover_restore_and_save_full_position(self):
         for edge in ("left", "top", "right", "bottom"):
             with self.subTest(edge=edge):
-                window = self.window(boundary_check_enabled=True, edge_hide_enabled=True)
+                window = self.window(boundary_check_enabled=True, edge_hide_enabled=True,
+                                     pos={"x": 80, "y": 100})
                 window.move(self.edge_position(window, edge))
                 controller = window.position_controller
                 full = controller.full_geometry()
@@ -331,7 +378,8 @@ class WidgetPositionTests(unittest.TestCase):
     def test_collapsed_image_exposes_opposite_edge_and_expansion_restores_content(self):
         for edge in ("left", "top", "right", "bottom"):
             with self.subTest(edge=edge):
-                window = self.window(boundary_check_enabled=True, edge_hide_enabled=True)
+                window = self.window(boundary_check_enabled=True, edge_hide_enabled=True,
+                                     pos={"x": 80, "y": 100})
                 window.panel.setStyleSheet(
                     "QWidget#panel { border-radius: 5px; background: #123456; "
                     "border-left: 5px solid #ff0000; border-right: 5px solid #0000ff; "
@@ -355,7 +403,8 @@ class WidgetPositionTests(unittest.TestCase):
     def test_screen_extreme_hover_stays_expanded_until_pointer_leaves_full_window(self):
         for edge in ("left", "top", "right"):
             with self.subTest(edge=edge):
-                window = self.window(boundary_check_enabled=True, edge_hide_enabled=True)
+                window = self.window(boundary_check_enabled=True, edge_hide_enabled=True,
+                                     pos={"x": 80, "y": 100})
                 window.move(self.edge_position(window, edge))
                 controller = window.position_controller
                 full = controller.full_geometry()

@@ -75,8 +75,22 @@ def adjacent_popup_position(
     return clamp_point(*candidates[0], bounds, width, height)
 
 
+def default_float_position(primary, widget_w=0, widget_h=0, *, corner="bottom_right",
+                           margin_x=0, margin_y=0):
+    """按主屏可用区域计算默认浮窗位置，保证浮窗不超出该区域。"""
+    left, top, w, h = primary
+    width = max(0, int(widget_w))
+    height = max(0, int(widget_h))
+    x = left + w - width - margin_x
+    if corner == "top_right":
+        y = top + margin_y
+    else:
+        y = top + h - height - margin_y
+    return clamp_point(x, y, primary, width, height)
+
+
 def resolve_restore_position(saved, rects, primary, widget_w=0, widget_h=0,
-                             margin_x=40, margin_y=80):
+                             margin_x=0, margin_y=0, *, corner="bottom_right"):
     """根据保存位置决定窗口恢复位置。
 
     - ``saved``: (x, y) 或 None（无保存位置）。
@@ -84,17 +98,17 @@ def resolve_restore_position(saved, rects, primary, widget_w=0, widget_h=0,
     - ``primary``: 主屏可用区域 (left, top, w, h)。
 
     规则：保存位置落在任一屏幕内则原位恢复（并夹取到该屏幕内）；
-    否则（如副屏已断开）回退到主屏右下角默认位置。
+    否则（如副屏已断开）回退到主屏默认角落位置（Windows/Linux 右下角，macOS 右上角）。
     """
     if saved is not None:
         x, y = int(saved[0]), int(saved[1])
         target = screen_containing(x, y, rects) or primary
         return clamp_point(x, y, target, widget_w, widget_h)
 
-    left, top, w, h = primary
-    x = left + w - widget_w - margin_x
-    y = top + h - widget_h - margin_y
-    return max(left, x), max(top, y)
+    return default_float_position(
+        primary, widget_w, widget_h,
+        corner=corner, margin_x=margin_x, margin_y=margin_y,
+    )
 
 
 QUOTE_TIMEZONE = timezone(timedelta(hours=8))  # 新浪日期/时间为北京时间。
