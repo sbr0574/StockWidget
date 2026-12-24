@@ -458,7 +458,8 @@ class PositionController(QObject):
         else:
             self._apply(rect)
         self.recheck()
-        if (before.topLeft() != self.full_geometry().topLeft()
+        if (not self._anchored_default
+                and before.topLeft() != self.full_geometry().topLeft()
                 and self.source._drag_pos is None and hasattr(self.source, "timer")):
             self.source._notify_change()
 
