@@ -1,5 +1,5 @@
 {
-  "last_update": "2026-12-23",
+  "last_update": "2026-12-24",
   "codes": {
     "hk00001": {
       "code": "00001",
@@ -18450,6 +18450,15 @@
       "name_en": "MACAU LEGEND",
       "py": "aomenlijun",
       "abbr": "amlj"
+    },
+    "hk02995": {
+      "code": "02995",
+      "market": "hk",
+      "type": "港",
+      "name": "力天影业股权",
+      "name_en": "LITIAN PIC RTS",
+      "py": "litianyingyeguquan",
+      "abbr": "ltyygq"
     },
     "hk03001": {
       "code": "03001",

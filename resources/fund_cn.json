@@ -1,5 +1,5 @@
 {
-  "last_update": "2026-12-22",
+  "last_update": "2026-12-24",
   "codes": {
     "sh501001": {
       "code": "501001",
@@ -7984,6 +7984,15 @@
       "py": "300xianjinliuetfhuabao",
       "abbr": "300xjletfhb"
     },
+    "sh562100": {
+      "code": "562100",
+      "market": "sh",
+      "type": "基",
+      "name": "工程机械ETF永赢",
+      "name_en": "",
+      "py": "gongchengjixieetfyongying",
+      "abbr": "gcjxetfyy"
+    },
     "sh562110": {
       "code": "562110",
       "market": "sh",
@@ -8037,6 +8046,15 @@
       "name_en": "",
       "py": "guangfuetfhuabao",
       "abbr": "gfetfhb"
+    },
+    "sh562220": {
+      "code": "562220",
+      "market": "sh",
+      "type": "基",
+      "name": "电网设备ETF富国",
+      "name_en": "",
+      "py": "dianwangshebeietffuguo",
+      "abbr": "dwsbetffg"
     },
     "sh562300": {
       "code": "562300",
@@ -8289,6 +8307,15 @@
       "name_en": "",
       "py": "dianwangshebeietftianhong",
       "abbr": "dwsbetfth"
+    },
+    "sh562790": {
+      "code": "562790",
+      "market": "sh",
+      "type": "基",
+      "name": "新能源金属ETF华宝",
+      "name_en": "",
+      "py": "xinnengyuanjinshuetfhuabao",
+      "abbr": "xnyjsetfhb"
     },
     "sh562800": {
       "code": "562800",
@@ -10531,6 +10558,24 @@
       "py": "hangkonghangtianetfyifangda",
       "abbr": "hkhtetfyfd"
     },
+    "sz158015": {
+      "code": "158015",
+      "market": "sz",
+      "type": "基",
+      "name": "红利质量ETF银华",
+      "name_en": "",
+      "py": "honglizhiliangetfyinhua",
+      "abbr": "hlzletfyh"
+    },
+    "sz158016": {
+      "code": "158016",
+      "market": "sz",
+      "type": "基",
+      "name": "工业有色ETF嘉实",
+      "name_en": "",
+      "py": "gongyeyouseetfjiashi",
+      "abbr": "gyysetfjs"
+    },
     "sz158017": {
       "code": "158017",
       "market": "sz",
@@ -10944,6 +10989,15 @@
       "name_en": "",
       "py": "chuangyebandianchietfhuitianfu",
       "abbr": "cybdcetfhtf"
+    },
+    "sz158109": {
+      "code": "158109",
+      "market": "sz",
+      "type": "基",
+      "name": "创业板成长ETF南方",
+      "name_en": "",
+      "py": "chuangyebanchengzhangetfnanfang",
+      "abbr": "cybczetfnf"
     },
     "sz158110": {
       "code": "158110",

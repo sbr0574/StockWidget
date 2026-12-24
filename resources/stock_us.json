@@ -1,5 +1,5 @@
 {
-  "last_update": "2026-12-23",
+  "last_update": "2026-12-24",
   "codes": {
     "usa": {
       "code": "a",
@@ -21439,15 +21439,6 @@
       "py": "",
       "abbr": ""
     },
-    "usclim": {
-      "code": "clim",
-      "market": "us",
-      "type": "美",
-      "name": "Climate Global - Climate Resilient REIT Index ETF",
-      "name_en": "Climate Global - Climate Resilient REIT Index ETF",
-      "py": "",
-      "abbr": ""
-    },
     "usclip": {
       "code": "clip",
       "market": "us",
@@ -24829,15 +24820,6 @@
       "type": "美",
       "name": "Cohen & Steers Short Duration Preferred and Income Active ETF",
       "name_en": "Cohen & Steers Short Duration Preferred and Income Active ETF",
-      "py": "",
-      "abbr": ""
-    },
-    "uscste": {
-      "code": "cste",
-      "market": "us",
-      "type": "美",
-      "name": "Caesarstone Ltd. - Ordinary Shares",
-      "name_en": "Caesarstone Ltd. - Ordinary Shares",
       "py": "",
       "abbr": ""
     },
@@ -31291,15 +31273,6 @@
       "type": "美",
       "name": "Eagle Point Credit Company 6.75% Series D Preferred Stock",
       "name_en": "Eagle Point Credit Company 6.75% Series D Preferred Stock",
-      "py": "",
-      "abbr": ""
-    },
-    "useccc": {
-      "code": "eccc",
-      "market": "us",
-      "type": "美",
-      "name": "Eagle Point Credit Company 6.50% Series C Term Preferred Stock due 2031",
-      "name_en": "Eagle Point Credit Company 6.50% Series C Term Preferred Stock due 2031",
       "py": "",
       "abbr": ""
     },
@@ -81644,8 +81617,8 @@
       "code": "phoe",
       "market": "us",
       "type": "美",
-      "name": "Phoenix Asia Holdings Limited - Ordinary Shares",
-      "name_en": "Phoenix Asia Holdings Limited - Ordinary Shares",
+      "name": "Phoenix Asia Holdings Limited - Class A Ordinary Shares",
+      "name_en": "Phoenix Asia Holdings Limited - Class A Ordinary Shares",
       "py": "",
       "abbr": ""
     },
@@ -83194,6 +83167,15 @@
       "type": "美",
       "name": "Andretti Acquisition Corp. II - Warrant",
       "name_en": "Andretti Acquisition Corp. II - Warrant",
+      "py": "",
+      "abbr": ""
+    },
+    "uspols": {
+      "code": "pols",
+      "market": "us",
+      "type": "美",
+      "name": "Quantify Quiver Political Capital ETF",
+      "name_en": "Quantify Quiver Political Capital ETF",
       "py": "",
       "abbr": ""
     },
@@ -86533,6 +86515,24 @@
       "type": "美",
       "name": "Quantum eMotion Corp. Common Shares",
       "name_en": "Quantum eMotion Corp. Common Shares",
+      "py": "",
+      "abbr": ""
+    },
+    "usqndb": {
+      "code": "qndb",
+      "market": "us",
+      "type": "美",
+      "name": "State Street Nasdaq 100 Laddered 10% Buffer ETF",
+      "name_en": "State Street Nasdaq 100 Laddered 10% Buffer ETF",
+      "py": "",
+      "abbr": ""
+    },
+    "usqndp": {
+      "code": "qndp",
+      "market": "us",
+      "type": "美",
+      "name": "State Street Nasdaq Equity Premium Yield ETF",
+      "name_en": "State Street Nasdaq Equity Premium Yield ETF",
       "py": "",
       "abbr": ""
     },
@@ -95477,8 +95477,8 @@
       "code": "silo",
       "market": "us",
       "type": "美",
-      "name": "Silo Pharma, Inc. - Common Stock",
-      "name_en": "Silo Pharma, Inc. - Common Stock",
+      "name": "Silo Innovations, Inc. - Common Stock",
+      "name_en": "Silo Innovations, Inc. - Common Stock",
       "py": "",
       "abbr": ""
     },
@@ -99082,6 +99082,15 @@
       "py": "",
       "abbr": ""
     },
+    "usspyb": {
+      "code": "spyb",
+      "market": "us",
+      "type": "美",
+      "name": "State Street S&P 500 Laddered 10% Buffer ETF",
+      "name_en": "State Street S&P 500 Laddered 10% Buffer ETF",
+      "py": "",
+      "abbr": ""
+    },
     "usspyc": {
       "code": "spyc",
       "market": "us",
@@ -99133,6 +99142,15 @@
       "type": "美",
       "name": "State Street SPDR Portfolio S&P 500 ETF",
       "name_en": "State Street SPDR Portfolio S&P 500 ETF",
+      "py": "",
+      "abbr": ""
+    },
+    "usspyp": {
+      "code": "spyp",
+      "market": "us",
+      "type": "美",
+      "name": "State Street US Equity Premium Yield ETF",
+      "name_en": "State Street US Equity Premium Yield ETF",
       "py": "",
       "abbr": ""
     },
@@ -104464,6 +104482,15 @@
       "py": "",
       "abbr": ""
     },
+    "ustmkr": {
+      "code": "tmkr",
+      "market": "us",
+      "type": "美",
+      "name": "TIME Korea Active ETF",
+      "name_en": "TIME Korea Active ETF",
+      "py": "",
+      "abbr": ""
+    },
     "ustmlp": {
       "code": "tmlp",
       "market": "us",
@@ -104515,6 +104542,15 @@
       "type": "美",
       "name": "Trilogy Metals Inc. Common Stock",
       "name_en": "Trilogy Metals Inc. Common Stock",
+      "py": "",
+      "abbr": ""
+    },
+    "ustmqq": {
+      "code": "tmqq",
+      "market": "us",
+      "type": "美",
+      "name": "TIME Nasdaq Active ETF",
+      "name_en": "TIME Nasdaq Active ETF",
       "py": "",
       "abbr": ""
     },

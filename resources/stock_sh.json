@@ -1,5 +1,5 @@
 {
-  "last_update": "2026-12-23",
+  "last_update": "2026-12-24",
   "codes": {
     "sh600000": {
       "code": "600000",
@@ -1688,10 +1688,10 @@
       "code": "600251",
       "market": "sh",
       "type": "沪",
-      "name": "新疆冠农",
+      "name": "XD新疆冠",
       "name_en": "",
-      "py": "xinjiangguannong",
-      "abbr": "xjgn"
+      "py": "xdxinjiangguan",
+      "abbr": "xdxjg"
     },
     "sh600252": {
       "code": "600252",
@@ -10211,10 +10211,10 @@
       "code": "603194",
       "market": "sh",
       "type": "沪",
-      "name": "XD中力股",
+      "name": "中力股份",
       "name_en": "",
-      "py": "xdzhongligu",
-      "abbr": "xdzlg"
+      "py": "zhongligufen",
+      "abbr": "zlgf"
     },
     "sh603195": {
       "code": "603195",
@@ -12245,10 +12245,10 @@
       "code": "603589",
       "market": "sh",
       "type": "沪",
-      "name": "XD口子窖",
+      "name": "口子窖",
       "name_en": "",
-      "py": "xdkouzijiao",
-      "abbr": "xdkzj"
+      "py": "kouzijiao",
+      "abbr": "kzj"
     },
     "sh603590": {
       "code": "603590",
@@ -15638,10 +15638,10 @@
       "code": "688045",
       "market": "sh",
       "type": "科",
-      "name": "XD必易微",
+      "name": "必易微",
       "name_en": "",
-      "py": "xdbiyiwei",
-      "abbr": "xdbyw"
+      "py": "biyiwei",
+      "abbr": "byw"
     },
     "sh688046": {
       "code": "688046",
@@ -20273,10 +20273,10 @@
       "code": "688717",
       "market": "sh",
       "type": "科",
-      "name": "艾罗能源",
+      "name": "XD艾罗能",
       "name_en": "",
-      "py": "ailuonengyuan",
-      "abbr": "alny"
+      "py": "xdailuoneng",
+      "abbr": "xdaln"
     },
     "sh688718": {
       "code": "688718",
