@@ -144,6 +144,7 @@ class App(QApplication):
 
         # 启动浮窗
         self.settings_dlg = None
+        self._last_settings_page = 0
         if menubar_supported():
             self.taskbar = None
             self.menubar = MenuBarController(self.win, self.open_settings, self, tray=self.tray)
@@ -205,13 +206,20 @@ class App(QApplication):
             self._last_dock_icon_pref = dock_pref
             sync_macos_dock_icon(dock_pref)
 
-    def open_settings(self):
+    def open_settings(self, *, page=None):
+        target_page = (
+            SettingsDialog.resolve_page_index(page)
+            if page is not None
+            else getattr(self, "_last_settings_page", 0)
+        )
         if not self.settings_dlg or not self.settings_dlg.isVisible():
             try:
-                self.settings_dlg = SettingsDialog(self.win, app=self)
+                self.settings_dlg = SettingsDialog(self.win, app=self, initial_page=target_page)
             except Exception as exc:
                 QMessageBox.critical(None, "设置窗口错误", f"无法打开设置窗口：\n{exc}")
                 return
+        elif page is not None:
+            self.settings_dlg.show_page(target_page)
         screens = QApplication.screens()
         target = None
         if self.win.display_mode == "taskbar" and getattr(self, "taskbar", None) is not None:

@@ -222,12 +222,21 @@ class UpdateSettingsTests(SettingsTestCase):
             check.assert_called_once()
 
     def test_status_dots_and_request_install_when_ready(self):
+        from stockwidget.ui.controls.settings_widgets import NavigationItemDelegate
+
         dialog, _, task = self.build(auto_download_update=False, auto_install_update=False)
+        about_item = dialog.ui.settings_navigation.item(5)
         self.assertEqual(task.status_dot_level(), "yellow")
+        self.assertEqual(about_item.text(), "关于")
+        self.assertEqual(about_item.data(NavigationItemDelegate.STATUS_DOT_ROLE), "yellow")
         task.state = "current"
+        task.changed.emit()
         self.assertEqual(task.status_dot_level(), "green")
+        self.assertIsNone(about_item.data(NavigationItemDelegate.STATUS_DOT_ROLE))
         task.state = "error"
+        task.changed.emit()
         self.assertEqual(task.status_dot_level(), "red")
+        self.assertEqual(about_item.data(NavigationItemDelegate.STATUS_DOT_ROLE), "red")
 
         task.release = Release("v99.0", "GitHub")
         task.state = "available"

@@ -64,7 +64,7 @@ from stockwidget.platform.titlebar import (
     integrated_titlebar_mode,
 )
 from stockwidget.platform.window import sync_macos_dock_icon
-from stockwidget.ui.controls.settings_widgets import WindowCaptionBar
+from stockwidget.ui.controls.settings_widgets import NavigationItemDelegate, WindowCaptionBar
 from stockwidget.ui.controls.style import (
     LINUX_FONT_RULES,
     accent_color,
@@ -122,8 +122,25 @@ _ICON_FILE_FILTER = (
 class SettingsDialog(QDialog):
     github_check_finished = Signal(bool)
     update_check_finished = Signal(object)
+    _PAGE_INDICES = {
+        "watchlist": 0,
+        "data": 1,
+        "floating": 2,
+        "appearance": 2,
+        "general": 3,
+        "shortcuts": 4,
+        "about": 5,
+    }
 
-    def __init__(self, win: FloatLabel, app=None):
+    @classmethod
+    def resolve_page_index(cls, page, default: int = 0) -> int:
+        if isinstance(page, int) and 0 <= page <= 5:
+            return page
+        if isinstance(page, str):
+            return cls._PAGE_INDICES.get(page.strip().lower(), default)
+        return default
+
+    def __init__(self, win: FloatLabel, app=None, *, initial_page: int | str | None = None):
         flags = Qt.Window | Qt.WindowMinMaxButtonsHint | Qt.WindowCloseButtonHint
         titlebar_mode = integrated_titlebar_mode()
         if titlebar_mode == "macos":
@@ -139,6 +156,8 @@ class SettingsDialog(QDialog):
         self._caption_bar = None
         self.ui = Ui_SettingDialog()
         self.ui.setupUi(self)
+        self._navigation_delegate = NavigationItemDelegate(self.ui.settings_navigation)
+        self.ui.settings_navigation.setItemDelegate(self._navigation_delegate)
         if hasattr(Qt.WidgetAttribute, "WA_ContentsMarginsRespectsSafeArea"):
             self.setAttribute(Qt.WidgetAttribute.WA_ContentsMarginsRespectsSafeArea, False)
         for title in (
@@ -174,7 +193,12 @@ class SettingsDialog(QDialog):
         self._load_settings()
         self.ui.settings_navigation.currentRowChanged.connect(self._on_settings_page_changed)
         self.ui.settings_pages.currentChanged.connect(self._on_settings_page_changed)
-        self.ui.settings_navigation.setCurrentRow(0)
+        start_page = (
+            self.resolve_page_index(initial_page)
+            if initial_page is not None
+            else self.resolve_page_index(getattr(self.app, "_last_settings_page", 0))
+        )
+        self.show_page(start_page)
         install_settings_controls(self)
         self._apply_theme_stylesheet()
         self._sync_watchlist_quotes()
@@ -367,7 +391,23 @@ class SettingsDialog(QDialog):
         self._sync_shortcut_column_widths()
         self._sync_view_settings()
 
-    def _on_settings_page_changed(self, _index):
+    def show_page(self, page):
+        index = self.resolve_page_index(page)
+        if 0 <= index < self.ui.settings_navigation.count():
+            self.ui.settings_navigation.setCurrentRow(index)
+            self.ui.settings_pages.setCurrentIndex(index)
+            self._remember_current_page(index)
+
+    def _remember_current_page(self, index: int | None = None):
+        if self.app is None:
+            return
+        if index is None:
+            index = self.ui.settings_pages.currentIndex()
+        if 0 <= index < self.ui.settings_navigation.count():
+            self.app._last_settings_page = index
+
+    def _on_settings_page_changed(self, index):
+        self._remember_current_page(index)
         self.watchlist_editor.add_code_panel.hide()
         self._clear_watchlist_selection()
         self._clear_metric_selections()
@@ -1414,10 +1454,29 @@ class SettingsDialog(QDialog):
             or (self.app is not None and getattr(self.app, "_has_update", False))
         )
 
+    def _version_status_dot_level(self) -> str:
+        has_update = self._has_update_available()
+        if self._updates is not None:
+            level = self._updates.status_dot_level()
+            if has_update and level == "green":
+                return "yellow"
+            return level
+        if has_update:
+            return "yellow"
+        if self._manual_version_status:
+            return self._manual_version_status
+        return "yellow"
+
     def _sync_about_navigation(self, *_args):
         about_item = self.ui.settings_navigation.item(5)
-        if about_item is not None:
-            about_item.setText("关于（更新可用）" if self._has_update_available() else "关于")
+        if about_item is None:
+            return
+        about_item.setText("关于")
+        dot_status = self._version_status_dot_level()
+        badge = None if dot_status == "green" else dot_status
+        if about_item.data(NavigationItemDelegate.STATUS_DOT_ROLE) != badge:
+            about_item.setData(NavigationItemDelegate.STATUS_DOT_ROLE, badge)
+            self.ui.settings_navigation.viewport().update()
 
     def _release_url(self) -> str:
         links = project_links(use_gitee=self._use_gitee_links)
@@ -1519,14 +1578,7 @@ class SettingsDialog(QDialog):
         else:
             self.ui.label_latest_version.setText("")
             self.ui.label_latest_version.setVisible(False)
-        if self._updates is not None:
-            dot_status = self._updates.status_dot_level()
-        elif has_update:
-            dot_status = "yellow"
-        elif self._manual_version_status:
-            dot_status = self._manual_version_status
-        else:
-            dot_status = "yellow"
+        dot_status = self._version_status_dot_level()
         dot_tip = {"green": "已是最新", "red": "检查失败", "yellow": "待更新"}[dot_status]
         self.ui.version_status_dot.set_status(dot_status, dot_tip)
         lines = [
@@ -1647,6 +1699,7 @@ class SettingsDialog(QDialog):
         self._sync_watchlist_page_visibility(False)
 
     def closeEvent(self, event):
+        self._remember_current_page()
         self._sync_watchlist_page_visibility(False)
         self.watchlist_editor.close()
         super().closeEvent(event)

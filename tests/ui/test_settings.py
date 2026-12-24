@@ -556,6 +556,9 @@ class SettingsDialogTests(SettingsTestCase):
         self.assertTrue(window.view_options.chart_details_enabled)
 
     def test_update_availability_updates_about_navigation_label(self):
+        from PySide6.QtWidgets import QStyleOptionViewItem
+        from stockwidget.ui.controls.settings_widgets import NavigationItemDelegate
+
         app = self._make_icon_app()
         app.app_version = "2.1.1"
         app._has_update = False
@@ -563,27 +566,64 @@ class SettingsDialogTests(SettingsTestCase):
         app.code_data_state = Mock(return_value=("cached", "2026-09-30"))
         app.code_data_error = Mock(return_value="")
         dialog, window = self._make_dialog(app=app)
-        about_item = dialog.ui.settings_navigation.item(5)
+        dialog.show()
+        self.qt_app.processEvents()
+        nav = dialog.ui.settings_navigation
+        about_item = nav.item(5)
         self.assertEqual(about_item.text(), "关于")
 
-        # Background/external update signal updates the sidebar label immediately.
+        def rendered_dot_color():
+            idx = nav.model().index(5, 0)
+            opt = QStyleOptionViewItem()
+            opt.rect = nav.visualItemRect(about_item)
+            opt.widget = nav
+            opt.font = nav.font()
+            opt.fontMetrics = nav.fontMetrics()
+            opt.decorationSize = nav.iconSize()
+            dot_rect = nav.itemDelegate().dot_rect(opt, idx)
+            if dot_rect is None:
+                return None
+            img = nav.viewport().grab().toImage()
+            dpr = img.devicePixelRatio()
+            cx = int(round(dot_rect.center().x() * dpr))
+            cy = int(round(dot_rect.center().y() * dpr))
+            return img.pixelColor(cx, cy).name()
+
+        # Background/external update signal shows a yellow dot without mutating the label text.
         app._has_update = True
         app._latest_version = "2.2.0"
         window.set_has_update(True)
         dialog.refresh_about()
-        self.assertEqual(about_item.text(), "关于（更新可用）")
+        self.qt_app.processEvents()
+        self.assertEqual(about_item.text(), "关于")
+        self.assertEqual(about_item.data(NavigationItemDelegate.STATUS_DOT_ROLE), "yellow")
+        self.assertEqual(rendered_dot_color(), "#f5a623")
 
-        # Manual check returning up-to-date clears both sidebar and window update state.
+        # Manual check returning up-to-date turns version dot green and hides the sidebar dot.
         with patch.object(dialog, "_exec_update_dialog", return_value="close"):
             dialog._on_update_check_finished((False, "2.1.1", ""))
+        self.qt_app.processEvents()
         self.assertFalse(window.has_update)
         self.assertEqual(about_item.text(), "关于")
+        self.assertIsNone(about_item.data(NavigationItemDelegate.STATUS_DOT_ROLE))
+        self.assertIsNone(rendered_dot_color())
 
-        # Manual check finding a new version sets both sidebar and window update state.
+        # Manual check finding a new version restores the yellow sidebar dot.
         with patch.object(dialog, "_exec_update_dialog", return_value="close"):
             dialog._on_update_check_finished((True, "2.3.0", ""))
+        self.qt_app.processEvents()
         self.assertTrue(window.has_update)
-        self.assertEqual(about_item.text(), "关于（更新可用）")
+        self.assertEqual(about_item.text(), "关于")
+        self.assertEqual(about_item.data(NavigationItemDelegate.STATUS_DOT_ROLE), "yellow")
+        self.assertEqual(rendered_dot_color(), "#f5a623")
+
+        # Manual check failing shows a red sidebar dot matching the version dot.
+        with patch.object(dialog, "_exec_update_dialog", return_value="close"):
+            dialog._on_update_check_finished((False, None, "网络错误"))
+        self.qt_app.processEvents()
+        self.assertEqual(about_item.text(), "关于")
+        self.assertEqual(about_item.data(NavigationItemDelegate.STATUS_DOT_ROLE), "red")
+        self.assertEqual(rendered_dot_color(), "#ff3b30")
 
     def test_failed_hotkeys_stay_editable_and_show_inline_result(self):
         self.enable_windows_taskbar()

@@ -1080,6 +1080,7 @@ class PillToggleButton(QPushButton):
 class StatusDot(QWidget):
     """用于展示版本或证券数据状态的实心小圆点（绿/黄/红）。"""
 
+    _DIAMETER = 8.0
     _COLORS = {
         "green": "#34C759",
         "yellow": "#F5A623",
@@ -1111,8 +1112,46 @@ class StatusDot(QWidget):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QColor(self._COLORS[self._status]))
-        diameter = 8.0
+        diameter = self._DIAMETER
         x = (self.width() - diameter) / 2.0
         y = (self.height() - diameter) / 2.0
         painter.drawEllipse(QRectF(x, y, diameter, diameter))
         painter.end()
+
+
+class NavigationItemDelegate(QStyledItemDelegate):
+    """设置侧栏导航项代理：在文字后绘制与 StatusDot 一致的状态圆点（仅黄/红）。"""
+
+    STATUS_DOT_ROLE = Qt.ItemDataRole.UserRole + 10
+    _DOT_GAP = 8.0
+
+    def dot_rect(self, option, index) -> QRectF | None:
+        status = index.data(self.STATUS_DOT_ROLE)
+        if status not in ("yellow", "red"):
+            return None
+        opt = QStyleOptionViewItem(option)
+        self.initStyleOption(opt, index)
+        widget = opt.widget
+        style = widget.style() if widget is not None else QApplication.style()
+        text_rect = style.subElementRect(QStyle.SubElement.SE_ItemViewItemText, opt, widget)
+        text_width = opt.fontMetrics.horizontalAdvance(opt.text)
+        diameter = StatusDot._DIAMETER
+        x = min(
+            text_rect.left() + text_width + self._DOT_GAP,
+            opt.rect.right() - diameter - 8.0,
+        )
+        y = opt.rect.top() + (opt.rect.height() - diameter) / 2.0
+        return QRectF(x, y, diameter, diameter)
+
+    def paint(self, painter, option, index):
+        super().paint(painter, option, index)
+        rect = self.dot_rect(option, index)
+        if rect is None:
+            return
+        status = index.data(self.STATUS_DOT_ROLE)
+        painter.save()
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(StatusDot._COLORS[status]))
+        painter.drawEllipse(rect)
+        painter.restore()

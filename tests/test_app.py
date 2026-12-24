@@ -342,6 +342,69 @@ class AppShutdownTests(SettingsTestCase):
             timeout.stop()
             delete(menu)
 
+    def test_open_settings_remembers_last_page_in_session_and_supports_direct_page_jump(self):
+        from stockwidget.ui.settings.dialog import SettingsDialog
+
+        _, window = self._make_dialog()
+        owner = SimpleNamespace(
+            win=window,
+            settings_dlg=None,
+            _last_settings_page=0,
+            _icon_choice="Light_Classic",
+            _custom_icon_path="",
+            pending_data_directory=None,
+            save_error="",
+            app_version="2.3.1",
+            updates=None,
+            _has_update=False,
+            _latest_version=None,
+            code_data_state=Mock(return_value=("current", "2026-12-24")),
+            code_data_error=Mock(return_value=""),
+            save_state_changed=Mock(connect=Mock()),
+            find_icon=Mock(return_value=QIcon()),
+        )
+        with patch.object(SettingsDialog, "_start_github_check"):
+            App.open_settings(owner)
+            first_dlg = owner.settings_dlg
+            self.addCleanup(lambda: delete(first_dlg) if first_dlg is not None else None)
+            self.assertEqual(first_dlg.ui.settings_pages.currentIndex(), 0)
+
+            # Switch to General (3), close, reopen -> restores General (3).
+            first_dlg.ui.settings_navigation.setCurrentRow(3)
+            self.qt_app.processEvents()
+            first_dlg.close()
+            self.qt_app.processEvents()
+            self.assertEqual(owner._last_settings_page, 3)
+
+            App.open_settings(owner)
+            second_dlg = owner.settings_dlg
+            self.assertIsNot(second_dlg, first_dlg)
+            self.addCleanup(lambda: delete(second_dlg) if second_dlg is not None else None)
+            self.assertEqual(second_dlg.ui.settings_pages.currentIndex(), 3)
+
+            # Explicit page="about" switches an already-open dialog to About (5).
+            App.open_settings(owner, page="about")
+            self.assertIs(owner.settings_dlg, second_dlg)
+            self.assertEqual(second_dlg.ui.settings_pages.currentIndex(), 5)
+            self.assertEqual(owner._last_settings_page, 5)
+            second_dlg.close()
+            self.qt_app.processEvents()
+
+            # Closing after About remembers About (5) on next normal open.
+            App.open_settings(owner)
+            third_dlg = owner.settings_dlg
+            self.addCleanup(lambda: delete(third_dlg) if third_dlg is not None else None)
+            self.assertEqual(third_dlg.ui.settings_pages.currentIndex(), 5)
+            third_dlg.close()
+
+            # A fresh app session starts back on page 0 (watchlist).
+            fresh_owner = SimpleNamespace(**{**owner.__dict__, "settings_dlg": None, "_last_settings_page": 0})
+            App.open_settings(fresh_owner)
+            fresh_dlg = fresh_owner.settings_dlg
+            self.addCleanup(lambda: delete(fresh_dlg) if fresh_dlg is not None else None)
+            self.assertEqual(fresh_dlg.ui.settings_pages.currentIndex(), 0)
+            fresh_dlg.close()
+
 
 class AppSavingTests(unittest.TestCase):
     def make_owner(self):

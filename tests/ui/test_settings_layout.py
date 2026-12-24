@@ -150,7 +150,9 @@ class SettingsLayoutTests(SettingsTestCase):
         window.set_has_update(True)
         self.qt_app.processEvents()
         nav = dialog.ui.settings_navigation
-        self.assertEqual(nav.item(5).text(), "关于（更新可用）")
+        from stockwidget.ui.controls.settings_widgets import NavigationItemDelegate
+        self.assertEqual(nav.item(5).text(), "关于")
+        self.assertEqual(nav.item(5).data(NavigationItemDelegate.STATUS_DOT_ROLE), "yellow")
         self.assertLessEqual(nav.sizeHintForColumn(0), nav.viewport().width())
         dialog.ui.settings_pages.setCurrentWidget(dialog.ui.about)
         dialog.ui.about_scroll.ensureWidgetVisible(dialog.ui.btn_reset_settings)
