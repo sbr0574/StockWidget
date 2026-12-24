@@ -2,7 +2,7 @@
 
 ## 自动打包、签名与发布 Release
 
-1. 在 `stockwidget/constants.py` 设置 `APP_VERSION`，每次发布使用新的纯数字版本号（如 `2.3` 或 `2.3.1`，支持 1–4 段 `0–65535` 整数）。不添加 `dev`、`alpha`、`beta`、`rc` 等字母后缀；开发版与正式版仅通过 Release 的 **Pre-release（预发布）** 标记区分。
+1. 在 `stockwidget/constants.py` 设置 `APP_VERSION`，每次发布使用新的纯数字版本号（如 `2.3` 或 `2.3.1`，支持 1–4 段 `0–65535` 整数）。开发版与正式版仅通过 Release 的 **Pre-release（预发布）** 标记区分。
 2. 在仓库根目录 `CHANGELOG.md` 中完善对应的 `## <APP_VERSION>` 章节，只包含面向用户的 `### 新增`、`### 优化`、`### 修复` 内容（不得包含 `<details>` 开发验证段落）。
 3. 给已审核的提交推送同名版本标签，例如 `v2.3`。GitHub Actions 的 [Build and sign updates](workflows/build-release.yml) 会并行构建 Windows、macOS、Linux（均为 x64 与 arm64），要求标签与 `v` 加 `APP_VERSION` 完全一致：
    - 四个 Windows / macOS 包全部通过平台检查后，签名任务从同一次运行下载原始文件，核对私钥与客户端公钥，生成清单并用客户端逻辑验签、复核每个包的大小和 SHA-256。
