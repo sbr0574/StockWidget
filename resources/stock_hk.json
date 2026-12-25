@@ -1,5 +1,5 @@
 {
-  "last_update": "2026-12-24",
+  "last_update": "2026-12-25",
   "codes": {
     "hk00001": {
       "code": "00001",
@@ -18325,6 +18325,24 @@
       "py": "longyihangkong(liuqian)",
       "abbr": "lyhk(lq)"
     },
+    "hk02901": {
+      "code": "02901",
+      "market": "hk",
+      "type": "港",
+      "name": "永丰集团控股",
+      "name_en": "EVER HARVEST GP",
+      "py": "yongfengjituankonggu",
+      "abbr": "yfjtkg"
+    },
+    "hk02902": {
+      "code": "02902",
+      "market": "hk",
+      "type": "港",
+      "name": "比优控股(二万)",
+      "name_en": "PIZU HOLD-20K",
+      "py": "biyoukonggu(erwan)",
+      "abbr": "bykg(ew)"
+    },
     "hk02931": {
       "code": "02931",
       "market": "hk",
@@ -28095,7 +28113,7 @@
       "market": "hk",
       "type": "港",
       "name": "比优控股",
-      "name_en": "PIZU HOLDINGS",
+      "name_en": "PIZU HOLD-2K",
       "py": "biyoukonggu",
       "abbr": "bykg"
     },

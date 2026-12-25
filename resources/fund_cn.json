@@ -1,5 +1,5 @@
 {
-  "last_update": "2026-12-24",
+  "last_update": "2026-12-25",
   "codes": {
     "sh501001": {
       "code": "501001",
@@ -8307,6 +8307,15 @@
       "name_en": "",
       "py": "dianwangshebeietftianhong",
       "abbr": "dwsbetfth"
+    },
+    "sh562730": {
+      "code": "562730",
+      "market": "sh",
+      "type": "基",
+      "name": "软件ETF富国",
+      "name_en": "",
+      "py": "ruanjianetffuguo",
+      "abbr": "rjetffg"
     },
     "sh562790": {
       "code": "562790",

@@ -1,5 +1,5 @@
 {
-  "last_update": "2026-12-24",
+  "last_update": "2026-12-25",
   "codes": {
     "usa": {
       "code": "a",
@@ -3651,7 +3651,7 @@
       "market": "us",
       "type": "美",
       "name": "奥尔巴尼国际股份有限公司",
-      "name_en": "Albany International Corporation Common Stock",
+      "name_en": "Albany Innovative Materials, Inc. Class A Common Stock",
       "py": "aoerbaniguojigufenyouxiangongsi",
       "abbr": "aebngjgfyxgs"
     },
@@ -5176,15 +5176,6 @@
       "py": "",
       "abbr": ""
     },
-    "usamkl": {
-      "code": "amkl",
-      "market": "us",
-      "type": "美",
-      "name": "Defiance Daily Target 2X Long AMKR ETF",
-      "name_en": "Defiance Daily Target 2X Long AMKR ETF",
-      "py": "",
-      "abbr": ""
-    },
     "usamkr": {
       "code": "amkr",
       "market": "us",
@@ -5290,15 +5281,6 @@
       "type": "美",
       "name": "Amplitude, Inc. - Class A Common Stock",
       "name_en": "Amplitude, Inc. - Class A Common Stock",
-      "py": "",
-      "abbr": ""
-    },
-    "usampu": {
-      "code": "ampu",
-      "market": "us",
-      "type": "美",
-      "name": "Defiance Daily Target 2X Long AMPX ETF",
-      "name_en": "Defiance Daily Target 2X Long AMPX ETF",
       "py": "",
       "abbr": ""
     },
@@ -8116,15 +8098,6 @@
       "type": "美",
       "name": "Tradr 2X Long ASTS Daily ETF",
       "name_en": "Tradr 2X Long ASTS Daily ETF",
-      "py": "",
-      "abbr": ""
-    },
-    "usasty": {
-      "code": "asty",
-      "market": "us",
-      "type": "美",
-      "name": "Defiance Daily Target 2X Long ASTS ETF",
-      "name_en": "Defiance Daily Target 2X Long ASTS ETF",
       "py": "",
       "abbr": ""
     },
@@ -11062,33 +11035,6 @@
       "py": "",
       "abbr": ""
     },
-    "usbccq": {
-      "code": "bccq",
-      "market": "us",
-      "type": "美",
-      "name": "Bleichroeder Acquisition Corp. III - Class A Ordinary Shares",
-      "name_en": "Bleichroeder Acquisition Corp. III - Class A Ordinary Shares",
-      "py": "",
-      "abbr": ""
-    },
-    "usbccqu": {
-      "code": "bccqu",
-      "market": "us",
-      "type": "美",
-      "name": "Bleichroeder Acquisition Corp. III - Units",
-      "name_en": "Bleichroeder Acquisition Corp. III - Units",
-      "py": "",
-      "abbr": ""
-    },
-    "usbccqw": {
-      "code": "bccqw",
-      "market": "us",
-      "type": "美",
-      "name": "Bleichroeder Acquisition Corp. III - Warrant",
-      "name_en": "Bleichroeder Acquisition Corp. III - Warrant",
-      "py": "",
-      "abbr": ""
-    },
     "usbcd": {
       "code": "bcd",
       "market": "us",
@@ -11903,26 +11849,17 @@
       "code": "bep",
       "market": "us",
       "type": "美",
-      "name": "Brookfield Renewable Partners L.P. Limited Partnership Units",
-      "name_en": "Brookfield Renewable Partners L.P. Limited Partnership Units",
+      "name": "Brookfield Renewable Partners Inc. Class A Subordinate Voting Shares",
+      "name_en": "Brookfield Renewable Partners Inc. Class A Subordinate Voting Shares",
       "py": "",
       "abbr": ""
     },
-    "usbep_a": {
-      "code": "bep_a",
+    "usbepf_a": {
+      "code": "bepf_a",
       "market": "us",
       "type": "美",
       "name": "Brookfield Renewable Partners L.P. 5.25% Class A Preferred Limited Partnership Units, Series 17",
       "name_en": "Brookfield Renewable Partners L.P. 5.25% Class A Preferred Limited Partnership Units, Series 17",
-      "py": "",
-      "abbr": ""
-    },
-    "usbepc": {
-      "code": "bepc",
-      "market": "us",
-      "type": "美",
-      "name": "Brookfield Renewable Corporation Brookfield Renewable Corporation Class A Subordinate Voting Shares",
-      "name_en": "Brookfield Renewable Corporation Brookfield Renewable Corporation Class A Subordinate Voting Shares",
       "py": "",
       "abbr": ""
     },
@@ -15202,15 +15139,6 @@
       "py": "buluodeliqi",
       "abbr": "bldlq"
     },
-    "usbrag": {
-      "code": "brag",
-      "market": "us",
-      "type": "美",
-      "name": "Bragg Gaming Group Inc. - Common Shares",
-      "name_en": "Bragg Gaming Group Inc. - Common Shares",
-      "py": "",
-      "abbr": ""
-    },
     "usbrai": {
       "code": "brai",
       "market": "us",
@@ -17566,15 +17494,6 @@
       "type": "美",
       "name": "Cabaletta Bio, Inc. - Common Stock",
       "name_en": "Cabaletta Bio, Inc. - Common Stock",
-      "py": "",
-      "abbr": ""
-    },
-    "uscabo": {
-      "code": "cabo",
-      "market": "us",
-      "type": "美",
-      "name": "Cable One, Inc. Common Stock",
-      "name_en": "Cable One, Inc. Common Stock",
       "py": "",
       "abbr": ""
     },
@@ -55207,6 +55126,33 @@
       "py": "",
       "abbr": ""
     },
+    "usipxx": {
+      "code": "ipxx",
+      "market": "us",
+      "type": "美",
+      "name": "Inflection Point Mach X Bleichroeder Corp - Class A Ordinary Shares",
+      "name_en": "Inflection Point Mach X Bleichroeder Corp - Class A Ordinary Shares",
+      "py": "",
+      "abbr": ""
+    },
+    "usipxxu": {
+      "code": "ipxxu",
+      "market": "us",
+      "type": "美",
+      "name": "Inflection Point Mach X Bleichroeder Corp - Units",
+      "name_en": "Inflection Point Mach X Bleichroeder Corp - Units",
+      "py": "",
+      "abbr": ""
+    },
+    "usipxxw": {
+      "code": "ipxxw",
+      "market": "us",
+      "type": "美",
+      "name": "Inflection Point Mach X Bleichroeder Corp - Warrant",
+      "name_en": "Inflection Point Mach X Bleichroeder Corp - Warrant",
+      "py": "",
+      "abbr": ""
+    },
     "usiq": {
       "code": "iq",
       "market": "us",
@@ -64566,15 +64512,6 @@
       "name_en": "Las Vegas Sands Corp. Common Stock",
       "py": "jinshajituan",
       "abbr": "jsjt"
-    },
-    "uslvwr": {
-      "code": "lvwr",
-      "market": "us",
-      "type": "美",
-      "name": "LiveWire Group, Inc. Common Stock",
-      "name_en": "LiveWire Group, Inc. Common Stock",
-      "py": "",
-      "abbr": ""
     },
     "uslw": {
       "code": "lw",
@@ -76159,6 +76096,15 @@
       "py": "",
       "abbr": ""
     },
+    "usoakh": {
+      "code": "oakh",
+      "market": "us",
+      "type": "美",
+      "name": "Oak Hill Bio Inc. - Common Stock",
+      "name_en": "Oak Hill Bio Inc. - Common Stock",
+      "py": "",
+      "abbr": ""
+    },
     "usoaki": {
       "code": "oaki",
       "market": "us",
@@ -78406,15 +78352,6 @@
       "type": "美",
       "name": "One Stop Systems, Inc. - Common Stock",
       "name_en": "One Stop Systems, Inc. - Common Stock",
-      "py": "",
-      "abbr": ""
-    },
-    "usossl": {
-      "code": "ossl",
-      "market": "us",
-      "type": "美",
-      "name": "Defiance Daily Target 2X Long OSS ETF",
-      "name_en": "Defiance Daily Target 2X Long OSS ETF",
       "py": "",
       "abbr": ""
     },
@@ -87652,15 +87589,6 @@
       "py": "",
       "abbr": ""
     },
-    "usracc": {
-      "code": "racc",
-      "market": "us",
-      "type": "美",
-      "name": "Research Alliance Corporation III - Class A Ordinary Shares",
-      "name_en": "Research Alliance Corporation III - Class A Ordinary Shares",
-      "py": "",
-      "abbr": ""
-    },
     "usracd": {
       "code": "racd",
       "market": "us",
@@ -91726,6 +91654,15 @@
       "type": "美",
       "name": "Redwood Trust, Inc. 10.00% Series A Fixed-Rate Reset Cumulative Redeemable Preferred Stock",
       "name_en": "Redwood Trust, Inc. 10.00% Series A Fixed-Rate Reset Cumulative Redeemable Preferred Stock",
+      "py": "",
+      "abbr": ""
+    },
+    "usrwt_b": {
+      "code": "rwt_b",
+      "market": "us",
+      "type": "美",
+      "name": "Redwood Trust, Inc. 12.00% Junior Series B Participating Cumulative Redeemable Preferred Stock",
+      "name_en": "Redwood Trust, Inc. 12.00% Junior Series B Participating Cumulative Redeemable Preferred Stock",
       "py": "",
       "abbr": ""
     },
@@ -110575,15 +110512,6 @@
       "py": "",
       "abbr": ""
     },
-    "usvell": {
-      "code": "vell",
-      "market": "us",
-      "type": "美",
-      "name": "Defiance Daily Target 2X Long VELO ETF",
-      "name_en": "Defiance Daily Target 2X Long VELO ETF",
-      "py": "",
-      "abbr": ""
-    },
     "usvelo": {
       "code": "velo",
       "market": "us",
@@ -115387,15 +115315,6 @@
       "type": "美",
       "name": "WhiteFiber, Inc. - Ordinary Shares",
       "name_en": "WhiteFiber, Inc. - Ordinary Shares",
-      "py": "",
-      "abbr": ""
-    },
-    "uswyfl": {
-      "code": "wyfl",
-      "market": "us",
-      "type": "美",
-      "name": "Defiance Daily Target 2X Long WYFI ETF",
-      "name_en": "Defiance Daily Target 2X Long WYFI ETF",
       "py": "",
       "abbr": ""
     },

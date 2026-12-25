@@ -1,5 +1,5 @@
 {
-  "last_update": "2026-12-24",
+  "last_update": "2026-12-25",
   "codes": {
     "ad0": {
       "code": "ad0",
@@ -46,6 +46,15 @@
       "py": "zhuzaolvhejin2704",
       "abbr": "zzlhj2704"
     },
+    "ad2705": {
+      "code": "ad2705",
+      "market": "sh",
+      "type": "期",
+      "name": "铸造铝合金2705",
+      "name_en": "",
+      "py": "zhuzaolvhejin2705",
+      "abbr": "zzlhj2705"
+    },
     "ad2706": {
       "code": "ad2706",
       "market": "sh",
@@ -54,6 +63,15 @@
       "name_en": "",
       "py": "zhuzaolvhejin2706",
       "abbr": "zzlhj2706"
+    },
+    "ad2708": {
+      "code": "ad2708",
+      "market": "sh",
+      "type": "期",
+      "name": "铸造铝合金2708",
+      "name_en": "",
+      "py": "zhuzaolvhejin2708",
+      "abbr": "zzlhj2708"
     },
     "ad2709": {
       "code": "ad2709",
@@ -64,15 +82,6 @@
       "py": "zhuzaolvhejin2709",
       "abbr": "zzlhj2709"
     },
-    "ad2710": {
-      "code": "ad2710",
-      "market": "sh",
-      "type": "期",
-      "name": "铸造铝合金连续",
-      "name_en": "",
-      "py": "zhuzaolvhejinlianxu",
-      "abbr": "zzlhjlx"
-    },
     "ad2711": {
       "code": "ad2711",
       "market": "sh",
@@ -81,15 +90,6 @@
       "name_en": "",
       "py": "zhuzaolvhejin2711",
       "abbr": "zzlhj2711"
-    },
-    "ad2712": {
-      "code": "ad2712",
-      "market": "sh",
-      "type": "期",
-      "name": "铸造铝合金2712",
-      "name_en": "",
-      "py": "zhuzaolvhejin2712",
-      "abbr": "zzlhj2712"
     },
     "ag0": {
       "code": "ag0",
@@ -388,15 +388,6 @@
       "py": "yanghualv2706",
       "abbr": "yhl2706"
     },
-    "ao2707": {
-      "code": "ao2707",
-      "market": "sh",
-      "type": "期",
-      "name": "氧化铝2707",
-      "name_en": "",
-      "py": "yanghualv2707",
-      "abbr": "yhl2707"
-    },
     "ao2708": {
       "code": "ao2708",
       "market": "sh",
@@ -549,6 +540,15 @@
       "name_en": "",
       "py": "guojitong2702",
       "abbr": "gjt2702"
+    },
+    "bc2703": {
+      "code": "bc2703",
+      "market": "sh",
+      "type": "期",
+      "name": "国际铜2703",
+      "name_en": "",
+      "py": "guojitong2703",
+      "abbr": "gjt2703"
     },
     "br0": {
       "code": "br0",
@@ -846,6 +846,24 @@
       "name_en": "",
       "py": "walengyuanzhi2706",
       "abbr": "wlyz2706"
+    },
+    "cm2707": {
+      "code": "cm2707",
+      "market": "sh",
+      "type": "期",
+      "name": "瓦楞原纸2707",
+      "name_en": "",
+      "py": "walengyuanzhi2707",
+      "abbr": "wlyz2707"
+    },
+    "cm2708": {
+      "code": "cm2708",
+      "market": "sh",
+      "type": "期",
+      "name": "瓦楞原纸2708",
+      "name_en": "",
+      "py": "walengyuanzhi2708",
+      "abbr": "wlyz2708"
     },
     "cu0": {
       "code": "cu0",
@@ -1351,14 +1369,14 @@
       "py": "diliuranliaoyoulianxu",
       "abbr": "dlrlylx"
     },
-    "lu2711": {
-      "code": "lu2711",
+    "lu2712": {
+      "code": "lu2712",
       "market": "sh",
       "type": "期",
-      "name": "低硫燃料油2711",
+      "name": "低硫燃料油2712",
       "name_en": "",
-      "py": "diliuranliaoyou2711",
-      "abbr": "dlrly2711"
+      "py": "diliuranliaoyou2712",
+      "abbr": "dlrly2712"
     },
     "ni0": {
       "code": "ni0",
@@ -1639,14 +1657,14 @@
       "py": "jiaobanyinshuazhi2704",
       "abbr": "jbysz2704"
     },
-    "op2705": {
-      "code": "op2705",
+    "op2706": {
+      "code": "op2706",
       "market": "sh",
       "type": "期",
-      "name": "胶版印刷纸2705",
+      "name": "胶版印刷纸2706",
       "name_en": "",
-      "py": "jiaobanyinshuazhi2705",
-      "abbr": "jbysz2705"
+      "py": "jiaobanyinshuazhi2706",
+      "abbr": "jbysz2706"
     },
     "pb0": {
       "code": "pb0",
@@ -1711,14 +1729,23 @@
       "py": "qian2706",
       "abbr": "q2706"
     },
-    "pb2708": {
-      "code": "pb2708",
+    "pb2710": {
+      "code": "pb2710",
       "market": "sh",
       "type": "期",
-      "name": "铅2708",
+      "name": "铅连续",
       "name_en": "",
-      "py": "qian2708",
-      "abbr": "q2708"
+      "py": "qianlianxu",
+      "abbr": "qlx"
+    },
+    "pb2711": {
+      "code": "pb2711",
+      "market": "sh",
+      "type": "期",
+      "name": "铅2711",
+      "name_en": "",
+      "py": "qian2711",
+      "abbr": "q2711"
     },
     "rb0": {
       "code": "rb0",
@@ -1999,42 +2026,6 @@
       "py": "shanghaiyuanyou2706",
       "abbr": "shyy2706"
     },
-    "sc2707": {
-      "code": "sc2707",
-      "market": "sh",
-      "type": "期",
-      "name": "上海原油2707",
-      "name_en": "",
-      "py": "shanghaiyuanyou2707",
-      "abbr": "shyy2707"
-    },
-    "sc2708": {
-      "code": "sc2708",
-      "market": "sh",
-      "type": "期",
-      "name": "上海原油2708",
-      "name_en": "",
-      "py": "shanghaiyuanyou2708",
-      "abbr": "shyy2708"
-    },
-    "sc2709": {
-      "code": "sc2709",
-      "market": "sh",
-      "type": "期",
-      "name": "上海原油2709",
-      "name_en": "",
-      "py": "shanghaiyuanyou2709",
-      "abbr": "shyy2709"
-    },
-    "sc2710": {
-      "code": "sc2710",
-      "market": "sh",
-      "type": "期",
-      "name": "上海原油连续",
-      "name_en": "",
-      "py": "shanghaiyuanyoulianxu",
-      "abbr": "shyylx"
-    },
     "sc2712": {
       "code": "sc2712",
       "market": "sh",
@@ -2043,6 +2034,15 @@
       "name_en": "",
       "py": "shanghaiyuanyou2712",
       "abbr": "shyy2712"
+    },
+    "sc2806": {
+      "code": "sc2806",
+      "market": "sh",
+      "type": "期",
+      "name": "上海原油2806",
+      "name_en": "",
+      "py": "shanghaiyuanyou2806",
+      "abbr": "shyy2806"
     },
     "sn0": {
       "code": "sn0",
@@ -2106,15 +2106,6 @@
       "name_en": "",
       "py": "xi2706",
       "abbr": "x2706"
-    },
-    "sn2707": {
-      "code": "sn2707",
-      "market": "sh",
-      "type": "期",
-      "name": "锡2707",
-      "name_en": "",
-      "py": "xi2707",
-      "abbr": "x2707"
     },
     "sn2708": {
       "code": "sn2708",
@@ -2242,14 +2233,14 @@
       "py": "zhijiang2709",
       "abbr": "zj2709"
     },
-    "sp2711": {
-      "code": "sp2711",
+    "sp2710": {
+      "code": "sp2710",
       "market": "sh",
       "type": "期",
-      "name": "纸浆2711",
+      "name": "纸浆连续",
       "name_en": "",
-      "py": "zhijiang2711",
-      "abbr": "zj2711"
+      "py": "zhijianglianxu",
+      "abbr": "zjlx"
     },
     "sp2712": {
       "code": "sp2712",
@@ -2322,42 +2313,6 @@
       "name_en": "",
       "py": "buxiugang2706",
       "abbr": "bxg2706"
-    },
-    "ss2708": {
-      "code": "ss2708",
-      "market": "sh",
-      "type": "期",
-      "name": "不锈钢2708",
-      "name_en": "",
-      "py": "buxiugang2708",
-      "abbr": "bxg2708"
-    },
-    "ss2709": {
-      "code": "ss2709",
-      "market": "sh",
-      "type": "期",
-      "name": "不锈钢2709",
-      "name_en": "",
-      "py": "buxiugang2709",
-      "abbr": "bxg2709"
-    },
-    "ss2710": {
-      "code": "ss2710",
-      "market": "sh",
-      "type": "期",
-      "name": "不锈钢连续",
-      "name_en": "",
-      "py": "buxiuganglianxu",
-      "abbr": "bxglx"
-    },
-    "ss2711": {
-      "code": "ss2711",
-      "market": "sh",
-      "type": "期",
-      "name": "不锈钢2711",
-      "name_en": "",
-      "py": "buxiugang2711",
-      "abbr": "bxg2711"
     },
     "wr2701": {
       "code": "wr2701",

@@ -1,5 +1,5 @@
 {
-  "last_update": "2026-12-24",
+  "last_update": "2026-12-25",
   "codes": {
     "bj920000": {
       "code": "920000",
@@ -797,10 +797,10 @@
       "code": "920121",
       "market": "bj",
       "type": "京",
-      "name": "XD江天科",
+      "name": "江天科技",
       "name_en": "JIANGTIAN TECHNOLOGY",
-      "py": "xdjiangtianke",
-      "abbr": "xdjtk"
+      "py": "jiangtiankeji",
+      "abbr": "jtkj"
     },
     "bj920122": {
       "code": "920122",

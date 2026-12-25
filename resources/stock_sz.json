@@ -1,5 +1,5 @@
 {
-  "last_update": "2026-12-24",
+  "last_update": "2026-12-25",
   "codes": {
     "sz000001": {
       "code": "000001",
@@ -10589,10 +10589,10 @@
       "code": "002689",
       "market": "sz",
       "type": "深",
-      "name": "ST远智",
+      "name": "远大智能",
       "name_en": "",
-      "py": "styuanzhi",
-      "abbr": "styz"
+      "py": "yuandazhineng",
+      "abbr": "ydzn"
     },
     "sz002690": {
       "code": "002690",
