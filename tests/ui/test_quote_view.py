@@ -113,8 +113,8 @@ class QuoteTableTests(QtTestCase):
         w = self.window
         cells = [BidAskCell("1", "23.46万", "up", "down", "◀"),
                  BidAskCell("12.35万", "2", "up", "down", "▶"), BidAskCell("-", "-")]
-        w.quotes._last_full_rows = [{"买一/卖一": cell} for cell in cells]
-        w.quotes._last_color_roles = [{"买一/卖一": "text"} for _ in cells]
+        w.quotes._last_full_rows = [{"盘口": cell} for cell in cells]
+        w.quotes._last_color_roles = [{"盘口": "text"} for _ in cells]
         w.set_unicolor(False)
         w.set_visible_metrics(["b1s1"])
         w.set_view_options(taskbar_sync_metrics=True, taskbar_rows=3)
@@ -170,8 +170,8 @@ class QuoteTableTests(QtTestCase):
 
     def test_taskbar_keeps_its_independent_colors_for_both_sides(self):
         w = self.window
-        w.quotes._last_full_rows = [{"买一/卖一": BidAskCell("23", "45", "up", "down", "▶")}]
-        w.quotes._last_color_roles = [{"买一/卖一": "text"}]
+        w.quotes._last_full_rows = [{"盘口": BidAskCell("23", "45", "up", "down", "▶")}]
+        w.quotes._last_color_roles = [{"盘口": "text"}]
         w.set_visible_metrics(["b1s1"])
         w.set_unicolor(False)
         w.set_view_options(taskbar_sync_metrics=True, taskbar_color="#112233", taskbar_auto_color=False)

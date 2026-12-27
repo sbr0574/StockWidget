@@ -427,11 +427,6 @@ QLabel[subGroupTitle="true"] {{
     font-weight: 600;
     padding-left: 0px;
 }}
-QFrame[settingsSubGroupCard="true"] {{
-    background-color: {"rgba(255, 255, 255, 0.035)" if dark else "rgba(0, 0, 0, 0.025)"};
-    border: 1px solid {surface_border};
-    border-radius: 9px;
-}}
 QLabel[settingDescription="true"] {{
     color: {description};
     font-size: 12px;

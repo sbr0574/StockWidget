@@ -199,7 +199,7 @@ def _render_taskbar_grid(
                     w = _taskbar_measure_cell(model, idx, m, font, fm, scale, options.mini_chart_type, cell_pad_x)
                     header = model.headerData(m, Qt.Horizontal)
                     if header != "迷你图":
-                        maximum = 360 if header == "买一/卖一" else 180
+                        maximum = 360 if header == "盘口" else 180
                         w = min(round(maximum * scale), w)
                     widths[i] = max(widths[i], w)
             if has_item:
@@ -436,7 +436,7 @@ def render_taskbar(source, height, dpi=96, max_width=480, hit_regions=None, *, o
                 cell = index.data(Qt.UserRole)
                 sizes.append(bid_ask_width(cell, font, padding) if isinstance(cell, BidAskCell)
                              else fm.horizontalAdvance(str(index.data())) + padding * 2 + 2)
-            maximum = 360 if model.headerData(c, Qt.Horizontal) == "买一/卖一" else 180
+            maximum = 360 if model.headerData(c, Qt.Horizontal) == "盘口" else 180
             widths.append(min(round(maximum * scale), max(sizes)))
     fixed = {c for c in range(cols) if model.headerData(c, Qt.Horizontal) == "迷你图"
              and options.mini_chart_type != "kline"}

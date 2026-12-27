@@ -23,7 +23,7 @@ METRIC_SPECS = (
     MetricSpec("change", "涨跌", "涨跌", "change_visible"),
     MetricSpec("change_pct", "涨幅", "涨幅", "change_pct_visible", True),
     MetricSpec("profit", "浮盈", "浮盈", "profit_visible"),
-    MetricSpec("b1s1", "买一/卖一", "买一/卖一", "b1s1_visible"),
+    MetricSpec("b1s1", "盘口", "盘口", "b1s1_visible"),
     MetricSpec("commi", "委比", "委比", "commi_visible"),
     MetricSpec("volume", "成交量", "成交量", "vol_visible"),
     MetricSpec("amount", "成交额", "成交额", "amount_visible"),
@@ -616,7 +616,7 @@ def format_quote(
         "涨跌": f"{change:+.{precision}f}",
         "涨幅": f"{change_pct:+.2f}%",
         "浮盈": profit_label,
-        "买一/卖一": bid_ask,
+        "盘口": bid_ask,
         "委比": f"{committee:+.2f}%" if (p_sum + s_sum) > 0 else "-",
         "成交量": (
             "-" if is_index and not data["deals_vol"]
@@ -644,7 +644,7 @@ def format_quote(
         "涨跌": direction_color_role(change),
         "涨幅": direction_color_role(change),
         "浮盈": direction_color_role(profit_sign),
-        "买一/卖一": COLOR_ROLE_TEXT,
+        "盘口": COLOR_ROLE_TEXT,
         "委比": direction_color_role(committee),
         "成交量": COLOR_ROLE_TEXT,
         "成交额": COLOR_ROLE_TEXT,
@@ -699,5 +699,5 @@ def project_quote_columns(rows, color_roles, headers):
     """浮窗和任务栏共用相同的缺省文字、颜色及对齐规则。"""
     values = [[row.get(h, "-") for h in headers] for row in rows]
     roles = [[row.get(h, COLOR_ROLE_TEXT) for h in headers] for row in color_roles]
-    right_columns = [i for i, h in enumerate(headers) if h not in ("名称", "迷你图", "买一/卖一")]
+    right_columns = [i for i, h in enumerate(headers) if h not in ("名称", "迷你图", "盘口")]
     return values, roles, right_columns

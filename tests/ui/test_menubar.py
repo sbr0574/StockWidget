@@ -246,12 +246,12 @@ class MenuBarRenderAndControllerTests(QtTestCase):
         self.window.set_view_options(menubar_auto_color=False)
         self.assertEqual(self.window.get_menubar_appearance()[1].name(), "#2266aa")
 
-        # 迷你图与买一/卖一单元格同样可安全绘制
+        # 迷你图与盘口单元格同样可安全绘制
         self.window.set_view_options(menubar_metrics=["name", "kline", "b1s1"], menubar_lines=2)
         self.window.quotes.project_rows(
             [{"名称": "茅台", "迷你图": {"k": (10, 12, 13, 9, 10)},
-              "买一/卖一": BidAskCell("10.00", "10.01", "up", "down")}],
-            [{"名称": "text", "迷你图": "up", "买一/卖一": "text"}],
+              "盘口": BidAskCell("10.00", "10.01", "up", "down")}],
+            [{"名称": "text", "迷你图": "up", "盘口": "text"}],
         )
         special = render_menubar_slots(self.window, height_pt=22.0, dpr=2.0)
         self.assertEqual(len(special), 1)
@@ -718,7 +718,7 @@ class MenuBarSettingsTests(SettingsTestCase):
             self.assertEqual(window.view_options.menubar_top_metrics, ["name", "price"])
             self.assertEqual(window.view_options.menubar_bottom_metrics, ["change_pct"])
 
-            # 开启同步浮窗时，右侧池保持可见但变灰禁用，跟随浮窗单行恢复上限且保留自定义双行配置
+            # 开启同步浮窗时，右侧池保持可见但变灰禁用，同步浮窗单行配置并在关闭同步后保留
             pool.bar_sync_switch.click()
             self.qt_app.processEvents()
             self.assertTrue(window.view_options.menubar_sync_metrics)
@@ -727,8 +727,8 @@ class MenuBarSettingsTests(SettingsTestCase):
             self.assertFalse(pool.bar_displayed_container.isEnabled())
             self.assertFalse(pool.bar_two_line_switch.isEnabled())
             self.assertEqual(dialog.ui.menubar_font_size.maximum(), 15)
-            self.assertEqual(window.view_options.menubar_top_metrics, ["name", "price"])
-            self.assertEqual(window.view_options.menubar_bottom_metrics, ["change_pct"])
+            self.assertEqual(window.view_options.menubar_lines, 1)
+            self.assertEqual(window.view_options.menubar_metrics, window.visible_metrics)
 
             dialog.ui.menubar_max_items.setValue(2)
             self.assertEqual(window.view_options.menubar_max_items, 2)

@@ -511,17 +511,6 @@ class SettingsLayoutTests(SettingsTestCase):
                         "bar_displayed_label",
                     ):
                         continue
-                    parent = child.parentWidget()
-                    in_subcard = None
-                    while parent is not None and parent is not content:
-                        if parent.property("settingsSubGroupCard"):
-                            in_subcard = parent
-                            break
-                        parent = parent.parentWidget()
-                    if in_subcard is not None:
-                        card_expected = in_subcard.mapTo(content, QPoint()).x() + 11
-                        self.assertEqual(child.mapTo(content, QPoint()).x(), card_expected, child.objectName())
-                        continue
                     self.assertEqual(child.mapTo(content, QPoint()).x(), expected_left, child.objectName())
 
     def test_windows_integrated_titlebar_layout_nccalcsize_and_nchittest(self):

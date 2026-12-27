@@ -86,7 +86,7 @@ class WidgetFormattingTests(unittest.TestCase):
         for price, marker in ((11, "◀"), (13, "▶"), (12, ""), (0, "")):
             quote["current_price"] = price
             row, _, _sort_values = format_quote(quote, "沪", "600000", market="sh")
-            self.assertEqual(row["买一/卖一"], BidAskCell("12", "89", COLOR_ROLE_UP, COLOR_ROLE_DOWN, marker))
+            self.assertEqual(row["盘口"], BidAskCell("12", "89", COLOR_ROLE_UP, COLOR_ROLE_DOWN, marker))
             self.assertNotIn("买一", row)
             self.assertNotIn("卖一", row)
 
@@ -101,7 +101,7 @@ class WidgetFormattingTests(unittest.TestCase):
                     quote["purchaser_price"][0], quote["seller_price"][0] = 11, 13
                     quote["purchaser_vol"][0] = quote["seller_vol"][0] = volume * lot_size
                     row, _, _ = format_quote(quote, security_type, "test", market=market)
-                    self.assertEqual(row["买一/卖一"], BidAskCell(label, label, "up", "down"))
+                    self.assertEqual(row["盘口"], BidAskCell(label, label, "up", "down"))
 
     def test_auction_keeps_direction_slot_empty_and_shortens_signed_unpaired_volume(self):
         for unpaired, label, role in ((123456, "+12.35万", "up"),
@@ -113,7 +113,7 @@ class WidgetFormattingTests(unittest.TestCase):
                 quote["purchaser_vol"][1] = max(0, unpaired) * 100
                 quote["seller_vol"][1] = max(0, -unpaired) * 100
                 row, _, _ = format_quote(quote, "沪", "600000", market="sh")
-                self.assertEqual(row["买一/卖一"], BidAskCell("1.00万", label, role, role))
+                self.assertEqual(row["盘口"], BidAskCell("1.00万", label, role, role))
 
     def test_auction_formatting_preserves_source_and_uses_auction_price(self):
         quote = _quote()
@@ -126,9 +126,9 @@ class WidgetFormattingTests(unittest.TestCase):
 
         self.assertEqual(quote, original)
         self.assertEqual(row["现价"], "12.00 ")
-        self.assertEqual(row["买一/卖一"], BidAskCell("10", "+2", COLOR_ROLE_UP, COLOR_ROLE_UP))
+        self.assertEqual(row["盘口"], BidAskCell("10", "+2", COLOR_ROLE_UP, COLOR_ROLE_UP))
         self.assertEqual(row["浮盈"], "+20.00%")
-        self.assertEqual(roles["买一/卖一"], COLOR_ROLE_TEXT)
+        self.assertEqual(roles["盘口"], COLOR_ROLE_TEXT)
 
     def test_preopen_defaults_preserve_source_and_produce_flat_candle(self):
         quote = _quote()
@@ -167,7 +167,7 @@ class WidgetFormattingTests(unittest.TestCase):
         for header in ("浮盈", "委比", "均值", "成交量", "成交额"):
             self.assertEqual(row[header], "-")
         self.assertEqual(roles["浮盈"], COLOR_ROLE_NEUTRAL)
-        self.assertEqual(row["买一/卖一"], BidAskCell("-", "-"))
+        self.assertEqual(row["盘口"], BidAskCell("-", "-"))
 
     def test_name_options_and_fund_precision(self):
         row, _, _sort_values = format_quote(
@@ -261,7 +261,7 @@ class MetricLayoutTests(unittest.TestCase):
         self.assertEqual(normalized, ["amount", "b1s1", "change_pct"])
         self.assertEqual(
             metric_headers(normalized),
-            ["成交额", "买一/卖一", "涨幅"],
+            ["成交额", "盘口", "涨幅"],
         )
 
     def test_legacy_visibility_is_kept_in_sync(self):

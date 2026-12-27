@@ -222,7 +222,22 @@ class MetricPoolWidgetTests(QtTestCase):
         self.pool.show()
         self.qt_app.processEvents()
 
-        # 纵向排列时：左边可用指标、右边显示指标并排，且所有列表使用 TopToBottom
+        # 纵向排列时：左边可用指标、右边显示指标并排，且所有列表使用 TopToBottom、固定 3 字符宽度且整体占用高度与横向一致
+        self.pool.set_vertical_orientation(False)
+        self.qt_app.processEvents()
+        horiz_single_h = self.pool.heightForWidth(620)
+        self.pool.set_two_row_mode(True)
+        self.qt_app.processEvents()
+        horiz_dual_h = self.pool.heightForWidth(620)
+        self.pool.set_two_row_mode(False)
+
+        self.pool.set_vertical_orientation(True)
+        self.qt_app.processEvents()
+        vert_single_h = self.pool.heightForWidth(620)
+        self.assertEqual(vert_single_h, horiz_single_h)
+        expected_chip_w = self.pool.available_pool.fontMetrics().horizontalAdvance("成交量") + 14
+        self.assertEqual(self.pool.available_pool.item(0).sizeHint().width(), expected_chip_w)
+        self.assertEqual(self.pool.displayed_pool.item(0).sizeHint().width(), expected_chip_w)
         self.assertLess(
             self.pool.available_section.geometry().right(),
             self.pool.displayed_section.geometry().left(),
@@ -240,10 +255,11 @@ class MetricPoolWidgetTests(QtTestCase):
         self.assertEqual(self.pool.displayed_pool._drop_insert_index(QPoint(r0.center().x(), r0.bottom() + 2)), 1)
         self.assertEqual(self.pool.displayed_pool._drop_insert_index(QPoint(r2.center().x(), r2.bottom() + 4)), 3)
 
-        # 纵向双列时显示 1、2 徽标并采用竖向分隔线左右排布两列
+        # 纵向双列时显示 1、2 徽标并采用竖向分隔线左右排布两列，整体高度与横向双行一致
         self.pool.set_two_row_mode(True)
         self.pool.set_metric_rows(["name", "price"], ["change_pct", "volume"])
         self.qt_app.processEvents()
+        self.assertEqual(self.pool.heightForWidth(620), horiz_dual_h)
         self.assertTrue(self.pool.row1_badge.isVisible())
         self.assertTrue(self.pool.row2_badge.isVisible())
         self.assertEqual((self.pool.row1_badge.text(), self.pool.row2_badge.text()), ("1", "2"))
@@ -294,13 +310,13 @@ class MetricPoolWidgetTests(QtTestCase):
         self.pool.move_metric("available", "displayed_top", "amount", 2)
         self.assertEqual(self.pool.bar_metric_rows, (["name", "price", "amount"], ["change_pct", "volume"]))
         self.assertTrue(bool(self.pool.bar_displayed_pool.item(2).data(_OVERFLOW_ROLE)))
-        # 关闭同步后恢复独立编辑及先前保存的独立指标
+        # 关闭同步后恢复独立编辑，并保留同步期间的指标与双列状态
         self.pool.set_bar_synced(False)
         self.qt_app.processEvents()
         self.assertTrue(self.pool.bar_displayed_container.isEnabled())
         self.assertTrue(self.pool.bar_two_line_switch.isEnabled())
-        self.assertFalse(self.pool.bar_two_line_switch.isChecked())
-        self.assertEqual(self.pool.bar_visible_metrics, ["name"])
+        self.assertTrue(self.pool.bar_two_line_switch.isChecked())
+        self.assertEqual(self.pool.bar_metric_rows, (["name", "price", "amount"], ["change_pct", "volume"]))
 
     def test_two_row_badges_unified_description_and_uniform_margins(self):
         self.pool.resize(520, 260)
@@ -384,7 +400,7 @@ class FloatLabelMetricLayoutTests(QtTestCase):
 
         self.assertEqual(
             window.model._headers,
-            ["名称", "迷你图", "现价", "买一/卖一"],
+            ["名称", "迷你图", "现价", "盘口"],
         )
         self.assertEqual(
             window.visible_metrics,
@@ -633,8 +649,14 @@ class MetricSettingsTests(SettingsTestCase):
         window.set_visible_metrics(["price", "change"])
         self.assertEqual(pool.visible_metrics, ["price", "change"])
         self.assertEqual(pool.bar_visible_metrics, ["price", "change"])
+        self.assertEqual(window.view_options.taskbar_metrics, ["price", "change"])
+        # 关闭同步浮窗后保留同步期间对浮窗的指标修改，并可再次独立编辑
         pool.bar_sync_switch.setChecked(False)
-        self.assertEqual(pool.bar_visible_metrics, independent)
+        self.assertEqual(pool.bar_visible_metrics, ["price", "change"])
+        self.assertEqual(window.view_options.taskbar_metrics, ["price", "change"])
+        pool.move_metric("available", "bar_displayed", "volume", 2)
+        self.assertEqual(window.view_options.taskbar_metrics, ["price", "change", "volume"])
+        self.assertEqual(window.visible_metrics, ["price", "change"])
         dialog.bar_mode_settings.enabled.setChecked(False)
         self.assertEqual(window.display_mode, "float")
         # 系统栏指标池始终可见，关闭任务栏行情后仍可编辑独立指标。
