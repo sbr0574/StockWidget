@@ -877,14 +877,14 @@
                <number>15</number>
               </property>
               <item>
-               <widget class="QWidget" name="bar_sync_metrics_row">
+               <widget class="QWidget" name="float_metric_dir_row">
                 <property name="sizePolicy">
-                 <sizepolicy hsizetype="Expanding" vsizetype="Maximum">
+                 <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
                   <horstretch>0</horstretch>
                   <verstretch>0</verstretch>
                  </sizepolicy>
                 </property>
-                <layout class="QGridLayout" name="bar_sync_metrics_row_layout">
+                <layout class="QGridLayout" name="float_metric_dir_row_layout">
                  <property name="leftMargin">
                   <number>0</number>
                  </property>
@@ -904,9 +904,12 @@
                   <number>12</number>
                  </property>
                  <item row="0" column="0">
-                  <widget class="QLabel" name="bar_sync_metrics_title">
+                  <widget class="QLabel" name="float_metric_dir_row_title">
                    <property name="text">
-                    <string>浮窗与菜单栏共用指标排布</string>
+                    <string>指标排列方向</string>
+                   </property>
+                   <property name="settingTitle" stdset="0">
+                    <bool>true</bool>
                    </property>
                    <property name="minimumSize">
                     <size>
@@ -920,37 +923,65 @@
                      <height>28</height>
                     </size>
                    </property>
-                   <property name="settingTitle" stdset="0">
-                    <bool>true</bool>
-                   </property>
                   </widget>
                  </item>
                  <item row="0" column="1" alignment="Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignVCenter">
-                  <widget class="ToggleSwitch" name="bar_sync_metrics">
-                   <property name="text">
-                    <string>浮窗与菜单栏共用指标排布</string>
-                   </property>
-                   <property name="minimumSize">
-                    <size>
-                     <width>44</width>
-                     <height>26</height>
-                    </size>
-                   </property>
-                   <property name="maximumSize">
-                    <size>
-                     <width>44</width>
-                     <height>26</height>
-                    </size>
-                   </property>
-                   <property name="accessibleName">
-                    <string>浮窗与菜单栏共用指标排布</string>
-                   </property>
-                   <property name="accessibleDescription">
-                    <string>浮窗与菜单栏共用指标排布</string>
-                   </property>
-                   <property name="checked">
-                    <bool>false</bool>
-                   </property>
+                  <widget class="QWidget" name="float_metric_dir_options">
+                   <layout class="QHBoxLayout" name="float_metric_dir_options_layout">
+                    <property name="leftMargin">
+                     <number>0</number>
+                    </property>
+                    <property name="topMargin">
+                     <number>0</number>
+                    </property>
+                    <property name="rightMargin">
+                     <number>0</number>
+                    </property>
+                    <property name="bottomMargin">
+                     <number>0</number>
+                    </property>
+                    <property name="spacing">
+                     <number>2</number>
+                    </property>
+                    <item>
+                     <widget class="QRadioButton" name="rb_metric_col">
+                      <property name="text">
+                       <string>横向</string>
+                      </property>
+                      <property name="minimumSize">
+                       <size>
+                        <width>64</width>
+                        <height>26</height>
+                       </size>
+                      </property>
+                      <property name="maximumSize">
+                       <size>
+                        <width>16777215</width>
+                        <height>26</height>
+                       </size>
+                      </property>
+                     </widget>
+                    </item>
+                    <item>
+                     <widget class="QRadioButton" name="rb_metric_row">
+                      <property name="text">
+                       <string>纵向</string>
+                      </property>
+                      <property name="minimumSize">
+                       <size>
+                        <width>64</width>
+                        <height>26</height>
+                       </size>
+                      </property>
+                      <property name="maximumSize">
+                       <size>
+                        <width>16777215</width>
+                        <height>26</height>
+                       </size>
+                      </property>
+                     </widget>
+                    </item>
+                   </layout>
                   </widget>
                  </item>
                 </layout>
@@ -1364,496 +1395,14 @@
                </widget>
               </item>
               <item>
-               <widget class="QWidget" name="float_layout_row">
-                <property name="sizePolicy">
-                 <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
-                  <horstretch>0</horstretch>
-                  <verstretch>0</verstretch>
-                 </sizepolicy>
-                </property>
-                <layout class="QGridLayout" name="float_layout_row_layout">
-                 <property name="leftMargin">
-                  <number>0</number>
-                 </property>
-                 <property name="topMargin">
-                  <number>0</number>
-                 </property>
-                 <property name="rightMargin">
-                  <number>0</number>
-                 </property>
-                 <property name="bottomMargin">
-                  <number>0</number>
-                 </property>
-                 <property name="spacing">
-                  <number>5</number>
-                 </property>
-                 <property name="horizontalSpacing">
-                  <number>12</number>
-                 </property>
-                 <item row="0" column="0">
-                  <widget class="QLabel" name="float_layout_row_title">
-                   <property name="text">
-                    <string>排列方式</string>
-                   </property>
-                   <property name="settingTitle" stdset="0">
-                    <bool>true</bool>
-                   </property>
-                   <property name="minimumSize">
-                    <size>
-                     <width>0</width>
-                     <height>28</height>
-                    </size>
-                   </property>
-                   <property name="maximumSize">
-                    <size>
-                     <width>16777215</width>
-                     <height>28</height>
-                    </size>
-                   </property>
-                  </widget>
-                 </item>
-                 <item row="0" column="1" alignment="Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignVCenter">
-                  <widget class="QWidget" name="float_layout_options">
-                   <layout class="QHBoxLayout" name="float_layout_options_layout">
-                    <property name="leftMargin">
-                     <number>0</number>
-                    </property>
-                    <property name="topMargin">
-                     <number>0</number>
-                    </property>
-                    <property name="rightMargin">
-                     <number>0</number>
-                    </property>
-                    <property name="bottomMargin">
-                     <number>0</number>
-                    </property>
-                    <property name="spacing">
-                     <number>2</number>
-                    </property>
-                    <item>
-                     <widget class="QRadioButton" name="rb_layout_vertical">
-                      <property name="text">
-                       <string>纵向</string>
-                      </property>
-                      <property name="minimumSize">
-                       <size>
-                        <width>56</width>
-                        <height>26</height>
-                       </size>
-                      </property>
-                      <property name="maximumSize">
-                       <size>
-                        <width>16777215</width>
-                        <height>26</height>
-                       </size>
-                      </property>
-                     </widget>
-                    </item>
-                    <item>
-                     <widget class="QRadioButton" name="rb_layout_horizontal">
-                      <property name="text">
-                       <string>横向</string>
-                      </property>
-                      <property name="minimumSize">
-                       <size>
-                        <width>56</width>
-                        <height>26</height>
-                       </size>
-                      </property>
-                      <property name="maximumSize">
-                       <size>
-                        <width>16777215</width>
-                        <height>26</height>
-                       </size>
-                      </property>
-                     </widget>
-                    </item>
-                    <item>
-                     <widget class="QRadioButton" name="rb_layout_matrix">
-                      <property name="text">
-                       <string>矩阵</string>
-                      </property>
-                      <property name="minimumSize">
-                       <size>
-                        <width>56</width>
-                        <height>26</height>
-                       </size>
-                      </property>
-                      <property name="maximumSize">
-                       <size>
-                        <width>16777215</width>
-                        <height>26</height>
-                       </size>
-                      </property>
-                     </widget>
-                    </item>
-                   </layout>
-                  </widget>
-                 </item>
-                </layout>
-               </widget>
-              </item>
-              <item>
-               <widget class="QWidget" name="float_metric_dir_row">
-                <property name="sizePolicy">
-                 <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
-                  <horstretch>0</horstretch>
-                  <verstretch>0</verstretch>
-                 </sizepolicy>
-                </property>
-                <layout class="QGridLayout" name="float_metric_dir_row_layout">
-                 <property name="leftMargin">
-                  <number>0</number>
-                 </property>
-                 <property name="topMargin">
-                  <number>0</number>
-                 </property>
-                 <property name="rightMargin">
-                  <number>0</number>
-                 </property>
-                 <property name="bottomMargin">
-                  <number>0</number>
-                 </property>
-                 <property name="spacing">
-                  <number>5</number>
-                 </property>
-                 <property name="horizontalSpacing">
-                  <number>12</number>
-                 </property>
-                 <item row="0" column="0">
-                  <widget class="QLabel" name="float_metric_dir_row_title">
-                   <property name="text">
-                    <string>指标排列方向</string>
-                   </property>
-                   <property name="settingTitle" stdset="0">
-                    <bool>true</bool>
-                   </property>
-                   <property name="minimumSize">
-                    <size>
-                     <width>0</width>
-                     <height>28</height>
-                    </size>
-                   </property>
-                   <property name="maximumSize">
-                    <size>
-                     <width>16777215</width>
-                     <height>28</height>
-                    </size>
-                   </property>
-                  </widget>
-                 </item>
-                 <item row="0" column="1" alignment="Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignVCenter">
-                  <widget class="QWidget" name="float_metric_dir_options">
-                   <layout class="QHBoxLayout" name="float_metric_dir_options_layout">
-                    <property name="leftMargin">
-                     <number>0</number>
-                    </property>
-                    <property name="topMargin">
-                     <number>0</number>
-                    </property>
-                    <property name="rightMargin">
-                     <number>0</number>
-                    </property>
-                    <property name="bottomMargin">
-                     <number>0</number>
-                    </property>
-                    <property name="spacing">
-                     <number>2</number>
-                    </property>
-                    <item>
-                     <widget class="QRadioButton" name="rb_metric_col">
-                      <property name="text">
-                       <string>横向</string>
-                      </property>
-                      <property name="minimumSize">
-                       <size>
-                        <width>64</width>
-                        <height>26</height>
-                       </size>
-                      </property>
-                      <property name="maximumSize">
-                       <size>
-                        <width>16777215</width>
-                        <height>26</height>
-                       </size>
-                      </property>
-                     </widget>
-                    </item>
-                    <item>
-                     <widget class="QRadioButton" name="rb_metric_row">
-                      <property name="text">
-                       <string>纵向</string>
-                      </property>
-                      <property name="minimumSize">
-                       <size>
-                        <width>64</width>
-                        <height>26</height>
-                       </size>
-                      </property>
-                      <property name="maximumSize">
-                       <size>
-                        <width>16777215</width>
-                        <height>26</height>
-                       </size>
-                      </property>
-                     </widget>
-                    </item>
-                   </layout>
-                  </widget>
-                 </item>
-                </layout>
-               </widget>
-              </item>
-              <item>
-               <widget class="QWidget" name="taskbar_layout_row">
-                <property name="sizePolicy">
-                 <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
-                  <horstretch>0</horstretch>
-                  <verstretch>0</verstretch>
-                 </sizepolicy>
-                </property>
-                <layout class="QGridLayout" name="taskbar_layout_row_layout">
-                 <property name="leftMargin">
-                  <number>0</number>
-                 </property>
-                 <property name="topMargin">
-                  <number>0</number>
-                 </property>
-                 <property name="rightMargin">
-                  <number>0</number>
-                 </property>
-                 <property name="bottomMargin">
-                  <number>0</number>
-                 </property>
-                 <property name="spacing">
-                  <number>5</number>
-                 </property>
-                 <property name="horizontalSpacing">
-                  <number>12</number>
-                 </property>
-                 <item row="0" column="0">
-                  <widget class="QLabel" name="taskbar_layout_row_title">
-                   <property name="text">
-                    <string>任务栏排列方式</string>
-                   </property>
-                   <property name="settingTitle" stdset="0">
-                    <bool>true</bool>
-                   </property>
-                   <property name="minimumSize">
-                    <size>
-                     <width>0</width>
-                     <height>28</height>
-                    </size>
-                   </property>
-                   <property name="maximumSize">
-                    <size>
-                     <width>16777215</width>
-                     <height>28</height>
-                    </size>
-                   </property>
-                  </widget>
-                 </item>
-                 <item row="0" column="1" alignment="Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignVCenter">
-                  <widget class="QWidget" name="taskbar_layout_options">
-                   <layout class="QHBoxLayout" name="taskbar_layout_options_layout">
-                    <property name="leftMargin">
-                     <number>0</number>
-                    </property>
-                    <property name="topMargin">
-                     <number>0</number>
-                    </property>
-                    <property name="rightMargin">
-                     <number>0</number>
-                    </property>
-                    <property name="bottomMargin">
-                     <number>0</number>
-                    </property>
-                    <property name="spacing">
-                     <number>2</number>
-                    </property>
-                    <item>
-                     <widget class="QRadioButton" name="rb_taskbar_layout_vertical">
-                      <property name="text">
-                       <string>纵向</string>
-                      </property>
-                      <property name="minimumSize">
-                       <size>
-                        <width>56</width>
-                        <height>26</height>
-                       </size>
-                      </property>
-                      <property name="maximumSize">
-                       <size>
-                        <width>16777215</width>
-                        <height>26</height>
-                       </size>
-                      </property>
-                     </widget>
-                    </item>
-                    <item>
-                     <widget class="QRadioButton" name="rb_taskbar_layout_horizontal">
-                      <property name="text">
-                       <string>横向</string>
-                      </property>
-                      <property name="minimumSize">
-                       <size>
-                        <width>56</width>
-                        <height>26</height>
-                       </size>
-                      </property>
-                      <property name="maximumSize">
-                       <size>
-                        <width>16777215</width>
-                        <height>26</height>
-                       </size>
-                      </property>
-                     </widget>
-                    </item>
-                    <item>
-                     <widget class="QRadioButton" name="rb_taskbar_layout_matrix">
-                      <property name="text">
-                       <string>矩阵</string>
-                      </property>
-                      <property name="minimumSize">
-                       <size>
-                        <width>56</width>
-                        <height>26</height>
-                       </size>
-                      </property>
-                      <property name="maximumSize">
-                       <size>
-                        <width>16777215</width>
-                        <height>26</height>
-                       </size>
-                      </property>
-                     </widget>
-                    </item>
-                   </layout>
-                  </widget>
-                 </item>
-                </layout>
-               </widget>
-              </item>
-              <item>
-               <widget class="QWidget" name="taskbar_metric_dir_row">
-                <property name="sizePolicy">
-                 <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
-                  <horstretch>0</horstretch>
-                  <verstretch>0</verstretch>
-                 </sizepolicy>
-                </property>
-                <layout class="QGridLayout" name="taskbar_metric_dir_row_layout">
-                 <property name="leftMargin">
-                  <number>0</number>
-                 </property>
-                 <property name="topMargin">
-                  <number>0</number>
-                 </property>
-                 <property name="rightMargin">
-                  <number>0</number>
-                 </property>
-                 <property name="bottomMargin">
-                  <number>0</number>
-                 </property>
-                 <property name="spacing">
-                  <number>5</number>
-                 </property>
-                 <property name="horizontalSpacing">
-                  <number>12</number>
-                 </property>
-                 <item row="0" column="0">
-                  <widget class="QLabel" name="taskbar_metric_dir_row_title">
-                   <property name="text">
-                    <string>任务栏指标排列方向</string>
-                   </property>
-                   <property name="settingTitle" stdset="0">
-                    <bool>true</bool>
-                   </property>
-                   <property name="minimumSize">
-                    <size>
-                     <width>0</width>
-                     <height>28</height>
-                    </size>
-                   </property>
-                   <property name="maximumSize">
-                    <size>
-                     <width>16777215</width>
-                     <height>28</height>
-                    </size>
-                   </property>
-                  </widget>
-                 </item>
-                 <item row="0" column="1" alignment="Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignVCenter">
-                  <widget class="QWidget" name="taskbar_metric_dir_options">
-                   <layout class="QHBoxLayout" name="taskbar_metric_dir_options_layout">
-                    <property name="leftMargin">
-                     <number>0</number>
-                    </property>
-                    <property name="topMargin">
-                     <number>0</number>
-                    </property>
-                    <property name="rightMargin">
-                     <number>0</number>
-                    </property>
-                    <property name="bottomMargin">
-                     <number>0</number>
-                    </property>
-                    <property name="spacing">
-                     <number>2</number>
-                    </property>
-                    <item>
-                     <widget class="QRadioButton" name="rb_taskbar_metric_col">
-                      <property name="text">
-                       <string>横向</string>
-                      </property>
-                      <property name="minimumSize">
-                       <size>
-                        <width>64</width>
-                        <height>26</height>
-                       </size>
-                      </property>
-                      <property name="maximumSize">
-                       <size>
-                        <width>16777215</width>
-                        <height>26</height>
-                       </size>
-                      </property>
-                     </widget>
-                    </item>
-                    <item>
-                     <widget class="QRadioButton" name="rb_taskbar_metric_row">
-                      <property name="text">
-                       <string>纵向</string>
-                      </property>
-                      <property name="minimumSize">
-                       <size>
-                        <width>64</width>
-                        <height>26</height>
-                       </size>
-                      </property>
-                      <property name="maximumSize">
-                       <size>
-                        <width>16777215</width>
-                        <height>26</height>
-                       </size>
-                      </property>
-                     </widget>
-                    </item>
-                   </layout>
-                  </widget>
-                 </item>
-                </layout>
-               </widget>
-              </item>
-              <item>
-               <widget class="QWidget" name="cb_grid_row">
+               <widget class="QWidget" name="float_layout_subgroup">
                 <property name="sizePolicy">
                  <sizepolicy hsizetype="Expanding" vsizetype="Maximum">
                   <horstretch>0</horstretch>
                   <verstretch>0</verstretch>
                  </sizepolicy>
                 </property>
-                <layout class="QGridLayout" name="cb_grid_row_layout">
+                <layout class="QVBoxLayout" name="floatLayoutSubgroupLayout">
                  <property name="leftMargin">
                   <number>0</number>
                  </property>
@@ -1867,137 +1416,57 @@
                   <number>0</number>
                  </property>
                  <property name="spacing">
-                  <number>5</number>
-                 </property>
-                 <property name="horizontalSpacing">
-                  <number>12</number>
-                 </property>
-                 <item row="0" column="0">
-                  <widget class="QLabel" name="cb_grid_title">
-                   <property name="text">
-                    <string>显示分隔线</string>
-                   </property>
-                   <property name="minimumSize">
-                    <size>
-                     <width>0</width>
-                     <height>28</height>
-                    </size>
-                   </property>
-                   <property name="maximumSize">
-                    <size>
-                     <width>16777215</width>
-                     <height>28</height>
-                    </size>
-                   </property>
-                   <property name="settingTitle" stdset="0">
-                    <bool>true</bool>
-                   </property>
-                  </widget>
-                 </item>
-                 <item row="0" column="1" alignment="Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignVCenter">
-                  <widget class="ToggleSwitch" name="cb_grid">
-                   <property name="text">
-                    <string>显示分隔线</string>
-                   </property>
-                   <property name="minimumSize">
-                    <size>
-                     <width>44</width>
-                     <height>26</height>
-                    </size>
-                   </property>
-                   <property name="maximumSize">
-                    <size>
-                     <width>44</width>
-                     <height>26</height>
-                    </size>
-                   </property>
-                   <property name="accessibleName">
-                    <string>显示分隔线</string>
-                   </property>
-                   <property name="accessibleDescription">
-                    <string>正交单行表格绘制网格线，其余模式绘制个股分隔线。</string>
-                   </property>
-                  </widget>
-                 </item>
-                </layout>
-               </widget>
-              </item>
-              <item>
-               <widget class="QWidget" name="float_limit_container">
-                <property name="sizePolicy">
-                 <sizepolicy hsizetype="Expanding" vsizetype="Maximum">
-                  <horstretch>0</horstretch>
-                  <verstretch>0</verstretch>
-                 </sizepolicy>
-                </property>
-                <layout class="QVBoxLayout" name="float_limit_container_layout">
-                 <property name="leftMargin">
-                  <number>0</number>
-                 </property>
-                 <property name="topMargin">
-                  <number>0</number>
-                 </property>
-                 <property name="rightMargin">
-                  <number>0</number>
-                 </property>
-                 <property name="bottomMargin">
-                  <number>0</number>
-                 </property>
-                 <property name="spacing">
-                  <number>10</number>
+                  <number>6</number>
                  </property>
                  <item>
-                  <widget class="QWidget" name="cb_float_limit_enabled_row">
-                   <property name="sizePolicy">
-                    <sizepolicy hsizetype="Expanding" vsizetype="Maximum">
-                     <horstretch>0</horstretch>
-                     <verstretch>0</verstretch>
-                    </sizepolicy>
+                  <widget class="QLabel" name="float_layout_subgroup_title">
+                   <property name="text">
+                    <string>浮窗布局</string>
                    </property>
-                   <layout class="QGridLayout" name="cb_float_limit_enabled_row_layout">
+                   <property name="minimumHeight">
+                    <number>20</number>
+                   </property>
+                   <property name="maximumHeight">
+                    <number>20</number>
+                   </property>
+                   <property name="subGroupTitle" stdset="0">
+                    <bool>true</bool>
+                   </property>
+                  </widget>
+                 </item>
+                 <item>
+                  <widget class="QFrame" name="float_layout_subgroup_card">
+                   <property name="frameShape">
+                    <enum>QFrame::Shape::NoFrame</enum>
+                   </property>
+                   <property name="settingsSubGroupCard" stdset="0">
+                    <bool>true</bool>
+                   </property>
+                   <layout class="QVBoxLayout" name="floatLayoutSubgroupCardLayout">
                     <property name="leftMargin">
-                     <number>0</number>
+                     <number>10</number>
                     </property>
                     <property name="topMargin">
-                     <number>0</number>
+                     <number>10</number>
                     </property>
                     <property name="rightMargin">
-                     <number>0</number>
+                     <number>10</number>
                     </property>
                     <property name="bottomMargin">
-                     <number>0</number>
+                     <number>10</number>
                     </property>
                     <property name="spacing">
-                     <number>5</number>
+                     <number>8</number>
                     </property>
-                    <property name="horizontalSpacing">
-                     <number>12</number>
-                    </property>
-                    <item row="0" column="0">
-                     <widget class="QLabel" name="cb_float_limit_enabled_title">
-                      <property name="text">
-                       <string>限制浮窗显示数量</string>
+                    <item>
+                     <widget class="QWidget" name="float_layout_row">
+                      <property name="sizePolicy">
+                       <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
+                        <horstretch>0</horstretch>
+                        <verstretch>0</verstretch>
+                       </sizepolicy>
                       </property>
-                      <property name="minimumSize">
-                       <size>
-                        <width>0</width>
-                        <height>28</height>
-                       </size>
-                      </property>
-                      <property name="maximumSize">
-                       <size>
-                        <width>16777215</width>
-                        <height>28</height>
-                       </size>
-                      </property>
-                      <property name="settingTitle" stdset="0">
-                       <bool>true</bool>
-                      </property>
-                     </widget>
-                    </item>
-                    <item row="0" column="1" alignment="Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignVCenter">
-                     <widget class="QWidget" name="float_limit_controls">
-                      <layout class="QHBoxLayout" name="float_limit_controls_layout">
+                      <layout class="QGridLayout" name="float_layout_row_layout">
                        <property name="leftMargin">
                         <number>0</number>
                        </property>
@@ -2011,46 +1480,812 @@
                         <number>0</number>
                        </property>
                        <property name="spacing">
-                        <number>10</number>
+                        <number>5</number>
                        </property>
-                       <item alignment="Qt::AlignmentFlag::AlignVCenter">
-                        <widget class="ToggleSwitch" name="cb_float_limit_enabled">
+                       <property name="horizontalSpacing">
+                        <number>12</number>
+                       </property>
+                       <item row="0" column="0">
+                        <widget class="QLabel" name="float_layout_row_title">
                          <property name="text">
-                          <string>限制浮窗显示数量</string>
+                          <string>排列方式</string>
+                         </property>
+                         <property name="settingTitle" stdset="0">
+                          <bool>true</bool>
                          </property>
                          <property name="minimumSize">
                           <size>
-                           <width>44</width>
-                           <height>26</height>
+                           <width>0</width>
+                           <height>28</height>
                           </size>
                          </property>
                          <property name="maximumSize">
                           <size>
-                           <width>44</width>
-                           <height>26</height>
+                           <width>16777215</width>
+                           <height>28</height>
                           </size>
-                         </property>
-                         <property name="accessibleName">
-                          <string>限制浮窗显示数量</string>
-                         </property>
-                         <property name="accessibleDescription">
-                          <string>限制浮窗显示数量</string>
                          </property>
                         </widget>
                        </item>
-                       <item alignment="Qt::AlignmentFlag::AlignVCenter">
-                        <widget class="QSpinBox" name="sb_float_max_items">
+                       <item row="0" column="1" alignment="Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignVCenter">
+                        <widget class="QWidget" name="float_layout_options">
+                         <layout class="QHBoxLayout" name="float_layout_options_layout">
+                          <property name="leftMargin">
+                           <number>0</number>
+                          </property>
+                          <property name="topMargin">
+                           <number>0</number>
+                          </property>
+                          <property name="rightMargin">
+                           <number>0</number>
+                          </property>
+                          <property name="bottomMargin">
+                           <number>0</number>
+                          </property>
+                          <property name="spacing">
+                           <number>2</number>
+                          </property>
+                          <item>
+                           <widget class="QRadioButton" name="rb_layout_vertical">
+                            <property name="text">
+                             <string>纵向</string>
+                            </property>
+                            <property name="minimumSize">
+                             <size>
+                              <width>56</width>
+                              <height>26</height>
+                             </size>
+                            </property>
+                            <property name="maximumSize">
+                             <size>
+                              <width>16777215</width>
+                              <height>26</height>
+                             </size>
+                            </property>
+                           </widget>
+                          </item>
+                          <item>
+                           <widget class="QRadioButton" name="rb_layout_horizontal">
+                            <property name="text">
+                             <string>横向</string>
+                            </property>
+                            <property name="minimumSize">
+                             <size>
+                              <width>56</width>
+                              <height>26</height>
+                             </size>
+                            </property>
+                            <property name="maximumSize">
+                             <size>
+                              <width>16777215</width>
+                              <height>26</height>
+                             </size>
+                            </property>
+                           </widget>
+                          </item>
+                          <item>
+                           <widget class="QRadioButton" name="rb_layout_matrix">
+                            <property name="text">
+                             <string>矩阵</string>
+                            </property>
+                            <property name="minimumSize">
+                             <size>
+                              <width>56</width>
+                              <height>26</height>
+                             </size>
+                            </property>
+                            <property name="maximumSize">
+                             <size>
+                              <width>16777215</width>
+                              <height>26</height>
+                             </size>
+                            </property>
+                           </widget>
+                          </item>
+                         </layout>
+                        </widget>
+                       </item>
+                      </layout>
+                     </widget>
+                    </item>
+                    <item>
+                     <widget class="QWidget" name="float_limit_container">
+                      <property name="sizePolicy">
+                       <sizepolicy hsizetype="Expanding" vsizetype="Maximum">
+                        <horstretch>0</horstretch>
+                        <verstretch>0</verstretch>
+                       </sizepolicy>
+                      </property>
+                      <layout class="QVBoxLayout" name="float_limit_container_layout">
+                       <property name="leftMargin">
+                        <number>0</number>
+                       </property>
+                       <property name="topMargin">
+                        <number>0</number>
+                       </property>
+                       <property name="rightMargin">
+                        <number>0</number>
+                       </property>
+                       <property name="bottomMargin">
+                        <number>0</number>
+                       </property>
+                       <property name="spacing">
+                        <number>8</number>
+                       </property>
+                       <item>
+                        <widget class="QWidget" name="cb_float_limit_enabled_row">
+                         <property name="sizePolicy">
+                          <sizepolicy hsizetype="Expanding" vsizetype="Maximum">
+                           <horstretch>0</horstretch>
+                           <verstretch>0</verstretch>
+                          </sizepolicy>
+                         </property>
+                         <layout class="QGridLayout" name="cb_float_limit_enabled_row_layout">
+                          <property name="leftMargin">
+                           <number>0</number>
+                          </property>
+                          <property name="topMargin">
+                           <number>0</number>
+                          </property>
+                          <property name="rightMargin">
+                           <number>0</number>
+                          </property>
+                          <property name="bottomMargin">
+                           <number>0</number>
+                          </property>
+                          <property name="spacing">
+                           <number>5</number>
+                          </property>
+                          <property name="horizontalSpacing">
+                           <number>12</number>
+                          </property>
+                          <item row="0" column="0">
+                           <widget class="QLabel" name="cb_float_limit_enabled_title">
+                            <property name="text">
+                             <string>限制显示数量</string>
+                            </property>
+                            <property name="minimumSize">
+                             <size>
+                              <width>0</width>
+                              <height>28</height>
+                             </size>
+                            </property>
+                            <property name="maximumSize">
+                             <size>
+                              <width>16777215</width>
+                              <height>28</height>
+                             </size>
+                            </property>
+                            <property name="settingTitle" stdset="0">
+                             <bool>true</bool>
+                            </property>
+                           </widget>
+                          </item>
+                          <item row="0" column="1" alignment="Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignVCenter">
+                           <widget class="QWidget" name="float_limit_controls">
+                            <layout class="QHBoxLayout" name="float_limit_controls_layout">
+                             <property name="leftMargin">
+                              <number>0</number>
+                             </property>
+                             <property name="topMargin">
+                              <number>0</number>
+                             </property>
+                             <property name="rightMargin">
+                              <number>0</number>
+                             </property>
+                             <property name="bottomMargin">
+                              <number>0</number>
+                             </property>
+                             <property name="spacing">
+                              <number>10</number>
+                             </property>
+                             <item alignment="Qt::AlignmentFlag::AlignVCenter">
+                              <widget class="ToggleSwitch" name="cb_float_limit_enabled">
+                               <property name="text">
+                                <string>限制显示数量</string>
+                               </property>
+                               <property name="minimumSize">
+                                <size>
+                                 <width>44</width>
+                                 <height>26</height>
+                                </size>
+                               </property>
+                               <property name="maximumSize">
+                                <size>
+                                 <width>44</width>
+                                 <height>26</height>
+                                </size>
+                               </property>
+                               <property name="accessibleName">
+                                <string>限制显示数量</string>
+                               </property>
+                               <property name="accessibleDescription">
+                                <string>限制显示数量</string>
+                               </property>
+                              </widget>
+                             </item>
+                             <item alignment="Qt::AlignmentFlag::AlignVCenter">
+                              <widget class="QSpinBox" name="sb_float_max_items">
+                               <property name="minimum">
+                                <number>1</number>
+                               </property>
+                               <property name="maximum">
+                                <number>20</number>
+                               </property>
+                               <property name="value">
+                                <number>3</number>
+                               </property>
+                               <property name="suffix">
+                                <string> 只</string>
+                               </property>
+                               <property name="minimumSize">
+                                <size>
+                                 <width>100</width>
+                                 <height>28</height>
+                                </size>
+                               </property>
+                               <property name="maximumSize">
+                                <size>
+                                 <width>100</width>
+                                 <height>28</height>
+                                </size>
+                               </property>
+                              </widget>
+                             </item>
+                            </layout>
+                           </widget>
+                          </item>
+                         </layout>
+                        </widget>
+                       </item>
+                      </layout>
+                     </widget>
+                    </item>
+                    <item>
+                     <widget class="QWidget" name="float_matrix_container">
+                      <property name="sizePolicy">
+                       <sizepolicy hsizetype="Expanding" vsizetype="Maximum">
+                        <horstretch>0</horstretch>
+                        <verstretch>0</verstretch>
+                       </sizepolicy>
+                      </property>
+                      <layout class="QVBoxLayout" name="float_matrix_container_layout">
+                       <property name="leftMargin">
+                        <number>0</number>
+                       </property>
+                       <property name="topMargin">
+                        <number>0</number>
+                       </property>
+                       <property name="rightMargin">
+                        <number>0</number>
+                       </property>
+                       <property name="bottomMargin">
+                        <number>0</number>
+                       </property>
+                       <property name="spacing">
+                        <number>8</number>
+                       </property>
+                       <item>
+                        <widget class="QWidget" name="matrix_dims_row">
+                         <property name="sizePolicy">
+                          <sizepolicy hsizetype="Expanding" vsizetype="Maximum">
+                           <horstretch>0</horstretch>
+                           <verstretch>0</verstretch>
+                          </sizepolicy>
+                         </property>
+                         <layout class="QGridLayout" name="matrix_dims_grid">
+                          <property name="leftMargin">
+                           <number>0</number>
+                          </property>
+                          <property name="topMargin">
+                           <number>0</number>
+                          </property>
+                          <property name="rightMargin">
+                           <number>0</number>
+                          </property>
+                          <property name="bottomMargin">
+                           <number>0</number>
+                          </property>
+                          <property name="spacing">
+                           <number>5</number>
+                          </property>
+                          <property name="horizontalSpacing">
+                           <number>12</number>
+                          </property>
+                          <item row="0" column="0">
+                           <widget class="QLabel" name="matrix_dims_label">
+                            <property name="text">
+                             <string>矩阵行列</string>
+                            </property>
+                            <property name="minimumSize">
+                             <size>
+                              <width>0</width>
+                              <height>28</height>
+                             </size>
+                            </property>
+                            <property name="maximumSize">
+                             <size>
+                              <width>16777215</width>
+                              <height>28</height>
+                             </size>
+                            </property>
+                            <property name="settingTitle" stdset="0">
+                             <bool>true</bool>
+                            </property>
+                           </widget>
+                          </item>
+                          <item row="0" column="1" alignment="Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignVCenter">
+                           <widget class="QWidget" name="float_matrix_dims_controls">
+                            <layout class="QHBoxLayout" name="float_matrix_dims_controls_layout">
+                             <property name="leftMargin">
+                              <number>0</number>
+                             </property>
+                             <property name="topMargin">
+                              <number>0</number>
+                             </property>
+                             <property name="rightMargin">
+                              <number>0</number>
+                             </property>
+                             <property name="bottomMargin">
+                              <number>0</number>
+                             </property>
+                             <property name="spacing">
+                              <number>6</number>
+                             </property>
+                             <item>
+                              <widget class="QSpinBox" name="sb_float_matrix_rows">
+                               <property name="minimum">
+                                <number>2</number>
+                               </property>
+                               <property name="maximum">
+                                <number>10</number>
+                               </property>
+                               <property name="value">
+                                <number>3</number>
+                               </property>
+                               <property name="suffix">
+                                <string> 行</string>
+                               </property>
+                               <property name="minimumSize">
+                                <size>
+                                 <width>74</width>
+                                 <height>28</height>
+                                </size>
+                               </property>
+                               <property name="maximumSize">
+                                <size>
+                                 <width>74</width>
+                                 <height>28</height>
+                                </size>
+                               </property>
+                              </widget>
+                             </item>
+                             <item>
+                              <widget class="QLabel" name="matrix_dims_x_label">
+                               <property name="text">
+                                <string>×</string>
+                               </property>
+                               <property name="alignment">
+                                <set>Qt::AlignmentFlag::AlignCenter</set>
+                               </property>
+                               <property name="minimumHeight">
+                                <number>28</number>
+                               </property>
+                               <property name="maximumHeight">
+                                <number>28</number>
+                               </property>
+                              </widget>
+                             </item>
+                             <item>
+                              <widget class="QSpinBox" name="sb_float_matrix_cols">
+                               <property name="minimum">
+                                <number>2</number>
+                               </property>
+                               <property name="maximum">
+                                <number>10</number>
+                               </property>
+                               <property name="value">
+                                <number>2</number>
+                               </property>
+                               <property name="suffix">
+                                <string> 列</string>
+                               </property>
+                               <property name="minimumSize">
+                                <size>
+                                 <width>74</width>
+                                 <height>28</height>
+                                </size>
+                               </property>
+                               <property name="maximumSize">
+                                <size>
+                                 <width>74</width>
+                                 <height>28</height>
+                                </size>
+                               </property>
+                              </widget>
+                             </item>
+                            </layout>
+                           </widget>
+                          </item>
+                         </layout>
+                        </widget>
+                       </item>
+                       <item>
+                        <widget class="QWidget" name="float_matrix_order_row">
+                         <property name="sizePolicy">
+                          <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
+                           <horstretch>0</horstretch>
+                           <verstretch>0</verstretch>
+                          </sizepolicy>
+                         </property>
+                         <layout class="QGridLayout" name="float_matrix_order_row_layout">
+                          <property name="leftMargin">
+                           <number>0</number>
+                          </property>
+                          <property name="topMargin">
+                           <number>0</number>
+                          </property>
+                          <property name="rightMargin">
+                           <number>0</number>
+                          </property>
+                          <property name="bottomMargin">
+                           <number>0</number>
+                          </property>
+                          <property name="spacing">
+                           <number>5</number>
+                          </property>
+                          <property name="horizontalSpacing">
+                           <number>12</number>
+                          </property>
+                          <item row="0" column="0">
+                           <widget class="QLabel" name="float_matrix_order_row_title">
+                            <property name="text">
+                             <string>排列顺序</string>
+                            </property>
+                            <property name="settingTitle" stdset="0">
+                             <bool>true</bool>
+                            </property>
+                            <property name="minimumSize">
+                             <size>
+                              <width>0</width>
+                              <height>28</height>
+                             </size>
+                            </property>
+                            <property name="maximumSize">
+                             <size>
+                              <width>16777215</width>
+                              <height>28</height>
+                             </size>
+                            </property>
+                           </widget>
+                          </item>
+                          <item row="0" column="1" alignment="Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignVCenter">
+                           <widget class="QWidget" name="float_matrix_order_options">
+                            <layout class="QHBoxLayout" name="float_matrix_order_options_layout">
+                             <property name="leftMargin">
+                              <number>0</number>
+                             </property>
+                             <property name="topMargin">
+                              <number>0</number>
+                             </property>
+                             <property name="rightMargin">
+                              <number>0</number>
+                             </property>
+                             <property name="bottomMargin">
+                              <number>0</number>
+                             </property>
+                             <property name="spacing">
+                              <number>2</number>
+                             </property>
+                             <item>
+                              <widget class="QRadioButton" name="rb_matrix_row_major">
+                               <property name="text">
+                                <string>行优先</string>
+                               </property>
+                               <property name="minimumSize">
+                                <size>
+                                 <width>64</width>
+                                 <height>26</height>
+                                </size>
+                               </property>
+                               <property name="maximumSize">
+                                <size>
+                                 <width>16777215</width>
+                                 <height>26</height>
+                                </size>
+                               </property>
+                              </widget>
+                             </item>
+                             <item>
+                              <widget class="QRadioButton" name="rb_matrix_col_major">
+                               <property name="text">
+                                <string>列优先</string>
+                               </property>
+                               <property name="minimumSize">
+                                <size>
+                                 <width>64</width>
+                                 <height>26</height>
+                                </size>
+                               </property>
+                               <property name="maximumSize">
+                                <size>
+                                 <width>16777215</width>
+                                 <height>26</height>
+                                </size>
+                               </property>
+                              </widget>
+                             </item>
+                            </layout>
+                           </widget>
+                          </item>
+                         </layout>
+                        </widget>
+                       </item>
+                      </layout>
+                     </widget>
+                    </item>
+                   </layout>
+                  </widget>
+                 </item>
+                </layout>
+               </widget>
+              </item>
+              <item>
+               <widget class="QWidget" name="taskbar_layout_subgroup">
+                <property name="sizePolicy">
+                 <sizepolicy hsizetype="Expanding" vsizetype="Maximum">
+                  <horstretch>0</horstretch>
+                  <verstretch>0</verstretch>
+                 </sizepolicy>
+                </property>
+                <layout class="QVBoxLayout" name="taskbarLayoutSubgroupLayout">
+                 <property name="leftMargin">
+                  <number>0</number>
+                 </property>
+                 <property name="topMargin">
+                  <number>0</number>
+                 </property>
+                 <property name="rightMargin">
+                  <number>0</number>
+                 </property>
+                 <property name="bottomMargin">
+                  <number>0</number>
+                 </property>
+                 <property name="spacing">
+                  <number>6</number>
+                 </property>
+                 <item>
+                  <widget class="QLabel" name="taskbar_layout_subgroup_title">
+                   <property name="text">
+                    <string>任务栏行情布局</string>
+                   </property>
+                   <property name="minimumHeight">
+                    <number>20</number>
+                   </property>
+                   <property name="maximumHeight">
+                    <number>20</number>
+                   </property>
+                   <property name="subGroupTitle" stdset="0">
+                    <bool>true</bool>
+                   </property>
+                  </widget>
+                 </item>
+                 <item>
+                  <widget class="QFrame" name="taskbar_layout_subgroup_card">
+                   <property name="frameShape">
+                    <enum>QFrame::Shape::NoFrame</enum>
+                   </property>
+                   <property name="settingsSubGroupCard" stdset="0">
+                    <bool>true</bool>
+                   </property>
+                   <layout class="QVBoxLayout" name="taskbarLayoutSubgroupCardLayout">
+                    <property name="leftMargin">
+                     <number>10</number>
+                    </property>
+                    <property name="topMargin">
+                     <number>10</number>
+                    </property>
+                    <property name="rightMargin">
+                     <number>10</number>
+                    </property>
+                    <property name="bottomMargin">
+                     <number>10</number>
+                    </property>
+                    <property name="spacing">
+                     <number>8</number>
+                    </property>
+                    <item>
+                     <widget class="QWidget" name="taskbar_layout_row">
+                      <property name="sizePolicy">
+                       <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
+                        <horstretch>0</horstretch>
+                        <verstretch>0</verstretch>
+                       </sizepolicy>
+                      </property>
+                      <layout class="QGridLayout" name="taskbar_layout_row_layout">
+                       <property name="leftMargin">
+                        <number>0</number>
+                       </property>
+                       <property name="topMargin">
+                        <number>0</number>
+                       </property>
+                       <property name="rightMargin">
+                        <number>0</number>
+                       </property>
+                       <property name="bottomMargin">
+                        <number>0</number>
+                       </property>
+                       <property name="spacing">
+                        <number>5</number>
+                       </property>
+                       <property name="horizontalSpacing">
+                        <number>12</number>
+                       </property>
+                       <item row="0" column="0">
+                        <widget class="QLabel" name="taskbar_layout_row_title">
+                         <property name="text">
+                          <string>排列方式</string>
+                         </property>
+                         <property name="settingTitle" stdset="0">
+                          <bool>true</bool>
+                         </property>
+                         <property name="minimumSize">
+                          <size>
+                           <width>0</width>
+                           <height>28</height>
+                          </size>
+                         </property>
+                         <property name="maximumSize">
+                          <size>
+                           <width>16777215</width>
+                           <height>28</height>
+                          </size>
+                         </property>
+                        </widget>
+                       </item>
+                       <item row="0" column="1" alignment="Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignVCenter">
+                        <widget class="QWidget" name="taskbar_layout_options">
+                         <layout class="QHBoxLayout" name="taskbar_layout_options_layout">
+                          <property name="leftMargin">
+                           <number>0</number>
+                          </property>
+                          <property name="topMargin">
+                           <number>0</number>
+                          </property>
+                          <property name="rightMargin">
+                           <number>0</number>
+                          </property>
+                          <property name="bottomMargin">
+                           <number>0</number>
+                          </property>
+                          <property name="spacing">
+                           <number>2</number>
+                          </property>
+                          <item>
+                           <widget class="QRadioButton" name="rb_taskbar_layout_vertical">
+                            <property name="text">
+                             <string>纵向</string>
+                            </property>
+                            <property name="minimumSize">
+                             <size>
+                              <width>56</width>
+                              <height>26</height>
+                             </size>
+                            </property>
+                            <property name="maximumSize">
+                             <size>
+                              <width>16777215</width>
+                              <height>26</height>
+                             </size>
+                            </property>
+                           </widget>
+                          </item>
+                          <item>
+                           <widget class="QRadioButton" name="rb_taskbar_layout_horizontal">
+                            <property name="text">
+                             <string>横向</string>
+                            </property>
+                            <property name="minimumSize">
+                             <size>
+                              <width>56</width>
+                              <height>26</height>
+                             </size>
+                            </property>
+                            <property name="maximumSize">
+                             <size>
+                              <width>16777215</width>
+                              <height>26</height>
+                             </size>
+                            </property>
+                           </widget>
+                          </item>
+                          <item>
+                           <widget class="QRadioButton" name="rb_taskbar_layout_matrix">
+                            <property name="text">
+                             <string>矩阵</string>
+                            </property>
+                            <property name="minimumSize">
+                             <size>
+                              <width>56</width>
+                              <height>26</height>
+                             </size>
+                            </property>
+                            <property name="maximumSize">
+                             <size>
+                              <width>16777215</width>
+                              <height>26</height>
+                             </size>
+                            </property>
+                           </widget>
+                          </item>
+                         </layout>
+                        </widget>
+                       </item>
+                      </layout>
+                     </widget>
+                    </item>
+                    <item>
+                     <widget class="QWidget" name="taskbar_rows_row">
+                      <property name="sizePolicy">
+                       <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
+                        <horstretch>0</horstretch>
+                        <verstretch>0</verstretch>
+                       </sizepolicy>
+                      </property>
+                      <layout class="QGridLayout" name="taskbar_rows_row_layout">
+                       <property name="leftMargin">
+                        <number>0</number>
+                       </property>
+                       <property name="topMargin">
+                        <number>0</number>
+                       </property>
+                       <property name="rightMargin">
+                        <number>0</number>
+                       </property>
+                       <property name="bottomMargin">
+                        <number>0</number>
+                       </property>
+                       <property name="spacing">
+                        <number>5</number>
+                       </property>
+                       <property name="horizontalSpacing">
+                        <number>12</number>
+                       </property>
+                       <item row="0" column="0">
+                        <widget class="QLabel" name="taskbarLimitsLayout_label_0">
+                         <property name="text">
+                          <string>行数限制</string>
+                         </property>
+                         <property name="minimumSize">
+                          <size>
+                           <width>0</width>
+                           <height>28</height>
+                          </size>
+                         </property>
+                         <property name="maximumSize">
+                          <size>
+                           <width>16777215</width>
+                           <height>28</height>
+                          </size>
+                         </property>
+                         <property name="settingTitle" stdset="0">
+                          <bool>true</bool>
+                         </property>
+                        </widget>
+                       </item>
+                       <item row="0" column="1" alignment="Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignVCenter">
+                        <widget class="QSpinBox" name="taskbar_rows">
                          <property name="minimum">
                           <number>1</number>
                          </property>
                          <property name="maximum">
-                          <number>20</number>
+                          <number>4</number>
+                         </property>
+                         <property name="suffix">
+                          <string> 行</string>
                          </property>
                          <property name="value">
                           <number>3</number>
-                         </property>
-                         <property name="suffix">
-                          <string> 只</string>
                          </property>
                          <property name="minimumSize">
                           <size>
@@ -2069,218 +2304,15 @@
                       </layout>
                      </widget>
                     </item>
-                   </layout>
-                  </widget>
-                 </item>
-                </layout>
-               </widget>
-              </item>
-              <item>
-               <widget class="QWidget" name="float_matrix_container">
-                <property name="sizePolicy">
-                 <sizepolicy hsizetype="Expanding" vsizetype="Maximum">
-                  <horstretch>0</horstretch>
-                  <verstretch>0</verstretch>
-                 </sizepolicy>
-                </property>
-                <layout class="QVBoxLayout" name="float_matrix_container_layout">
-                 <property name="leftMargin">
-                  <number>0</number>
-                 </property>
-                 <property name="topMargin">
-                  <number>0</number>
-                 </property>
-                 <property name="rightMargin">
-                  <number>0</number>
-                 </property>
-                 <property name="bottomMargin">
-                  <number>0</number>
-                 </property>
-                 <property name="spacing">
-                  <number>10</number>
-                 </property>
-                 <item>
-                  <widget class="QWidget" name="matrix_dims_row">
-                   <property name="sizePolicy">
-                    <sizepolicy hsizetype="Expanding" vsizetype="Maximum">
-                     <horstretch>0</horstretch>
-                     <verstretch>0</verstretch>
-                    </sizepolicy>
-                   </property>
-                   <layout class="QGridLayout" name="matrix_dims_grid">
-                    <property name="leftMargin">
-                     <number>0</number>
-                    </property>
-                    <property name="topMargin">
-                     <number>0</number>
-                    </property>
-                    <property name="rightMargin">
-                     <number>0</number>
-                    </property>
-                    <property name="bottomMargin">
-                     <number>0</number>
-                    </property>
-                    <property name="spacing">
-                     <number>8</number>
-                    </property>
-                    <property name="horizontalSpacing">
-                     <number>12</number>
-                    </property>
-                    <item row="0" column="0">
-                     <widget class="QLabel" name="matrix_rows_label">
-                      <property name="text">
-                       <string>矩阵行数</string>
+                    <item>
+                     <widget class="QWidget" name="taskbar_max_items_row">
+                      <property name="sizePolicy">
+                       <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
+                        <horstretch>0</horstretch>
+                        <verstretch>0</verstretch>
+                       </sizepolicy>
                       </property>
-                      <property name="minimumSize">
-                       <size>
-                        <width>0</width>
-                        <height>28</height>
-                       </size>
-                      </property>
-                      <property name="maximumSize">
-                       <size>
-                        <width>16777215</width>
-                        <height>28</height>
-                       </size>
-                      </property>
-                      <property name="settingTitle" stdset="0">
-                       <bool>true</bool>
-                      </property>
-                     </widget>
-                    </item>
-                    <item row="0" column="1" alignment="Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignVCenter">
-                     <widget class="QSpinBox" name="sb_float_matrix_rows">
-                      <property name="minimum">
-                       <number>1</number>
-                      </property>
-                      <property name="maximum">
-                       <number>20</number>
-                      </property>
-                      <property name="value">
-                       <number>3</number>
-                      </property>
-                      <property name="suffix">
-                       <string> 行</string>
-                      </property>
-                      <property name="minimumSize">
-                       <size>
-                        <width>100</width>
-                        <height>28</height>
-                       </size>
-                      </property>
-                      <property name="maximumSize">
-                       <size>
-                        <width>100</width>
-                        <height>28</height>
-                       </size>
-                      </property>
-                     </widget>
-                    </item>
-                    <item row="1" column="0">
-                     <widget class="QLabel" name="matrix_cols_label">
-                      <property name="text">
-                       <string>矩阵列数</string>
-                      </property>
-                      <property name="minimumSize">
-                       <size>
-                        <width>0</width>
-                        <height>28</height>
-                       </size>
-                      </property>
-                      <property name="maximumSize">
-                       <size>
-                        <width>16777215</width>
-                        <height>28</height>
-                       </size>
-                      </property>
-                      <property name="settingTitle" stdset="0">
-                       <bool>true</bool>
-                      </property>
-                     </widget>
-                    </item>
-                    <item row="1" column="1" alignment="Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignVCenter">
-                     <widget class="QSpinBox" name="sb_float_matrix_cols">
-                      <property name="minimum">
-                       <number>1</number>
-                      </property>
-                      <property name="maximum">
-                       <number>20</number>
-                      </property>
-                      <property name="value">
-                       <number>2</number>
-                      </property>
-                      <property name="suffix">
-                       <string> 列</string>
-                      </property>
-                      <property name="minimumSize">
-                       <size>
-                        <width>100</width>
-                        <height>28</height>
-                       </size>
-                      </property>
-                      <property name="maximumSize">
-                       <size>
-                        <width>100</width>
-                        <height>28</height>
-                       </size>
-                      </property>
-                     </widget>
-                    </item>
-                   </layout>
-                  </widget>
-                 </item>
-                 <item>
-                  <widget class="QWidget" name="float_matrix_order_row">
-                   <property name="sizePolicy">
-                    <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
-                     <horstretch>0</horstretch>
-                     <verstretch>0</verstretch>
-                    </sizepolicy>
-                   </property>
-                   <layout class="QGridLayout" name="float_matrix_order_row_layout">
-                    <property name="leftMargin">
-                     <number>0</number>
-                    </property>
-                    <property name="topMargin">
-                     <number>0</number>
-                    </property>
-                    <property name="rightMargin">
-                     <number>0</number>
-                    </property>
-                    <property name="bottomMargin">
-                     <number>0</number>
-                    </property>
-                    <property name="spacing">
-                     <number>5</number>
-                    </property>
-                    <property name="horizontalSpacing">
-                     <number>12</number>
-                    </property>
-                    <item row="0" column="0">
-                     <widget class="QLabel" name="float_matrix_order_row_title">
-                      <property name="text">
-                       <string>排列顺序</string>
-                      </property>
-                      <property name="settingTitle" stdset="0">
-                       <bool>true</bool>
-                      </property>
-                      <property name="minimumSize">
-                       <size>
-                        <width>0</width>
-                        <height>28</height>
-                       </size>
-                      </property>
-                      <property name="maximumSize">
-                       <size>
-                        <width>16777215</width>
-                        <height>28</height>
-                       </size>
-                      </property>
-                     </widget>
-                    </item>
-                    <item row="0" column="1" alignment="Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignVCenter">
-                     <widget class="QWidget" name="float_matrix_order_options">
-                      <layout class="QHBoxLayout" name="float_matrix_order_options_layout">
+                      <layout class="QGridLayout" name="taskbar_max_items_row_layout">
                        <property name="leftMargin">
                         <number>0</number>
                        </property>
@@ -2294,44 +2326,342 @@
                         <number>0</number>
                        </property>
                        <property name="spacing">
-                        <number>2</number>
+                        <number>5</number>
                        </property>
-                       <item>
-                        <widget class="QRadioButton" name="rb_matrix_row_major">
+                       <property name="horizontalSpacing">
+                        <number>12</number>
+                       </property>
+                       <item row="0" column="0">
+                        <widget class="QLabel" name="taskbar_max_items_title">
                          <property name="text">
-                          <string>行优先</string>
+                          <string>显示数量</string>
                          </property>
                          <property name="minimumSize">
                           <size>
-                           <width>64</width>
-                           <height>26</height>
+                           <width>0</width>
+                           <height>28</height>
                           </size>
                          </property>
                          <property name="maximumSize">
                           <size>
                            <width>16777215</width>
-                           <height>26</height>
+                           <height>28</height>
+                          </size>
+                         </property>
+                         <property name="settingTitle" stdset="0">
+                          <bool>true</bool>
+                         </property>
+                        </widget>
+                       </item>
+                       <item row="0" column="1" alignment="Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignVCenter">
+                        <widget class="QSpinBox" name="sb_taskbar_max_items">
+                         <property name="minimum">
+                          <number>1</number>
+                         </property>
+                         <property name="maximum">
+                          <number>20</number>
+                         </property>
+                         <property name="suffix">
+                          <string> 只</string>
+                         </property>
+                         <property name="value">
+                          <number>3</number>
+                         </property>
+                         <property name="minimumSize">
+                          <size>
+                           <width>100</width>
+                           <height>28</height>
+                          </size>
+                         </property>
+                         <property name="maximumSize">
+                          <size>
+                           <width>100</width>
+                           <height>28</height>
                           </size>
                          </property>
                         </widget>
                        </item>
+                      </layout>
+                     </widget>
+                    </item>
+                    <item>
+                     <widget class="QWidget" name="taskbar_matrix_container">
+                      <property name="sizePolicy">
+                       <sizepolicy hsizetype="Expanding" vsizetype="Maximum">
+                        <horstretch>0</horstretch>
+                        <verstretch>0</verstretch>
+                       </sizepolicy>
+                      </property>
+                      <layout class="QVBoxLayout" name="taskbar_matrix_container_layout">
+                       <property name="leftMargin">
+                        <number>0</number>
+                       </property>
+                       <property name="topMargin">
+                        <number>0</number>
+                       </property>
+                       <property name="rightMargin">
+                        <number>0</number>
+                       </property>
+                       <property name="bottomMargin">
+                        <number>0</number>
+                       </property>
+                       <property name="spacing">
+                        <number>8</number>
+                       </property>
                        <item>
-                        <widget class="QRadioButton" name="rb_matrix_col_major">
-                         <property name="text">
-                          <string>列优先</string>
+                        <widget class="QWidget" name="taskbar_matrix_dims_row">
+                         <property name="sizePolicy">
+                          <sizepolicy hsizetype="Expanding" vsizetype="Maximum">
+                           <horstretch>0</horstretch>
+                           <verstretch>0</verstretch>
+                          </sizepolicy>
                          </property>
-                         <property name="minimumSize">
-                          <size>
-                           <width>64</width>
-                           <height>26</height>
-                          </size>
+                         <layout class="QGridLayout" name="taskbar_matrix_dims_grid">
+                          <property name="leftMargin">
+                           <number>0</number>
+                          </property>
+                          <property name="topMargin">
+                           <number>0</number>
+                          </property>
+                          <property name="rightMargin">
+                           <number>0</number>
+                          </property>
+                          <property name="bottomMargin">
+                           <number>0</number>
+                          </property>
+                          <property name="spacing">
+                           <number>5</number>
+                          </property>
+                          <property name="horizontalSpacing">
+                           <number>12</number>
+                          </property>
+                          <item row="0" column="0">
+                           <widget class="QLabel" name="taskbar_matrix_dims_label">
+                            <property name="text">
+                             <string>矩阵行列</string>
+                            </property>
+                            <property name="minimumSize">
+                             <size>
+                              <width>0</width>
+                              <height>28</height>
+                             </size>
+                            </property>
+                            <property name="maximumSize">
+                             <size>
+                              <width>16777215</width>
+                              <height>28</height>
+                             </size>
+                            </property>
+                            <property name="settingTitle" stdset="0">
+                             <bool>true</bool>
+                            </property>
+                           </widget>
+                          </item>
+                          <item row="0" column="1" alignment="Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignVCenter">
+                           <widget class="QWidget" name="taskbar_matrix_dims_controls">
+                            <layout class="QHBoxLayout" name="taskbar_matrix_dims_controls_layout">
+                             <property name="leftMargin">
+                              <number>0</number>
+                             </property>
+                             <property name="topMargin">
+                              <number>0</number>
+                             </property>
+                             <property name="rightMargin">
+                              <number>0</number>
+                             </property>
+                             <property name="bottomMargin">
+                              <number>0</number>
+                             </property>
+                             <property name="spacing">
+                              <number>6</number>
+                             </property>
+                             <item>
+                              <widget class="QSpinBox" name="sb_taskbar_matrix_rows">
+                               <property name="minimum">
+                                <number>2</number>
+                               </property>
+                               <property name="maximum">
+                                <number>4</number>
+                               </property>
+                               <property name="value">
+                                <number>2</number>
+                               </property>
+                               <property name="suffix">
+                                <string> 行</string>
+                               </property>
+                               <property name="minimumSize">
+                                <size>
+                                 <width>74</width>
+                                 <height>28</height>
+                                </size>
+                               </property>
+                               <property name="maximumSize">
+                                <size>
+                                 <width>74</width>
+                                 <height>28</height>
+                                </size>
+                               </property>
+                              </widget>
+                             </item>
+                             <item>
+                              <widget class="QLabel" name="taskbar_matrix_dims_x_label">
+                               <property name="text">
+                                <string>×</string>
+                               </property>
+                               <property name="alignment">
+                                <set>Qt::AlignmentFlag::AlignCenter</set>
+                               </property>
+                               <property name="minimumHeight">
+                                <number>28</number>
+                               </property>
+                               <property name="maximumHeight">
+                                <number>28</number>
+                               </property>
+                              </widget>
+                             </item>
+                             <item>
+                              <widget class="QSpinBox" name="sb_taskbar_matrix_cols">
+                               <property name="minimum">
+                                <number>2</number>
+                               </property>
+                               <property name="maximum">
+                                <number>10</number>
+                               </property>
+                               <property name="value">
+                                <number>2</number>
+                               </property>
+                               <property name="suffix">
+                                <string> 列</string>
+                               </property>
+                               <property name="minimumSize">
+                                <size>
+                                 <width>74</width>
+                                 <height>28</height>
+                                </size>
+                               </property>
+                               <property name="maximumSize">
+                                <size>
+                                 <width>74</width>
+                                 <height>28</height>
+                                </size>
+                               </property>
+                              </widget>
+                             </item>
+                            </layout>
+                           </widget>
+                          </item>
+                         </layout>
+                        </widget>
+                       </item>
+                       <item>
+                        <widget class="QWidget" name="taskbar_matrix_order_row">
+                         <property name="sizePolicy">
+                          <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
+                           <horstretch>0</horstretch>
+                           <verstretch>0</verstretch>
+                          </sizepolicy>
                          </property>
-                         <property name="maximumSize">
-                          <size>
-                           <width>16777215</width>
-                           <height>26</height>
-                          </size>
-                         </property>
+                         <layout class="QGridLayout" name="taskbar_matrix_order_row_layout">
+                          <property name="leftMargin">
+                           <number>0</number>
+                          </property>
+                          <property name="topMargin">
+                           <number>0</number>
+                          </property>
+                          <property name="rightMargin">
+                           <number>0</number>
+                          </property>
+                          <property name="bottomMargin">
+                           <number>0</number>
+                          </property>
+                          <property name="spacing">
+                           <number>5</number>
+                          </property>
+                          <property name="horizontalSpacing">
+                           <number>12</number>
+                          </property>
+                          <item row="0" column="0">
+                           <widget class="QLabel" name="taskbar_matrix_order_row_title">
+                            <property name="text">
+                             <string>排列顺序</string>
+                            </property>
+                            <property name="settingTitle" stdset="0">
+                             <bool>true</bool>
+                            </property>
+                            <property name="minimumSize">
+                             <size>
+                              <width>0</width>
+                              <height>28</height>
+                             </size>
+                            </property>
+                            <property name="maximumSize">
+                             <size>
+                              <width>16777215</width>
+                              <height>28</height>
+                             </size>
+                            </property>
+                           </widget>
+                          </item>
+                          <item row="0" column="1" alignment="Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignVCenter">
+                           <widget class="QWidget" name="taskbar_matrix_order_options">
+                            <layout class="QHBoxLayout" name="taskbar_matrix_order_options_layout">
+                             <property name="leftMargin">
+                              <number>0</number>
+                             </property>
+                             <property name="topMargin">
+                              <number>0</number>
+                             </property>
+                             <property name="rightMargin">
+                              <number>0</number>
+                             </property>
+                             <property name="bottomMargin">
+                              <number>0</number>
+                             </property>
+                             <property name="spacing">
+                              <number>2</number>
+                             </property>
+                             <item>
+                              <widget class="QRadioButton" name="rb_taskbar_matrix_row_major">
+                               <property name="text">
+                                <string>行优先</string>
+                               </property>
+                               <property name="minimumSize">
+                                <size>
+                                 <width>64</width>
+                                 <height>26</height>
+                                </size>
+                               </property>
+                               <property name="maximumSize">
+                                <size>
+                                 <width>16777215</width>
+                                 <height>26</height>
+                                </size>
+                               </property>
+                              </widget>
+                             </item>
+                             <item>
+                              <widget class="QRadioButton" name="rb_taskbar_matrix_col_major">
+                               <property name="text">
+                                <string>列优先</string>
+                               </property>
+                               <property name="minimumSize">
+                                <size>
+                                 <width>64</width>
+                                 <height>26</height>
+                                </size>
+                               </property>
+                               <property name="maximumSize">
+                                <size>
+                                 <width>16777215</width>
+                                 <height>26</height>
+                                </size>
+                               </property>
+                              </widget>
+                             </item>
+                            </layout>
+                           </widget>
+                          </item>
+                         </layout>
                         </widget>
                        </item>
                       </layout>
@@ -2424,174 +2754,14 @@
                </widget>
               </item>
               <item>
-               <widget class="QWidget" name="taskbar_rows_row">
-                <property name="sizePolicy">
-                 <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
-                  <horstretch>0</horstretch>
-                  <verstretch>0</verstretch>
-                 </sizepolicy>
-                </property>
-                <layout class="QGridLayout" name="taskbar_rows_row_layout">
-                 <property name="leftMargin">
-                  <number>0</number>
-                 </property>
-                 <property name="topMargin">
-                  <number>0</number>
-                 </property>
-                 <property name="rightMargin">
-                  <number>0</number>
-                 </property>
-                 <property name="bottomMargin">
-                  <number>0</number>
-                 </property>
-                 <property name="spacing">
-                  <number>5</number>
-                 </property>
-                 <property name="horizontalSpacing">
-                  <number>12</number>
-                 </property>
-                 <item row="0" column="0">
-                  <widget class="QLabel" name="taskbarLimitsLayout_label_0">
-                   <property name="text">
-                    <string>任务栏行数限制</string>
-                   </property>
-                   <property name="minimumSize">
-                    <size>
-                     <width>0</width>
-                     <height>28</height>
-                    </size>
-                   </property>
-                   <property name="maximumSize">
-                    <size>
-                     <width>16777215</width>
-                     <height>28</height>
-                    </size>
-                   </property>
-                   <property name="settingTitle" stdset="0">
-                    <bool>true</bool>
-                   </property>
-                  </widget>
-                 </item>
-                 <item row="0" column="1" alignment="Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignVCenter">
-                  <widget class="QSpinBox" name="taskbar_rows">
-                   <property name="minimum">
-                    <number>1</number>
-                   </property>
-                   <property name="maximum">
-                    <number>4</number>
-                   </property>
-                   <property name="suffix">
-                    <string> 行</string>
-                   </property>
-                   <property name="value">
-                    <number>3</number>
-                   </property>
-                   <property name="minimumSize">
-                    <size>
-                     <width>100</width>
-                     <height>28</height>
-                    </size>
-                   </property>
-                   <property name="maximumSize">
-                    <size>
-                     <width>100</width>
-                     <height>28</height>
-                    </size>
-                   </property>
-                  </widget>
-                 </item>
-                </layout>
-               </widget>
-              </item>
-              <item>
-               <widget class="QWidget" name="taskbar_max_items_row">
-                <property name="sizePolicy">
-                 <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
-                  <horstretch>0</horstretch>
-                  <verstretch>0</verstretch>
-                 </sizepolicy>
-                </property>
-                <layout class="QGridLayout" name="taskbar_max_items_row_layout">
-                 <property name="leftMargin">
-                  <number>0</number>
-                 </property>
-                 <property name="topMargin">
-                  <number>0</number>
-                 </property>
-                 <property name="rightMargin">
-                  <number>0</number>
-                 </property>
-                 <property name="bottomMargin">
-                  <number>0</number>
-                 </property>
-                 <property name="spacing">
-                  <number>5</number>
-                 </property>
-                 <property name="horizontalSpacing">
-                  <number>12</number>
-                 </property>
-                 <item row="0" column="0">
-                  <widget class="QLabel" name="taskbar_max_items_title">
-                   <property name="text">
-                    <string>任务栏显示数量</string>
-                   </property>
-                   <property name="minimumSize">
-                    <size>
-                     <width>0</width>
-                     <height>28</height>
-                    </size>
-                   </property>
-                   <property name="maximumSize">
-                    <size>
-                     <width>16777215</width>
-                     <height>28</height>
-                    </size>
-                   </property>
-                   <property name="settingTitle" stdset="0">
-                    <bool>true</bool>
-                   </property>
-                  </widget>
-                 </item>
-                 <item row="0" column="1" alignment="Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignVCenter">
-                  <widget class="QSpinBox" name="sb_taskbar_max_items">
-                   <property name="minimum">
-                    <number>1</number>
-                   </property>
-                   <property name="maximum">
-                    <number>20</number>
-                   </property>
-                   <property name="suffix">
-                    <string> 只</string>
-                   </property>
-                   <property name="value">
-                    <number>3</number>
-                   </property>
-                   <property name="minimumSize">
-                    <size>
-                     <width>100</width>
-                     <height>28</height>
-                    </size>
-                   </property>
-                   <property name="maximumSize">
-                    <size>
-                     <width>100</width>
-                     <height>28</height>
-                    </size>
-                   </property>
-                  </widget>
-                 </item>
-                </layout>
-               </widget>
-              </item>
-              <item>
-               <widget class="QWidget" name="taskbar_matrix_container">
+               <widget class="QWidget" name="cb_grid_row">
                 <property name="sizePolicy">
                  <sizepolicy hsizetype="Expanding" vsizetype="Maximum">
                   <horstretch>0</horstretch>
                   <verstretch>0</verstretch>
                  </sizepolicy>
                 </property>
-                <layout class="QVBoxLayout" name="taskbar_matrix_container_layout">
+                <layout class="QGridLayout" name="cb_grid_row_layout">
                  <property name="leftMargin">
                   <number>0</number>
                  </property>
@@ -2605,247 +2775,56 @@
                   <number>0</number>
                  </property>
                  <property name="spacing">
-                  <number>10</number>
+                  <number>5</number>
                  </property>
-                 <item>
-                  <widget class="QWidget" name="taskbar_matrix_dims_row">
-                   <property name="sizePolicy">
-                    <sizepolicy hsizetype="Expanding" vsizetype="Maximum">
-                     <horstretch>0</horstretch>
-                     <verstretch>0</verstretch>
-                    </sizepolicy>
+                 <property name="horizontalSpacing">
+                  <number>12</number>
+                 </property>
+                 <item row="0" column="0">
+                  <widget class="QLabel" name="cb_grid_title">
+                   <property name="text">
+                    <string>显示分隔线</string>
                    </property>
-                   <layout class="QGridLayout" name="taskbar_matrix_dims_grid">
-                    <property name="leftMargin">
-                     <number>0</number>
-                    </property>
-                    <property name="topMargin">
-                     <number>0</number>
-                    </property>
-                    <property name="rightMargin">
-                     <number>0</number>
-                    </property>
-                    <property name="bottomMargin">
-                     <number>0</number>
-                    </property>
-                    <property name="spacing">
-                     <number>8</number>
-                    </property>
-                    <property name="horizontalSpacing">
-                     <number>12</number>
-                    </property>
-                    <item row="0" column="0">
-                     <widget class="QLabel" name="taskbar_matrix_rows_label">
-                      <property name="text">
-                       <string>任务栏矩阵行数</string>
-                      </property>
-                      <property name="minimumSize">
-                       <size>
-                        <width>0</width>
-                        <height>28</height>
-                       </size>
-                      </property>
-                      <property name="maximumSize">
-                       <size>
-                        <width>16777215</width>
-                        <height>28</height>
-                       </size>
-                      </property>
-                      <property name="settingTitle" stdset="0">
-                       <bool>true</bool>
-                      </property>
-                     </widget>
-                    </item>
-                    <item row="0" column="1" alignment="Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignVCenter">
-                     <widget class="QSpinBox" name="sb_taskbar_matrix_rows">
-                      <property name="minimum">
-                       <number>1</number>
-                      </property>
-                      <property name="maximum">
-                       <number>4</number>
-                      </property>
-                      <property name="value">
-                       <number>2</number>
-                      </property>
-                      <property name="suffix">
-                       <string> 行</string>
-                      </property>
-                      <property name="minimumSize">
-                       <size>
-                        <width>100</width>
-                        <height>28</height>
-                       </size>
-                      </property>
-                      <property name="maximumSize">
-                       <size>
-                        <width>100</width>
-                        <height>28</height>
-                       </size>
-                      </property>
-                     </widget>
-                    </item>
-                    <item row="1" column="0">
-                     <widget class="QLabel" name="taskbar_matrix_cols_label">
-                      <property name="text">
-                       <string>任务栏矩阵列数</string>
-                      </property>
-                      <property name="minimumSize">
-                       <size>
-                        <width>0</width>
-                        <height>28</height>
-                       </size>
-                      </property>
-                      <property name="maximumSize">
-                       <size>
-                        <width>16777215</width>
-                        <height>28</height>
-                       </size>
-                      </property>
-                      <property name="settingTitle" stdset="0">
-                       <bool>true</bool>
-                      </property>
-                     </widget>
-                    </item>
-                    <item row="1" column="1" alignment="Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignVCenter">
-                     <widget class="QSpinBox" name="sb_taskbar_matrix_cols">
-                      <property name="minimum">
-                       <number>1</number>
-                      </property>
-                      <property name="maximum">
-                       <number>20</number>
-                      </property>
-                      <property name="value">
-                       <number>2</number>
-                      </property>
-                      <property name="suffix">
-                       <string> 列</string>
-                      </property>
-                      <property name="minimumSize">
-                       <size>
-                        <width>100</width>
-                        <height>28</height>
-                       </size>
-                      </property>
-                      <property name="maximumSize">
-                       <size>
-                        <width>100</width>
-                        <height>28</height>
-                       </size>
-                      </property>
-                     </widget>
-                    </item>
-                   </layout>
+                   <property name="minimumSize">
+                    <size>
+                     <width>0</width>
+                     <height>28</height>
+                    </size>
+                   </property>
+                   <property name="maximumSize">
+                    <size>
+                     <width>16777215</width>
+                     <height>28</height>
+                    </size>
+                   </property>
+                   <property name="settingTitle" stdset="0">
+                    <bool>true</bool>
+                   </property>
                   </widget>
                  </item>
-                 <item>
-                  <widget class="QWidget" name="taskbar_matrix_order_row">
-                   <property name="sizePolicy">
-                    <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
-                     <horstretch>0</horstretch>
-                     <verstretch>0</verstretch>
-                    </sizepolicy>
+                 <item row="0" column="1" alignment="Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignVCenter">
+                  <widget class="ToggleSwitch" name="cb_grid">
+                   <property name="text">
+                    <string>显示分隔线</string>
                    </property>
-                   <layout class="QGridLayout" name="taskbar_matrix_order_row_layout">
-                    <property name="leftMargin">
-                     <number>0</number>
-                    </property>
-                    <property name="topMargin">
-                     <number>0</number>
-                    </property>
-                    <property name="rightMargin">
-                     <number>0</number>
-                    </property>
-                    <property name="bottomMargin">
-                     <number>0</number>
-                    </property>
-                    <property name="spacing">
-                     <number>5</number>
-                    </property>
-                    <property name="horizontalSpacing">
-                     <number>12</number>
-                    </property>
-                    <item row="0" column="0">
-                     <widget class="QLabel" name="taskbar_matrix_order_row_title">
-                      <property name="text">
-                       <string>任务栏排列顺序</string>
-                      </property>
-                      <property name="settingTitle" stdset="0">
-                       <bool>true</bool>
-                      </property>
-                      <property name="minimumSize">
-                       <size>
-                        <width>0</width>
-                        <height>28</height>
-                       </size>
-                      </property>
-                      <property name="maximumSize">
-                       <size>
-                        <width>16777215</width>
-                        <height>28</height>
-                       </size>
-                      </property>
-                     </widget>
-                    </item>
-                    <item row="0" column="1" alignment="Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignVCenter">
-                     <widget class="QWidget" name="taskbar_matrix_order_options">
-                      <layout class="QHBoxLayout" name="taskbar_matrix_order_options_layout">
-                       <property name="leftMargin">
-                        <number>0</number>
-                       </property>
-                       <property name="topMargin">
-                        <number>0</number>
-                       </property>
-                       <property name="rightMargin">
-                        <number>0</number>
-                       </property>
-                       <property name="bottomMargin">
-                        <number>0</number>
-                       </property>
-                       <property name="spacing">
-                        <number>2</number>
-                       </property>
-                       <item>
-                        <widget class="QRadioButton" name="rb_taskbar_matrix_row_major">
-                         <property name="text">
-                          <string>行优先</string>
-                         </property>
-                         <property name="minimumSize">
-                          <size>
-                           <width>64</width>
-                           <height>26</height>
-                          </size>
-                         </property>
-                         <property name="maximumSize">
-                          <size>
-                           <width>16777215</width>
-                           <height>26</height>
-                          </size>
-                         </property>
-                        </widget>
-                       </item>
-                       <item>
-                        <widget class="QRadioButton" name="rb_taskbar_matrix_col_major">
-                         <property name="text">
-                          <string>列优先</string>
-                         </property>
-                         <property name="minimumSize">
-                          <size>
-                           <width>64</width>
-                           <height>26</height>
-                          </size>
-                         </property>
-                         <property name="maximumSize">
-                          <size>
-                           <width>16777215</width>
-                           <height>26</height>
-                          </size>
-                         </property>
-                        </widget>
-                       </item>
-                      </layout>
-                     </widget>
-                    </item>
-                   </layout>
+                   <property name="minimumSize">
+                    <size>
+                     <width>44</width>
+                     <height>26</height>
+                    </size>
+                   </property>
+                   <property name="maximumSize">
+                    <size>
+                     <width>44</width>
+                     <height>26</height>
+                    </size>
+                   </property>
+                   <property name="accessibleName">
+                    <string>显示分隔线</string>
+                   </property>
+                   <property name="accessibleDescription">
+                    <string>正交单行表格绘制网格线，其余模式绘制个股分隔线。</string>
+                   </property>
                   </widget>
                  </item>
                 </layout>

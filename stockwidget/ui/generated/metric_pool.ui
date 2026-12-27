@@ -19,224 +19,183 @@
     <number>6</number>
    </property>
    <item>
-    <widget class="QLabel" name="available_label">
-     <property name="text">
-      <string>可用指标</string>
-     </property>
-     <property name="minimumHeight">
-      <number>22</number>
-     </property>
-     <property name="maximumHeight">
-      <number>22</number>
-     </property>
-     <property name="settingTitle" stdset="0">
-      <bool>true</bool>
-     </property>
-    </widget>
-   </item>
-   <item>
-    <widget class="QLabel" name="available_description">
-     <property name="text">
-      <string>双击或拖动指标块添加到下方显示指标池。</string>
-     </property>
-     <property name="wordWrap">
-      <bool>true</bool>
-     </property>
-     <property name="alignment">
-      <set>Qt::AlignmentFlag::AlignLeft|Qt::AlignmentFlag::AlignTop</set>
-     </property>
-     <property name="settingDescription" stdset="0">
-      <bool>true</bool>
-     </property>
-    </widget>
-   </item>
-   <item>
-    <widget class="MetricCatalogWidget" name="metric_available_pool">
+    <widget class="QWidget" name="metric_available_section">
      <property name="sizePolicy">
-      <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
+      <sizepolicy hsizetype="Expanding" vsizetype="Preferred">
        <horstretch>0</horstretch>
        <verstretch>0</verstretch>
       </sizepolicy>
      </property>
-     <property name="minimumSize">
-      <size>
-       <width>0</width>
-       <height>56</height>
-      </size>
-     </property>
-     <property name="maximumSize">
-      <size>
-       <width>16777215</width>
-       <height>56</height>
-      </size>
-     </property>
-     <property name="frameShape">
-      <enum>QFrame::Shape::NoFrame</enum>
-     </property>
-     <property name="dragEnabled">
-      <bool>true</bool>
-     </property>
-     <property name="dragDropMode">
-      <enum>QAbstractItemView::DragDropMode::DragDrop</enum>
-     </property>
-     <property name="defaultDropAction">
-      <enum>Qt::DropAction::MoveAction</enum>
-     </property>
-     <property name="flow">
-      <enum>QListView::Flow::LeftToRight</enum>
-     </property>
-     <property name="isWrapping" stdset="0">
-      <bool>true</bool>
-     </property>
-     <property name="resizeMode">
-      <enum>QListView::ResizeMode::Adjust</enum>
-     </property>
-     <property name="spacing">
-      <number>2</number>
-     </property>
-     <property name="emptyText" stdset="0">
-      <string />
-     </property>
-    </widget>
-   </item>
-   <item>
-    <widget class="QLabel" name="displayed_section_label">
-     <property name="text">
-      <string>显示指标</string>
-     </property>
-     <property name="minimumHeight">
-      <number>22</number>
-     </property>
-     <property name="maximumHeight">
-      <number>22</number>
-     </property>
-     <property name="settingTitle" stdset="0">
-      <bool>true</bool>
-     </property>
-    </widget>
-   </item>
-   <item>
-    <widget class="QLabel" name="displayed_description">
-     <property name="text">
-      <string>拖动指标块调整顺序或分入第一/二行，双击或拖回上方取消显示。</string>
-     </property>
-     <property name="wordWrap">
-      <bool>true</bool>
-     </property>
-     <property name="alignment">
-      <set>Qt::AlignmentFlag::AlignLeft|Qt::AlignmentFlag::AlignTop</set>
-     </property>
-     <property name="settingDescription" stdset="0">
-      <bool>true</bool>
-     </property>
-    </widget>
-   </item>
-   <item>
-    <layout class="QHBoxLayout" name="displayedPanelsLayout">
-     <property name="spacing">
-      <number>12</number>
-     </property>
-     <item>
-      <widget class="QWidget" name="metric_left_panel">
-       <property name="sizePolicy">
-        <sizepolicy hsizetype="Expanding" vsizetype="Preferred">
-         <horstretch>1</horstretch>
-         <verstretch>0</verstretch>
-        </sizepolicy>
-       </property>
-       <layout class="QVBoxLayout" name="metricLeftPanelLayout">
-        <property name="leftMargin">
-         <number>0</number>
+     <layout class="QVBoxLayout" name="metricAvailableSectionLayout">
+      <property name="leftMargin">
+       <number>0</number>
+      </property>
+      <property name="topMargin">
+       <number>0</number>
+      </property>
+      <property name="rightMargin">
+       <number>0</number>
+      </property>
+      <property name="bottomMargin">
+       <number>0</number>
+      </property>
+      <property name="spacing">
+       <number>6</number>
+      </property>
+      <item>
+       <widget class="QLabel" name="available_label">
+        <property name="text">
+         <string>可用指标</string>
         </property>
-        <property name="topMargin">
-         <number>0</number>
+        <property name="minimumHeight">
+         <number>22</number>
         </property>
-        <property name="rightMargin">
-         <number>0</number>
+        <property name="maximumHeight">
+         <number>22</number>
         </property>
-        <property name="bottomMargin">
-         <number>0</number>
+        <property name="settingTitle" stdset="0">
+         <bool>true</bool>
+        </property>
+       </widget>
+      </item>
+      <item>
+       <widget class="QLabel" name="available_description">
+        <property name="text">
+         <string>双击或拖动指标块添加到下方显示指标池。</string>
+        </property>
+        <property name="wordWrap">
+         <bool>true</bool>
+        </property>
+        <property name="alignment">
+         <set>Qt::AlignmentFlag::AlignLeft|Qt::AlignmentFlag::AlignTop</set>
+        </property>
+        <property name="settingDescription" stdset="0">
+         <bool>true</bool>
+        </property>
+       </widget>
+      </item>
+      <item>
+       <widget class="MetricCatalogWidget" name="metric_available_pool">
+        <property name="sizePolicy">
+         <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
+          <horstretch>0</horstretch>
+          <verstretch>0</verstretch>
+         </sizepolicy>
+        </property>
+        <property name="minimumSize">
+         <size>
+          <width>0</width>
+          <height>56</height>
+         </size>
+        </property>
+        <property name="maximumSize">
+         <size>
+          <width>16777215</width>
+          <height>56</height>
+         </size>
+        </property>
+        <property name="frameShape">
+         <enum>QFrame::Shape::NoFrame</enum>
+        </property>
+        <property name="dragEnabled">
+         <bool>true</bool>
+        </property>
+        <property name="dragDropMode">
+         <enum>QAbstractItemView::DragDropMode::DragDrop</enum>
+        </property>
+        <property name="defaultDropAction">
+         <enum>Qt::DropAction::MoveAction</enum>
+        </property>
+        <property name="flow">
+         <enum>QListView::Flow::LeftToRight</enum>
+        </property>
+        <property name="isWrapping" stdset="0">
+         <bool>true</bool>
+        </property>
+        <property name="resizeMode">
+         <enum>QListView::ResizeMode::Adjust</enum>
         </property>
         <property name="spacing">
-         <number>6</number>
+         <number>2</number>
+        </property>
+        <property name="emptyText" stdset="0">
+         <string />
+        </property>
+       </widget>
+      </item>
+     </layout>
+    </widget>
+   </item>
+   <item>
+    <widget class="QWidget" name="metric_displayed_section">
+     <property name="sizePolicy">
+      <sizepolicy hsizetype="Expanding" vsizetype="Preferred">
+       <horstretch>1</horstretch>
+       <verstretch>0</verstretch>
+      </sizepolicy>
+     </property>
+     <layout class="QVBoxLayout" name="metricDisplayedSectionLayout">
+      <property name="leftMargin">
+       <number>0</number>
+      </property>
+      <property name="topMargin">
+       <number>0</number>
+      </property>
+      <property name="rightMargin">
+       <number>0</number>
+      </property>
+      <property name="bottomMargin">
+       <number>0</number>
+      </property>
+      <property name="spacing">
+       <number>6</number>
+      </property>
+      <item>
+       <widget class="QLabel" name="displayed_section_label">
+        <property name="text">
+         <string>显示指标</string>
+        </property>
+        <property name="minimumHeight">
+         <number>22</number>
+        </property>
+        <property name="maximumHeight">
+         <number>22</number>
+        </property>
+        <property name="settingTitle" stdset="0">
+         <bool>true</bool>
+        </property>
+       </widget>
+      </item>
+      <item>
+       <widget class="QLabel" name="displayed_description">
+        <property name="text">
+         <string>拖动指标块调整顺序或分入第一/二行，双击或拖回上方取消显示。</string>
+        </property>
+        <property name="wordWrap">
+         <bool>true</bool>
+        </property>
+        <property name="alignment">
+         <set>Qt::AlignmentFlag::AlignLeft|Qt::AlignmentFlag::AlignTop</set>
+        </property>
+        <property name="settingDescription" stdset="0">
+         <bool>true</bool>
+        </property>
+       </widget>
+      </item>
+      <item>
+       <layout class="QHBoxLayout" name="displayedPanelsLayout">
+        <property name="spacing">
+         <number>12</number>
         </property>
         <item>
-         <layout class="QHBoxLayout" name="displayedHeaderLayout">
-          <property name="spacing">
-           <number>6</number>
+         <widget class="QWidget" name="metric_left_panel">
+          <property name="sizePolicy">
+           <sizepolicy hsizetype="Expanding" vsizetype="Preferred">
+            <horstretch>1</horstretch>
+            <verstretch>0</verstretch>
+           </sizepolicy>
           </property>
-          <item>
-           <widget class="QLabel" name="displayed_label">
-            <property name="text">
-             <string>浮窗</string>
-            </property>
-            <property name="minimumHeight">
-             <number>26</number>
-            </property>
-            <property name="maximumHeight">
-             <number>26</number>
-            </property>
-            <property name="settingTitle" stdset="0">
-             <bool>true</bool>
-            </property>
-           </widget>
-          </item>
-          <item>
-           <spacer name="displayedHeaderSpacer">
-            <property name="orientation">
-             <enum>Qt::Orientation::Horizontal</enum>
-            </property>
-            <property name="sizeHint" stdset="0">
-             <size>
-              <width>0</width>
-              <height>0</height>
-             </size>
-            </property>
-           </spacer>
-          </item>
-          <item>
-           <widget class="QLabel" name="float_two_line_label">
-            <property name="text">
-             <string>双行</string>
-            </property>
-            <property name="minimumHeight">
-             <number>26</number>
-            </property>
-            <property name="maximumHeight">
-             <number>26</number>
-            </property>
-           </widget>
-          </item>
-          <item>
-           <widget class="ToggleSwitch" name="float_two_line_switch">
-            <property name="text">
-             <string>双行</string>
-            </property>
-            <property name="minimumSize">
-             <size>
-              <width>44</width>
-              <height>26</height>
-             </size>
-            </property>
-            <property name="maximumSize">
-             <size>
-              <width>44</width>
-              <height>26</height>
-             </size>
-            </property>
-            <property name="accessibleName">
-             <string>双行</string>
-            </property>
-           </widget>
-          </item>
-         </layout>
-        </item>
-        <item>
-         <widget class="QFrame" name="metric_displayed_container">
-          <property name="frameShape">
-           <enum>QFrame::Shape::NoFrame</enum>
-          </property>
-          <layout class="QVBoxLayout" name="metricDisplayedContainerLayout">
+          <layout class="QVBoxLayout" name="metricLeftPanelLayout">
            <property name="leftMargin">
             <number>0</number>
            </property>
@@ -250,125 +209,108 @@
             <number>0</number>
            </property>
            <property name="spacing">
-            <number>0</number>
+            <number>6</number>
            </property>
            <item>
-            <widget class="QWidget" name="metric_top_row">
-             <layout class="QHBoxLayout" name="metricTopRowLayout">
-              <property name="leftMargin">
-               <number>0</number>
-              </property>
-              <property name="topMargin">
-               <number>0</number>
-              </property>
-              <property name="rightMargin">
-               <number>0</number>
-              </property>
-              <property name="bottomMargin">
-               <number>0</number>
-              </property>
-              <property name="spacing">
-               <number>0</number>
-              </property>
-              <item alignment="Qt::AlignmentFlag::AlignVCenter">
-               <widget class="QLabel" name="metric_row1_badge">
-                <property name="text">
-                 <string>1</string>
+            <layout class="QGridLayout" name="displayedHeaderLayout">
+             <property name="leftMargin">
+              <number>0</number>
+             </property>
+             <property name="topMargin">
+              <number>0</number>
+             </property>
+             <property name="rightMargin">
+              <number>0</number>
+             </property>
+             <property name="bottomMargin">
+              <number>0</number>
+             </property>
+             <property name="horizontalSpacing">
+              <number>6</number>
+             </property>
+             <property name="verticalSpacing">
+              <number>4</number>
+             </property>
+             <item row="0" column="0" alignment="Qt::AlignmentFlag::AlignLeft|Qt::AlignmentFlag::AlignVCenter">
+              <widget class="QLabel" name="displayed_label">
+               <property name="text">
+                <string>浮窗</string>
+               </property>
+               <property name="minimumHeight">
+                <number>26</number>
+               </property>
+               <property name="maximumHeight">
+                <number>26</number>
+               </property>
+               <property name="settingTitle" stdset="0">
+                <bool>true</bool>
+               </property>
+              </widget>
+             </item>
+             <item row="0" column="1" alignment="Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignVCenter">
+              <widget class="QWidget" name="float_header_controls">
+               <layout class="QHBoxLayout" name="floatHeaderControlsLayout">
+                <property name="leftMargin">
+                 <number>0</number>
                 </property>
-                <property name="alignment">
-                 <set>Qt::AlignmentFlag::AlignCenter</set>
+                <property name="topMargin">
+                 <number>0</number>
                 </property>
-                <property name="minimumSize">
-                 <size>
-                  <width>22</width>
-                  <height>22</height>
-                 </size>
+                <property name="rightMargin">
+                 <number>0</number>
                 </property>
-                <property name="maximumSize">
-                 <size>
-                  <width>22</width>
-                  <height>22</height>
-                 </size>
-                </property>
-                <property name="accessibleName">
-                 <string>第 1 行</string>
-                </property>
-               </widget>
-              </item>
-              <item>
-               <widget class="MetricListWidget" name="metric_displayed_pool">
-                <property name="sizePolicy">
-                 <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
-                  <horstretch>0</horstretch>
-                  <verstretch>0</verstretch>
-                 </sizepolicy>
-                </property>
-                <property name="minimumSize">
-                 <size>
-                  <width>0</width>
-                  <height>56</height>
-                 </size>
-                </property>
-                <property name="maximumSize">
-                 <size>
-                  <width>16777215</width>
-                  <height>56</height>
-                 </size>
-                </property>
-                <property name="frameShape">
-                 <enum>QFrame::Shape::NoFrame</enum>
-                </property>
-                <property name="dragEnabled">
-                 <bool>true</bool>
-                </property>
-                <property name="dragDropMode">
-                 <enum>QAbstractItemView::DragDropMode::DragDrop</enum>
-                </property>
-                <property name="defaultDropAction">
-                 <enum>Qt::DropAction::MoveAction</enum>
-                </property>
-                <property name="flow">
-                 <enum>QListView::Flow::LeftToRight</enum>
-                </property>
-                <property name="isWrapping" stdset="0">
-                 <bool>true</bool>
-                </property>
-                <property name="resizeMode">
-                 <enum>QListView::ResizeMode::Adjust</enum>
+                <property name="bottomMargin">
+                 <number>0</number>
                 </property>
                 <property name="spacing">
-                 <number>2</number>
+                 <number>4</number>
                 </property>
-                <property name="emptyText" stdset="0">
-                 <string>拖入要显示的指标</string>
-                </property>
-               </widget>
-              </item>
-             </layout>
-            </widget>
+                <item>
+                 <widget class="QLabel" name="float_two_line_label">
+                  <property name="text">
+                   <string>双行</string>
+                  </property>
+                  <property name="minimumHeight">
+                   <number>26</number>
+                  </property>
+                  <property name="maximumHeight">
+                   <number>26</number>
+                  </property>
+                 </widget>
+                </item>
+                <item>
+                 <widget class="ToggleSwitch" name="float_two_line_switch">
+                  <property name="text">
+                   <string>双行</string>
+                  </property>
+                  <property name="minimumSize">
+                   <size>
+                    <width>44</width>
+                    <height>26</height>
+                   </size>
+                  </property>
+                  <property name="maximumSize">
+                   <size>
+                    <width>44</width>
+                    <height>26</height>
+                   </size>
+                  </property>
+                  <property name="accessibleName">
+                   <string>双行</string>
+                  </property>
+                 </widget>
+                </item>
+               </layout>
+              </widget>
+             </item>
+            </layout>
            </item>
            <item>
-            <widget class="QFrame" name="metric_rows_divider">
-             <property name="minimumSize">
-              <size>
-               <width>0</width>
-               <height>1</height>
-              </size>
-             </property>
-             <property name="maximumSize">
-              <size>
-               <width>16777215</width>
-               <height>1</height>
-              </size>
-             </property>
+            <widget class="QFrame" name="metric_displayed_container">
              <property name="frameShape">
-              <enum>QFrame::Shape::HLine</enum>
+              <enum>QFrame::Shape::NoFrame</enum>
              </property>
-            </widget>
-           </item>
-           <item>
-            <widget class="QWidget" name="metric_bottom_row">
-             <layout class="QHBoxLayout" name="metricBottomRowLayout">
+             <layout class="QVBoxLayout" name="metricDisplayedContainerLayout">
               <property name="leftMargin">
                <number>0</number>
               </property>
@@ -384,78 +326,213 @@
               <property name="spacing">
                <number>0</number>
               </property>
-              <item alignment="Qt::AlignmentFlag::AlignVCenter">
-               <widget class="QLabel" name="metric_row2_badge">
-                <property name="text">
-                 <string>2</string>
-                </property>
-                <property name="alignment">
-                 <set>Qt::AlignmentFlag::AlignCenter</set>
-                </property>
-                <property name="minimumSize">
-                 <size>
-                  <width>22</width>
-                  <height>22</height>
-                 </size>
-                </property>
-                <property name="maximumSize">
-                 <size>
-                  <width>22</width>
-                  <height>22</height>
-                 </size>
-                </property>
-                <property name="accessibleName">
-                 <string>第 2 行</string>
-                </property>
+              <item>
+               <widget class="QWidget" name="metric_top_row">
+                <layout class="QHBoxLayout" name="metricTopRowLayout">
+                 <property name="leftMargin">
+                  <number>0</number>
+                 </property>
+                 <property name="topMargin">
+                  <number>0</number>
+                 </property>
+                 <property name="rightMargin">
+                  <number>0</number>
+                 </property>
+                 <property name="bottomMargin">
+                  <number>0</number>
+                 </property>
+                 <property name="spacing">
+                  <number>0</number>
+                 </property>
+                 <item alignment="Qt::AlignmentFlag::AlignVCenter">
+                  <widget class="QLabel" name="metric_row1_badge">
+                   <property name="text">
+                    <string>1</string>
+                   </property>
+                   <property name="alignment">
+                    <set>Qt::AlignmentFlag::AlignCenter</set>
+                   </property>
+                   <property name="minimumSize">
+                    <size>
+                     <width>22</width>
+                     <height>22</height>
+                    </size>
+                   </property>
+                   <property name="maximumSize">
+                    <size>
+                     <width>22</width>
+                     <height>22</height>
+                    </size>
+                   </property>
+                   <property name="accessibleName">
+                    <string>第 1 行</string>
+                   </property>
+                  </widget>
+                 </item>
+                 <item>
+                  <widget class="MetricListWidget" name="metric_displayed_pool">
+                   <property name="sizePolicy">
+                    <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
+                     <horstretch>0</horstretch>
+                     <verstretch>0</verstretch>
+                    </sizepolicy>
+                   </property>
+                   <property name="minimumSize">
+                    <size>
+                     <width>0</width>
+                     <height>56</height>
+                    </size>
+                   </property>
+                   <property name="maximumSize">
+                    <size>
+                     <width>16777215</width>
+                     <height>56</height>
+                    </size>
+                   </property>
+                   <property name="frameShape">
+                    <enum>QFrame::Shape::NoFrame</enum>
+                   </property>
+                   <property name="dragEnabled">
+                    <bool>true</bool>
+                   </property>
+                   <property name="dragDropMode">
+                    <enum>QAbstractItemView::DragDropMode::DragDrop</enum>
+                   </property>
+                   <property name="defaultDropAction">
+                    <enum>Qt::DropAction::MoveAction</enum>
+                   </property>
+                   <property name="flow">
+                    <enum>QListView::Flow::LeftToRight</enum>
+                   </property>
+                   <property name="isWrapping" stdset="0">
+                    <bool>true</bool>
+                   </property>
+                   <property name="resizeMode">
+                    <enum>QListView::ResizeMode::Adjust</enum>
+                   </property>
+                   <property name="spacing">
+                    <number>2</number>
+                   </property>
+                   <property name="emptyText" stdset="0">
+                    <string>拖入要显示的指标</string>
+                   </property>
+                  </widget>
+                 </item>
+                </layout>
                </widget>
               </item>
               <item>
-               <widget class="MetricListWidget" name="metric_displayed_bottom_pool">
-                <property name="sizePolicy">
-                 <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
-                  <horstretch>0</horstretch>
-                  <verstretch>0</verstretch>
-                 </sizepolicy>
-                </property>
+               <widget class="QFrame" name="metric_rows_divider">
                 <property name="minimumSize">
                  <size>
                   <width>0</width>
-                  <height>26</height>
+                  <height>1</height>
                  </size>
                 </property>
                 <property name="maximumSize">
                  <size>
                   <width>16777215</width>
-                  <height>26</height>
+                  <height>1</height>
                  </size>
                 </property>
                 <property name="frameShape">
-                 <enum>QFrame::Shape::NoFrame</enum>
+                 <enum>QFrame::Shape::HLine</enum>
                 </property>
-                <property name="dragEnabled">
-                 <bool>true</bool>
-                </property>
-                <property name="dragDropMode">
-                 <enum>QAbstractItemView::DragDropMode::DragDrop</enum>
-                </property>
-                <property name="defaultDropAction">
-                 <enum>Qt::DropAction::MoveAction</enum>
-                </property>
-                <property name="flow">
-                 <enum>QListView::Flow::LeftToRight</enum>
-                </property>
-                <property name="isWrapping" stdset="0">
-                 <bool>true</bool>
-                </property>
-                <property name="resizeMode">
-                 <enum>QListView::ResizeMode::Adjust</enum>
-                </property>
-                <property name="spacing">
-                 <number>2</number>
-                </property>
-                <property name="emptyText" stdset="0">
-                 <string>拖入指标</string>
-                </property>
+               </widget>
+              </item>
+              <item>
+               <widget class="QWidget" name="metric_bottom_row">
+                <layout class="QHBoxLayout" name="metricBottomRowLayout">
+                 <property name="leftMargin">
+                  <number>0</number>
+                 </property>
+                 <property name="topMargin">
+                  <number>0</number>
+                 </property>
+                 <property name="rightMargin">
+                  <number>0</number>
+                 </property>
+                 <property name="bottomMargin">
+                  <number>0</number>
+                 </property>
+                 <property name="spacing">
+                  <number>0</number>
+                 </property>
+                 <item alignment="Qt::AlignmentFlag::AlignVCenter">
+                  <widget class="QLabel" name="metric_row2_badge">
+                   <property name="text">
+                    <string>2</string>
+                   </property>
+                   <property name="alignment">
+                    <set>Qt::AlignmentFlag::AlignCenter</set>
+                   </property>
+                   <property name="minimumSize">
+                    <size>
+                     <width>22</width>
+                     <height>22</height>
+                    </size>
+                   </property>
+                   <property name="maximumSize">
+                    <size>
+                     <width>22</width>
+                     <height>22</height>
+                    </size>
+                   </property>
+                   <property name="accessibleName">
+                    <string>第 2 行</string>
+                   </property>
+                  </widget>
+                 </item>
+                 <item>
+                  <widget class="MetricListWidget" name="metric_displayed_bottom_pool">
+                   <property name="sizePolicy">
+                    <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
+                     <horstretch>0</horstretch>
+                     <verstretch>0</verstretch>
+                    </sizepolicy>
+                   </property>
+                   <property name="minimumSize">
+                    <size>
+                     <width>0</width>
+                     <height>26</height>
+                    </size>
+                   </property>
+                   <property name="maximumSize">
+                    <size>
+                     <width>16777215</width>
+                     <height>26</height>
+                    </size>
+                   </property>
+                   <property name="frameShape">
+                    <enum>QFrame::Shape::NoFrame</enum>
+                   </property>
+                   <property name="dragEnabled">
+                    <bool>true</bool>
+                   </property>
+                   <property name="dragDropMode">
+                    <enum>QAbstractItemView::DragDropMode::DragDrop</enum>
+                   </property>
+                   <property name="defaultDropAction">
+                    <enum>Qt::DropAction::MoveAction</enum>
+                   </property>
+                   <property name="flow">
+                    <enum>QListView::Flow::LeftToRight</enum>
+                   </property>
+                   <property name="isWrapping" stdset="0">
+                    <bool>true</bool>
+                   </property>
+                   <property name="resizeMode">
+                    <enum>QListView::ResizeMode::Adjust</enum>
+                   </property>
+                   <property name="spacing">
+                    <number>2</number>
+                   </property>
+                   <property name="emptyText" stdset="0">
+                    <string>拖入指标</string>
+                   </property>
+                  </widget>
+                 </item>
+                </layout>
                </widget>
               </item>
              </layout>
@@ -464,110 +541,15 @@
           </layout>
          </widget>
         </item>
-       </layout>
-      </widget>
-     </item>
-     <item>
-      <widget class="QWidget" name="metric_right_panel">
-       <property name="sizePolicy">
-        <sizepolicy hsizetype="Expanding" vsizetype="Preferred">
-         <horstretch>1</horstretch>
-         <verstretch>0</verstretch>
-        </sizepolicy>
-       </property>
-       <layout class="QVBoxLayout" name="metricRightPanelLayout">
-        <property name="leftMargin">
-         <number>0</number>
-        </property>
-        <property name="topMargin">
-         <number>0</number>
-        </property>
-        <property name="rightMargin">
-         <number>0</number>
-        </property>
-        <property name="bottomMargin">
-         <number>0</number>
-        </property>
-        <property name="spacing">
-         <number>6</number>
-        </property>
         <item>
-         <layout class="QHBoxLayout" name="barDisplayedHeaderLayout">
-          <property name="spacing">
-           <number>6</number>
+         <widget class="QWidget" name="metric_right_panel">
+          <property name="sizePolicy">
+           <sizepolicy hsizetype="Expanding" vsizetype="Preferred">
+            <horstretch>1</horstretch>
+            <verstretch>0</verstretch>
+           </sizepolicy>
           </property>
-          <item>
-           <widget class="QLabel" name="bar_displayed_label">
-            <property name="text">
-             <string>菜单栏</string>
-            </property>
-            <property name="minimumHeight">
-             <number>26</number>
-            </property>
-            <property name="maximumHeight">
-             <number>26</number>
-            </property>
-            <property name="settingTitle" stdset="0">
-             <bool>true</bool>
-            </property>
-           </widget>
-          </item>
-          <item>
-           <spacer name="barDisplayedHeaderSpacer">
-            <property name="orientation">
-             <enum>Qt::Orientation::Horizontal</enum>
-            </property>
-            <property name="sizeHint" stdset="0">
-             <size>
-              <width>0</width>
-              <height>0</height>
-             </size>
-            </property>
-           </spacer>
-          </item>
-          <item>
-           <widget class="QLabel" name="bar_two_line_label">
-            <property name="text">
-             <string>双行</string>
-            </property>
-            <property name="minimumHeight">
-             <number>26</number>
-            </property>
-            <property name="maximumHeight">
-             <number>26</number>
-            </property>
-           </widget>
-          </item>
-          <item>
-           <widget class="ToggleSwitch" name="bar_two_line_switch">
-            <property name="text">
-             <string>双行</string>
-            </property>
-            <property name="minimumSize">
-             <size>
-              <width>44</width>
-              <height>26</height>
-             </size>
-            </property>
-            <property name="maximumSize">
-             <size>
-              <width>44</width>
-              <height>26</height>
-             </size>
-            </property>
-            <property name="accessibleName">
-             <string>双行</string>
-            </property>
-           </widget>
-          </item>
-         </layout>
-        </item>
-        <item>
-         <widget class="QFrame" name="metric_bar_displayed_container">
-          <property name="frameShape">
-           <enum>QFrame::Shape::NoFrame</enum>
-          </property>
-          <layout class="QVBoxLayout" name="metricBarDisplayedContainerLayout">
+          <layout class="QVBoxLayout" name="metricRightPanelLayout">
            <property name="leftMargin">
             <number>0</number>
            </property>
@@ -581,125 +563,196 @@
             <number>0</number>
            </property>
            <property name="spacing">
-            <number>0</number>
+            <number>6</number>
            </property>
            <item>
-            <widget class="QWidget" name="metric_bar_top_row">
-             <layout class="QHBoxLayout" name="metricBarTopRowLayout">
-              <property name="leftMargin">
-               <number>0</number>
-              </property>
-              <property name="topMargin">
-               <number>0</number>
-              </property>
-              <property name="rightMargin">
-               <number>0</number>
-              </property>
-              <property name="bottomMargin">
-               <number>0</number>
-              </property>
-              <property name="spacing">
-               <number>0</number>
-              </property>
-              <item alignment="Qt::AlignmentFlag::AlignVCenter">
-               <widget class="QLabel" name="metric_bar_row1_badge">
-                <property name="text">
-                 <string>1</string>
+            <layout class="QGridLayout" name="barDisplayedHeaderLayout">
+             <property name="leftMargin">
+              <number>0</number>
+             </property>
+             <property name="topMargin">
+              <number>0</number>
+             </property>
+             <property name="rightMargin">
+              <number>0</number>
+             </property>
+             <property name="bottomMargin">
+              <number>0</number>
+             </property>
+             <property name="horizontalSpacing">
+              <number>6</number>
+             </property>
+             <property name="verticalSpacing">
+              <number>4</number>
+             </property>
+             <item row="0" column="0" alignment="Qt::AlignmentFlag::AlignLeft|Qt::AlignmentFlag::AlignVCenter">
+              <widget class="QWidget" name="bar_title_container">
+               <layout class="QHBoxLayout" name="barTitleContainerLayout">
+                <property name="leftMargin">
+                 <number>0</number>
                 </property>
-                <property name="alignment">
-                 <set>Qt::AlignmentFlag::AlignCenter</set>
+                <property name="topMargin">
+                 <number>0</number>
                 </property>
-                <property name="minimumSize">
-                 <size>
-                  <width>22</width>
-                  <height>22</height>
-                 </size>
+                <property name="rightMargin">
+                 <number>0</number>
                 </property>
-                <property name="maximumSize">
-                 <size>
-                  <width>22</width>
-                  <height>22</height>
-                 </size>
-                </property>
-                <property name="accessibleName">
-                 <string>第 1 行</string>
-                </property>
-               </widget>
-              </item>
-              <item>
-               <widget class="MetricListWidget" name="metric_bar_displayed_pool">
-                <property name="sizePolicy">
-                 <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
-                  <horstretch>0</horstretch>
-                  <verstretch>0</verstretch>
-                 </sizepolicy>
-                </property>
-                <property name="minimumSize">
-                 <size>
-                  <width>0</width>
-                  <height>56</height>
-                 </size>
-                </property>
-                <property name="maximumSize">
-                 <size>
-                  <width>16777215</width>
-                  <height>56</height>
-                 </size>
-                </property>
-                <property name="frameShape">
-                 <enum>QFrame::Shape::NoFrame</enum>
-                </property>
-                <property name="dragEnabled">
-                 <bool>true</bool>
-                </property>
-                <property name="dragDropMode">
-                 <enum>QAbstractItemView::DragDropMode::DragDrop</enum>
-                </property>
-                <property name="defaultDropAction">
-                 <enum>Qt::DropAction::MoveAction</enum>
-                </property>
-                <property name="flow">
-                 <enum>QListView::Flow::LeftToRight</enum>
-                </property>
-                <property name="isWrapping" stdset="0">
-                 <bool>true</bool>
-                </property>
-                <property name="resizeMode">
-                 <enum>QListView::ResizeMode::Adjust</enum>
+                <property name="bottomMargin">
+                 <number>0</number>
                 </property>
                 <property name="spacing">
-                 <number>2</number>
+                 <number>5</number>
                 </property>
-                <property name="emptyText" stdset="0">
-                 <string>拖入要显示的指标</string>
+                <item>
+                 <widget class="QLabel" name="bar_displayed_label">
+                  <property name="text">
+                   <string>菜单栏</string>
+                  </property>
+                  <property name="minimumHeight">
+                   <number>26</number>
+                  </property>
+                  <property name="maximumHeight">
+                   <number>26</number>
+                  </property>
+                  <property name="settingTitle" stdset="0">
+                   <bool>true</bool>
+                  </property>
+                 </widget>
+                </item>
+                <item alignment="Qt::AlignmentFlag::AlignVCenter">
+                 <widget class="MetricLimitBadge" name="bar_limit_badge">
+                  <property name="minimumSize">
+                   <size>
+                    <width>16</width>
+                    <height>16</height>
+                   </size>
+                  </property>
+                  <property name="maximumSize">
+                   <size>
+                    <width>16</width>
+                    <height>16</height>
+                   </size>
+                  </property>
+                 </widget>
+                </item>
+               </layout>
+              </widget>
+             </item>
+             <item row="0" column="1" alignment="Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignVCenter">
+              <widget class="QWidget" name="bar_header_controls">
+               <layout class="QHBoxLayout" name="barHeaderControlsLayout">
+                <property name="leftMargin">
+                 <number>0</number>
                 </property>
-               </widget>
-              </item>
-             </layout>
-            </widget>
+                <property name="topMargin">
+                 <number>0</number>
+                </property>
+                <property name="rightMargin">
+                 <number>0</number>
+                </property>
+                <property name="bottomMargin">
+                 <number>0</number>
+                </property>
+                <property name="spacing">
+                 <number>4</number>
+                </property>
+                <item>
+                 <widget class="QLabel" name="bar_sync_label">
+                  <property name="text">
+                   <string>同步浮窗</string>
+                  </property>
+                  <property name="minimumHeight">
+                   <number>26</number>
+                  </property>
+                  <property name="maximumHeight">
+                   <number>26</number>
+                  </property>
+                 </widget>
+                </item>
+                <item>
+                 <widget class="ToggleSwitch" name="bar_sync_switch">
+                  <property name="text">
+                   <string>同步浮窗</string>
+                  </property>
+                  <property name="minimumSize">
+                   <size>
+                    <width>44</width>
+                    <height>26</height>
+                   </size>
+                  </property>
+                  <property name="maximumSize">
+                   <size>
+                    <width>44</width>
+                    <height>26</height>
+                   </size>
+                  </property>
+                  <property name="accessibleName">
+                   <string>同步浮窗</string>
+                  </property>
+                 </widget>
+                </item>
+                <item>
+                 <spacer name="barHeaderControlsGap">
+                  <property name="orientation">
+                   <enum>Qt::Orientation::Horizontal</enum>
+                  </property>
+                  <property name="sizeType">
+                   <enum>QSizePolicy::Policy::Fixed</enum>
+                  </property>
+                  <property name="sizeHint" stdset="0">
+                   <size>
+                    <width>4</width>
+                    <height>0</height>
+                   </size>
+                  </property>
+                 </spacer>
+                </item>
+                <item>
+                 <widget class="QLabel" name="bar_two_line_label">
+                  <property name="text">
+                   <string>双行</string>
+                  </property>
+                  <property name="minimumHeight">
+                   <number>26</number>
+                  </property>
+                  <property name="maximumHeight">
+                   <number>26</number>
+                  </property>
+                 </widget>
+                </item>
+                <item>
+                 <widget class="ToggleSwitch" name="bar_two_line_switch">
+                  <property name="text">
+                   <string>双行</string>
+                  </property>
+                  <property name="minimumSize">
+                   <size>
+                    <width>44</width>
+                    <height>26</height>
+                   </size>
+                  </property>
+                  <property name="maximumSize">
+                   <size>
+                    <width>44</width>
+                    <height>26</height>
+                   </size>
+                  </property>
+                  <property name="accessibleName">
+                   <string>双行</string>
+                  </property>
+                 </widget>
+                </item>
+               </layout>
+              </widget>
+             </item>
+            </layout>
            </item>
            <item>
-            <widget class="QFrame" name="metric_bar_rows_divider">
-             <property name="minimumSize">
-              <size>
-               <width>0</width>
-               <height>1</height>
-              </size>
-             </property>
-             <property name="maximumSize">
-              <size>
-               <width>16777215</width>
-               <height>1</height>
-              </size>
-             </property>
+            <widget class="QFrame" name="metric_bar_displayed_container">
              <property name="frameShape">
-              <enum>QFrame::Shape::HLine</enum>
+              <enum>QFrame::Shape::NoFrame</enum>
              </property>
-            </widget>
-           </item>
-           <item>
-            <widget class="QWidget" name="metric_bar_bottom_row">
-             <layout class="QHBoxLayout" name="metricBarBottomRowLayout">
+             <layout class="QVBoxLayout" name="metricBarDisplayedContainerLayout">
               <property name="leftMargin">
                <number>0</number>
               </property>
@@ -715,78 +768,213 @@
               <property name="spacing">
                <number>0</number>
               </property>
-              <item alignment="Qt::AlignmentFlag::AlignVCenter">
-               <widget class="QLabel" name="metric_bar_row2_badge">
-                <property name="text">
-                 <string>2</string>
-                </property>
-                <property name="alignment">
-                 <set>Qt::AlignmentFlag::AlignCenter</set>
-                </property>
-                <property name="minimumSize">
-                 <size>
-                  <width>22</width>
-                  <height>22</height>
-                 </size>
-                </property>
-                <property name="maximumSize">
-                 <size>
-                  <width>22</width>
-                  <height>22</height>
-                 </size>
-                </property>
-                <property name="accessibleName">
-                 <string>第 2 行</string>
-                </property>
+              <item>
+               <widget class="QWidget" name="metric_bar_top_row">
+                <layout class="QHBoxLayout" name="metricBarTopRowLayout">
+                 <property name="leftMargin">
+                  <number>0</number>
+                 </property>
+                 <property name="topMargin">
+                  <number>0</number>
+                 </property>
+                 <property name="rightMargin">
+                  <number>0</number>
+                 </property>
+                 <property name="bottomMargin">
+                  <number>0</number>
+                 </property>
+                 <property name="spacing">
+                  <number>0</number>
+                 </property>
+                 <item alignment="Qt::AlignmentFlag::AlignVCenter">
+                  <widget class="QLabel" name="metric_bar_row1_badge">
+                   <property name="text">
+                    <string>1</string>
+                   </property>
+                   <property name="alignment">
+                    <set>Qt::AlignmentFlag::AlignCenter</set>
+                   </property>
+                   <property name="minimumSize">
+                    <size>
+                     <width>22</width>
+                     <height>22</height>
+                    </size>
+                   </property>
+                   <property name="maximumSize">
+                    <size>
+                     <width>22</width>
+                     <height>22</height>
+                    </size>
+                   </property>
+                   <property name="accessibleName">
+                    <string>第 1 行</string>
+                   </property>
+                  </widget>
+                 </item>
+                 <item>
+                  <widget class="MetricListWidget" name="metric_bar_displayed_pool">
+                   <property name="sizePolicy">
+                    <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
+                     <horstretch>0</horstretch>
+                     <verstretch>0</verstretch>
+                    </sizepolicy>
+                   </property>
+                   <property name="minimumSize">
+                    <size>
+                     <width>0</width>
+                     <height>56</height>
+                    </size>
+                   </property>
+                   <property name="maximumSize">
+                    <size>
+                     <width>16777215</width>
+                     <height>56</height>
+                    </size>
+                   </property>
+                   <property name="frameShape">
+                    <enum>QFrame::Shape::NoFrame</enum>
+                   </property>
+                   <property name="dragEnabled">
+                    <bool>true</bool>
+                   </property>
+                   <property name="dragDropMode">
+                    <enum>QAbstractItemView::DragDropMode::DragDrop</enum>
+                   </property>
+                   <property name="defaultDropAction">
+                    <enum>Qt::DropAction::MoveAction</enum>
+                   </property>
+                   <property name="flow">
+                    <enum>QListView::Flow::LeftToRight</enum>
+                   </property>
+                   <property name="isWrapping" stdset="0">
+                    <bool>true</bool>
+                   </property>
+                   <property name="resizeMode">
+                    <enum>QListView::ResizeMode::Adjust</enum>
+                   </property>
+                   <property name="spacing">
+                    <number>2</number>
+                   </property>
+                   <property name="emptyText" stdset="0">
+                    <string>拖入要显示的指标</string>
+                   </property>
+                  </widget>
+                 </item>
+                </layout>
                </widget>
               </item>
               <item>
-               <widget class="MetricListWidget" name="metric_bar_displayed_bottom_pool">
-                <property name="sizePolicy">
-                 <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
-                  <horstretch>0</horstretch>
-                  <verstretch>0</verstretch>
-                 </sizepolicy>
-                </property>
+               <widget class="QFrame" name="metric_bar_rows_divider">
                 <property name="minimumSize">
                  <size>
                   <width>0</width>
-                  <height>26</height>
+                  <height>1</height>
                  </size>
                 </property>
                 <property name="maximumSize">
                  <size>
                   <width>16777215</width>
-                  <height>26</height>
+                  <height>1</height>
                  </size>
                 </property>
                 <property name="frameShape">
-                 <enum>QFrame::Shape::NoFrame</enum>
+                 <enum>QFrame::Shape::HLine</enum>
                 </property>
-                <property name="dragEnabled">
-                 <bool>true</bool>
-                </property>
-                <property name="dragDropMode">
-                 <enum>QAbstractItemView::DragDropMode::DragDrop</enum>
-                </property>
-                <property name="defaultDropAction">
-                 <enum>Qt::DropAction::MoveAction</enum>
-                </property>
-                <property name="flow">
-                 <enum>QListView::Flow::LeftToRight</enum>
-                </property>
-                <property name="isWrapping" stdset="0">
-                 <bool>true</bool>
-                </property>
-                <property name="resizeMode">
-                 <enum>QListView::ResizeMode::Adjust</enum>
-                </property>
-                <property name="spacing">
-                 <number>2</number>
-                </property>
-                <property name="emptyText" stdset="0">
-                 <string>拖入指标</string>
-                </property>
+               </widget>
+              </item>
+              <item>
+               <widget class="QWidget" name="metric_bar_bottom_row">
+                <layout class="QHBoxLayout" name="metricBarBottomRowLayout">
+                 <property name="leftMargin">
+                  <number>0</number>
+                 </property>
+                 <property name="topMargin">
+                  <number>0</number>
+                 </property>
+                 <property name="rightMargin">
+                  <number>0</number>
+                 </property>
+                 <property name="bottomMargin">
+                  <number>0</number>
+                 </property>
+                 <property name="spacing">
+                  <number>0</number>
+                 </property>
+                 <item alignment="Qt::AlignmentFlag::AlignVCenter">
+                  <widget class="QLabel" name="metric_bar_row2_badge">
+                   <property name="text">
+                    <string>2</string>
+                   </property>
+                   <property name="alignment">
+                    <set>Qt::AlignmentFlag::AlignCenter</set>
+                   </property>
+                   <property name="minimumSize">
+                    <size>
+                     <width>22</width>
+                     <height>22</height>
+                    </size>
+                   </property>
+                   <property name="maximumSize">
+                    <size>
+                     <width>22</width>
+                     <height>22</height>
+                    </size>
+                   </property>
+                   <property name="accessibleName">
+                    <string>第 2 行</string>
+                   </property>
+                  </widget>
+                 </item>
+                 <item>
+                  <widget class="MetricListWidget" name="metric_bar_displayed_bottom_pool">
+                   <property name="sizePolicy">
+                    <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
+                     <horstretch>0</horstretch>
+                     <verstretch>0</verstretch>
+                    </sizepolicy>
+                   </property>
+                   <property name="minimumSize">
+                    <size>
+                     <width>0</width>
+                     <height>26</height>
+                    </size>
+                   </property>
+                   <property name="maximumSize">
+                    <size>
+                     <width>16777215</width>
+                     <height>26</height>
+                    </size>
+                   </property>
+                   <property name="frameShape">
+                    <enum>QFrame::Shape::NoFrame</enum>
+                   </property>
+                   <property name="dragEnabled">
+                    <bool>true</bool>
+                   </property>
+                   <property name="dragDropMode">
+                    <enum>QAbstractItemView::DragDropMode::DragDrop</enum>
+                   </property>
+                   <property name="defaultDropAction">
+                    <enum>Qt::DropAction::MoveAction</enum>
+                   </property>
+                   <property name="flow">
+                    <enum>QListView::Flow::LeftToRight</enum>
+                   </property>
+                   <property name="isWrapping" stdset="0">
+                    <bool>true</bool>
+                   </property>
+                   <property name="resizeMode">
+                    <enum>QListView::ResizeMode::Adjust</enum>
+                   </property>
+                   <property name="spacing">
+                    <number>2</number>
+                   </property>
+                   <property name="emptyText" stdset="0">
+                    <string>拖入指标</string>
+                   </property>
+                  </widget>
+                 </item>
+                </layout>
                </widget>
               </item>
              </layout>
@@ -796,9 +984,9 @@
          </widget>
         </item>
        </layout>
-      </widget>
-     </item>
-    </layout>
+      </item>
+     </layout>
+    </widget>
    </item>
   </layout>
  </widget>
@@ -811,6 +999,11 @@
   <customwidget>
    <class>MetricListWidget</class>
    <extends>QListWidget</extends>
+   <header>stockwidget.ui.controls.metrics</header>
+  </customwidget>
+  <customwidget>
+   <class>MetricLimitBadge</class>
+   <extends>QWidget</extends>
    <header>stockwidget.ui.controls.metrics</header>
   </customwidget>
   <customwidget>

@@ -1,18 +1,29 @@
-"""固定指标目录与已显示指标池；负责单/双池选择、拖动排序和编辑交互。"""
+"""固定指标目录与已显示指标池；负责浮窗/系统栏双池选择、横纵向布局、拖动排序和编辑交互。"""
 
-from PySide6.QtCore import QByteArray, QMimeData, QPoint, QRectF, QSignalBlocker, QSize, Qt, Signal
-from PySide6.QtGui import QColor, QCursor, QDrag, QKeyEvent, QPainter, QPalette, QPixmap
-from PySide6.QtWidgets import QListWidget, QListWidgetItem, QWidget
+from PySide6.QtCore import QByteArray, QMimeData, QPoint, QPointF, QRectF, QSignalBlocker, QSize, Qt, Signal
+from PySide6.QtGui import QColor, QCursor, QDrag, QKeyEvent, QPainter, QPalette, QPen, QPixmap
+from PySide6.QtWidgets import (
+    QBoxLayout,
+    QFrame,
+    QListWidget,
+    QListWidgetItem,
+    QSizePolicy,
+    QSpacerItem,
+    QStyle,
+    QStyledItemDelegate,
+    QWidget,
+)
 
 from stockwidget.core.quote_presentation import (
     METRIC_BY_ID,
     METRIC_SPECS,
     normalize_visible_metrics,
 )
-from stockwidget.ui.controls.style import accent_color, accent_rgba, theme_palette
+from stockwidget.ui.controls.style import accent_color, theme_palette
 
 
 _METRIC_MIME_TYPE = "application/x-stockwidget-metric"
+_OVERFLOW_ROLE = Qt.ItemDataRole.UserRole + 1
 _POOL_AVAILABLE = "available"
 _POOL_DISPLAYED = "displayed"
 _POOL_TOP = "displayed_top"
@@ -31,6 +42,83 @@ def _pool_side(pool_name: str) -> str:
     if pool_name in _BAR_POOLS:
         return "bar"
     return "available"
+
+
+class MetricLimitBadge(QWidget):
+    """红色圆圈感叹号徽标，用于提示任务栏纵向指标数量已达上限。"""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._dark = False
+        self.setFixedSize(16, 16)
+        self.setAccessibleName("指标数量达上限")
+
+    def set_theme(self, dark: bool):
+        self._dark = bool(dark)
+        self.update()
+
+    def paintEvent(self, _event):
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        bg = QColor("#FF5A5F") if self._dark else QColor("#E53935")
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(bg)
+        painter.drawEllipse(QRectF(1.0, 1.0, 14.0, 14.0))
+
+        pen = QPen(QColor("#FFFFFF"), 1.8)
+        pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+        painter.setPen(pen)
+        painter.drawLine(QPointF(8.0, 4.3), QPointF(8.0, 8.8))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor("#FFFFFF"))
+        painter.drawEllipse(QPointF(8.0, 11.4), 1.05, 1.05)
+        painter.end()
+
+
+class MetricChipDelegate(QStyledItemDelegate):
+    """自绘圆角指标块，支持禁用态及任务栏超上限变灰态。"""
+
+    def paint(self, painter: QPainter, option, index):
+        widget = option.widget
+        dark = bool(getattr(widget, "_dark", False))
+        enabled = bool(option.state & QStyle.StateFlag.State_Enabled)
+        hovered = bool(option.state & QStyle.StateFlag.State_MouseOver)
+        selected = bool(option.state & QStyle.StateFlag.State_Selected)
+        overflow = bool(index.data(_OVERFLOW_ROLE))
+
+        accent = accent_color()
+        if not enabled:
+            if overflow:
+                bg = QColor(255, 255, 255, 6) if dark else QColor(0, 0, 0, 5)
+                text_color = QColor("#6E7178") if dark else QColor("#AEAFB5")
+            else:
+                bg = QColor(255, 255, 255, 10) if dark else QColor(0, 0, 0, 8)
+                text_color = QColor("#A8ABB1") if dark else QColor("#888888")
+        elif overflow:
+            if hovered or selected:
+                bg = QColor(accent.red(), accent.green(), accent.blue(), round(255 * (0.10 if dark else 0.07)))
+            else:
+                bg = QColor(255, 255, 255, 11) if dark else QColor(0, 0, 0, 8)
+            text_color = QColor("#787B83") if dark else QColor("#96989E")
+        else:
+            if hovered or selected:
+                bg = QColor(accent.red(), accent.green(), accent.blue(), round(255 * (0.12 if dark else 0.08)))
+            else:
+                bg = QColor(255, 255, 255, 31) if dark else QColor(0, 0, 0, 18)
+            text_color = option.palette.color(QPalette.ColorRole.Text)
+
+        painter.save()
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        rect = QRectF(option.rect)
+        if getattr(widget, "_vertical_flow", False) and widget.isWrapping():
+            rect = rect.adjusted(2.0, 2.0, -2.0, -2.0)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(bg)
+        painter.drawRoundedRect(rect, 5.0, 5.0)
+        painter.setFont(option.font)
+        painter.setPen(text_color)
+        painter.drawText(rect, Qt.AlignmentFlag.AlignCenter, str(index.data(Qt.ItemDataRole.DisplayRole) or ""))
+        painter.restore()
 
 
 class MetricListWidget(QListWidget):
@@ -60,19 +148,68 @@ class MetricListWidget(QListWidget):
         # 指标块按文字宽度自适应，禁省略号，避免文字显示成“...”
         self.setTextElideMode(Qt.TextElideMode.ElideNone)
         self.setHorizontalScrollMode(QListWidget.ScrollMode.ScrollPerPixel)
+        self.setVerticalScrollMode(QListWidget.ScrollMode.ScrollPerPixel)
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
         self.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
         self.setSpacing(2)
+        self.setAttribute(Qt.WidgetAttribute.WA_Hover, True)
+        self.viewport().setMouseTracking(True)
+        self._chip_delegate = MetricChipDelegate(self)
+        self.setItemDelegate(self._chip_delegate)
         self.setToolTip("拖动或双击可用指标添加；拖动已显示指标排序，双击或拖回目录移除")
         self.itemClicked.connect(self._on_item_clicked)
         self.itemDoubleClicked.connect(self._activate_item)
+        self._dark = False
         self._drag_chip_bg = QColor(0, 0, 0, 18)
         self._drag_radius = 5.0
         # 拖拽时目标插入位置指示（None 表示未在拖拽中）
         self._drop_indicator_index = None
         self._drop_color = accent_color()
         self._transparent_bg = False
+        self._vertical_flow = False
+        self._uniform_chip_width = 0
+        self._overflow_limit: int | None = None
         self.set_theme(False)
+
+    def _chip_size_hint(self, text: str) -> QSize:
+        if self._vertical_flow and self._uniform_chip_width > 0:
+            return QSize(self._uniform_chip_width, 22)
+        width = self.fontMetrics().horizontalAdvance(text) + 14
+        return QSize(max(38, width), 22)
+
+    def set_vertical_flow(self, vertical: bool, *, wrapping: bool = False, uniform_width: int = 0):
+        self._vertical_flow = bool(vertical)
+        self._uniform_chip_width = max(0, int(uniform_width))
+        if self._vertical_flow:
+            self.setFlow(QListWidget.Flow.TopToBottom)
+            self.setWrapping(bool(wrapping))
+            if wrapping and self._uniform_chip_width > 0:
+                self.setGridSize(QSize(self._uniform_chip_width + 4, 26))
+            else:
+                self.setGridSize(QSize())
+        else:
+            self.setFlow(QListWidget.Flow.LeftToRight)
+            self.setWrapping(True)
+            self.setGridSize(QSize())
+        for row in range(self.count()):
+            item = self.item(row)
+            item.setSizeHint(self._chip_size_hint(item.text()))
+        self.doItemsLayout()
+        self.viewport().update()
+
+    def set_overflow_limit(self, limit: int | None):
+        self._overflow_limit = None if limit is None else max(0, int(limit))
+        self._apply_overflow_roles()
+        self.viewport().update()
+
+    def _apply_overflow_roles(self):
+        limit = self._overflow_limit
+        for row in range(self.count()):
+            item = self.item(row)
+            overflow = limit is not None and row >= limit
+            item.setData(_OVERFLOW_ROLE, overflow)
+            if not self.fixed_catalog:
+                item.setToolTip("超出任务栏当前布局显示上限，不会显示" if overflow else "")
 
     def set_metric_ids(self, metric_ids: list[str]):
         current_metric_id = self.current_metric_id()
@@ -87,11 +224,11 @@ class MetricListWidget(QListWidget):
                 | Qt.ItemFlag.ItemIsSelectable
                 | Qt.ItemFlag.ItemIsDragEnabled
             )
-            width = self.fontMetrics().horizontalAdvance(text) + 14
-            item.setSizeHint(QSize(max(38, width), 22))
+            item.setSizeHint(self._chip_size_hint(text))
             self.addItem(item)
             if metric_id == current_metric_id:
                 self.setCurrentItem(item)
+        self._apply_overflow_roles()
         self.viewport().update()
 
     def current_metric_id(self) -> str | None:
@@ -102,25 +239,23 @@ class MetricListWidget(QListWidget):
         return metric_id if metric_id in METRIC_BY_ID else None
 
     def set_theme(self, dark: bool):
+        self._dark = bool(dark)
         foreground = theme_palette(dark, self.palette()).color(QPalette.Text).name()
         if dark:
             pool_bg = "rgba(255, 255, 255, 0.06)"
-            chip = "rgba(255, 255, 255, 0.12)"
-            hover = accent_rgba(0.12)
+            pool_disabled_bg = "rgba(255, 255, 255, 0.035)"
             scroll_handle = "rgba(255, 255, 255, 0.34)"
             self._drag_chip_bg = QColor(255, 255, 255, 31)
         else:
             pool_bg = "rgba(0, 0, 0, 0.05)"
-            chip = "rgba(0, 0, 0, 0.07)"
-            hover = accent_rgba(0.08)
+            pool_disabled_bg = "rgba(0, 0, 0, 0.03)"
             scroll_handle = "rgba(0, 0, 0, 0.28)"
             self._drag_chip_bg = QColor(0, 0, 0, 18)
         self._drop_color = accent_color()
-        disabled_chip = "rgba(255, 255, 255, 0.04)" if dark else "rgba(0, 0, 0, 0.03)"
-        disabled_text = "#A8ABB1" if dark else "#888888"
         pad = "padding: 0px;" if (self.fixed_catalog or self._transparent_bg) else "padding: 2px;"
         if self.fixed_catalog or self._transparent_bg:
             pool_bg = "transparent"
+            pool_disabled_bg = "transparent"
         self.setStyleSheet(f"""
             QListWidget {{
                 color: {foreground};
@@ -130,22 +265,14 @@ class MetricListWidget(QListWidget):
                 outline: none;
                 {pad}
             }}
+            QListWidget:disabled {{
+                background-color: {pool_disabled_bg};
+            }}
             QListWidget::item {{
-                color: {foreground};
-                background: {chip};
+                background: transparent;
                 border: none;
-                border-radius: 5px;
                 padding: 0px;
                 margin: 0px;
-            }}
-            QListWidget::item:hover {{ background: {hover}; }}
-            QListWidget::item:selected {{
-                background: {hover};
-                color: palette(text);
-            }}
-            QListWidget::item:disabled {{
-                background: {disabled_chip};
-                color: {disabled_text};
             }}
             QScrollBar:horizontal {{
                 height: 5px;
@@ -176,6 +303,7 @@ class MetricListWidget(QListWidget):
             QScrollBar::add-page:vertical,
             QScrollBar::sub-page:vertical {{ background: transparent; }}
         """)
+        self.viewport().update()
 
     def _drag_chip_pixmap(self, text: str, size: QSize) -> QPixmap:
         """渲染跟随鼠标的圆角矩形指标块。"""
@@ -207,6 +335,8 @@ class MetricListWidget(QListWidget):
         return pixmap
 
     def startDrag(self, _supported_actions):
+        if not self.isEnabled():
+            return
         metric_id = self.current_metric_id()
         if metric_id is None or not self.currentItem().flags() & Qt.ItemFlag.ItemIsDragEnabled:
             return
@@ -245,8 +375,12 @@ class MetricListWidget(QListWidget):
         event.ignore()
 
     def _accepts_drag(self, event):
+        if not self.isEnabled():
+            return False
         source = event.source()
         if not event.mimeData().hasFormat(_METRIC_MIME_TYPE) or not isinstance(source, MetricListWidget):
+            return False
+        if not source.isEnabled():
             return False
         if self.fixed_catalog:
             return source.pool_name in _DISPLAYED_POOLS
@@ -260,6 +394,22 @@ class MetricListWidget(QListWidget):
     def _drop_insert_index(self, pos: QPoint) -> int:
         """按视觉顺序计算投放位置：拖放点之前的指标块数量。"""
         insert_at = 0
+        if self._vertical_flow:
+            if not self.isWrapping():
+                for row in range(self.count()):
+                    rect = self.visualRect(self.model().index(row, 0))
+                    if rect.center().y() < pos.y():
+                        insert_at += 1
+                return insert_at
+            for row in range(self.count()):
+                rect = self.visualRect(self.model().index(row, 0))
+                center = rect.center()
+                half_w = max(1, rect.width()) / 2
+                if center.x() + half_w < pos.x():
+                    insert_at += 1
+                elif abs(center.x() - pos.x()) <= half_w and center.y() < pos.y():
+                    insert_at += 1
+            return insert_at
         for row in range(self.count()):
             rect = self.visualRect(self.model().index(row, 0))
             center = rect.center()
@@ -290,6 +440,8 @@ class MetricListWidget(QListWidget):
         event.accept()
 
     def keyPressEvent(self, event: QKeyEvent):
+        if not self.isEnabled():
+            return
         if event.key() in (
             Qt.Key.Key_Return,
             Qt.Key.Key_Enter,
@@ -310,6 +462,8 @@ class MetricListWidget(QListWidget):
         self.clearFocus()
 
     def _activate_item(self, item: QListWidgetItem):
+        if not self.isEnabled():
+            return
         metric_id = str(item.data(Qt.ItemDataRole.UserRole) or "")
         if metric_id not in METRIC_BY_ID or not item.flags() & Qt.ItemFlag.ItemIsEnabled:
             return
@@ -338,7 +492,7 @@ class MetricListWidget(QListWidget):
         )
 
     def _paint_drop_indicator(self):
-        """拖拽过程中在目标插入位置绘制竖向圆角指示条。"""
+        """拖拽过程中在目标插入位置绘制圆角指示条（横向池绘竖条，纵向池绘横条）。"""
         insert_at = self._drop_indicator_index
         if insert_at is None:
             return
@@ -346,6 +500,21 @@ class MetricListWidget(QListWidget):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(self._drop_color)
+        if self._vertical_flow:
+            if self.count() == 0:
+                width = min(max(44, self._uniform_chip_width or 68), max(16, self.viewport().width() - 12))
+                painter.drawRoundedRect(QRectF(4, 8, width, 3), 1.5, 1.5)
+                painter.end()
+                return
+            if insert_at < self.count():
+                rect = self.visualRect(self.model().index(insert_at, 0))
+                y = rect.top() - 3
+            else:
+                rect = self.visualRect(self.model().index(self.count() - 1, 0))
+                y = rect.bottom() + 2
+            painter.drawRoundedRect(QRectF(rect.left(), y, rect.width(), 3), 1.5, 1.5)
+            painter.end()
+            return
         if self.count() == 0:
             height = min(22, max(12, self.viewport().height() - 10))
             top = (self.viewport().height() - height) / 2
@@ -374,7 +543,7 @@ class MetricCatalogWidget(MetricListWidget):
 
 
 class MetricPoolWidget(QWidget):
-    """固定目录在上，下方支持同步单池或左右双池（浮窗 / 系统栏），每侧独立支持单/双行。"""
+    """指标显示池：支持横向（上下布局）与纵向（左右布局），并常驻展示浮窗与系统栏双池。"""
 
     visible_metrics_changed = Signal(list)
     metric_rows_changed = Signal(list, list)
@@ -382,11 +551,23 @@ class MetricPoolWidget(QWidget):
     bar_visible_metrics_changed = Signal(list)
     bar_metric_rows_changed = Signal(list, list)
     bar_two_row_mode_changed = Signal(bool)
+    bar_sync_changed = Signal(bool)
 
-    _UNIFIED_AVAILABLE_DESC = "双击或拖动指标块添加到下方显示指标池。"
-    _UNIFIED_DISPLAYED_DESC = "拖动指标块调整顺序或分入第一/二行，双击或拖回上方取消显示。"
+    _HORIZ_AVAILABLE_DESC = "双击或拖动指标块添加到下方显示指标池。"
+    _HORIZ_DISPLAYED_DESC = "拖动指标块调整顺序或分入第一/二行，双击或拖回上方取消显示。"
+    _VERT_AVAILABLE_DESC = "双击或拖动指标块添加到右侧显示指标池。"
+    _VERT_DISPLAYED_DESC = "拖动指标块调整顺序或分入第一/二列，双击或拖回左侧取消显示。"
+    _VERTICAL_CONTAINER_HEIGHT = 188
     _BADGE_STYLE = (
         "QLabel { background-color: #FFFFFF; color: #1C1C1E; border: none;"
+        " border-radius: 5px; font-weight: 600; font-size: 11px; }"
+    )
+    _DISABLED_BADGE_LIGHT = (
+        "QLabel { background-color: rgba(255, 255, 255, 0.55); color: #8E8E93; border: none;"
+        " border-radius: 5px; font-weight: 600; font-size: 11px; }"
+    )
+    _DISABLED_BADGE_DARK = (
+        "QLabel { background-color: rgba(255, 255, 255, 0.22); color: #9A9CA2; border: none;"
         " border-radius: 5px; font-weight: 600; font-size: 11px; }"
     )
 
@@ -404,20 +585,29 @@ class MetricPoolWidget(QWidget):
         self._bar_two_row_mode = False
         self._bar_dual_column = False
 
-        self._split_mode = False
+        self._bar_visible = False
+        self._bar_synced = False
+        self._vertical_orientation = False
         self._bar_title = "任务栏"
-        self._synced_title = "浮窗与任务栏"
+        self._bar_overflow_limit: int | None = None
         self._display_mode_provider = None
         self._dark = False
 
         from stockwidget.ui.generated.ui_metric_pool import Ui_MetricPool
         self.ui = Ui_MetricPool()
         self.ui.setupUi(self)
+        self.available_section = self.ui.metric_available_section
+        self.displayed_section = self.ui.metric_displayed_section
         self.available_label = self.ui.available_label
         self.available_description = self.ui.available_description
         self.available_pool = self.ui.metric_available_pool
         self.displayed_section_label = self.ui.displayed_section_label
         self.displayed_description = self.ui.displayed_description
+
+        self._avail_bottom_spacer = QSpacerItem(
+            0, 0, QSizePolicy.Policy.Minimum, QSizePolicy.Policy.Minimum
+        )
+        self.ui.metricAvailableSectionLayout.addItem(self._avail_bottom_spacer)
 
         self.left_panel = self.ui.metric_left_panel
         self.displayed_label = self.ui.displayed_label
@@ -433,6 +623,9 @@ class MetricPoolWidget(QWidget):
 
         self.right_panel = self.ui.metric_right_panel
         self.bar_displayed_label = self.ui.bar_displayed_label
+        self.bar_limit_badge = self.ui.bar_limit_badge
+        self.bar_sync_label = self.ui.bar_sync_label
+        self.bar_sync_switch = self.ui.bar_sync_switch
         self.bar_two_line_switch = self.ui.bar_two_line_switch
         self.bar_displayed_container = self.ui.metric_bar_displayed_container
         self.bar_top_row = self.ui.metric_bar_top_row
@@ -443,8 +636,9 @@ class MetricPoolWidget(QWidget):
         self.bar_rows_divider = self.ui.metric_bar_rows_divider
         self.bar_displayed_bottom_pool = self.ui.metric_bar_displayed_bottom_pool
 
-        self.available_description.setText(self._UNIFIED_AVAILABLE_DESC)
-        self.displayed_description.setText(self._UNIFIED_DISPLAYED_DESC)
+        self.bar_limit_badge.hide()
+        self.available_description.setText(self._HORIZ_AVAILABLE_DESC)
+        self.displayed_description.setText(self._HORIZ_DISPLAYED_DESC)
         for badge in (self.row1_badge, self.row2_badge, self.bar_row1_badge, self.bar_row2_badge):
             badge.setStyleSheet(self._BADGE_STYLE)
             badge.setAcceptDrops(False)
@@ -479,11 +673,11 @@ class MetricPoolWidget(QWidget):
 
         self.two_line_switch.toggled.connect(self._on_two_line_toggled)
         self.bar_two_line_switch.toggled.connect(self._on_bar_two_line_toggled)
+        self.bar_sync_switch.toggled.connect(self._on_bar_sync_toggled)
 
         self.available_pool.set_metric_ids([spec.metric_id for spec in METRIC_SPECS])
-        self._apply_split_layout()
-        self._apply_side_row_layout("float")
-        self._apply_side_row_layout("bar")
+        self._apply_bar_visibility_and_sync()
+        self._apply_orientation_layout()
         self._apply_container_theme()
         self._rebuild_pools()
 
@@ -497,8 +691,21 @@ class MetricPoolWidget(QWidget):
         )
 
     @property
+    def bar_visible(self) -> bool:
+        return self._bar_visible
+
+    @property
+    def bar_synced(self) -> bool:
+        return self._bar_synced
+
+    @property
     def split_mode(self) -> bool:
-        return self._split_mode
+        """是否存在可独立编辑的系统栏池（兼容旧调用）。"""
+        return self._bar_visible and not self._bar_synced
+
+    @property
+    def vertical_orientation(self) -> bool:
+        return self._vertical_orientation
 
     @property
     def two_row_mode(self) -> bool:
@@ -506,7 +713,7 @@ class MetricPoolWidget(QWidget):
 
     @property
     def bar_two_row_mode(self) -> bool:
-        return self._bar_two_row_mode
+        return self._two_row_mode if self._bar_synced else self._bar_two_row_mode
 
     @property
     def visible_metrics(self) -> list[str]:
@@ -520,31 +727,66 @@ class MetricPoolWidget(QWidget):
 
     @property
     def bar_visible_metrics(self) -> list[str]:
+        if self._bar_synced:
+            return self.visible_metrics
         if self._bar_two_row_mode:
             return list(self._bar_top_metrics) + list(self._bar_bottom_metrics)
         return list(self._bar_visible_metrics)
 
     @property
     def bar_metric_rows(self) -> tuple[list[str], list[str]]:
+        if self._bar_synced:
+            return self.metric_rows
         return list(self._bar_top_metrics), list(self._bar_bottom_metrics)
 
     def set_bar_title(self, title: str):
         raw = str(title or "任务栏").strip()
         short = raw[:-4] if raw.endswith("显示指标") and len(raw) > 4 else raw
         self._bar_title = short or "任务栏"
-        self._synced_title = f"浮窗与{self._bar_title}" if self._bar_title in ("菜单栏", "任务栏") else "浮窗"
-        self._apply_split_layout()
+        self.bar_displayed_label.setText(self._bar_title)
 
     def set_display_mode_provider(self, provider):
         self._display_mode_provider = provider
 
-    def set_split_mode(self, enabled: bool):
-        enabled = bool(enabled)
-        if self._split_mode == enabled:
+    def set_bar_visible(self, visible: bool):
+        visible = bool(visible)
+        if self._bar_visible == visible:
             return
-        self._split_mode = enabled
-        self._apply_split_layout()
+        self._bar_visible = visible
+        self._apply_bar_visibility_and_sync()
+        self._apply_container_theme()
         self._rebuild_pools()
+
+    def set_bar_synced(self, synced: bool):
+        synced = bool(synced)
+        with QSignalBlocker(self.bar_sync_switch):
+            self.bar_sync_switch.setChecked(synced)
+        if self._bar_synced == synced:
+            return
+        self._bar_synced = synced
+        self._apply_bar_visibility_and_sync()
+        self._apply_side_row_layout("bar")
+        self._apply_container_theme()
+        self._rebuild_pools()
+
+    def set_split_mode(self, enabled: bool):
+        """兼容测试/调用方：True 展示独立双池，False 仅展示浮窗单池。"""
+        enabled = bool(enabled)
+        self.set_bar_visible(enabled)
+        self.set_bar_synced(False)
+
+    def set_vertical_orientation(self, vertical: bool):
+        vertical = bool(vertical)
+        if self._vertical_orientation == vertical:
+            return
+        self._vertical_orientation = vertical
+        self._apply_orientation_layout()
+        self._apply_container_theme()
+        self._rebuild_pools()
+
+    def set_bar_limit_state(self, limit: int | None):
+        self._bar_overflow_limit = None if limit is None else max(1, int(limit))
+        self._refresh_bar_limit_indicators()
 
     def set_float_dual_column(self, enabled: bool, *, label: str | None = None):
         enabled = bool(enabled)
@@ -572,20 +814,28 @@ class MetricPoolWidget(QWidget):
         enabled = bool(enabled)
         with QSignalBlocker(self.two_line_switch):
             self.two_line_switch.setChecked(enabled)
-        if self._two_row_mode == enabled:
-            return
+        changed = self._two_row_mode != enabled
         self._two_row_mode = enabled
+        if self._bar_synced:
+            with QSignalBlocker(self.bar_two_line_switch):
+                self.bar_two_line_switch.setChecked(enabled)
+        if not changed:
+            return
         self._apply_side_row_layout("float")
+        if self._bar_synced:
+            self._apply_side_row_layout("bar")
         self._apply_container_theme()
         self._rebuild_pools()
 
     def set_bar_two_row_mode(self, enabled: bool):
         enabled = bool(enabled)
-        with QSignalBlocker(self.bar_two_line_switch):
-            self.bar_two_line_switch.setChecked(enabled)
-        if self._bar_two_row_mode == enabled:
-            return
+        changed = self._bar_two_row_mode != enabled
         self._bar_two_row_mode = enabled
+        if not self._bar_synced:
+            with QSignalBlocker(self.bar_two_line_switch):
+                self.bar_two_line_switch.setChecked(enabled)
+        if not changed or self._bar_synced:
+            return
         self._apply_side_row_layout("bar")
         self._apply_container_theme()
         self._rebuild_pools()
@@ -595,18 +845,102 @@ class MetricPoolWidget(QWidget):
         self.two_row_mode_changed.emit(bool(checked))
 
     def _on_bar_two_line_toggled(self, checked: bool):
+        if self._bar_synced:
+            return
         self.set_bar_two_row_mode(checked)
         self.bar_two_row_mode_changed.emit(bool(checked))
 
-    def _apply_split_layout(self):
-        split = self._split_mode
-        self.right_panel.setVisible(split)
-        self.displayed_label.setText("浮窗" if split else self._synced_title)
+    def _on_bar_sync_toggled(self, checked: bool):
+        self.set_bar_synced(checked)
+        self.bar_sync_changed.emit(bool(checked))
+
+    def _apply_bar_visibility_and_sync(self):
+        self.right_panel.setVisible(self._bar_visible)
+        self.displayed_label.setText("浮窗")
         self.bar_displayed_label.setText(self._bar_title)
+        editable_bar = not self._bar_synced
+        self.bar_displayed_container.setEnabled(editable_bar)
+        self.bar_two_line_switch.setEnabled(editable_bar)
+        self.ui.bar_two_line_label.setEnabled(editable_bar)
+        with QSignalBlocker(self.bar_two_line_switch):
+            self.bar_two_line_switch.setChecked(self.bar_two_row_mode)
+
+    def _uniform_chip_width(self) -> int:
+        fm = self.available_pool.fontMetrics()
+        widest = max(fm.horizontalAdvance(spec.label) for spec in METRIC_SPECS)
+        return max(70, widest + 14)
+
+    def _apply_header_layout(self, grid, title_widget, controls_widget, title_label, vertical: bool):
+        grid.removeWidget(title_widget)
+        grid.removeWidget(controls_widget)
+        if vertical:
+            title_label.setFixedHeight(22)
+            grid.addWidget(title_widget, 0, 0, 1, 2, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
+            grid.addWidget(controls_widget, 1, 0, 1, 2, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+            grid.setColumnStretch(0, 1)
+            grid.setColumnStretch(1, 0)
+        else:
+            title_label.setFixedHeight(26)
+            grid.addWidget(title_widget, 0, 0, 1, 1, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
+            grid.addWidget(controls_widget, 0, 1, 1, 1, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+            grid.setColumnStretch(0, 1)
+            grid.setColumnStretch(1, 0)
+
+    def _apply_orientation_layout(self):
+        vertical = self._vertical_orientation
+        outer = self.ui.metricPoolLayout
+        if vertical:
+            chip_w = self._uniform_chip_width()
+            avail_pool_w = (chip_w + 4) * 2 + 2
+            avail_sec_w = max(avail_pool_w, 160)
+            outer.setDirection(QBoxLayout.Direction.LeftToRight)
+            outer.setSpacing(12)
+            self.available_section.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Preferred)
+            self.available_section.setMinimumWidth(avail_sec_w)
+            self.available_section.setMaximumWidth(avail_sec_w)
+            self.available_description.setText(self._VERT_AVAILABLE_DESC)
+            self.displayed_description.setText(self._VERT_DISPLAYED_DESC)
+            self.available_pool.set_vertical_flow(True, wrapping=True, uniform_width=chip_w)
+            self.available_pool.setMinimumSize(avail_pool_w, 164)
+            self.available_pool.setMaximumSize(avail_pool_w, 164)
+            self._avail_bottom_spacer.changeSize(0, 0, QSizePolicy.Policy.Minimum, QSizePolicy.Policy.Expanding)
+            self.ui.displayedPanelsLayout.setSpacing(10)
+        else:
+            outer.setDirection(QBoxLayout.Direction.TopToBottom)
+            outer.setSpacing(6)
+            self.available_section.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
+            self.available_section.setMinimumWidth(0)
+            self.available_section.setMaximumWidth(16777215)
+            self.available_description.setText(self._HORIZ_AVAILABLE_DESC)
+            self.displayed_description.setText(self._HORIZ_DISPLAYED_DESC)
+            self.available_pool.set_vertical_flow(False)
+            self.available_pool.setMinimumSize(0, 56)
+            self.available_pool.setMaximumSize(16777215, 56)
+            self._avail_bottom_spacer.changeSize(0, 0, QSizePolicy.Policy.Minimum, QSizePolicy.Policy.Minimum)
+            self.ui.displayedPanelsLayout.setSpacing(12)
+
+        self._apply_header_layout(
+            self.ui.displayedHeaderLayout,
+            self.displayed_label,
+            self.ui.float_header_controls,
+            self.displayed_label,
+            vertical,
+        )
+        self._apply_header_layout(
+            self.ui.barDisplayedHeaderLayout,
+            self.ui.bar_title_container,
+            self.ui.bar_header_controls,
+            self.bar_displayed_label,
+            vertical,
+        )
+        self.ui.metricAvailableSectionLayout.invalidate()
+        self._apply_side_row_layout("float")
+        self._apply_side_row_layout("bar")
 
     def _apply_side_row_layout(self, side: str):
+        vertical = self._vertical_orientation
         if side == "bar":
-            two_row = self._bar_two_row_mode
+            two_row = self.bar_two_row_mode
             container = self.bar_displayed_container
             container_layout = self.ui.metricBarDisplayedContainerLayout
             top_row = self.bar_top_row
@@ -633,11 +967,77 @@ class MetricPoolWidget(QWidget):
             bottom_pool = self.displayed_bottom_pool
             divider = self.rows_divider
             single_name, top_name = _POOL_DISPLAYED, _POOL_TOP
+
         badge_1.setVisible(two_row)
         badge_2.setVisible(two_row)
         divider.setVisible(two_row)
         bottom_row.setVisible(two_row)
         bottom_pool.setVisible(two_row)
+
+        if vertical:
+            chip_w = self._uniform_chip_width()
+            col_h = self._VERTICAL_CONTAINER_HEIGHT
+            top_pool.set_vertical_flow(True, wrapping=False, uniform_width=chip_w)
+            bottom_pool.set_vertical_flow(True, wrapping=False, uniform_width=chip_w)
+            top_row_layout.setDirection(QBoxLayout.Direction.TopToBottom)
+            bottom_row_layout.setDirection(QBoxLayout.Direction.TopToBottom)
+            top_row_layout.setAlignment(badge_1, Qt.AlignmentFlag.AlignHCenter)
+            bottom_row_layout.setAlignment(badge_2, Qt.AlignmentFlag.AlignHCenter)
+            if two_row:
+                dual_col = self._bar_dual_column if side == "bar" else self._float_dual_column
+                badge_1.setAccessibleName("第 1 列" if dual_col else "第 1 行")
+                badge_2.setAccessibleName("第 2 列" if dual_col else "第 2 行")
+                container_layout.setDirection(QBoxLayout.Direction.LeftToRight)
+                container_layout.setContentsMargins(2, 4, 2, 4)
+                container_layout.setSpacing(2)
+                top_row_layout.setContentsMargins(2, 0, 2, 0)
+                top_row_layout.setSpacing(4)
+                bottom_row_layout.setContentsMargins(2, 0, 2, 0)
+                bottom_row_layout.setSpacing(4)
+                divider.setFrameShape(QFrame.Shape.VLine)
+                divider.setMinimumSize(1, 0)
+                divider.setMaximumSize(1, 16777215)
+                top_pool.pool_name = top_name
+                top_pool.empty_text = "拖入指标"
+                bottom_pool.empty_text = "拖入指标"
+                inner_h = col_h - 8
+                list_h = inner_h - 22 - 4
+                top_pool.setMinimumHeight(list_h)
+                top_pool.setMaximumHeight(list_h)
+                bottom_pool.setMinimumHeight(list_h)
+                bottom_pool.setMaximumHeight(list_h)
+                top_row.setFixedHeight(inner_h)
+                bottom_row.setFixedHeight(inner_h)
+                container.setFixedHeight(col_h)
+                top_pool._transparent_bg = True
+                bottom_pool._transparent_bg = True
+            else:
+                container_layout.setDirection(QBoxLayout.Direction.TopToBottom)
+                container_layout.setContentsMargins(0, 0, 0, 0)
+                container_layout.setSpacing(0)
+                top_row_layout.setContentsMargins(0, 0, 0, 0)
+                top_row_layout.setSpacing(0)
+                bottom_row_layout.setContentsMargins(0, 0, 0, 0)
+                bottom_row_layout.setSpacing(0)
+                top_pool.pool_name = single_name
+                top_pool.empty_text = self._single_empty_text
+                top_pool.setMinimumHeight(col_h)
+                top_pool.setMaximumHeight(col_h)
+                top_row.setFixedHeight(col_h)
+                bottom_row.setFixedHeight(col_h)
+                container.setFixedHeight(col_h)
+                top_pool._transparent_bg = False
+                bottom_pool._transparent_bg = False
+            return
+
+        # 横向布局
+        top_pool.set_vertical_flow(False)
+        bottom_pool.set_vertical_flow(False)
+        container_layout.setDirection(QBoxLayout.Direction.TopToBottom)
+        top_row_layout.setDirection(QBoxLayout.Direction.LeftToRight)
+        bottom_row_layout.setDirection(QBoxLayout.Direction.LeftToRight)
+        top_row_layout.setAlignment(badge_1, Qt.AlignmentFlag.AlignVCenter)
+        bottom_row_layout.setAlignment(badge_2, Qt.AlignmentFlag.AlignVCenter)
         if two_row:
             dual_col = self._bar_dual_column if side == "bar" else self._float_dual_column
             badge_1.setAccessibleName("第 1 列" if dual_col else "第 1 行")
@@ -648,6 +1048,9 @@ class MetricPoolWidget(QWidget):
             top_row_layout.setSpacing(2)
             bottom_row_layout.setContentsMargins(4, 0, 2, 0)
             bottom_row_layout.setSpacing(2)
+            divider.setFrameShape(QFrame.Shape.HLine)
+            divider.setMinimumSize(0, 1)
+            divider.setMaximumSize(16777215, 1)
             top_pool.pool_name = top_name
             top_pool.empty_text = "拖入指标"
             bottom_pool.empty_text = "拖入指标"
@@ -676,24 +1079,82 @@ class MetricPoolWidget(QWidget):
 
     def _apply_container_theme(self):
         pool_bg = "rgba(255, 255, 255, 0.06)" if self._dark else "rgba(0, 0, 0, 0.05)"
+        disabled_pool_bg = "rgba(255, 255, 255, 0.035)" if self._dark else "rgba(0, 0, 0, 0.03)"
         divider_color = "rgba(255, 255, 255, 0.16)" if self._dark else "rgba(0, 0, 0, 0.14)"
-        for container, divider, name, two_row in (
-            (self.displayed_container, self.rows_divider, "metric_displayed_container", self._two_row_mode),
-            (self.bar_displayed_container, self.bar_rows_divider, "metric_bar_displayed_container", self._bar_two_row_mode),
+        divider_margin = "4px 0" if self._vertical_orientation else "0 4px"
+        bar_badge_style = (
+            (self._DISABLED_BADGE_DARK if self._dark else self._DISABLED_BADGE_LIGHT)
+            if self._bar_synced else self._BADGE_STYLE
+        )
+        for badge in (self.row1_badge, self.row2_badge):
+            badge.setStyleSheet(self._BADGE_STYLE)
+        for badge in (self.bar_row1_badge, self.bar_row2_badge):
+            badge.setStyleSheet(bar_badge_style)
+        for container, divider, name, two_row, disabled in (
+            (self.displayed_container, self.rows_divider, "metric_displayed_container", self._two_row_mode, False),
+            (
+                self.bar_displayed_container,
+                self.bar_rows_divider,
+                "metric_bar_displayed_container",
+                self.bar_two_row_mode,
+                self._bar_synced,
+            ),
         ):
             div_name = divider.objectName()
+            bg = disabled_pool_bg if disabled else pool_bg
             if two_row:
                 container.setStyleSheet(
-                    f"QFrame#{name} {{ background-color: {pool_bg}; border-radius: 8px; }}"
+                    f"QFrame#{name} {{ background-color: {bg}; border-radius: 8px; }}"
                 )
                 divider.setStyleSheet(
-                    f"QFrame#{div_name} {{ background-color: {divider_color}; border: none; margin: 0 4px; }}"
+                    f"QFrame#{div_name} {{ background-color: {divider_color}; border: none; margin: {divider_margin}; }}"
                 )
             else:
                 container.setStyleSheet(f"QFrame#{name} {{ background: transparent; }}")
                 divider.setStyleSheet("")
+        self.bar_limit_badge.set_theme(self._dark)
         for pool in self.metric_lists():
             pool.set_theme(self._dark)
+
+    def _refresh_bar_limit_indicators(self):
+        limit = self._bar_overflow_limit
+        two_row = self.bar_two_row_mode
+        if two_row:
+            top, bottom = self.bar_metric_rows
+        else:
+            top, bottom = self.bar_visible_metrics, []
+
+        self.bar_displayed_pool.set_overflow_limit(limit)
+        self.bar_displayed_bottom_pool.set_overflow_limit(limit if two_row else None)
+
+        if not self._bar_visible or limit is None:
+            self.bar_limit_badge.hide()
+            self.bar_limit_badge.setToolTip("")
+            return
+
+        if two_row:
+            at_or_over = len(top) >= limit or len(bottom) >= limit
+            has_overflow = len(top) > limit or len(bottom) > limit
+        else:
+            at_or_over = len(top) >= limit
+            has_overflow = len(top) > limit
+
+        self.bar_limit_badge.setVisible(at_or_over)
+        if not at_or_over:
+            self.bar_limit_badge.setToolTip("")
+            return
+        if two_row:
+            if has_overflow:
+                tip = f"指标数量达上限（任务栏当前布局每列最多显示 {limit} 个指标，灰色项不会显示）"
+            else:
+                tip = f"指标数量已达上限（任务栏当前布局每列最多显示 {limit} 个指标，共 {limit * 2} 个）"
+        else:
+            if has_overflow:
+                tip = f"指标数量达上限（任务栏当前布局最多显示 {limit} 个指标，灰色项不会显示）"
+            else:
+                tip = f"指标数量已达上限（任务栏当前布局最多显示 {limit} 个指标）"
+        self.bar_limit_badge.setToolTip(tip)
+        self.bar_limit_badge.setAccessibleDescription(tip)
 
     def set_visible_metrics(self, metric_ids):
         normalized = normalize_visible_metrics(metric_ids)
@@ -720,7 +1181,7 @@ class MetricPoolWidget(QWidget):
         if normalized == self._bar_visible_metrics:
             return
         self._bar_visible_metrics = normalized
-        if not self._bar_two_row_mode:
+        if not self._bar_synced and not self._bar_two_row_mode:
             self._rebuild_pools()
 
     def set_bar_metric_rows(self, top_metrics, bottom_metrics):
@@ -732,7 +1193,7 @@ class MetricPoolWidget(QWidget):
         self._bar_top_metrics = top
         self._bar_bottom_metrics = bottom
         self._bar_visible_metrics = top + bottom
-        if self._bar_two_row_mode:
+        if not self._bar_synced and self._bar_two_row_mode:
             self._rebuild_pools()
 
     def _side_state(self, side: str):
@@ -769,19 +1230,19 @@ class MetricPoolWidget(QWidget):
         metric_id: str,
         insert_at: int,
     ):
-        """应用一次成功投放；双池模式下跨侧拖动被忽略，从目录拖入已有项改为重排。"""
+        """应用一次成功投放；同步开启时忽略系统栏侧修改，双池模式跨侧拖动被忽略。"""
         if metric_id not in METRIC_BY_ID:
             return
         if source_pool == target_pool == _POOL_AVAILABLE:
             return
         if target_pool == _POOL_AVAILABLE:
             side = _pool_side(source_pool)
-            if side == "available":
+            if side == "available" or (side == "bar" and self._bar_synced):
                 return
             self._move_side_metric(side, source_pool, target_pool, metric_id, insert_at)
             return
         target_side = _pool_side(target_pool)
-        if target_side == "available":
+        if target_side == "available" or (target_side == "bar" and self._bar_synced):
             return
         source_side = _pool_side(source_pool)
         if source_side not in ("available", target_side):
@@ -797,7 +1258,7 @@ class MetricPoolWidget(QWidget):
         insert_at: int,
     ):
         two_row, visible, top, bottom, single_pool, top_pool, bottom_pool = self._side_state(side)
-        allow_duplicate_reorder = self._split_mode or side == "bar"
+        allow_duplicate_reorder = self.split_mode or side == "bar"
 
         if two_row:
             all_displayed = set(top) | set(bottom)
@@ -895,13 +1356,17 @@ class MetricPoolWidget(QWidget):
 
     def set_theme(self, dark: bool):
         self._dark = bool(dark)
+        if self._vertical_orientation:
+            self._apply_orientation_layout()
         self._apply_container_theme()
 
     def _toggle_metric(self, source_pool: str, metric_id: str):
         if source_pool in _DISPLAYED_POOLS:
+            if _pool_side(source_pool) == "bar" and self._bar_synced:
+                return
             self.move_metric(source_pool, _POOL_AVAILABLE, metric_id, 0)
             return
-        if not self._split_mode:
+        if not self.split_mode:
             if self._two_row_mode:
                 target = _POOL_BOTTOM if self._top_metrics else _POOL_TOP
                 count = len(self._bottom_metrics) if target == _POOL_BOTTOM else len(self._top_metrics)
@@ -931,26 +1396,36 @@ class MetricPoolWidget(QWidget):
             self.displayed_pool.set_metric_ids(self._visible_metrics)
             self.displayed_bottom_pool.set_metric_ids([])
 
-        if self._bar_two_row_mode:
-            self.bar_displayed_pool.set_metric_ids(self._bar_top_metrics)
-            self.bar_displayed_bottom_pool.set_metric_ids(self._bar_bottom_metrics)
+        if self.bar_two_row_mode:
+            bar_top, bar_bottom = self.bar_metric_rows
+            self.bar_displayed_pool.set_metric_ids(bar_top)
+            self.bar_displayed_bottom_pool.set_metric_ids(bar_bottom)
         else:
-            self.bar_displayed_pool.set_metric_ids(self._bar_visible_metrics)
+            self.bar_displayed_pool.set_metric_ids(self.bar_visible_metrics)
             self.bar_displayed_bottom_pool.set_metric_ids([])
 
+        independent_dual = self.split_mode
         for row in range(self.available_pool.count()):
             item = self.available_pool.item(row)
-            if self._split_mode:
+            if independent_dual:
                 item.setFlags(
                     Qt.ItemFlag.ItemIsEnabled
                     | Qt.ItemFlag.ItemIsSelectable
                     | Qt.ItemFlag.ItemIsDragEnabled
                 )
-                item.setToolTip("双击按当前显示模式添加，或拖动到下方任意一侧")
+                item.setToolTip(
+                    "双击按当前显示模式添加，或拖动到右侧任意一侧"
+                    if self._vertical_orientation else
+                    "双击按当前显示模式添加，或拖动到下方任意一侧"
+                )
             else:
                 selected = item.data(Qt.ItemDataRole.UserRole) in float_visible
                 item.setFlags(
                     Qt.ItemFlag.NoItemFlags if selected else
                     Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsSelectable | Qt.ItemFlag.ItemIsDragEnabled
                 )
-                item.setToolTip("已显示；可在下方双击移除" if selected else "拖动或双击添加到已显示指标")
+                item.setToolTip(
+                    ("已显示；可在右侧双击移除" if self._vertical_orientation else "已显示；可在下方双击移除")
+                    if selected else "拖动或双击添加到已显示指标"
+                )
+        self._refresh_bar_limit_indicators()

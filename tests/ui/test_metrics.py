@@ -207,6 +207,101 @@ class MetricPoolWidgetTests(QtTestCase):
         self.assertTrue(self.pool.displayed_bottom_pool.isHidden())
         self.assertEqual(self.pool.displayed_pool.height(), 56)
 
+    def test_vertical_orientation_side_by_side_dual_column_badges_sync_and_overflow_warning(self):
+        from PySide6.QtWidgets import QFrame, QListWidget
+        from stockwidget.ui.controls.metrics import _OVERFLOW_ROLE
+
+        self.pool.resize(620, 320)
+        self.pool.set_bar_visible(True)
+        self.pool.set_bar_title("任务栏")
+        self.pool.set_vertical_orientation(True)
+        self.pool.set_float_dual_column(True)
+        self.pool.set_bar_dual_column(True)
+        self.pool.set_visible_metrics(["name", "price", "change_pct"])
+        self.pool.set_bar_visible_metrics(["name", "price", "change_pct"])
+        self.pool.show()
+        self.qt_app.processEvents()
+
+        # 纵向排列时：左边可用指标、右边显示指标并排，且所有列表使用 TopToBottom
+        self.assertLess(
+            self.pool.available_section.geometry().right(),
+            self.pool.displayed_section.geometry().left(),
+        )
+        self.assertEqual(self.pool.available_pool.flow(), QListWidget.Flow.TopToBottom)
+        self.assertEqual(self.pool.displayed_pool.flow(), QListWidget.Flow.TopToBottom)
+        self.assertEqual(self.pool.bar_displayed_pool.flow(), QListWidget.Flow.TopToBottom)
+
+        # 纵向列表插入索引按 Y 坐标顺序计算
+        r0 = self.pool.displayed_pool.visualItemRect(self.pool.displayed_pool.item(0))
+        r1 = self.pool.displayed_pool.visualItemRect(self.pool.displayed_pool.item(1))
+        r2 = self.pool.displayed_pool.visualItemRect(self.pool.displayed_pool.item(2))
+        self.assertLess(r0.bottom(), r1.top())
+        self.assertEqual(self.pool.displayed_pool._drop_insert_index(QPoint(r0.center().x(), r0.top() - 2)), 0)
+        self.assertEqual(self.pool.displayed_pool._drop_insert_index(QPoint(r0.center().x(), r0.bottom() + 2)), 1)
+        self.assertEqual(self.pool.displayed_pool._drop_insert_index(QPoint(r2.center().x(), r2.bottom() + 4)), 3)
+
+        # 纵向双列时显示 1、2 徽标并采用竖向分隔线左右排布两列
+        self.pool.set_two_row_mode(True)
+        self.pool.set_metric_rows(["name", "price"], ["change_pct", "volume"])
+        self.qt_app.processEvents()
+        self.assertTrue(self.pool.row1_badge.isVisible())
+        self.assertTrue(self.pool.row2_badge.isVisible())
+        self.assertEqual((self.pool.row1_badge.text(), self.pool.row2_badge.text()), ("1", "2"))
+        self.assertEqual(self.pool.rows_divider.frameShape(), QFrame.Shape.VLine)
+        self.assertLess(
+            self.pool.top_row.geometry().right(),
+            self.pool.bottom_row.geometry().left(),
+        )
+
+        # 任务栏超上限：标题旁显示红色圆圈感叹号，第 3 项变灰但保留在池内
+        self.pool.set_bar_limit_state(2)
+        self.qt_app.processEvents()
+        self.assertTrue(self.pool.bar_limit_badge.isVisible())
+        self.assertIn("上限", self.pool.bar_limit_badge.toolTip())
+        self.assertFalse(bool(self.pool.bar_displayed_pool.item(0).data(_OVERFLOW_ROLE)))
+        self.assertFalse(bool(self.pool.bar_displayed_pool.item(1).data(_OVERFLOW_ROLE)))
+        self.assertTrue(bool(self.pool.bar_displayed_pool.item(2).data(_OVERFLOW_ROLE)))
+        # 变灰项与正常项实际渲染像素不同
+        normal_img = self.pool.bar_displayed_pool.viewport().grab(
+            self.pool.bar_displayed_pool.visualItemRect(self.pool.bar_displayed_pool.item(1))
+        ).toImage()
+        overflow_img = self.pool.bar_displayed_pool.viewport().grab(
+            self.pool.bar_displayed_pool.visualItemRect(self.pool.bar_displayed_pool.item(2))
+        ).toImage()
+        self.assertNotEqual(normal_img, overflow_img)
+        # 刚好满（2个）仍显示红圈感叹号且无灰项；少于上限（1个）隐藏感叹号
+        self.pool.set_bar_visible_metrics(["name", "price"])
+        self.qt_app.processEvents()
+        self.assertTrue(self.pool.bar_limit_badge.isVisible())
+        self.assertFalse(bool(self.pool.bar_displayed_pool.item(1).data(_OVERFLOW_ROLE)))
+        self.pool.set_bar_visible_metrics(["name"])
+        self.qt_app.processEvents()
+        self.assertFalse(self.pool.bar_limit_badge.isVisible())
+
+        # 开启“同步浮窗”：右侧池保持显示但整体变灰禁用，并实时同步浮窗双列指标与红圈感叹号
+        self.pool.set_bar_synced(True)
+        self.qt_app.processEvents()
+        self.assertFalse(self.pool.right_panel.isHidden())
+        self.assertFalse(self.pool.bar_displayed_container.isEnabled())
+        self.assertFalse(self.pool.bar_two_line_switch.isEnabled())
+        self.assertTrue(self.pool.bar_two_line_switch.isChecked())
+        self.assertEqual(self.pool.bar_metric_rows, (["name", "price"], ["change_pct", "volume"]))
+        self.assertTrue(self.pool.bar_limit_badge.isVisible())
+        # 同步时忽略针对任务栏池的拖放与双击
+        self.pool.move_metric("bar_displayed_top", "available", "name", 0)
+        self.assertEqual(self.pool.bar_metric_rows, (["name", "price"], ["change_pct", "volume"]))
+        # 浮窗变动实时镜像到任务栏池，且超出上限项标记为溢出变灰
+        self.pool.move_metric("available", "displayed_top", "amount", 2)
+        self.assertEqual(self.pool.bar_metric_rows, (["name", "price", "amount"], ["change_pct", "volume"]))
+        self.assertTrue(bool(self.pool.bar_displayed_pool.item(2).data(_OVERFLOW_ROLE)))
+        # 关闭同步后恢复独立编辑及先前保存的独立指标
+        self.pool.set_bar_synced(False)
+        self.qt_app.processEvents()
+        self.assertTrue(self.pool.bar_displayed_container.isEnabled())
+        self.assertTrue(self.pool.bar_two_line_switch.isEnabled())
+        self.assertFalse(self.pool.bar_two_line_switch.isChecked())
+        self.assertEqual(self.pool.bar_visible_metrics, ["name"])
+
     def test_two_row_badges_unified_description_and_uniform_margins(self):
         self.pool.resize(520, 260)
         self.pool.show()
@@ -500,22 +595,28 @@ class MetricSettingsTests(SettingsTestCase):
         dialog, window = self._make_dialog()
         pool = dialog.metric_pool
         self.assertFalse(dialog.bar_mode_settings.enabled.isChecked())
-        self.assertFalse(dialog.ui.bar_sync_metrics.isChecked())
-        self.assertEqual(dialog.ui.bar_sync_metrics_title.text(), "浮窗与任务栏共用指标排布")
+        self.assertFalse(pool.bar_sync_switch.isChecked())
+        self.assertEqual(pool.bar_sync_label.text(), "同步浮窗")
         self.assertTrue(pool.split_mode)
         self.assertFalse(pool.right_panel.isHidden())
+        self.assertTrue(pool.bar_displayed_container.isEnabled())
         self.assertEqual(pool.displayed_label.text(), "浮窗")
         self.assertEqual(pool.bar_displayed_label.text(), "任务栏")
-        dialog.ui.bar_sync_metrics.setChecked(True)
+        pool.bar_sync_switch.setChecked(True)
         self.assertFalse(pool.split_mode)
-        self.assertTrue(pool.right_panel.isHidden())
+        self.assertTrue(pool.bar_synced)
+        self.assertFalse(pool.right_panel.isHidden())
+        self.assertFalse(pool.bar_displayed_container.isEnabled())
+        self.assertFalse(pool.bar_two_line_switch.isEnabled())
         dialog.bar_mode_settings.enabled.setChecked(True)
         self.assertTrue(window.view_options.taskbar_enabled)
         window.set_visible_metrics(["volume", "name", "price"])
         self.assertEqual(pool.visible_metrics, ["volume", "name", "price"])
-        dialog.ui.bar_sync_metrics.setChecked(False)
+        self.assertEqual(pool.bar_visible_metrics, ["volume", "name", "price"])
+        pool.bar_sync_switch.setChecked(False)
         self.assertTrue(pool.split_mode)
         self.assertFalse(pool.right_panel.isHidden())
+        self.assertTrue(pool.bar_displayed_container.isEnabled())
         self.assertEqual(pool.bar_displayed_label.text(), "任务栏")
         for spec in METRIC_SPECS:
             if spec.metric_id not in pool.bar_visible_metrics:
@@ -526,15 +627,17 @@ class MetricSettingsTests(SettingsTestCase):
         self.assertEqual(independent[0], "kline")
         self.assertEqual(window.view_options.taskbar_metrics, independent)
         self.assertEqual(window.visible_metrics, ["volume", "name", "price"])
-        dialog.ui.bar_sync_metrics.setChecked(True)
+        pool.bar_sync_switch.setChecked(True)
         self.assertFalse(pool.split_mode)
+        self.assertFalse(pool.right_panel.isHidden())
         window.set_visible_metrics(["price", "change"])
         self.assertEqual(pool.visible_metrics, ["price", "change"])
-        dialog.ui.bar_sync_metrics.setChecked(False)
+        self.assertEqual(pool.bar_visible_metrics, ["price", "change"])
+        pool.bar_sync_switch.setChecked(False)
         self.assertEqual(pool.bar_visible_metrics, independent)
         dialog.bar_mode_settings.enabled.setChecked(False)
         self.assertEqual(window.display_mode, "float")
-        # 系统栏设置始终可见，关闭任务栏行情后仍可编辑独立指标。
+        # 系统栏指标池始终可见，关闭任务栏行情后仍可编辑独立指标。
         self.assertTrue(pool.split_mode)
         self.assertTrue(pool.isEnabled())
 

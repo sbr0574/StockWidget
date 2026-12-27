@@ -468,7 +468,17 @@ class SettingsDialog(QDialog):
 
         self.ui.sb_interval.valueChanged.connect(self.win.set_refresh_interval)
 
-        self.ui.bar_sync_metrics.toggled.connect(self._on_bar_sync_metrics_toggled)
+        self._metric_dir_buttons = {
+            "column": self.ui.rb_metric_col,
+            "row": self.ui.rb_metric_row,
+        }
+        self._metric_dir_group = QButtonGroup(self)
+        for value, button in self._metric_dir_buttons.items():
+            self._metric_dir_group.addButton(button)
+            button.toggled.connect(
+                lambda checked, value=value: checked and self.win.set_view_options(float_metric_direction=value)
+            )
+        self.metric_pool.bar_sync_changed.connect(self._on_bar_sync_metrics_toggled)
         self.metric_pool.visible_metrics_changed.connect(self._on_float_metrics_changed)
         self.metric_pool.metric_rows_changed.connect(self._on_float_metric_rows_changed)
         self.metric_pool.two_row_mode_changed.connect(
@@ -709,30 +719,28 @@ class SettingsDialog(QDialog):
         has_bar = is_mac or is_win
         sync = (options.menubar_sync_metrics if is_mac
                 else options.taskbar_sync_metrics if is_win
-                else True)
-        self._set_checked_blocked(self.ui.bar_sync_metrics, sync)
-        self.metric_pool.set_split_mode(has_bar and not sync)
+                else False)
+        is_vertical_metrics = options.float_metric_direction == "row"
+        self._select_button(self._metric_dir_buttons, options.float_metric_direction)
+        self.ui.float_metric_dir_row.setToolTip(
+            "双行/双列模式下：横向 = 上下双行，纵向 = 左右双列"
+            if (options.float_lines == 2 or (is_win and options.effective_taskbar_lines == 2)) else ""
+        )
+
+        self.metric_pool.set_bar_visible(has_bar)
+        self.metric_pool.set_vertical_orientation(is_vertical_metrics)
+        self.metric_pool.set_float_dual_column(is_vertical_metrics)
+        self.metric_pool.set_bar_dual_column(is_win and is_vertical_metrics)
+        self.metric_pool.set_bar_synced(sync if has_bar else False)
+
         float_two_row = options.float_lines == 2
-        show_float, show_taskbar, _show_menubar = active_layout_surfaces(options)
-        if has_bar and sync:
-            if is_win and show_taskbar and not show_float:
-                self.metric_pool.set_float_dual_column(options.taskbar_metric_direction == "row")
-            elif is_win and show_float and show_taskbar and (
-                (options.float_metric_direction == "row") != (options.taskbar_metric_direction == "row")
-            ):
-                self.metric_pool.set_float_dual_column(False, label="双行/双列")
-            else:
-                self.metric_pool.set_float_dual_column(options.float_metric_direction == "row")
-        else:
-            self.metric_pool.set_float_dual_column(options.float_metric_direction == "row")
-        self.metric_pool.set_bar_dual_column(is_win and options.taskbar_metric_direction == "row")
         self.metric_pool.set_two_row_mode(float_two_row)
-        self._sync_dual_align_controls()
         if float_two_row:
             self.metric_pool.set_metric_rows(options.float_top_metrics, options.float_bottom_metrics)
         else:
             self.metric_pool.set_visible_metrics(self.win.visible_metrics)
-        if has_bar and not sync:
+
+        if has_bar:
             if is_mac:
                 bar_two_row = options.menubar_lines == 2
                 self.metric_pool.set_bar_two_row_mode(bar_two_row)
@@ -748,15 +756,15 @@ class SettingsDialog(QDialog):
                 else:
                     self.metric_pool.set_bar_visible_metrics(options.taskbar_metrics)
 
+        self.metric_pool.set_bar_limit_state(options.taskbar_vertical_metric_limit if is_win else None)
+        self._sync_dual_align_controls()
+
     def _sync_dual_align_controls(self):
         options = self.win.view_options
-        show_float, show_taskbar, _show_menubar = active_layout_surfaces(options)
-        float_col = show_float and options.float_metric_direction == "row"
-        float_row = show_float and options.float_metric_direction != "row"
-        tb_col = show_taskbar and options.taskbar_metric_direction == "row"
-        tb_row = show_taskbar and options.taskbar_metric_direction != "row"
-        has_col = float_col or tb_col
-        has_row = float_row or tb_row or (not show_float and not show_taskbar)
+        show_float, show_taskbar, show_menubar = active_layout_surfaces(options)
+        is_col = options.float_metric_direction == "row"
+        has_col = is_col and (show_float or show_taskbar)
+        has_row = (not is_col) or show_menubar
         self._select_button(self._dual_align_buttons, options.float_dual_row_align)
         self.ui.float_dual_align_row.setEnabled(True)
         self.ui.float_dual_align_row.setToolTip("")
@@ -913,15 +921,9 @@ class SettingsDialog(QDialog):
         """隐藏其他平台的专属设置；受会话限制的通用功能保留说明。"""
         is_mac = menubar_supported()
         has_bar = bar_mode_supported()
-        self.ui.bar_sync_metrics_row.setVisible(has_bar)
+        self.metric_pool.set_bar_visible(has_bar)
         if has_bar:
-            bar_label = "菜单栏" if is_mac else "任务栏"
-            sync_title = f"浮窗与{bar_label}共用指标排布"
-            self.ui.bar_sync_metrics_title.setText(sync_title)
-            self.ui.bar_sync_metrics.setText(sync_title)
-            self.ui.bar_sync_metrics.setAccessibleName(sync_title)
-            self.ui.bar_sync_metrics.setAccessibleDescription(sync_title)
-            self.metric_pool.set_bar_title(bar_label)
+            self.metric_pool.set_bar_title("菜单栏" if is_mac else "任务栏")
         self.ui.cb_show_dock_icon_row.setVisible(is_mac)
         self.ui.cb_hide_tray_icon_row.setVisible(hide_tray_icon_supported())
         hide_title = "隐藏菜单栏图标" if is_mac else "隐藏托盘图标"

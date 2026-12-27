@@ -236,12 +236,12 @@ class SettingsLayoutTests(SettingsTestCase):
         dialog.show()
         for group, controls in (
             (dialog.ui.gb_data_setting, (dialog.ui.sb_interval, dialog.ui.cb_chart_enabled)),
-            (dialog.ui.gb_data, (dialog.ui.bar_sync_metrics, dialog.ui.float_metric_pool,
+            (dialog.ui.gb_data, (dialog.ui.float_metric_dir_row, dialog.ui.float_metric_pool,
                                  dialog.ui.float_dual_align_row, dialog.ui.cb_head)),
             (dialog.ui.gb_layout, (dialog.ui.bar_enabled_row, dialog.ui.bar_dual_open_row,
+                                   dialog.ui.float_layout_subgroup, dialog.ui.taskbar_layout_subgroup,
                                    dialog.ui.rb_layout_vertical, dialog.ui.rb_layout_horizontal,
-                                   dialog.ui.rb_layout_matrix, dialog.ui.float_metric_dir_row,
-                                   dialog.ui.taskbar_layout_row, dialog.ui.taskbar_metric_dir_row,
+                                   dialog.ui.rb_layout_matrix, dialog.ui.taskbar_layout_row,
                                    dialog.ui.cb_grid, dialog.ui.cb_float_limit_enabled,
                                    dialog.ui.sb_float_max_items, dialog.ui.menubar_max_items,
                                    dialog.ui.taskbar_rows, dialog.ui.sb_taskbar_max_items,
@@ -332,13 +332,18 @@ class SettingsLayoutTests(SettingsTestCase):
         self.qt_app.processEvents()
         self.assertLess(dialog.ui.gb_data.geometry().bottom(), dialog.ui.gb_layout.geometry().top())
         self.assertLess(dialog.ui.gb_layout.geometry().bottom(), dialog.ui.gb_metric_options.geometry().top())
-        # 布局与翻页内部顺序：系统栏两开关 -> 排列方式 -> 指标排列方向 -> 显示分隔线 -> 显示数量/翻页/间距
+        # 指标显示组首项为指标排列方向；原共用排布行与任务栏独立方向行已移除
+        self.assertEqual(dialog.ui.gb_dataLayout.indexOf(dialog.ui.float_metric_dir_row), 0)
+        self.assertEqual(dialog.ui.gb_dataLayout.indexOf(dialog.ui.float_metric_pool), 1)
+        self.assertIsNone(dialog.findChild(QWidget, "bar_sync_metrics_row"))
+        self.assertIsNone(dialog.findChild(QWidget, "taskbar_metric_dir_row"))
+        # 布局与翻页内部顺序：系统栏两开关 -> 浮窗布局子组 -> 任务栏行情布局子组 -> 菜单栏数量 -> 显示分隔线 -> 翻页/间距
         layout = dialog.ui.gb_layoutLayout
         self.assertEqual(layout.indexOf(dialog.ui.bar_enabled_row), 0)
         self.assertEqual(layout.indexOf(dialog.ui.bar_dual_open_row), 1)
-        self.assertEqual(layout.indexOf(dialog.ui.float_metric_dir_row), layout.indexOf(dialog.ui.float_layout_row) + 1)
-        self.assertEqual(layout.indexOf(dialog.ui.taskbar_metric_dir_row), layout.indexOf(dialog.ui.taskbar_layout_row) + 1)
-        self.assertEqual(layout.indexOf(dialog.ui.cb_grid_row), layout.indexOf(dialog.ui.taskbar_metric_dir_row) + 1)
+        self.assertEqual(layout.indexOf(dialog.ui.float_layout_subgroup), 2)
+        self.assertEqual(layout.indexOf(dialog.ui.taskbar_layout_subgroup), 3)
+        self.assertGreater(layout.indexOf(dialog.ui.cb_grid_row), layout.indexOf(dialog.ui.taskbar_layout_subgroup))
         for page, scroll in ((dialog.ui.data, dialog.ui.data_scroll), (dialog.ui.general, dialog.ui.general_scroll),
                              (dialog.ui.floating, dialog.ui.floating_scroll)):
             dialog.ui.settings_pages.setCurrentWidget(page)
@@ -379,22 +384,24 @@ class SettingsLayoutTests(SettingsTestCase):
         dialog.ui.settings_pages.setCurrentWidget(dialog.ui.data)
         self.qt_app.processEvents()
         self.assertFalse(dialog.ui.bar_enabled_row.isHidden())
-        self.assertTrue(dialog.ui.taskbar_rows_row.isHidden())
+        self.assertFalse(dialog.ui.float_layout_subgroup.isHidden())
+        self.assertTrue(dialog.ui.taskbar_layout_subgroup.isHidden())
         self.assertTrue(dialog.ui.taskbar_paging_settings.isHidden())
         self.assertEqual(dialog.ui.data_scroll.horizontalScrollBar().maximum(), 0)
 
-        # 切换到任务栏模式和双开模式后，任务栏布局与翻页控件立即可见且不溢出
+        # 切换到任务栏模式和双开模式后，布局子组与翻页控件立即可见且不溢出（横纵指标方向均不溢出）
         for dual_open in (False, True):
-            with self.subTest(dual_open=dual_open):
-                dialog.ui.bar_dual_open.setChecked(dual_open)
-                dialog.ui.bar_enabled.setChecked(True)
-                self.qt_app.processEvents()
-                self.assertFalse(dialog.ui.taskbar_layout_row.isHidden())
-                self.assertFalse(dialog.ui.taskbar_metric_dir_row.isHidden())
-                self.assertFalse(dialog.ui.taskbar_rows_row.isHidden())
-                self.assertFalse(dialog.ui.taskbar_paging_settings.isHidden())
-                self.assertEqual(dialog.ui.float_layout_row.isHidden(), not dual_open)
-                self.assertEqual(dialog.ui.data_scroll.horizontalScrollBar().maximum(), 0)
+            for metric_dir in ("column", "row"):
+                with self.subTest(dual_open=dual_open, metric_dir=metric_dir):
+                    dialog.ui.bar_dual_open.setChecked(dual_open)
+                    dialog.ui.bar_enabled.setChecked(True)
+                    (dialog.ui.rb_metric_row if metric_dir == "row" else dialog.ui.rb_metric_col).click()
+                    self.qt_app.processEvents()
+                    self.assertFalse(dialog.ui.taskbar_layout_subgroup.isHidden())
+                    self.assertFalse(dialog.ui.taskbar_rows_row.isHidden())
+                    self.assertFalse(dialog.ui.taskbar_paging_settings.isHidden())
+                    self.assertEqual(dialog.ui.float_layout_subgroup.isHidden(), not dual_open)
+                    self.assertEqual(dialog.ui.data_scroll.horizontalScrollBar().maximum(), 0)
 
     def test_shortcut_labels_editors_and_status_fit_the_shortcuts_page(self):
         self.enable_windows_taskbar()
@@ -490,12 +497,30 @@ class SettingsLayoutTests(SettingsTestCase):
                     sub_rect = group.style().subControlRect(QStyle.CC_GroupBox, opt, part, group)
                     self.assertEqual(gx + sub_rect.left(), expected_left, group.objectName())
                 for child in content.findChildren(QWidget):
-                    if not isinstance(child, (QLabel, QCheckBox)) or not child.property("settingTitle"):
+                    if not isinstance(child, (QLabel, QCheckBox)):
                         continue
-                    if not child.isVisibleTo(content) or child.objectName() in (
+                    if not child.isVisibleTo(content):
+                        continue
+                    if child.property("subGroupTitle"):
+                        self.assertEqual(child.mapTo(content, QPoint()).x(), expected_left, child.objectName())
+                        continue
+                    if not child.property("settingTitle"):
+                        continue
+                    if child.objectName() in (
                         "float_paging_settings_layout_label_1",
                         "bar_displayed_label",
                     ):
+                        continue
+                    parent = child.parentWidget()
+                    in_subcard = None
+                    while parent is not None and parent is not content:
+                        if parent.property("settingsSubGroupCard"):
+                            in_subcard = parent
+                            break
+                        parent = parent.parentWidget()
+                    if in_subcard is not None:
+                        card_expected = in_subcard.mapTo(content, QPoint()).x() + 11
+                        self.assertEqual(child.mapTo(content, QPoint()).x(), card_expected, child.objectName())
                         continue
                     self.assertEqual(child.mapTo(content, QPoint()).x(), expected_left, child.objectName())
 

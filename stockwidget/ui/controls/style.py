@@ -388,7 +388,6 @@ QWidget#float_matrix_order_options,
 QWidget#float_metric_dir_options,
 QWidget#taskbar_layout_options,
 QWidget#taskbar_matrix_order_options,
-QWidget#taskbar_metric_dir_options,
 QWidget#float_dual_align_options,
 QWidget#float_page_mode_options,
 QWidget#menubar_page_mode_options,
@@ -421,6 +420,17 @@ QLabel#shortcuts_title, QLabel#floating_title, QLabel#about_title {{
 QLabel[settingTitle="true"], QCheckBox[settingTitle="true"] {{
     font-size: 13px;
     font-weight: normal;
+}}
+QLabel[subGroupTitle="true"] {{
+    color: {description};
+    font-size: 12px;
+    font-weight: 600;
+    padding-left: 0px;
+}}
+QFrame[settingsSubGroupCard="true"] {{
+    background-color: {"rgba(255, 255, 255, 0.035)" if dark else "rgba(0, 0, 0, 0.025)"};
+    border: 1px solid {surface_border};
+    border-radius: 9px;
 }}
 QLabel[settingDescription="true"] {{
     color: {description};

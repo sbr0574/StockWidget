@@ -919,7 +919,11 @@ class FloatLabel(DragBehaviorMixin, QWidget):
         previous = self.view_options
         old = previous.to_config()
         merged = {**old, **{key: value for key, value in changes.items() if key in old}}
-        if "float_metric_direction" in changes and "float_dual_direction" not in changes:
+        if "float_metric_direction" in changes:
+            merged["taskbar_metric_direction"] = merged["float_metric_direction"]
+        elif "taskbar_metric_direction" in changes:
+            merged["float_metric_direction"] = merged["taskbar_metric_direction"]
+        if ("float_metric_direction" in changes or "taskbar_metric_direction" in changes) and "float_dual_direction" not in changes:
             merged["float_dual_direction"] = "column" if merged["float_metric_direction"] == "row" else "row"
         if "float_top_metrics" in changes or "float_bottom_metrics" in changes:
             top, bottom = normalize_metric_rows(

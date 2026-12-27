@@ -636,11 +636,7 @@ class MenuBarSettingsTests(SettingsTestCase):
             self.assertFalse(dialog.ui.cb_show_dock_icon.isChecked())
             self.assertTrue(dialog.ui.taskbar_font_size_row.isHidden())
             self.assertTrue(dialog.ui.taskbar_opacity_row.isHidden())
-            self.assertTrue(dialog.ui.taskbar_layout_row.isHidden())
-            self.assertTrue(dialog.ui.taskbar_metric_dir_row.isHidden())
-            self.assertTrue(dialog.ui.taskbar_rows_row.isHidden())
-            self.assertTrue(dialog.ui.taskbar_max_items_row.isHidden())
-            self.assertTrue(dialog.ui.taskbar_matrix_container.isHidden())
+            self.assertTrue(dialog.ui.taskbar_layout_subgroup.isHidden())
             self.assertTrue(dialog.ui.taskbar_paging_settings.isHidden())
 
             # 程序坞常驻图标开关
@@ -657,37 +653,33 @@ class MenuBarSettingsTests(SettingsTestCase):
             dialog.ui.settings_pages.setCurrentWidget(dialog.ui.data)
             self.qt_app.processEvents()
             self.assertTrue(dialog.ui.gb_layout.isAncestorOf(dialog.ui.menubar_paging_settings))
-            # 仅浮窗模式：隐藏菜单栏数量/翻页，显示浮窗排列与指标方向
-            self.assertFalse(dialog.ui.float_layout_row.isHidden())
+            # 仅浮窗模式：隐藏菜单栏数量/翻页，显示浮窗布局子组
             self.assertFalse(dialog.ui.float_metric_dir_row.isHidden())
+            self.assertFalse(dialog.ui.float_layout_subgroup.isHidden())
             self.assertFalse(dialog.ui.line_interval_row.isHidden())
             self.assertTrue(dialog.ui.menubar_max_items_row.isHidden())
             self.assertTrue(dialog.ui.menubar_paging_settings.isHidden())
 
-            # 开启仅菜单栏模式：隐藏浮窗排列/指标方向/限行/翻页/行间距，macOS 菜单栏固定横向且不显示排列设置项
+            # 开启仅菜单栏模式：隐藏浮窗布局子组/浮窗翻页/行间距，macOS 菜单栏固定横向且不显示排列设置项
             dialog.ui.bar_enabled.click()
             self.qt_app.processEvents()
             self.assertTrue(window.view_options.menubar_enabled)
             self.assertEqual(window.display_mode, "menubar")
-            self.assertTrue(dialog.ui.float_layout_row.isHidden())
-            self.assertTrue(dialog.ui.float_metric_dir_row.isHidden())
-            self.assertTrue(dialog.ui.float_limit_container.isHidden())
+            self.assertTrue(dialog.ui.float_layout_subgroup.isHidden())
             self.assertTrue(dialog.ui.float_paging_settings.isHidden())
             self.assertTrue(dialog.ui.line_interval_row.isHidden())
-            self.assertTrue(dialog.ui.taskbar_layout_row.isHidden())
-            self.assertTrue(dialog.ui.taskbar_metric_dir_row.isHidden())
+            self.assertTrue(dialog.ui.taskbar_layout_subgroup.isHidden())
             self.assertFalse(dialog.ui.cb_grid_row.isHidden())
             self.assertFalse(dialog.ui.menubar_max_items_row.isHidden())
             self.assertEqual(dialog.ui.menubar_max_items_title.text(), "显示数量")
             self.assertFalse(dialog.ui.menubar_paging_settings.isHidden())
             self.assertEqual(dialog.ui.menubar_paging_mode_label.text(), "翻页方式")
 
-            # 开启保留浮窗（浮窗 + 菜单栏双开）：浮窗项带“浮窗”前缀，菜单栏仍无排列方式项
+            # 开启保留浮窗（浮窗 + 菜单栏双开）：显示浮窗布局子组，菜单栏仍无排列方式项
             dialog.ui.bar_dual_open.click()
             self.qt_app.processEvents()
-            self.assertFalse(dialog.ui.float_layout_row.isHidden())
-            self.assertEqual(dialog.ui.float_layout_row_title.text(), "浮窗排列方式")
-            self.assertEqual(dialog.ui.float_metric_dir_row_title.text(), "浮窗指标排列方向")
+            self.assertFalse(dialog.ui.float_layout_subgroup.isHidden())
+            self.assertEqual(dialog.ui.float_layout_subgroup_title.text(), "浮窗布局")
             self.assertEqual(dialog.ui.menubar_max_items_title.text(), "菜单栏显示数量")
             self.assertEqual(dialog.ui.float_paging_mode_label.text(), "浮窗翻页方式")
             self.assertEqual(dialog.ui.menubar_paging_mode_label.text(), "菜单栏翻页方式")
@@ -695,13 +687,12 @@ class MenuBarSettingsTests(SettingsTestCase):
             dialog.ui.bar_dual_open.click()
             self.qt_app.processEvents()
 
-            # 指标同步与双池拆分移至数据与显示页，默认关闭同步
+            # 指标同步开关位于菜单栏池双行开关左侧，默认关闭同步，右侧池始终展示
             dialog.ui.settings_pages.setCurrentWidget(dialog.ui.data)
             self.qt_app.processEvents()
             pool = dialog.metric_pool
-            self.assertFalse(dialog.ui.bar_sync_metrics_row.isHidden())
-            self.assertEqual(dialog.ui.bar_sync_metrics_title.text(), "浮窗与菜单栏共用指标排布")
-            self.assertFalse(dialog.ui.bar_sync_metrics.isChecked())
+            self.assertEqual(pool.bar_sync_label.text(), "同步浮窗")
+            self.assertFalse(pool.bar_sync_switch.isChecked())
             self.assertTrue(pool.split_mode)
             self.assertFalse(pool.right_panel.isHidden())
             self.assertEqual(pool.bar_displayed_label.text(), "菜单栏")
@@ -727,11 +718,14 @@ class MenuBarSettingsTests(SettingsTestCase):
             self.assertEqual(window.view_options.menubar_top_metrics, ["name", "price"])
             self.assertEqual(window.view_options.menubar_bottom_metrics, ["change_pct"])
 
-            # 开启共用排布时，跟随浮窗单行恢复上限且保留自定义双行配置
-            dialog.ui.bar_sync_metrics.click()
+            # 开启同步浮窗时，右侧池保持可见但变灰禁用，跟随浮窗单行恢复上限且保留自定义双行配置
+            pool.bar_sync_switch.click()
             self.qt_app.processEvents()
             self.assertTrue(window.view_options.menubar_sync_metrics)
             self.assertFalse(pool.split_mode)
+            self.assertFalse(pool.right_panel.isHidden())
+            self.assertFalse(pool.bar_displayed_container.isEnabled())
+            self.assertFalse(pool.bar_two_line_switch.isEnabled())
             self.assertEqual(dialog.ui.menubar_font_size.maximum(), 15)
             self.assertEqual(window.view_options.menubar_top_metrics, ["name", "price"])
             self.assertEqual(window.view_options.menubar_bottom_metrics, ["change_pct"])
