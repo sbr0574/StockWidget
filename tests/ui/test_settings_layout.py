@@ -520,9 +520,12 @@ class SettingsLayoutTests(SettingsTestCase):
         fake_user32.GetDpiForWindow.return_value = 144  # 150% DPI
         fake_user32.GetSystemMetricsForDpi.side_effect = lambda metric, _dpi: 6 if metric != 92 else 4
 
+        left, top = -100, 50
+        right, bottom = 780, 630
+
         def fake_get_window_rect(_hwnd, rect_ptr):
             rect = ctypes.cast(rect_ptr, ctypes.POINTER(wintypes.RECT)).contents
-            rect.left, rect.top, rect.right, rect.bottom = -100, 50, 780, 630
+            rect.left, rect.top, rect.right, rect.bottom = left, top, right, bottom
             return 1
 
         fake_user32.GetWindowRect.side_effect = fake_get_window_rect
@@ -580,13 +583,21 @@ class SettingsLayoutTests(SettingsTestCase):
                     is_drag_pos=dialog._is_titlebar_drag_pos,
                 )
 
-            self.assertEqual(hit_test(-99, 51), (True, titlebar.HTTOPLEFT))
-            self.assertEqual(hit_test(779, 51), (True, titlebar.HTTOPRIGHT))
-            self.assertEqual(hit_test(300, 51), (True, titlebar.HTTOP))
-            self.assertEqual(hit_test(300, 629), (True, titlebar.HTBOTTOM))
+            # Native coordinates are physical pixels, including on a simulated Retina display.
+            ratio = dialog.devicePixelRatioF()
+            right = left + round(dialog.width() * ratio)
+            bottom = top + round(dialog.height() * ratio)
+            middle = (left + right) // 2
+            self.assertEqual(hit_test(left + 1, top + 1), (True, titlebar.HTTOPLEFT))
+            self.assertEqual(hit_test(right - 1, top + 1), (True, titlebar.HTTOPRIGHT))
+            self.assertEqual(hit_test(middle, top + 1), (True, titlebar.HTTOP))
+            self.assertEqual(hit_test(middle, bottom - 1), (True, titlebar.HTBOTTOM))
             # Empty caption strip returns HTCAPTION; close button returns None (handled by Qt as HTCLIENT).
-            self.assertEqual(hit_test(300, 66), (True, titlebar.HTCAPTION))
-            self.assertIsNone(hit_test(760, 66))
+            close = dialog._caption_bar.btn_close
+            center = close.mapTo(dialog, close.rect().center())
+            cy = top + round(center.y() * ratio)
+            self.assertEqual(hit_test(middle, cy), (True, titlebar.HTCAPTION))
+            self.assertIsNone(hit_test(left + round(center.x() * ratio), cy))
             # Maximized disables resize borders so top-right corner clicks Close directly.
             fake_user32.IsZoomed.return_value = 1
-            self.assertIsNone(hit_test(779, 51))
+            self.assertIsNone(hit_test(right - 1, top + 1))
