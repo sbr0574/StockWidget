@@ -58,8 +58,8 @@ class BarCache:
 
     @property
     def generation(self):
-        with self._lock:
-            return self._generation
+        # 提交任务时只取计数器快照，避免界面等待 SQLite。读写时在锁内再次核对。
+        return self._generation
 
     @staticmethod
     def key(instrument, view):
@@ -70,12 +70,12 @@ class BarCache:
                         adjustment="none", daily_count=100)
         return hashlib.sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()
 
-    def _connect(self):
+    def _connect(self, *, timeout=.25):
         if self.directory.is_symlink() or self.directory.is_junction() or self.database.is_symlink():
             raise OSError("历史缓存目录或数据库不能是链接")
         self.directory.mkdir(parents=True, exist_ok=True)
         for attempt in range(2):
-            db = sqlite3.connect(self.database, timeout=.25)
+            db = sqlite3.connect(self.database, timeout=timeout)
             try:
                 db.execute("PRAGMA foreign_keys = ON")
                 version = db.execute("PRAGMA user_version").fetchone()[0]
@@ -132,7 +132,7 @@ class BarCache:
         with self._lock:
             if self.database.exists():
                 try:
-                    with closing(self._connect()) as db:
+                    with closing(self._connect(timeout=0)) as db:
                         row = db.execute("SELECT saved_at, payload FROM fundamentals WHERE security_key = ?",
                                          (self._fundamentals_key(instrument),)).fetchone()
                     if row:
@@ -146,15 +146,20 @@ class BarCache:
                     log_error("财务缓存读取失败")
         return None
 
-    def write_fundamentals(self, instrument, values, saved_at, *, generation):
+    def write_fundamentals(self, instrument, values, saved_at, *, generation, is_current=None):
         with self._lock:
-            if generation != self._generation:
+            if generation != self._generation or (is_current and not is_current()):
                 return False
             try:
                 payload = json.dumps(values, ensure_ascii=False, allow_nan=False)
-                with closing(self._connect()) as db, db:
+                with closing(self._connect(timeout=0)) as db, db:
+                    if is_current and not is_current():
+                        return False
                     db.execute("INSERT OR REPLACE INTO fundamentals VALUES (?, ?, ?)",
                                (self._fundamentals_key(instrument), saved_at, payload))
+                    if is_current and not is_current():
+                        db.rollback()
+                        return False
                 return True
             except (OSError, sqlite3.Error, ValueError, TypeError):
                 log_error("财务缓存写入失败")

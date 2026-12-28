@@ -372,27 +372,32 @@ class QuotePresenter(QObject):
                          daemon=True).start()
 
     def _detail_worker(self, generation, instrument, date, fundamentals, saved_at, cache, cache_generation):
+        def is_current():
+            return generation == self._detail_generation and cache_generation == cache.generation
+
         try:
             if fundamentals is None:
                 cached = cache.read_fundamentals(instrument)
                 if cached is not None:
                     fundamentals, saved_at = cached
             downloaded = fundamentals is None
-            fundamental, activity = request_quote_details(instrument, fundamentals)
+            fundamental, activity = request_quote_details(instrument, fundamentals) if is_current() else ({}, {})
         except Exception:
             log_error("行情详情处理失败")
             fundamental, activity, downloaded = fundamentals or {}, {}, fundamentals is None
-        if downloaded:
+        if downloaded and is_current():
             saved_at = cache.clock().timestamp()
+            cache.write_fundamentals(instrument, fundamental, saved_at, generation=cache_generation,
+                                     is_current=is_current)
         try:
-            self.details_ready.emit((generation, instrument, date, fundamental, activity, saved_at, cache_generation, downloaded))
+            self.details_ready.emit((generation, instrument, date, fundamental, activity, saved_at, cache_generation))
         except RuntimeError:
             if isValid(self):
                 log_error("行情详情结果发送失败")
 
     def _accept_details(self, payload):
         self._detail_busy = False
-        generation, instrument, date, fundamental, activity, saved_at, cache_generation, downloaded = payload
+        generation, instrument, date, fundamental, activity, saved_at, cache_generation = payload
         cache = self.window.history.cache
         if (generation != self._detail_generation or not self._detail_instrument or cache_generation != cache.generation
                 or not (self.window.widget_visible or self.window.history.chart_visible)):
@@ -402,8 +407,6 @@ class QuotePresenter(QObject):
         if key != self._detail_key(self._detail_instrument):
             return
         self._fundamentals[key] = dict(fundamental), saved_at
-        if downloaded:
-            cache.write_fundamentals(instrument, fundamental, saved_at, generation=cache_generation)
         previous = self._detail_values.get(key, {}).get("activity", {})
         if (activity.get("activity_timestamp") is not None and previous.get("activity_timestamp") is not None
                 and activity["activity_timestamp"] < previous["activity_timestamp"]):

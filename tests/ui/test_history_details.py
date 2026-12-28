@@ -1,6 +1,9 @@
 """Resizable chart geometry, detachment, and accepted live quote presentation."""
 
+from contextlib import closing
 from dataclasses import replace
+import sqlite3
+import threading
 from datetime import datetime, timedelta, timezone
 from unittest.mock import PropertyMock, patch
 
@@ -859,26 +862,26 @@ class HistoryDetailsTests(HistoryTestCase):
             presenter.set_detail_instrument(first)
             self.wait_until(lambda: worker.call_count == 1)
             generation = presenter._detail_generation
-            presenter._accept_details((generation, first, "2026-09-30", values, {"inside_volume": 50}, saved_at, cache_generation, True))
+            presenter._accept_details((generation, first, "2026-09-30", values, {"inside_volume": 50}, saved_at, cache_generation))
             key = presenter._detail_key(first)
             clock[0] += timedelta(hours=2)
             presenter._refresh_details()
             self.wait_until(lambda: worker.call_count == 2)
             self.assertEqual(worker.call_args.args[3], values)
-            presenter._accept_details((generation, first, "2026-09-30", values, {}, saved_at, cache_generation, False))
+            presenter._accept_details((generation, first, "2026-09-30", values, {}, saved_at, cache_generation))
             self.assertEqual(presenter._fundamentals[key][1], saved_at)
             clock[0] += timedelta(days=1)
             presenter._refresh_details()
             self.wait_until(lambda: worker.call_count == 3)
             self.assertIsNone(worker.call_args.args[3])
             presenter.set_detail_instrument(second)
-            presenter._accept_details((generation, first, "2026-09-30", {"annual_profit": 999}, {"inside_volume": 999}, saved_at, cache_generation, True))
+            presenter._accept_details((generation, first, "2026-09-30", {"annual_profit": 999}, {"inside_volume": 999}, saved_at, cache_generation))
             self.wait_until(lambda: worker.call_count == 4)
             self.assertEqual(presenter._fundamentals[key][0], values)
             self.assertNotIn("inside_volume", presenter.details_for(second))
             generation = presenter._detail_generation
             presenter.set_detail_instrument(None)
-            presenter._accept_details((generation, second, "2026-09-30", {"annual_profit": 3}, {"inside_volume": 3}, saved_at, cache_generation, True))
+            presenter._accept_details((generation, second, "2026-09-30", {"annual_profit": 3}, {"inside_volume": 3}, saved_at, cache_generation))
             self.assertNotIn(presenter._detail_key(second), presenter._fundamentals)
 
     def test_activity_rejects_other_dates_and_older_provider_snapshots(self):
@@ -891,7 +894,7 @@ class HistoryDetailsTests(HistoryTestCase):
 
             def accept(activity):
                 presenter._accept_details((presenter._detail_generation, instrument, "2026-09-30",
-                                           {}, activity, stamp, cache.generation, False))
+                                           {}, activity, stamp, cache.generation))
 
             accept({"activity_date": "2026-09-29", "activity_timestamp": stamp - 86400, "inside_volume": 1000})
             self.assertNotIn("inside_volume", presenter.details_for(instrument))
@@ -902,6 +905,51 @@ class HistoryDetailsTests(HistoryTestCase):
             accept({**current, "activity_timestamp": stamp - 1, "inside_volume": 9999})
             self.assertEqual(presenter.details_for(instrument), current)
             self.assertEqual(presenter.quote_for(instrument)["deals_vol"], 100)
+
+    def test_financial_cache_uses_worker_and_keeps_live_values_when_database_is_busy(self):
+        _, window = self.make_window(chart_enabled=True)
+        presenter, cache = window.quotes, window.history.cache
+        instrument = next(iter(window.checked_codes.values()))
+        details = {"annual_profit": 100}
+        workers = []
+        actual_write = cache.write_fundamentals
+
+        def write(*args, **kwargs):
+            workers.append(threading.get_ident())
+            return actual_write(*args, **kwargs)
+
+        with (closing(sqlite3.connect(cache.database)) as db,
+              patch("stockwidget.ui.floating.presenter.request_quote_details", return_value=(details, {})),
+              patch.object(cache, "write_fundamentals", side_effect=write)):
+            db.execute("BEGIN EXCLUSIVE")
+            presenter.set_detail_instrument(instrument)
+            self.wait_until(lambda: not presenter._detail_busy)
+            self.assertEqual(presenter.details_for(instrument), details)
+            self.assertEqual(len(workers), 1)
+            self.assertNotEqual(workers[0], threading.get_ident())
+        self.assertIsNone(cache.read_fundamentals(instrument))
+
+    def test_late_financial_response_after_close_or_clear_never_writes_cache(self):
+        _, window = self.make_window(chart_enabled=True)
+        presenter, cache = window.quotes, window.history.cache
+        instrument = next(iter(window.checked_codes.values()))
+        for action in (lambda: presenter.set_detail_instrument(None), window.history.clear_cache):
+            entered, resume = threading.Event(), threading.Event()
+            self.addCleanup(resume.set)
+
+            def delayed(*_):
+                entered.set()
+                resume.wait(3)
+                return {"annual_profit": 100}, {}
+
+            with patch("stockwidget.ui.floating.presenter.request_quote_details", side_effect=delayed):
+                presenter.set_detail_instrument(instrument)
+                self.assertTrue(entered.wait(2))
+                action()
+                resume.set()
+                self.wait_until(lambda: not presenter._detail_busy)
+                self.assertFalse(cache.database.exists())
+                self.assertFalse(presenter.details_for(instrument))
 
     def test_reopening_reuses_daily_disk_financials_and_clearing_rejects_inflight_writes(self):
         _, window = self.make_window(chart_enabled=True)
@@ -928,7 +976,7 @@ class HistoryDetailsTests(HistoryTestCase):
             generation, cache_generation = presenter._detail_generation, restarted.generation
             self.assertTrue(window.history.clear_cache())
             presenter._accept_details((generation, instrument, "2026-09-30", details, {},
-                                       restarted.clock().timestamp(), cache_generation, True))
+                                       restarted.clock().timestamp(), cache_generation))
             self.assertFalse(restarted.database.exists())
             self.assertFalse(presenter.details_for(instrument))
 
