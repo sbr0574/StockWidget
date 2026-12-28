@@ -151,7 +151,7 @@ class HistoryDialog(QDialog):
         self.ui = Ui_HistoryDialog()
         self.ui.setupUi(self)
         for name in ("title_row", "title", "volume_button", "order_book_button", "details_button",
-                     "overview_button", "pin_button", "close_button",
+                     "overview_button", "pin_button", "close_button", "navigation_button",
                      "quote_header", "chart", "market_overview", "order_book", "status"):
             setattr(self, name, getattr(self.ui, name))
         self.extended_details = QuoteExtendedOverlay(self)
@@ -169,7 +169,8 @@ class HistoryDialog(QDialog):
         self.chart.flat = self.order_book.flat = self.market_overview.flat = self.quote_header.flat = True
         self.chart.readout_changed.connect(self._update_readout)
         self.chart.readout_layout_changed.connect(self._sync_readout_height)
-        self._title_text = self._status_text = ""
+        self.chart.readout_layout_changed.connect(self._sync_range_status)
+        self._title_text = self._status_text = self._data_status = ""
         for period in MA_PERIODS:
             getattr(self.ui, f"cb_ma{period}").set_subtext("—")
         self._sync_fixed_row_heights()
@@ -185,10 +186,13 @@ class HistoryDialog(QDialog):
         for button in self.view_buttons.values():
             self.view_group.addButton(button)
             button.setFixedWidth(button.fontMetrics().horizontalAdvance(button.text()) + 12)
+        self.navigation_button.setFixedWidth(self.navigation_button.fontMetrics().horizontalAdvance(
+            self.navigation_button.text()) + 14)
         self.view_group.buttonToggled.connect(self._view_changed)
         self.close_button.clicked.connect(self.close)
         for control, key in ((self.order_book_button, "chart_order_book_enabled"),
                              (self.details_button, "chart_details_enabled"),
+                             (self.navigation_button, "chart_navigation_enabled"),
                              (self.volume_button, "chart_volume_enabled")):
             control.toggled.connect(lambda checked, key=key: self.options_changed.emit({key: checked}))
         self._sync_top_buttons()
@@ -305,6 +309,7 @@ class HistoryDialog(QDialog):
         self.order_book_button.setEnabled(self._overview_mode or (self.view == "intraday" and not self._fx_mode))
         self.volume_button.setEnabled(self._overview_mode or not self._fx_mode)
         self.details_button.setEnabled(not self._overview_mode)
+        self.navigation_button.setEnabled(not self._overview_mode and self.view in CANDLE_VIEWS)
 
     def _resize_anchored(self, target_size: QSize, anchor_rect: QRect | None):
         """Resize while keeping the top-right corner fixed (expanding left/down),
@@ -404,11 +409,13 @@ class HistoryDialog(QDialog):
             with QSignalBlocker(self.pin_button):
                 self.pin_button.setChecked(options.chart_popup_pinned)
             self._sync_outside_grab()
+        self.chart.set_navigation_enabled(options.chart_navigation_enabled)
         self.chart.set_options(options.chart_ma_periods, options.chart_average_enabled,
                                options.chart_volume_enabled, unit_mode)
         turnover_changed = self.market_overview.set_show_turnover(options.chart_volume_enabled)
         for control, checked in ((self.order_book_button, options.chart_order_book_enabled),
                                  (self.details_button, options.chart_details_enabled),
+                                 (self.navigation_button, options.chart_navigation_enabled),
                                  (self.volume_button, options.chart_volume_enabled)):
             with QSignalBlocker(control):
                 control.setChecked(checked)
@@ -694,6 +701,7 @@ class HistoryDialog(QDialog):
         self._surface_overlay.clear_group("crosshair")
         self.save_position()
         had_gesture = self._gesture is not None
+        self.chart.end_pan()
         self._gesture = None
         self._drag_started = False
         self._pressed_on_quote_header = False
@@ -776,8 +784,21 @@ class HistoryDialog(QDialog):
         self._elide_labels()
 
     def set_status(self, text):
-        self._status_text = text
-        self.status.setVisible(bool(text) and not self._overview_mode)
+        self._data_status = text
+        self._sync_range_status()
+
+    def _sync_range_status(self):
+        status = self._data_status
+        full = ""
+        if self.chart.navigable and self.chart.bars:
+            source = self.chart.viewport.source
+            first, last = self.chart.bars[0], self.chart.bars[-1]
+            current = f"{first.period_start or first.time} — {last.time} · {len(self.chart.bars)} / {len(source)} 根"
+            full = f"可用范围 {source[0].period_start or source[0].time} — {source[-1].time}"
+            status = f"{current} · {status}" if status else current
+        self._status_text = status
+        self.status.setToolTip("\n".join(filter(None, (status, full))))
+        self.status.setVisible(bool(status) and not self._overview_mode)
         self._elide_labels()
 
     def _elide_labels(self):
@@ -934,12 +955,15 @@ class HistoryDialog(QDialog):
                         event.accept()
                         return
                     self._drag_started = True
-                    if is_wayland() and self.windowHandle().startSystemMove():
+                    if not self.chart.panning and is_wayland() and self.windowHandle().startSystemMove():
                         self._gesture = None
                         self._sync_shortcut_enabled()
                         event.accept()
                         return
-                self.move(original.topLeft() + delta)
+                if self.chart.panning:
+                    self.chart.pan_by(delta.x())
+                else:
+                    self.move(original.topLeft() + delta)
                 event.accept()
                 return
             width = original.width() + (delta.x() if edges & Qt.RightEdge else -delta.x() if edges & Qt.LeftEdge else 0)
@@ -970,7 +994,8 @@ class HistoryDialog(QDialog):
     def mouseReleaseEvent(self, event):
         if self._gesture and event.button() == Qt.LeftButton:
             was_edge = bool(self._gesture[0])
-            moved = not was_edge and self._drag_started
+            moved = not was_edge and self._drag_started and not self.chart.panning
+            self.chart.end_pan()
             pressed_header = self._pressed_on_quote_header
             pressed_outside_details = self._pressed_outside_details
             self._gesture = None
@@ -1006,6 +1031,7 @@ class HistoryDialog(QDialog):
         if not self._gesture:
             return
         original = self._gesture[2]
+        self.chart.end_pan(restore=restore)
         self._gesture = None
         self._drag_started = False
         self._pressed_on_quote_header = False
@@ -1102,6 +1128,7 @@ class HistoryDialog(QDialog):
                 )
                 over_extended = (child is self.extended_details
                                  or (child is not None and self.extended_details.isAncestorOf(child)))
+                navigate = child is self.chart and self.chart.navigable and not self._edges(point)
                 if kind == QEvent.MouseButtonPress:
                     self._last_press_on_button = over_button or over_header_metrics or over_extended
                     self._pressed_on_quote_header = over_header_metrics and not bool(self._edges(point))
@@ -1109,8 +1136,14 @@ class HistoryDialog(QDialog):
                         not over_button and not over_header and not over_extended and not bool(self._edges(point))
                     )
                     if not over_button:
+                        if navigate:
+                            self.chart.begin_pan()
                         self._start_gesture(position)
                         return True
+                elif navigate:
+                    self._cancel_gesture()
+                    self.chart.reset_viewport()
+                    return True
                 elif over_header_metrics:
                     self._last_press_on_button = True
                     self._pressed_on_quote_header = not bool(self._edges(point))
@@ -1634,7 +1667,11 @@ class HistoryController(QObject):
             self.window.quotes.sync_market_overview(self.needs_market_overview())
             self.window.quotes.sync_market_breadth(self.needs_market_breadth())
             self._apply_theme()
+            was_navigable = self.dialog is not None and self.dialog.chart.navigable
             self._apply_chart_options()
+            if (not was_navigable and self.chart_visible and self.dialog.chart.navigable
+                    and not self.dialog.overview_mode):
+                self.reload()
             self.window.quotes.set_detail_instrument(self.instrument if self.needs_quote_details() else None)
             if self.needs_market_overview() or self.needs_quote_details():
                 self._start_next_background()
@@ -1891,7 +1928,8 @@ class HistoryController(QObject):
         key = (self._key(self.instrument, view), view)
         if key != self._displayed_key:
             self.dialog.chart.set_data((), self.dialog.view, self.instrument)
-        if not series.needs_download(now, expanded=view in {"weekly", "monthly"}):
+        expand = view in {"weekly", "monthly"} or (view == "daily" and self.window.view_options.chart_navigation_enabled)
+        if not series.needs_download(now, expanded=expand):
             self._pending = None
             self.dialog.chart.set_loading(False)
             self._render(series, view)

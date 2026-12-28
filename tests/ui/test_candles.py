@@ -1,10 +1,15 @@
 """K-line period controls and reuse of the underlying daily history."""
 
-from PySide6.QtCore import Qt
-from PySide6.QtTest import QTest
+from dataclasses import replace
 
-from stockwidget.core.candles import aggregate_candles
+from PySide6.QtCore import QPoint, Qt
+from PySide6.QtGui import QWheelEvent
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QApplication
+
+from stockwidget.core.candles import CandleViewport, aggregate_candles
 from stockwidget.data.bars import BarResult
+from stockwidget.ui.menus import build_history_menu
 from tests.data.test_bars import sample_bars
 from tests.ui.test_history import HistoryTestCase
 
@@ -44,3 +49,122 @@ class CandleViewTests(HistoryTestCase):
         history.open_row("float", 0)
         self.wait_ready(window)
         self.assertEqual(history.cache.get.call_count, calls)
+
+    @staticmethod
+    def wheel(chart, steps, *, pixels=0):
+        pos = chart._plot.center()
+        event = QWheelEvent(pos, chart.mapToGlobal(pos), QPoint(0, pixels), QPoint(0, steps * 120),
+                            Qt.NoButton, Qt.NoModifier, Qt.NoScrollPhase, False)
+        QApplication.sendEvent(chart, event)
+        QApplication.processEvents()
+
+    @staticmethod
+    def drag(chart, distance, *, cancel=False):
+        start = chart._plot.center().toPoint()
+        end = start + QPoint(distance, 0)
+        QTest.mousePress(chart, Qt.LeftButton, pos=start)
+        QTest.mouseMove(chart, end)
+        if cancel:
+            QTest.keyClick(chart, Qt.Key_Escape)
+        QTest.mouseRelease(chart, Qt.LeftButton, pos=end)
+        QApplication.processEvents()
+
+    def test_navigation_button_and_menu_swap_drag_destination_without_downloads(self):
+        window, dialog = self.open_candles()
+        dialog.resize(dialog.minimumSize())
+        dialog.move(25, 25)
+        chart = dialog.chart
+        chart.grab()
+        calls = window.history.cache.get.call_count
+        original = chart.bars
+        self.assertFalse(dialog.navigation_button.isChecked())
+        before = dialog.pos()
+        self.wheel(chart, -2)
+        self.drag(chart, 40)
+        self.assertNotEqual(dialog.pos(), before)
+        self.assertEqual(chart.bars, original)
+        dialog.navigation_button.click()
+        self.assertTrue(window.current_config()["chart_navigation_enabled"])
+        before = dialog.pos()
+        self.wheel(chart, -3)
+        self.assertGreater(len(chart.bars), 30)
+        self.assertEqual(chart.bars[-1], original[-1])
+        self.drag(chart, 80)
+        self.assertLess(chart.bars[-1].time, original[-1].time)
+        self.assertEqual(dialog.pos(), before)
+        panned = chart.bars
+        self.drag(chart, 60, cancel=True)
+        self.assertEqual(chart.bars, panned)
+        self.assertFalse(chart.panning)
+        self.assertTrue(dialog.isVisible())
+        self.assertIn(panned[0].time, dialog.status.text())
+        self.assertIn(panned[-1].time, dialog.status.text())
+        self.assertIn(str(len(chart.viewport.source)), dialog.status.text())
+        offset = chart.viewport.start
+        self.assertAlmostEqual(chart.averages[60][0], sum(
+            bar.close for bar in chart.viewport.source[offset - 59:offset + 1]) / 60)
+        window.history.reload()
+        self.assertEqual(chart.bars, panned)
+        self.wheel(chart, 0, pixels=40)
+        self.assertLess(len(chart.bars), len(panned))
+        self.assertIn(panned[len(panned) // 2], chart.bars)
+        QTest.mouseDClick(chart, Qt.LeftButton, pos=chart._plot.center().toPoint())
+        self.assertTrue(dialog.isVisible())
+        self.assertEqual(chart.bars, original)
+        menu = build_history_menu(dialog)
+        action = next(action for action in menu.actions() if action.text() == "K 线拖动缩放")
+        self.assertTrue(action.isChecked())
+        action.trigger()
+        self.assertFalse(dialog.navigation_button.isChecked())
+        self.assertFalse(window.current_config()["chart_navigation_enabled"])
+        self.drag(chart, -40)
+        self.assertNotEqual(dialog.pos(), before)
+        self.assertEqual(chart.bars, original)
+        self.assertEqual(window.history.cache.get.call_count, calls)
+
+    def test_period_bounds_and_status_text_are_visible_at_minimum_size(self):
+        window, dialog = self.open_candles()
+        dialog.navigation_button.click()
+        dialog.resize(dialog.minimumSize())
+        for view in ("weekly", "monthly"):
+            dialog.set_view(view)
+            self.wait_ready(window)
+            dialog.grab()
+            chart = dialog.chart
+            self.wheel(chart, -40)
+            self.assertEqual(chart.bars, chart.viewport.source)
+            self.assertIsNone(chart.averages[60][0])
+            self.wheel(chart, 40)
+            self.assertEqual(len(chart.bars), 5)
+            self.drag(chart, 50)
+            self.assertTrue(dialog.status.isVisible())
+            self.assertTrue(dialog.rect().contains(dialog.navigation_button.mapTo(dialog, QPoint(0, 0))))
+            image = dialog.status.grab().toImage()
+            background = image.pixelColor(0, 0)
+            self.assertTrue(any(abs(image.pixelColor(x, y).lightness() - background.lightness()) > 60
+                                for x in range(image.width()) for y in range(image.height())))
+        dialog.set_view("intraday")
+        self.wait_ready(window)
+        self.assertFalse(dialog.navigation_button.isEnabled())
+        before = dialog.pos()
+        self.drag(dialog.chart, 40)
+        self.assertNotEqual(dialog.pos(), before)
+
+    def test_viewport_anchor_follows_new_bars_only_at_latest_and_clamps_to_data(self):
+        viewport = CandleViewport()
+        data = sample_bars(126)
+        viewport.load(data[10:-2])
+        viewport.load(data[10:-1])
+        self.assertEqual(viewport.stop, len(data) - 11)
+        viewport.move(17)
+        anchor = viewport.anchor
+        viewport.load((*data[:-1], replace(data[-1], close=600)))
+        self.assertEqual(viewport.anchor, anchor)
+        self.assertEqual(viewport.start, 27)
+        viewport.move(-500)
+        self.assertEqual(viewport.start, 0)
+        viewport.move(500)
+        self.assertEqual(viewport.stop, len(data))
+        viewport.load(data[:3])
+        viewport.zoom(6, .5)
+        self.assertEqual((viewport.start, viewport.stop), (0, 3))

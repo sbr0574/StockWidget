@@ -8,7 +8,7 @@ from PySide6.QtCore import QPointF, QRectF, Qt, Signal
 from PySide6.QtGui import QColor, QFont, QFontInfo, QFontMetrics, QImage, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import QWidget
 
-from stockwidget.core.candles import CANDLE_VIEWS
+from stockwidget.core.candles import CANDLE_VIEWS, CandleViewport
 from stockwidget.core.quote_presentation import format_value, price_precision, should_use_english_units, volume_lot_size
 from stockwidget.data.bars import (
     Bar, MA_PERIODS, _five_minute_time_fast, _is_futures, _minute_key_str, _minute_sessions,
@@ -109,6 +109,10 @@ class HistoryChart(QWidget):
         self._indices = {}
         self._day_ranges = ()
         self._daily_centers = ()
+        self.viewport = CandleViewport()
+        self._navigation_enabled = False
+        self._pan = None
+        self._wheel_remainder = 0.0
         self._source_minutes = ()
         self._source_day = None
         self._timeline_day = None
@@ -313,13 +317,21 @@ class HistoryChart(QWidget):
             return
         if self.view != view or any(self.instrument.get(key) != instrument.get(key) for key in ("market", "code", "type")):
             self._cursor_pos = None
+            self.viewport = CandleViewport()
+            self._wheel_remainder = 0.0
+            self._pan = None
         self.view, self.instrument = view, instrument
+        self._sync_navigation_cursor()
         futures = _is_futures(instrument)
         self._opening_starts = frozenset(start for start, _ in _minute_sessions(instrument) if start != 0)
-        self.bars = (five_minute_bars(minutes, instrument) if view == "five_day" else
-                     tuple(bars[-30:] if view in CANDLE_VIEWS else bars))
-        self.averages = ({period: moving_average(bars[-(30 + period - 1):], period)[-30:] for period in MA_PERIODS}
-                         if view in CANDLE_VIEWS else {})
+        if view in CANDLE_VIEWS:
+            self.viewport.load(minutes)
+            self.bars = minutes[self.viewport.start:self.viewport.stop]
+            self.averages = {period: moving_average(self.viewport.with_warmup(period), period)[-len(self.bars):]
+                             for period in MA_PERIODS}
+        else:
+            self.bars = five_minute_bars(minutes, instrument) if view == "five_day" else minutes
+            self.averages = {}
         self.minute_averages = ([bar.average for bar in self.bars] if view == "five_day" else
                                 intraday_average(self.bars, instrument) if view not in CANDLE_VIEWS else [])
         self.opening_prices = {}
@@ -494,8 +506,14 @@ class HistoryChart(QWidget):
             return stroke, bar_w, (inner_left + (inner_w - bar_w) // 2,)
         if inner_w < count:
             step_px = inner_w / count
-            return stroke, 1, tuple(inner_left + round(step_px * i) for i in range(count))
+            return 1, 1, tuple(inner_left + int(step_px * i) for i in range(count))
         base_pitch = max(1, inner_w // count)
+        if base_pitch < 6:
+            # A single rounded pitch could leave almost half the plot empty.
+            width = cls._choose_daily_bar_width(base_pitch, stroke)
+            return min(stroke, width), width, tuple(
+                inner_left + round((inner_w - width) * i / (count - 1)) for i in range(count)
+            )
         bar_w, pitch, span = 1, base_pitch, count + (count - 1) * max(0, base_pitch - 1)
         for candidate_pitch in (base_pitch + 1, base_pitch):
             candidate_w = cls._choose_daily_bar_width(candidate_pitch, stroke)
@@ -778,6 +796,76 @@ class HistoryChart(QWidget):
         if singletons:
             for point in singletons:
                 painter.drawLine(point - QPointF(.75, 0), point + QPointF(.75, 0))
+
+    @property
+    def navigable(self):
+        return self._navigation_enabled and self.view in CANDLE_VIEWS
+
+    @property
+    def panning(self):
+        return self._pan is not None
+
+    def set_navigation_enabled(self, enabled):
+        if self._navigation_enabled != enabled:
+            self._navigation_enabled = enabled
+            self._wheel_remainder = 0.0
+            self._sync_navigation_cursor()
+
+    def _sync_navigation_cursor(self):
+        if self.navigable:
+            self.setCursor(Qt.ClosedHandCursor if self.panning else Qt.OpenHandCursor)
+        elif self.testAttribute(Qt.WA_SetCursor):
+            self.unsetCursor()
+
+    def _update_viewport(self):
+        self.set_data(self.viewport.source, self.view, self.instrument,
+                      reference_price=self.reference_price, session_range=self.session_range)
+
+    def reset_viewport(self):
+        self.viewport.reset()
+        self._wheel_remainder = 0.0
+        self._update_viewport()
+
+    def begin_pan(self):
+        pitch = self._plot.width() / max(1, self.viewport.count)
+        if len(self._daily_centers) > 1:
+            pitch = (self._daily_centers[-1] - self._daily_centers[0]) / (len(self._daily_centers) - 1)
+        self._pan = self.viewport.start, self.viewport.anchor, max(.001, pitch)
+        self._sync_navigation_cursor()
+
+    def pan_by(self, pixels):
+        start, _, pitch = self._pan
+        if self.viewport.move(start - round(pixels / pitch)):
+            self._cursor_pos = None
+            self._update_viewport()
+
+    def end_pan(self, *, restore=False):
+        if self._pan is not None:
+            if restore:
+                self.viewport.restore(self._pan[1])
+                self._update_viewport()
+            self._pan = None
+            self._sync_navigation_cursor()
+
+    def wheelEvent(self, event):
+        if not self.navigable or not self.bars or self.panning:
+            event.ignore()
+            return
+        # Pixel deltas are continuous on trackpads, angle deltas are 120 units per notch.
+        delta = event.pixelDelta().y() / 40 or event.angleDelta().y() / 120
+        if not delta:
+            event.ignore()
+            return
+        if self._wheel_remainder * delta < 0:
+            self._wheel_remainder = 0
+        self._wheel_remainder += delta
+        steps = math.trunc(self._wheel_remainder)
+        self._wheel_remainder -= steps
+        fraction = (event.position().x() - self._plot.left()) / max(1, self._plot.width())
+        if self.viewport.zoom(steps, fraction):
+            self._cursor_pos = event.position()
+            self._update_viewport()
+        event.accept()
 
     def mouseMoveEvent(self, event):
         pos = event.position()

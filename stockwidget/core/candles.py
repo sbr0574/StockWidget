@@ -1,5 +1,6 @@
 """按交易所给出的日线合成更长周期，不填充休市日或缺失的交易日。"""
 
+from bisect import bisect_right
 from dataclasses import dataclass
 from datetime import date
 from itertools import groupby
@@ -68,3 +69,59 @@ class CandlePeriods:
             bars = (*bars[:-1], *aggregate_candles(days[start:], view))
         self._periods[view] = days[-1], len(days), bars
         return bars
+
+
+class CandleViewport:
+    """An index range over real candles, following the tail only while at the right edge."""
+
+    def __init__(self):
+        self.source = ()
+        self.reset()
+
+    def reset(self):
+        self.length = 30
+        self.start = max(0, len(self.source) - self.length)
+
+    @property
+    def stop(self):
+        return min(len(self.source), self.start + self.length)
+
+    @property
+    def count(self):
+        return self.stop - self.start
+
+    @property
+    def anchor(self):
+        if self.stop < len(self.source):
+            return self.source[self.stop - 1].time
+        return None
+
+    def load(self, bars):
+        if bars is not self.source:
+            anchor = self.anchor
+            self.source = bars
+            self.restore(anchor)
+
+    def restore(self, anchor):
+        end = len(self.source) if anchor is None else bisect_right(self.source, anchor, key=lambda b: b.time)
+        self.start = max(0, end - self.length)
+
+    def move(self, start):
+        before = self.start
+        self.start = max(0, min(len(self.source) - self.length, start))
+        return before != self.start
+
+    def zoom(self, steps, fraction):
+        """Positive wheel steps widen candles. Keep the candle under the pointer in place."""
+        count = self.count
+        if not steps or not count:
+            return False
+        length = min(len(self.source), max(5, round(count * .8 ** max(-40, min(40, steps)))))
+        if length == count:
+            return False
+        self.length = length
+        self.move(self.start + round((count - length) * min(1, max(0, fraction))))
+        return True
+
+    def with_warmup(self, period):
+        return self.source[max(0, self.start - period + 1):self.stop]

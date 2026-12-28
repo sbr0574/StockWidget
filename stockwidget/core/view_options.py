@@ -193,6 +193,7 @@ class ViewOptions:
     chart_ma_periods: list[int] = field(default_factory=lambda: [5, 10, 20, 30, 60])
     chart_average_enabled: bool = True
     chart_volume_enabled: bool = True
+    chart_navigation_enabled: bool = False
     chart_shortcuts: dict[str, str] = field(default_factory=lambda: dict(CHART_SHORTCUT_DEFAULTS))
     chart_shortcuts_enabled: dict[str, bool] = field(
         default_factory=lambda: {key: True for key in CHART_SHORTCUT_DEFAULTS}
@@ -450,6 +451,7 @@ class ViewOptions:
             result.menubar_color = defaults.menubar_color
         for key in ("chart_enabled", "float_bg_blur", "chart_sync_opacity", "chart_bg_blur", "chart_popup_pinned",
                     "chart_details_enabled", "chart_average_enabled", "chart_volume_enabled", "chart_order_book_enabled",
+                    "chart_navigation_enabled",
                     "accent_follow_system", "hide_tray_icon", "show_dock_icon",
                     "float_limit_enabled", "taskbar_enabled", "taskbar_drag_enable",
                     "taskbar_sync_metrics", "taskbar_auto_color", "taskbar_dual_open",

@@ -1036,5 +1036,9 @@ def apply_history_theme(widget, dark, palette, foreground=None, background=None)
                             (QPalette.Button, button), (QPalette.Mid, mid),
                             (QPalette.PlaceholderText, placeholder)):
             palette.setColor(role, QColor(color))
-    extra = "QPushButton:disabled { color: palette(button-text); }" if floating else ""
+    extra = ""
+    if floating:
+        # Floating foreground and background are independent of the settings theme.
+        extra = ("QPushButton:disabled { color: palette(button-text); }"
+                 f"QLabel#status {{ color: rgba({foreground.red()}, {foreground.green()}, {foreground.blue()}, 0.8); }}")
     apply_settings_theme(widget, dark, palette, extra_stylesheet=extra)
