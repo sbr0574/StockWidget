@@ -333,6 +333,26 @@ class DataDirectoryTests(unittest.TestCase):
         self.assertEqual((self.default / "data" / "stock.json").read_text(encoding="utf-8"), "source")
         self.assertEqual(Path(config_paths()), self.default)
 
+    def test_switching_back_to_an_old_directory_with_empty_history_keeps_only_the_backup(self):
+        store.activate_data_directory()
+        save_file({"old": True}, CONFIG_FILE, directory=str(self.target))
+        cache = self.target / "cache"
+        cache.mkdir()
+        database = cache / "history.sqlite3"
+        (cache / "mine").write_text("keep")
+        with sqlite3.connect(database) as db:
+            db.execute("CREATE TABLE previous (value TEXT)")
+        db.close()
+        with patch.object(store, "_save_location", side_effect=PermissionError()), self.assertRaises(OSError):
+            store.prepare_data_directory(str(self.target), {"new": True})
+        self.assertTrue(database.exists())
+        store.prepare_data_directory(str(self.target), {"new": True})
+        store.activate_data_directory()
+        self.assertEqual(Path(history_cache_dir()), cache)
+        self.assertFalse(database.exists())
+        self.assertEqual((cache / "mine").read_text(), "keep")
+        self.assertTrue(list(self.target.glob("previous-data-*/cache/history.sqlite3")))
+
     def test_selection_rejects_unknown_destination_and_recursive_paths(self):
         store.activate_data_directory()
         (self.target / "data").mkdir(parents=True)

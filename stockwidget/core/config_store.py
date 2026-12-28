@@ -242,7 +242,8 @@ def prepare_data_directory(directory: str, config: dict) -> dict:
             backup.mkdir()
             shutil.copy2(target / CONFIG_FILE, backup / CONFIG_FILE)
             _copy_managed_data(target, backup)
-        _install_migration(stage, target, Path(temporary) / "rollback", finalize=lambda: _save_location(target))
+        _install_migration(stage, target, Path(temporary) / "rollback",
+                           replace_history=True, finalize=lambda: _save_location(target))
     return snapshot
 
 
@@ -352,11 +353,24 @@ def _rewrite_legacy_links(source, stage):
             path.symlink_to(replacement)
 
 
-def _install_migration(stage, root, backups, *, finalize=None):
+def _install_migration(stage, root, backups, *, replace_history=False, finalize=None):
     """完成所有文件准备后安装；落盘失败时恢复原目标文件。"""
     changed = []
     try:
         boundary = root.resolve()
+        if replace_history:
+            relative = Path("cache", "history.sqlite3")
+            database = root / relative
+            if not database.parent.resolve().is_relative_to(boundary):
+                raise OSError("目标历史缓存目录无效")
+            if any(os.path.lexists(str(database) + suffix) for suffix in ("-wal", "-shm", "-journal")):
+                raise OSError("目标历史缓存正在使用，请稍后重试")
+            if database.is_file() and not (stage / relative).exists():
+                # 源缓存已清空。目标旧库已经备份，再移入回滚区，防止重启后重新出现。
+                backup = backups / relative
+                backup.parent.mkdir(parents=True, exist_ok=True)
+                os.replace(database, backup)
+                changed.append((database, backup))
         for path in sorted(stage.rglob("*")):
             destination = root / path.relative_to(stage)
             if not destination.parent.resolve().is_relative_to(boundary):
