@@ -184,6 +184,25 @@ class CandleViewTests(HistoryTestCase):
         self.assertEqual(chart.bars, original)
         self.assertEqual(window.history.cache.get.call_count, calls)
 
+    def test_offline_range_keeps_warning_visible_at_minimum_width_and_clears_on_success(self):
+        window, dialog = self.open_candles()
+        dialog.navigation_button.click()
+        dialog.resize(dialog.minimumSize())
+        history = window.history
+        series = history._series_for(history.instrument, "daily")
+        result = series.result
+        series.result = replace(result, stale=True, cached=True, message="新浪历史行情请求超时")
+        history._render(series, "daily")
+        self.wheel(dialog.chart, -5)
+        self.assertIn("缓存（更新失败）", dialog.status.text())
+        self.assertIn("新浪历史行情请求超时", dialog.status.toolTip())
+        self.assertIn(result.bars[0].time, dialog.status.toolTip())
+        self.assertIn(dialog.chart.bars[-1].time, dialog.status.toolTip())
+        series.result = result
+        history._render(series, "daily")
+        self.assertNotIn("更新失败", dialog.status.text())
+        self.assertNotIn("请求超时", dialog.status.toolTip())
+
     def test_period_bounds_and_status_text_are_visible_at_minimum_size(self):
         window, dialog = self.open_candles()
         dialog.navigation_button.click()

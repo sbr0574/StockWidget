@@ -175,6 +175,7 @@ class HistoryDialog(QDialog):
         self.chart.readout_layout_changed.connect(self._sync_readout_height)
         self.chart.readout_layout_changed.connect(self._sync_range_status)
         self._title_text = self._status_text = self._data_status = ""
+        self._data_stale = False
         for period in MA_PERIODS:
             getattr(self.ui, f"cb_ma{period}").set_subtext("—")
         self._sync_fixed_row_heights()
@@ -788,21 +789,28 @@ class HistoryDialog(QDialog):
         self.setWindowTitle(text)
         self._elide_labels()
 
-    def set_status(self, text):
+    def set_status(self, text, *, stale=False):
         self._data_status = text
+        self._data_stale = stale
         self._sync_range_status()
 
     def _sync_range_status(self):
         status = self._data_status
         full = ""
+        detail = ""
+        if self._data_stale:
+            # 保留失败原因供悬停查看，最窄窗口也必须能看到缓存提示。
+            detail = status
+            status = "缓存（更新失败）"
         if self.chart.navigable and self.chart.bars:
             source = self.chart.viewport.source
             first, last = self.chart.bars[0], self.chart.bars[-1]
             current = f"{first.period_start or first.time} — {last.time} · {len(self.chart.bars)} / {len(source)} 根"
             full = f"可用范围 {source[0].period_start or source[0].time} — {source[-1].time}"
-            status = f"{current} · {status}" if status else current
+            pieces = (status, current) if self._data_stale else (current, status)
+            status = " · ".join(filter(None, pieces))
         self._status_text = status
-        self.status.setToolTip("\n".join(filter(None, (status, full))))
+        self.status.setToolTip("\n".join(filter(None, (status, full, detail))))
         self.status.setVisible(bool(status) and not self._overview_mode)
         self._elide_labels()
 
@@ -2100,8 +2108,6 @@ class HistoryController(QObject):
                                    session_range=limits, now=self.cache.clock())
         self._displayed_key = (self._key(instrument, view), view)
         pieces = [result.message]
-        if result.stale:
-            pieces.append("缓存（更新失败）")
         if bars and view in CANDLE_VIEWS and len(bars) < 89:
             pieces.append("历史不足时，部分均线从满足周期处开始显示")
-        self.dialog.set_status(" · ".join(piece for piece in pieces if piece))
+        self.dialog.set_status(" · ".join(piece for piece in pieces if piece), stale=result.stale)
