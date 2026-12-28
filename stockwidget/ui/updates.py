@@ -124,6 +124,7 @@ def _save_staged(directory: Path, channel: str, release: Release, package: Packa
 def _load_staged(
     directory: Path, channel: str, current_version: str, expected_name: str
 ) -> tuple[Release, Path, Package] | None:
+    """只读检查。是否清理旧文件由主线程确认任务代数后再决定。"""
     try:
         data = _staged_record(directory)
         if data is None:
@@ -157,7 +158,6 @@ def _load_staged(
             raise ValueError("package fields")
         release = Release(tag, source, preview)
         if not release.newer_than(current_version):
-            _clear_staged(directory)
             return None
         if data["version"] != 2:
             raise ValueError("unsigned legacy record")
@@ -176,7 +176,6 @@ def _load_staged(
         return release, archive, package
     except (OSError, KeyError, ValueError, TypeError, UpdateError) as exc:
         log_error("暂存更新校验失败")
-        _clear_staged(directory)
         raise UpdateError("已下载的更新无法验证，请重新检查并下载更新。") from exc
 
 
@@ -259,28 +258,39 @@ class UpdateController(QObject):
             _clear_staged(self._staging_root())
             self.check()
             return
-        if self.supported:
-            try:
-                expected = updater.native_package()
-                staged = _load_staged(self._staging_root(), self.channel, APP_VERSION, expected)
-            except UpdateError as exc:
-                self.state, self.error = "error", str(exc)
-                self.changed.emit()
-                return
-            except OSError:
-                log_error("暂存更新读取失败")
-                staged = None
-            if staged is not None:
-                release, path, package = staged
-                self.release = release
-                self._downloaded = (path, package)
-                self.state = "ready"
-                self.error = ""
-                self.changed.emit()
-                if self.auto_download and self.auto_install and updater.UPDATED not in args:
-                    self.install(on_startup=True)
-                return
+        root = self._staging_root()
+        if self.supported and (root / _STAGED_MANIFEST).is_file():
+            self._invalidate()
+            self._downloaded, self.release = None, None
+            channel = self.channel
+
+            def restore(_cancel, _progress):
+                try:
+                    staged = _load_staged(root, channel, APP_VERSION, updater.native_package())
+                except UpdateError as exc:
+                    return None, str(exc), False
+                return staged, "", updater.UPDATED not in args
+
+            self._start("checking", restore, completed="restored")
+            return
         self.check()
+
+    def _restored(self, staged, error, allow_install):
+        if staged is None:
+            _clear_staged(self._staging_root())
+            if error:
+                self.state, self.error = "error", error
+                self.changed.emit()
+            else:
+                self.state = "idle"
+                self.check()
+            return
+        self.release, path, package = staged
+        self._downloaded = (path, package)
+        self.state = "ready"
+        self.changed.emit()
+        if self.auto_download and self.auto_install and allow_install:
+            self.install(on_startup=True)
 
     def sync(self):
         channel = self._window.update_channel
@@ -307,10 +317,12 @@ class UpdateController(QObject):
             elif auto_download and self.state in ("available", "error") and self.available and self.supported:
                 self.start_download()
 
-    def _start(self, state, operation):
+    def _start(self, state, operation, *, completed=None):
+        serial, cancel = self._serial, self._cancel
         self.state, self.error, self.progress = state, "", None
         self.changed.emit()
-        serial, cancel = self._serial, self._cancel
+        if cancel.is_set():
+            return
 
         def publish(kind, result):
             if not cancel.is_set():
@@ -343,7 +355,7 @@ class UpdateController(QObject):
                     "preparing": "无法准备安装，请检查系统权限和可用空间，或手动更新。",
                 }[state])
             else:
-                publish(state, result)
+                publish(completed or state, result)
 
         threading.Thread(target=worker, daemon=True, name=f"update-{state}").start()
 
@@ -430,6 +442,9 @@ class UpdateController(QObject):
         if kind == "progress":
             self.progress = result
             self.changed.emit()
+            return
+        if kind == "restored":
+            self._restored(*result)
             return
         if kind == "checking":
             self.release = result

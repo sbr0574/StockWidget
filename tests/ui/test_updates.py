@@ -1,6 +1,7 @@
 import hashlib
 import json
 from pathlib import Path
+import threading
 from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
@@ -282,8 +283,8 @@ class UpdateSettingsTests(SettingsTestCase):
                 expected = "StockWidget-Windows-arm64.zip" if case == "arch" else name
                 with self.assertRaisesRegex(UpdateError, "重新检查"):
                     _load_staged(root, STABLE, "2.3.1", expected)
-                self.assertFalse(archive.exists())
-                self.assertFalse(target.exists())
+                self.assertTrue(archive.exists())
+                self.assertTrue(target.exists())
 
     def test_unsigned_staged_update_stops_and_prompts_for_download(self):
         _, _, task = self.build()
@@ -296,6 +297,43 @@ class UpdateSettingsTests(SettingsTestCase):
             self.wait(task, "error")
             self.assertIn("下载更新", task.error)
             install.assert_not_called()
+            self.assertFalse(archive.exists())
+            self.assertFalse((task._staging_root() / "staged.json").exists())
+
+    def test_startup_file_check_does_not_block_or_clear_new_channel_on_late_failure(self):
+        _, win, task = self.build()
+        root, name = task._staging_root(), "StockWidget-Windows-arm64.zip"
+        _, package = _make_archive(root, name)
+        _save_staged(root, STABLE, Release("v99.0", "GitHub"), package)
+        entered, unblock, finished = threading.Event(), threading.Event(), threading.Event()
+        self.addCleanup(unblock.set)
+        caller = threading.get_ident()
+        checks = []
+
+        def delayed(_path):
+            checks.append(threading.get_ident())
+            entered.set()
+            unblock.wait(3)
+            finished.set()
+            raise UpdateError("旧包失效")
+
+        with (patch.object(Package, "check_file", side_effect=delayed),
+              patch("stockwidget.ui.updates.updater.native_package", return_value=name),
+              patch.object(task, "check")):
+            task.startup()
+            self.assertTrue(entered.wait(2))
+            self.assertNotEqual(checks, [caller])
+            self.assertEqual(task.state, "checking")
+            win.set_update_options(channel=DEVELOPMENT)
+            new_archive, package = _make_archive(root, name, b"new")
+            _save_staged(root, DEVELOPMENT, Release("v99.0", "GitHub"), package)
+            unblock.set()
+            self.assertTrue(finished.wait(2))
+            QTest.qWait(30)
+            self.assertEqual(new_archive.read_bytes(), b"new")
+            self.assertTrue((root / "staged.json").exists())
+            self.assertEqual(task.state, "idle")
+            task._restart.assert_not_called()
 
     def test_startup_auto_installs_staged_package_and_respects_flags(self):
         release = Release("v99.0", "GitHub")
@@ -310,7 +348,7 @@ class UpdateSettingsTests(SettingsTestCase):
             patch.object(task, "check") as check,
         ):
             task.startup(argv=[])
-            self.assertEqual(task.state, "ready")
+            self.wait(task, "ready")
             install.assert_called_once_with(on_startup=True)
             check.assert_not_called()
 
@@ -320,7 +358,7 @@ class UpdateSettingsTests(SettingsTestCase):
             patch.object(task, "install") as install,
         ):
             task.startup(argv=[updater.UPDATED, "work"])
-            self.assertEqual(task.state, "ready")
+            self.wait(task, "ready")
             install.assert_not_called()
 
         # auto_install=False -> 停留在 ready，不自动安装
@@ -330,7 +368,7 @@ class UpdateSettingsTests(SettingsTestCase):
             patch.object(task, "install") as install,
         ):
             task.startup(argv=[])
-            self.assertEqual(task.state, "ready")
+            self.wait(task, "ready")
             install.assert_not_called()
 
         # RESTORED 参数启动 -> 清理暂存包防死循环，重新检查
@@ -360,11 +398,14 @@ class UpdateSettingsTests(SettingsTestCase):
             return False
 
         task._restart.side_effect = cancel_restart
+        proceed = threading.Event()
+        self.addCleanup(proceed.set)
         with (
             patch("stockwidget.ui.updates.updater.native_package", return_value=package.name),
-            patch("stockwidget.ui.updates.updater.prepare", return_value=work),
+            patch("stockwidget.ui.updates.updater.prepare", side_effect=lambda *_: (proceed.wait(3), work)[1]),
         ):
             task.startup(argv=[])
+            self.wait(task, "preparing")
             self.assertTrue(task.installing_on_startup)
             win.quotes.accept_result((False, {}, "网络错误"))
             win.quotes.accept_result((True, {}, None))
@@ -375,6 +416,7 @@ class UpdateSettingsTests(SettingsTestCase):
             self.assertEqual(menubar_message(win), notice)
             self.assertTrue(win.table.isHidden() and win.card_view.isHidden() and win.pager.isHidden())
             self.assertGreaterEqual(win.message_label.width(), win.message_label.sizeHint().width())
+            proceed.set()
             self.wait(task, "ready")
             task._restart.assert_called_once_with(work)
         self.assertEqual(at_restart, [notice])
@@ -397,14 +439,16 @@ class UpdateSettingsTests(SettingsTestCase):
         task.changed.connect(lambda: App._on_update_changed(app))
         _, package = _make_archive(task._staging_root(), "test.zip", tag="v99")
         _save_staged(task._staging_root(), STABLE, Release("v99", "GitHub"), package)
+        notices = []
+        task.changed.connect(lambda: notices.append(win.installing_update))
         with (
             patch("stockwidget.ui.updates.updater.native_package", return_value=package.name),
             patch("stockwidget.ui.updates.updater.prepare", side_effect=OSError),
         ):
             task.startup(argv=[])
             self.assertFalse(win.isVisible())
-            self.assertTrue(win.installing_update)
             self.wait(task, "error")
+        self.assertIn(True, notices)
         self.assertFalse(win.installing_update)
         self.assertFalse(win.isVisible())
         self.assertNotIn("安装更新中", win.message_label.text())
