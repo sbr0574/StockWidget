@@ -18,7 +18,9 @@ from PySide6.QtWidgets import (
 from shiboken6 import isValid
 
 from stockwidget.core.candles import CANDLE_VIEWS
-from stockwidget.core.quote_presentation import MARKET_OVERVIEW_QUOTES, MARKET_TURNOVER_INDICES, is_cn_index
+from stockwidget.core.quote_presentation import (
+    MARKET_OVERVIEW_QUOTES, MARKET_TURNOVER_INDICES, is_cn_index, previous_turnover,
+)
 from stockwidget.core.view_options import CHART_SHORTCUT_DEFAULTS
 from stockwidget.core.window_rules import adjacent_popup_position, best_screen
 from stockwidget.core.config_store import history_cache_dir
@@ -1205,6 +1207,7 @@ class HistoryController(QObject):
         self._pending = None
         self._displayed_key = None
         self._series = {}
+        self._turnover_checks = {}
         self._history_pending = {}
         self._history_scheduled = False
         self._pending_reproject = False
@@ -1714,6 +1717,7 @@ class HistoryController(QObject):
                 key: self._series[series_key].previous_bars_before(today_date)
                 for key, inst in MARKET_TURNOVER_INDICES
                 if (series_key := self._key(inst, "intraday")) in self._series
+                and not self._series[series_key].result.stale
             }
             self.dialog.market_overview.set_overview(
                 overview_quotes, turnover_bars, self.window.unit_mode,
@@ -1766,6 +1770,7 @@ class HistoryController(QObject):
         self._pending_reproject = False
         self._pending_reproject_reformat = False
         self._series.clear()
+        self._turnover_checks.clear()
         self._displayed_key = None
         self._sync_navigation_buttons()
         if self.window.view_options.mini_chart_type == "trend":
@@ -1784,6 +1789,7 @@ class HistoryController(QObject):
         self.window.quotes.clear_details()
         self._discard_before = self._generation
         self._series.clear()
+        self._turnover_checks.clear()
         self._history_pending.clear()
         self._displayed_key = None
         if self.dialog:
@@ -1870,12 +1876,19 @@ class HistoryController(QObject):
 
     def _turnover_baseline_needed(self, instrument, now) -> bool:
         day = history_day(instrument, now)
-        series = self._series.get(self._key(instrument, "intraday"))
-        if series is None:
+        key = self._key(instrument, "intraday")
+        series = self._series.get(key)
+        if series is None or series.loaded_day != day:
             return True
-        if series.loaded_day == day and series.result.bars:
+        if now.timestamp() < series.retry_after:
             return False
-        return now.timestamp() >= series.retry_after
+        if series.result.stale or not series.result.bars:
+            return True
+        bars = series.previous_bars_before(day)
+        cached = self._turnover_checks.get(key)
+        if cached is None or cached[0] is not bars or cached[1] != day:
+            cached = self._turnover_checks[key] = (bars, day, previous_turnover(bars, day) is not None)
+        return not cached[2]
 
     def _start_next_background(self):
         if self._busy:
@@ -1884,8 +1897,10 @@ class HistoryController(QObject):
             now = self.cache.clock()
             for _key, instrument in MARKET_TURNOVER_INDICES:
                 if self._turnover_baseline_needed(instrument, now):
-                    self._start((self._generation, dict(instrument), "intraday",
-                                 history_day(instrument, now), False))
+                    day = history_day(instrument, now)
+                    existing = self._series.get(self._key(instrument, "intraday"))
+                    self._start((self._generation, dict(instrument), "intraday", day,
+                                 existing is not None and existing.loaded_day == day))
                     return
         if (self.needs_quote_details()
                 and self.instrument.get("market") in {"sh", "sz", "bj"}

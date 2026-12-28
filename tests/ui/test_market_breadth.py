@@ -452,6 +452,49 @@ class MarketOverviewTests(HistoryTestCase):
         self.assertFalse(popup.isVisible())
         self.wait_ready(window)
 
+    def test_overview_retries_stale_and_partial_history_after_cooldown(self):
+        _, window, stocks = self.make_stock_only_window(chart_enabled=True, chart_volume_enabled=True)
+        history = window.history
+        cache = history.cache
+        original = cache.get.side_effect
+        first = set()
+
+        def history_data(instrument, view, **kwargs):
+            key = instrument.get("market") + instrument["code"]
+            result = original(instrument, view, **kwargs)
+            if key not in first:
+                first.add(key)
+                if key == "bj899050":
+                    return replace(result, stale=True)
+                if key == "sz399106":
+                    return replace(result, bars=result.bars[:1])
+            return result
+
+        now = cache.clock()
+        cache.clock = lambda: now
+        cache.get.side_effect = history_data
+        history.open_market_overview()
+        self.wait_ready(window)
+
+        def tick():
+            window.quotes.accept_result((True, {**stocks, **self._overview_payload()}, None))
+            self.wait_ready(window)
+            return {cap: val for cap, val, _ in history.dialog.market_overview.turnover_items}
+
+        count = cache.get.call_count
+        self.assertEqual(tick()["昨日总额"], "—")
+        self.assertEqual(cache.get.call_count, count)
+        now += timedelta(seconds=62)
+        self.assertEqual(tick()["昨日总额"], "—")
+        self.assertEqual(cache.get.call_count, count + 1)
+        self.assertTrue(cache.get.call_args.kwargs["repair"])
+        now += timedelta(seconds=240)
+        self.assertEqual(tick()["昨日总额"], "1.94万亿")
+        self.assertEqual(cache.get.call_count, count + 2)
+        now += timedelta(minutes=10)
+        tick()
+        self.assertEqual(cache.get.call_count, count + 2)
+
     def test_overview_shortcut_returns_to_selected_stock_and_view(self):
         _, window, _ = self.make_stock_only_window()
         history = window.history

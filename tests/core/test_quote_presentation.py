@@ -395,6 +395,21 @@ class MarketOverviewPresentationTests(unittest.TestCase):
         expected_prev = 30 * 3e9 + 29 * 4e9 + 28 * 0.1e9
         self.assertAlmostEqual(staggered["delta"], 223e9 - expected_prev)
 
+    def test_turnover_requires_complete_latest_session_and_current_quotes(self):
+        keys = ("sh000001", "sz399106", "bj899050")
+        live = {key: {"date": "2026-11-25", "time": "11:30:00", "deals_amt": 100} for key in keys}
+        full = self._sample_prev_bars("2026-11-24", 1)
+        earlier = self._sample_prev_bars("2026-11-23", 1)
+        for incomplete in (full[:1], full[1:], full[:120], full[:-1], full[:76] + full[77:],
+                           (*full, full[1]), (*earlier, *full[:-1]), earlier):
+            with self.subTest(length=len(incomplete), first=incomplete[0].time):
+                result = compute_market_turnover(live, dict(zip(keys, (full, full, incomplete))))
+                self.assertEqual(result["today"], 300)
+                self.assertIsNone(result["yesterday"])
+                self.assertIsNone(result["delta"])
+        live["bj899050"]["stale"] = True
+        self.assertIsNone(compute_market_turnover(live, dict.fromkeys(keys, full))["today"])
+
     def test_compute_market_turnover_rejects_partial_or_mismatched_dates(self):
         bars = {
             "sh000001": self._sample_prev_bars("2026-11-24", 1e9),

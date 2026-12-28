@@ -755,6 +755,7 @@ class QuotePresenter(QObject):
             data = {code: raw_data[code] for code in checked_codes if code in raw_data}
         if not ok:
             self._latest_quotes = {key: dict(value, stale=True) for key, value in self._latest_quotes.items()}
+            self._overview_quotes = {key: dict(value, stale=True) for key, value in self._overview_quotes.items()}
             self._rebuild_quote_index()
             self._merge_watchlist_quotes({}, tracked_unchecked)
             self.quotes_updated.emit()
@@ -788,6 +789,8 @@ class QuotePresenter(QObject):
         if not self._needs_market_overview():
             self._overview_quotes.clear()
         else:
+            for code in self._overview_quotes.keys() - raw_overview.keys():
+                self._overview_quotes[code] = dict(self._overview_quotes[code], stale=True)
             for code, quote in raw_overview.items():
                 old = self._overview_quotes.get(code)
                 old_time = quote_timestamp(old) if old is not None else None

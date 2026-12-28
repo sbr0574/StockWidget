@@ -1,6 +1,7 @@
 """指标定义、旧配置迁移、数值格式化及行情展示投影；不依赖 Qt。"""
 
 from dataclasses import dataclass
+from datetime import date
 import math
 from typing import Mapping, Sequence
 
@@ -274,15 +275,14 @@ def format_overview_index(instrument: Mapping, quote: Mapping | None) -> dict:
 
 
 def _parse_quote_date_clock(quote: Mapping | None):
-    if not isinstance(quote, Mapping):
+    if not isinstance(quote, Mapping) or quote.get("stale"):
         return None, None
     raw_date = str(quote.get("date") or "").strip().replace("/", "-")
     raw_time = str(quote.get("time") or "").strip()
     if len(raw_date) != 10 or raw_date[4] != "-" or raw_date[7] != "-":
         return None, None
     try:
-        year, month, day = int(raw_date[:4]), int(raw_date[5:7]), int(raw_date[8:10])
-        if not (1900 <= year <= 2200 and 1 <= month <= 12 and 1 <= day <= 31):
+        if not 1900 <= date.fromisoformat(raw_date).year <= 2200:
             return None, None
     except ValueError:
         log_error("行情日期格式异常")
@@ -339,30 +339,35 @@ def _cumulative_amount_at_clock(day_bars: Sequence[tuple[int, float]], clock) ->
     return total
 
 
-def _extract_prev_day_turnover(bars, today_date: str):
-    grouped: dict[str, list[tuple[int, float]]] = {}
-    invalid_dates: set[str] = set()
+# 新浪三市指数分时以分钟结束时刻记账。收盘集合竞价常将 14:59 合并到 15:00。
+_TURNOVER_MINUTES = frozenset((*range(571, 691), *range(781, 899), 900))
+
+
+def previous_turnover(bars, today_date: str):
+    """只使用最近一个有记录的前序交易日，残缺时不能跳到更早一天。"""
+    minutes = {}
+    latest = ""
+    invalid = False
     for bar in bars:
         stamp = str(getattr(bar, "time", "") or "")
-        if len(stamp) < 16:
-            continue
         bar_date = stamp[:10]
-        if bar_date >= today_date:
+        if len(bar_date) < 10 or bar_date >= today_date or bar_date < latest:
             continue
+        if bar_date > latest:
+            latest, minutes, invalid = bar_date, {}, False
         bar_min = _bar_minute(bar)
         amt = getattr(bar, "amount", None)
-        if (bar_min is None or amt is None
+        if bar_min == 570 and amt in (None, 0):
+            continue  # A synthetic opening tick is not an extra minute of trades.
+        if (bar_min not in _TURNOVER_MINUTES and bar_min != 899 or bar_min in minutes
                 or not isinstance(amt, (int, float))
                 or not math.isfinite(amt) or amt < 0):
-            invalid_dates.add(bar_date)
+            invalid = True
             continue
-        grouped.setdefault(bar_date, []).append((bar_min, float(amt)))
-    valid_dates = [d for d in grouped if d not in invalid_dates and grouped[d]]
-    if not valid_dates:
+        minutes[bar_min] = float(amt)
+    if invalid or not _TURNOVER_MINUTES.issubset(minutes):
         return None
-    latest_prev = max(valid_dates)
-    day_bars = tuple(grouped[latest_prev])
-    return latest_prev, day_bars, sum(amount for _, amount in day_bars)
+    return latest, tuple(sorted(minutes.items())), sum(minutes.values())
 
 
 def compute_market_turnover(
@@ -414,7 +419,7 @@ def compute_market_turnover(
             if cached is not None and cached[0] is bars and cached[1] == today_date:
                 extracted = cached[2]
             else:
-                extracted = _extract_prev_day_turnover(bars, today_date)
+                extracted = previous_turnover(bars, today_date)
                 if prev_cache is not None:
                     prev_cache[key] = (bars, today_date, extracted)
             if extracted is None:
