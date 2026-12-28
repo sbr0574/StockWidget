@@ -4,6 +4,7 @@ from dataclasses import replace
 import sys
 import threading
 import time
+from typing import NamedTuple
 
 from PySide6.QtCore import (
     QEvent, QKeyCombination, QObject, QPoint, QRect, QRectF, QSize, Qt, QTimer, QSignalBlocker, Signal,
@@ -105,6 +106,13 @@ def resolve_chart_shortcuts(shortcuts: dict[str, str], enabled_map: dict[str, bo
             keys.append(QKeySequence(QKeyCombination(combo.keyboardModifiers() | Qt.KeypadModifier, combo.key())))
         active[action] = keys
     return active, results
+
+
+class _ChartGesture(NamedTuple):
+    edges: Qt.Edges
+    start: QPoint
+    original: QRect
+    inspect: bool
 
 
 class HistoryDialog(QDialog):
@@ -672,7 +680,7 @@ class HistoryDialog(QDialog):
     def save_position(self):
         if not self._has_shown or self.isMaximized() or self.isMinimized():
             return
-        pos = self._gesture[2].topLeft() if self._gesture else self.pos()
+        pos = self._gesture.original.topLeft() if self._gesture else self.pos()
         self.position_changed.emit([pos.x(), pos.y()])
 
     def _pin_changed(self, pinned):
@@ -925,18 +933,22 @@ class HistoryDialog(QDialog):
     def _sync_cursor(self):
         self._apply_cursor(self._edge_cursor(self._edges(self.mapFromGlobal(QCursor.pos()))))
 
-    def _start_gesture(self, position):
+    def _start_gesture(self, position, *, inspect=False):
         edges = self._edges(self.mapFromGlobal(position))
         if edges:
             self._apply_cursor(self._edge_cursor(edges))
         self.save_size()
-        self._gesture = edges, position, self.geometry()
+        self._gesture = _ChartGesture(edges, position, self.geometry(), inspect)
         self._drag_started = False
         self._sync_shortcut_enabled()
 
     def mouseMoveEvent(self, event):
         if self._gesture:
-            edges, start, original = self._gesture
+            edges, start, original, inspect = self._gesture
+            if inspect:
+                self.chart.set_pointer(self.chart.mapFromGlobal(event.globalPosition()), track_price=True)
+                event.accept()
+                return
             delta = event.globalPosition().toPoint() - start
             if not edges:
                 if not self._drag_started:
@@ -982,7 +994,9 @@ class HistoryDialog(QDialog):
 
     def mouseReleaseEvent(self, event):
         if self._gesture and event.button() == Qt.LeftButton:
-            was_edge = bool(self._gesture[0])
+            was_edge = bool(self._gesture.edges)
+            if self._gesture.inspect:
+                self.chart.set_pointer(self.chart.mapFromGlobal(event.globalPosition()))
             moved = not was_edge and self._drag_started and not self.chart.panning
             self.chart.end_pan()
             pressed_header = self._pressed_on_quote_header
@@ -1019,7 +1033,9 @@ class HistoryDialog(QDialog):
     def _cancel_gesture(self, *, restore: bool = False):
         if not self._gesture:
             return
-        original = self._gesture[2]
+        original = self._gesture.original
+        if self._gesture.inspect:
+            self.chart.set_pointer(None)
         self.chart.end_pan(restore=restore)
         self._gesture = None
         self._drag_started = False
@@ -1117,7 +1133,8 @@ class HistoryDialog(QDialog):
                 )
                 over_extended = (child is self.extended_details
                                  or (child is not None and self.extended_details.isAncestorOf(child)))
-                navigate = child is self.chart and self.chart.navigable and not self._edges(point)
+                on_plot = child is self.chart and not self._edges(point)
+                navigate = on_plot and self.chart.navigable
                 if kind == QEvent.MouseButtonPress:
                     self._last_press_on_button = over_button or over_header_metrics or over_extended
                     self._pressed_on_quote_header = over_header_metrics and not bool(self._edges(point))
@@ -1127,7 +1144,9 @@ class HistoryDialog(QDialog):
                     if not over_button:
                         if navigate:
                             self.chart.begin_pan()
-                        self._start_gesture(position)
+                        elif on_plot:
+                            self.chart.set_pointer(self.chart.mapFromGlobal(event.globalPosition()), track_price=True)
+                        self._start_gesture(position, inspect=on_plot and not navigate)
                         return True
                 elif navigate:
                     self._cancel_gesture()

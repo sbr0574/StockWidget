@@ -101,6 +101,7 @@ class HistoryChart(QWidget):
         self.up_color, self.down_color = QColor("#ff4444"), QColor("#00b060")
         self._hover = None
         self._cursor_pos = None
+        self._tracking_price = False
         self._hover_slot = None
         self._plot = QRectF()
         self._volume_plot = QRectF()
@@ -319,6 +320,7 @@ class HistoryChart(QWidget):
             return
         if self.view != view or any(self.instrument.get(key) != instrument.get(key) for key in ("market", "code", "type")):
             self._cursor_pos = None
+            self._tracking_price = False
             self.viewport = CandleViewport()
             self._wheel_remainder = 0.0
             self._pan = None
@@ -914,8 +916,12 @@ class HistoryChart(QWidget):
         event.accept()
 
     def mouseMoveEvent(self, event):
-        pos = event.position()
-        self._cursor_pos = QPointF(pos) if self._plot.contains(pos) or self.show_volume and self._volume_plot.contains(pos) else None
+        self.set_pointer(event.position())
+
+    def set_pointer(self, pos, *, track_price=False):
+        self._tracking_price = track_price and not self.navigable
+        inside = pos is not None and (self._plot.contains(pos) or self.show_volume and self._volume_plot.contains(pos))
+        self._cursor_pos = QPointF(pos) if inside else None
         self._locate_cursor()
         self._emit_readout()
         self.update()
@@ -946,8 +952,8 @@ class HistoryChart(QWidget):
 
     def readout_text(self, i=None, *, rich=False):
         has_volume = self.instrument.get("market") != "fx"
-        if not self.bars or (i is None and self._cursor_pos is not None
-                             and self._hover is None and self._hover_slot is not None):
+        missing = i is None and self._hover is None and self._hover_slot is not None
+        if not self.bars or (missing and not self._tracking_price):
             empty = "开 —  高 —  低 —  收 —" if self.view in CANDLE_VIEWS else "价格 — (—)  均 —"
             return empty + ("  量 —" if has_volume else "")
         if i is None:
@@ -959,6 +965,8 @@ class HistoryChart(QWidget):
             average = self.minute_averages[i]
             change = f"{(bar.close / self.reference_price - 1) * 100:+.2f}%" if self.reference_price else "—"
             price = f"{self._price(bar.close)} ({change})"
+            if missing:
+                return f"最新 {price}"
             if rich:
                 def colored(text, value):
                     color = self._direction_color(value - self.reference_price if self.reference_price else 0)
@@ -1012,6 +1020,8 @@ class HistoryChart(QWidget):
             crosshair_x = (self._daily_centers[self._hover_slot]
                            if 0 <= self._hover_slot < len(self._daily_centers)
                            else plot.left() + step * (self._hover_slot + .5))
+        elif self._tracking_price:
+            crosshair_x = plot.left() + step * (self._hover_slot + .5)
         else:
             crosshair_x = point.x()
         color = self.palette().text().color() if self.flat else self.palette().highlight().color()
@@ -1019,14 +1029,15 @@ class HistoryChart(QWidget):
         painter.drawLine(QPointF(crosshair_x, plot.top()), QPointF(crosshair_x, plot.bottom()))
         if self.show_volume:
             painter.drawLine(QPointF(crosshair_x, volume.top()), QPointF(crosshair_x, volume.bottom()))
-        tracked_price = None
-        tracked_y = None
-        if self.view not in CANDLE_VIEWS and self._hover is not None:
-            tracked_price = self.bars[self._hover].close
-            tracked_y = max(plot.top(), min(plot.bottom(), plot.bottom() - (tracked_price - low) / (high - low) * plot.height()))
-            if abs(tracked_y - point.y()) >= .5:
-                painter.drawLine(QPointF(plot.left(), tracked_y), QPointF(plot.right(), tracked_y))
-        painter.drawLine(QPointF(plot.left(), point.y()), QPointF(plot.right(), point.y()))
+        # 按住时横线跟踪该时刻的价格。缺失时保留所指时间，读数明确标为“最新”。
+        price = None
+        y = point.y()
+        if self._tracking_price:
+            price = self.bars[self._hover if self._hover is not None else -1].close
+            y = max(plot.top(), min(plot.bottom(), plot.bottom() - (price - low) / (high - low) * plot.height()))
+        elif plot.contains(point):
+            price = low + (plot.bottom() - y) / plot.height() * (high - low)
+        painter.drawLine(QPointF(plot.left(), y), QPointF(plot.right(), y))
 
         card_pad = 4 if not self.flat else 0
         axis_font = self._axis_font()
@@ -1041,7 +1052,7 @@ class HistoryChart(QWidget):
             painter.setRenderHint(QPainter.Antialiasing, True)
             if self.flat:
                 bg = QColor(self.palette().base().color())
-                bg.setAlpha(242)
+                bg.setAlpha(255)
                 outline = border
                 if outline is None:
                     outline = QColor(color)
@@ -1064,42 +1075,17 @@ class HistoryChart(QWidget):
             painter.setPen(text_fg)
             painter.drawText(rect, Qt.AlignCenter, text)
 
-        def overlap_border(target_rect, other_rect):
-            if other_rect is None or not other_rect.intersects(target_rect) or abs(tracked_y - point.y()) < .5:
-                return None
-            if self.flat:
-                outline = QColor(color)
-                outline.setAlpha(120)
-                return outline
-            return self.palette().base().color()
-
-        tracked_left = None
-        if tracked_price is not None and tracked_y is not None:
-            tracked_left = QRectF(card_pad, tracked_y - label_height / 2, left - card_pad - 3, label_height)
-            badge("tracked_left", tracked_left, self._price(tracked_price))
-            if self.reference_price:
-                badge(
-                    "tracked_right",
-                    QRectF(plot.right() + 2, tracked_y - label_height / 2, right - card_pad - 2, label_height),
-                    self._percent(tracked_price),
-                )
-
-        if plot.contains(point):
-            price = low + (plot.bottom() - point.y()) / plot.height() * (high - low)
-            cursor_left = QRectF(card_pad, point.y() - label_height / 2, left - card_pad - 3, label_height)
-            border = overlap_border(cursor_left, tracked_left)
-            badge("cursor_left", cursor_left, self._price(price), border=border)
+        if price is not None:
+            key = "tracked" if self._tracking_price else "cursor"
+            badge(key + "_left", QRectF(card_pad, y - label_height / 2, left - card_pad - 3, label_height),
+                  self._price(price))
             if self.reference_price and self.view not in CANDLE_VIEWS:
-                badge(
-                    "cursor_right",
-                    QRectF(plot.right() + 2, point.y() - label_height / 2, right - card_pad - 2, label_height),
-                    self._percent(price),
-                    border=border,
-                )
+                badge(key + "_right", QRectF(plot.right() + 2, y - label_height / 2,
+                                             right - card_pad - 2, label_height), self._percent(price))
         else:
             value = (volume.bottom() - point.y()) / volume.height() * max(1, max_volume)
             cursor_left = QRectF(card_pad, point.y() - label_height / 2, left - card_pad - 3, label_height)
-            badge("cursor_left", cursor_left, self._volume(value), border=overlap_border(cursor_left, tracked_left))
+            badge("cursor_left", cursor_left, self._volume(value))
         axis_metrics = QFontMetrics(axis_font)
         time_height = axis_metrics.height() + 4
         stamp = self._time_axis[self._hover_slot]
@@ -1114,14 +1100,11 @@ class HistoryChart(QWidget):
         self._emit_crosshair_badges(tuple(emitted))
 
     def leaveEvent(self, event):
-        self._hover = None
-        self._hover_slot = None
-        self._cursor_pos = None
+        self.set_pointer(None)
         self._emit_crosshair_badges(())
-        self._emit_readout()
-        self.update()
         super().leaveEvent(event)
 
     def hideEvent(self, event):
+        self.set_pointer(None)
         self._emit_crosshair_badges(())
         super().hideEvent(event)

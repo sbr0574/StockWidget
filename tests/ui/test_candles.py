@@ -223,7 +223,8 @@ class CandleViewTests(HistoryTestCase):
     def test_candles_always_pan_and_zoom_without_controls_footer_or_downloads(self):
         window, dialog = self.open_candles()
         dialog.resize(dialog.minimumSize())
-        dialog.move(25, 25)
+        dialog.move(dialog.screen().availableGeometry().topLeft() + QPoint(25, 25))
+        self.app.processEvents()
         chart = dialog.chart
         chart.grab()
         calls = window.history.cache.get.call_count
@@ -284,7 +285,7 @@ class CandleViewTests(HistoryTestCase):
         self.assertNotIn("更新失败", dialog.status.text())
         self.assertNotIn("请求超时", dialog.status.toolTip())
 
-    def test_all_periods_are_navigable_at_minimum_size_and_minutes_still_move_window(self):
+    def test_all_periods_are_navigable_at_minimum_size_and_minutes_never_move_window(self):
         window, dialog = self.open_candles()
         dialog.resize(dialog.minimumSize())
         for view in ("weekly", "monthly"):
@@ -307,7 +308,7 @@ class CandleViewTests(HistoryTestCase):
         self.assertFalse(dialog.chart.navigable)
         before = dialog.pos()
         self.drag(dialog.chart, 40)
-        self.assertNotEqual(dialog.pos(), before)
+        self.assertEqual(dialog.pos(), before)
 
     def test_viewport_anchor_follows_new_bars_only_at_latest_and_clamps_to_data(self):
         viewport = CandleViewport()
