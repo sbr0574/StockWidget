@@ -1,10 +1,11 @@
+from dataclasses import dataclass, field
 import math
 import re
 
 import requests
 
 from stockwidget.core.window_rules import quote_timestamp
-from stockwidget.data.network_errors import report_request_error
+from stockwidget.data.network_errors import RequestBackoff, permanent_failure, report_request_error, retry_after_seconds
 from stockwidget.diagnostics import log_error
 
 
@@ -13,6 +14,21 @@ _SINA_HEADERS = {"Referer": "https://finance.sina.com.cn", "User-Agent": "Mozill
 _Z5 = (0, 0, 0, 0, 0)   # 空五档（港美股/期货只有一档或无盘口）
 MARKET_BREADTH_SYMBOL = "zdp_updown"
 MARKET_BREADTH_KEY = "_market_breadth"
+
+
+@dataclass
+class QuoteRetries:
+    snapshots: RequestBackoff = field(default_factory=RequestBackoff)
+    fundamentals: RequestBackoff = field(default_factory=RequestBackoff)
+    activity: RequestBackoff = field(default_factory=RequestBackoff)
+
+    @property
+    def can_retry(self):
+        return any(service.can_retry for service in (self.snapshots, self.fundamentals, self.activity))
+
+    def reset(self):
+        for service in (self.snapshots, self.fundamentals, self.activity):
+            service.reset()
 
 
 def _optional_number(value):
@@ -114,7 +130,7 @@ def parse_tencent_trade_volumes(text, instrument):
             "activity_date": date, "activity_source": "tencent"}
 
 
-def request_quote_details(instrument, fundamentals=None):
+def request_quote_details(instrument, fundamentals=None, *, retries=None):
     """Sina fundamentals and Tencent activity for the selected chart.
 
     Reuse a recently fetched fundamentals dict; activity is a fresh cumulative
@@ -123,26 +139,33 @@ def request_quote_details(instrument, fundamentals=None):
     market = instrument.get("market")
     if instrument.get("type") in {"指", "基", "期"} or market not in {"sh", "sz", "bj", "hk", "us"}:
         return {}, {}
+    retries = retries or QuoteRetries()
     if fundamentals is None:
         fundamentals = {}
-        if market != "us":
+        if market != "us" and retries.fundamentals.ready and retries.snapshots.ready:
             try:
                 label = _sina_code(instrument).removeprefix("rt_") + "_i"
                 fundamentals = parse_sina_fundamentals(_quote_text("https://hq.sinajs.cn/list=" + label), instrument)
+                retries.fundamentals.reset()
             except requests.RequestException as exc:
+                retries.fundamentals.failed(exc)
                 report_request_error("新浪财务资料", exc)
             except (ValueError, IndexError):
+                retries.fundamentals.failed()
                 log_error("新浪财务资料解析失败")
     activity = {}
-    if market in {"sh", "sz", "bj"}:
+    if market in {"sh", "sz", "bj"} and retries.activity.ready:
         try:
             activity = parse_tencent_trade_volumes(_quote_text(
                 "https://qt.gtimg.cn/q=" + _sina_code(instrument),
                 headers={"Referer": "https://gu.qq.com", "User-Agent": "Mozilla/5.0"},
             ), instrument)
+            retries.activity.reset()
         except requests.RequestException as exc:
+            retries.activity.failed(exc)
             report_request_error("腾讯内外盘", exc)
         except ValueError:
+            retries.activity.failed()
             log_error("腾讯内外盘解析失败")
     return fundamentals, activity
 
@@ -404,7 +427,7 @@ def _parse_sina_record(instrument, parts):
     return entry
 
 
-def request_quote(instruments: dict[str, dict], *, include_breadth: bool = False) -> dict:
+def request_quote(instruments: dict[str, dict], *, include_breadth: bool = False, retry=None) -> dict:
     """按批收集新浪有效快照，单批故障不能丢弃其他批已返回的报价。"""
     data = {}
     items = list(instruments.items())
@@ -415,16 +438,21 @@ def request_quote(instruments: dict[str, dict], *, include_breadth: bool = False
             data.update(_request_batch(batch, include_breadth and offset == 0))
         except (requests.RequestException, ValueError) as error:
             failure = error
-            status = getattr(getattr(error, "response", None), "status_code", None)
-            if status in (401, 403, 429) or isinstance(error, (requests.exceptions.SSLError, requests.exceptions.ProxyError)):
+            response = getattr(error, "response", None)
+            if (permanent_failure(error) or getattr(response, "status_code", None) == 429
+                    or retry_after_seconds(response) or isinstance(error, requests.exceptions.ProxyError)):
                 break
     if failure is not None:
         if not any(key != MARKET_BREADTH_KEY for key in data):
             raise failure
+        if retry:
+            retry.failed(failure)
         if isinstance(failure, requests.RequestException):
             report_request_error("新浪部分行情", failure)
         else:
             log_error("新浪部分行情批次解析失败")
+    elif retry and any(key != MARKET_BREADTH_KEY for key in data):
+        retry.reset()
     return data
 
 
@@ -476,16 +504,25 @@ def _request_batch(instruments, include_breadth):
     return data
 
 
-def fetch_quote_result(codes: dict, *, include_breadth: bool = False):
+def fetch_quote_result(codes: dict, *, include_breadth: bool = False, retry=None):
     """Return (ok, quotes, safe_error) for consumers without Qt dependencies."""
     try:
-        data = request_quote(codes, include_breadth=True) if include_breadth else request_quote(codes)
+        data = request_quote(codes, include_breadth=include_breadth, retry=retry)
         if codes and not any(key != MARKET_BREADTH_KEY for key in data):
+            if retry:
+                retry.failed()
             log_error("新浪未返回有效行情")
             return False, None, "新浪：未返回有效行情"
         return True, data, None
     except requests.exceptions.RequestException as exc:
-        return False, None, "新浪：" + report_request_error("新浪行情", exc)
+        if retry:
+            retry.failed(exc)
+        reason = report_request_error("新浪行情", exc)
+        if retry and retry.paused:
+            reason += "（右键重试行情）"
+        return False, None, "新浪：" + reason
     except Exception as exc:
+        if retry:
+            retry.failed()
         log_error("新浪行情处理失败")
         return False, None, f"新浪：行情处理失败（{type(exc).__name__}）"

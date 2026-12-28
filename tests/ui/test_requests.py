@@ -2,7 +2,7 @@
 
 from http.client import RemoteDisconnected
 from types import SimpleNamespace
-from unittest.mock import Mock, patch
+from unittest.mock import ANY, Mock, patch
 import unittest
 
 from shiboken6 import delete
@@ -12,7 +12,7 @@ from stockwidget.ui.floating.presenter import QuotePresenter, _is_newer_breadth
 from stockwidget.ui.floating.taskbar import taskbar_message, render_taskbar
 from stockwidget.ui.floating.widget import FloatLabel
 from stockwidget.ui.settings.dialog import SettingsDialog
-from stockwidget.data.quotes import MARKET_BREADTH_KEY, _new_entry
+from stockwidget.data.quotes import MARKET_BREADTH_KEY, QuoteRetries, _new_entry
 
 from tests.support import QtTestCase, SettingsTestCase
 
@@ -143,7 +143,7 @@ class QuoteWorkerTests(unittest.TestCase):
                                 (ValueError("sensitive response"), "行情处理失败（ValueError）")):
             with self.subTest(error=type(error).__name__):
                 signal = Mock()
-                owner = SimpleNamespace(data_ready=signal)
+                owner = SimpleNamespace(data_ready=signal, retries=QuoteRetries())
                 with patch("stockwidget.data.quotes.request_quote", side_effect=error):
                     QuotePresenter._fetch_worker(owner, CODES, 7)
                 signal.emit.assert_called_once_with((False, None, f"新浪：{text}", 7))
@@ -152,8 +152,8 @@ class QuoteWorkerTests(unittest.TestCase):
         signal = Mock()
         data = {"sh600000": {"current_price": 9.48}}
         with patch("stockwidget.data.quotes.request_quote", return_value=data) as fetch:
-            QuotePresenter._fetch_worker(SimpleNamespace(data_ready=signal), CODES, 3)
-        fetch.assert_called_once_with(CODES)
+            QuotePresenter._fetch_worker(SimpleNamespace(data_ready=signal, retries=QuoteRetries()), CODES, 3)
+        fetch.assert_called_once_with(CODES, include_breadth=False, retry=ANY)
         signal.emit.assert_called_once_with((True, data, None, 3))
 
     def test_worker_requests_breadth_only_when_enabled(self):
@@ -161,8 +161,8 @@ class QuoteWorkerTests(unittest.TestCase):
         breadth = {"seq": 10, "date": "2026-11-23", "time": "14:45:04", "buckets": (1,) * 11, "up": 5, "flat": 1, "down": 5, "total": 11}
         data = {"sh600000": {"current_price": 9.48}, MARKET_BREADTH_KEY: breadth}
         with patch("stockwidget.data.quotes.request_quote", return_value=data) as fetch:
-            QuotePresenter._fetch_worker(SimpleNamespace(data_ready=signal), CODES, 4, True)
-        fetch.assert_called_once_with(CODES, include_breadth=True)
+            QuotePresenter._fetch_worker(SimpleNamespace(data_ready=signal, retries=QuoteRetries()), CODES, 4, True)
+        fetch.assert_called_once_with(CODES, include_breadth=True, retry=ANY)
         signal.emit.assert_called_once_with((True, data, None, 4))
 
     def test_breadth_freshness_guards_timestamp_and_sequence(self):
@@ -176,6 +176,52 @@ class QuoteWorkerTests(unittest.TestCase):
 
 
 class RequestMessageIntegrationTests(QtTestCase):
+    def test_rate_limit_blocks_timer_and_right_click_resumes_after_permission_failure(self):
+        with patch.object(QuotePresenter, "refresh"), patch(
+            "stockwidget.ui.floating.widget.GlobalHotkeyManager"
+        ), patch("stockwidget.ui.floating.widget.apply_click_through"):
+            window = FloatLabel({"watchlist": CODES}, CODES)
+            window.show()
+            self.app.processEvents()
+        self.addCleanup(delete, window)
+        presenter = window.quotes
+        denied = requests.HTTPError(response=Mock(status_code=403, headers={}))
+        limited = requests.HTTPError(response=Mock(status_code=429, headers={"Retry-After": "120"}))
+        good = {"sh600000": QuoteFreshnessTests.quote()}
+
+        def finish():
+            presenter._refresh_thread.join(2)
+            self.app.processEvents()
+
+        def menu_action():
+            menu = window.build_context_menu("float")
+            self.addCleanup(delete, menu)
+            return next((act for act in menu.actions() if act.text() == "重试行情"), None)
+
+        with (patch("stockwidget.data.network_errors.monotonic", return_value=0) as now,
+              patch("stockwidget.data.quotes._request_batch", side_effect=[limited, denied, good, good]) as fetch):
+            presenter.refresh()
+            finish()
+            self.assertIsNone(menu_action())
+            for second in range(2, 120, 2):
+                now.return_value = second
+                presenter.refresh()
+            self.assertEqual(fetch.call_count, 1)
+            now.return_value = 120
+            presenter.refresh()
+            finish()
+            self.assertIn("右键重试行情", window.message_label.text())
+            now.return_value = 3600
+            presenter.refresh()
+            self.assertEqual(fetch.call_count, 2)
+            menu_action().trigger()
+            finish()
+            self.assertIsNone(menu_action())
+            self.assertEqual(fetch.call_count, 3)
+            presenter.refresh()
+            finish()
+            self.assertEqual(fetch.call_count, 4)
+            self.assertEqual(presenter.quote_for(CODES["sh600000"]), good["sh600000"])
 
     def test_quote_errors_show_on_both_surfaces_and_ignore_stale_results(self):
         with patch.object(QuotePresenter, "refresh"), patch(

@@ -1,12 +1,86 @@
 """把请求异常转换为简短、可展示且不含 URL 或代理凭据的原因。"""
 
+from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
 from http.client import RemoteDisconnected
+from random import uniform
 import socket
 import ssl
+from threading import Lock
+from time import monotonic
 
 import requests
 
 from stockwidget.diagnostics import log_error
+
+
+def retry_after_seconds(response) -> float:
+    """Retry-After 可以是等待秒数或 HTTP 日期。后续计时使用单调时钟。"""
+    value = getattr(response, "headers", {}).get("Retry-After")
+    if not isinstance(value, str):
+        return 0
+    value = value.strip()
+    try:
+        if value.isascii() and value.isdecimal():
+            return float(value)
+        until = parsedate_to_datetime(value)
+        return max(0, (until - datetime.now(timezone.utc)).total_seconds())
+    except (TypeError, ValueError, OverflowError):
+        return 0
+
+
+def permanent_failure(error) -> bool:
+    if isinstance(error, requests.HTTPError):
+        status = getattr(error.response, "status_code", None)
+        return isinstance(status, int) and 400 <= status < 500 and status not in (408, 425, 429)
+    return isinstance(error, (
+        requests.exceptions.SSLError, requests.TooManyRedirects, requests.exceptions.InvalidURL,
+        requests.exceptions.InvalidHeader, requests.exceptions.InvalidSchema, requests.exceptions.MissingSchema,
+    ))
+
+
+class RequestBackoff:
+    """每项服务独立退避。请求线程记录结果，主线程只读时间或手动恢复。"""
+
+    def __init__(self):
+        self._lock = Lock()
+        self._failures = 0
+        self._resume_at = self._server_until = 0.0
+
+    def failed(self, error=None):
+        now = monotonic()
+        response = getattr(error, "response", None)
+        wait = retry_after_seconds(response)
+        with self._lock:
+            self._failures = min(8, self._failures + 1)
+            self._server_until = max(self._server_until, now + wait)
+            if permanent_failure(error):
+                self._resume_at = float("inf")
+                return
+            base = 60 if getattr(response, "status_code", None) == 429 and not wait else 5
+            delay = min(300, base * 2 ** (self._failures - 1) * uniform(1, 1.2))
+            self._resume_at = max(self._server_until, now + delay)
+
+    def reset(self):
+        with self._lock:
+            if monotonic() >= self._server_until:
+                self._failures = 0
+                self._resume_at = self._server_until = 0.0
+
+    @property
+    def ready(self):
+        with self._lock:
+            return monotonic() >= self._resume_at
+
+    @property
+    def paused(self):
+        with self._lock:
+            return self._resume_at == float("inf")
+
+    @property
+    def can_retry(self):
+        with self._lock:
+            return self._failures > 0 and monotonic() >= self._server_until
 
 
 def report_request_error(service: str, error: requests.RequestException) -> str:

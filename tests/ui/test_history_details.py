@@ -937,7 +937,7 @@ class HistoryDetailsTests(HistoryTestCase):
             entered, resume = threading.Event(), threading.Event()
             self.addCleanup(resume.set)
 
-            def delayed(*_):
+            def delayed(*_, **kwargs):
                 entered.set()
                 resume.wait(3)
                 return {"annual_profit": 100}, {}

@@ -26,7 +26,7 @@ from stockwidget.core.quote_presentation import (
 from stockwidget.core.view_options import matrix_slot, page_slice
 from stockwidget.core.window_rules import quote_timestamp
 from stockwidget.core.watchlist import security_identity
-from stockwidget.data.quotes import MARKET_BREADTH_KEY, fetch_quote_result, request_quote_details
+from stockwidget.data.quotes import MARKET_BREADTH_KEY, QuoteRetries, fetch_quote_result, request_quote_details
 from stockwidget.diagnostics import log_error
 
 
@@ -68,6 +68,7 @@ class QuotePresenter(QObject):
         self._latest_quotes_by_id = {}
         self._ordered_keys = []
         self._quote_generation = 0
+        self.retries = QuoteRetries()
         self._refresh_thread = None
         self.data_ready.connect(self.accept_result)
         self.details_ready.connect(self._accept_details)
@@ -363,7 +364,8 @@ class QuotePresenter(QObject):
         fundamentals, saved = self._fundamentals.get(key, (None, 0))
         if fundamentals is None or not cache.fundamentals_fresh(instrument, fundamentals, saved):
             fundamentals = None
-        if fundamentals is not None and cache.clock().timestamp() < self._detail_values.get(key, {}).get("next_update", 0):
+        if ((fundamentals is not None or not self.retries.fundamentals.ready)
+                and cache.clock().timestamp() < self._detail_values.get(key, {}).get("next_update", 0)):
             return
         quote = self.quote_for(instrument) or {}
         self._detail_busy = True
@@ -381,11 +383,12 @@ class QuotePresenter(QObject):
                 if cached is not None:
                     fundamentals, saved_at = cached
             downloaded = fundamentals is None
-            fundamental, activity = request_quote_details(instrument, fundamentals) if is_current() else ({}, {})
+            fundamental, activity = (request_quote_details(instrument, fundamentals, retries=self.retries)
+                                     if is_current() else ({}, {}))
         except Exception:
             log_error("行情详情处理失败")
             fundamental, activity, downloaded = fundamentals or {}, {}, fundamentals is None
-        if downloaded and is_current():
+        if downloaded and is_current() and self.retries.fundamentals.ready and self.retries.snapshots.ready:
             saved_at = cache.clock().timestamp()
             cache.write_fundamentals(instrument, fundamental, saved_at, generation=cache_generation,
                                      is_current=is_current)
@@ -406,7 +409,8 @@ class QuotePresenter(QObject):
         key = self._detail_key(instrument)
         if key != self._detail_key(self._detail_instrument):
             return
-        self._fundamentals[key] = dict(fundamental), saved_at
+        if saved_at:
+            self._fundamentals[key] = dict(fundamental), saved_at
         previous = self._detail_values.get(key, {}).get("activity", {})
         if (activity.get("activity_timestamp") is not None and previous.get("activity_timestamp") is not None
                 and activity["activity_timestamp"] < previous["activity_timestamp"]):
@@ -657,6 +661,14 @@ class QuotePresenter(QObject):
             self._last_sort_values,
         )
 
+    def retry_quotes(self):
+        if self.retries.can_retry:
+            self.retries.reset()
+            for values in self._detail_values.values():
+                values.pop("next_update", None)
+            if self.window.timer.isActive():
+                self.refresh()
+
     def refresh(self):
         """定时入口：将网络请求丢到后台线程执行，避免阻塞 UI。
         若上一轮请求尚未完成则跳过本次刷新，防止请求重叠。"""
@@ -671,7 +683,7 @@ class QuotePresenter(QObject):
             request_codes = dict(self.window.watchlist_tracked_codes)
             if not request_codes:
                 return
-            if self._refresh_thread is not None and self._refresh_thread.is_alive():
+            if not self.retries.snapshots.ready or (self._refresh_thread is not None and self._refresh_thread.is_alive()):
                 return
             self._refresh_thread = threading.Thread(
                 target=self._fetch_worker,
@@ -688,7 +700,7 @@ class QuotePresenter(QObject):
         if not checked_codes and not include_overview and not tracked_unchecked:
             self.accept_result((True, {}, None))
             return
-        if self._refresh_thread is not None and self._refresh_thread.is_alive():
+        if not self.retries.snapshots.ready or (self._refresh_thread is not None and self._refresh_thread.is_alive()):
             return
         include_breadth = self._needs_market_breadth()
         request_codes = {}
@@ -706,8 +718,7 @@ class QuotePresenter(QObject):
 
     def _fetch_worker(self, codes: dict, generation: int, include_breadth: bool = False):
         """后台线程：执行网络请求，结果经 data_ready 信号回到主线程。"""
-        payload = (fetch_quote_result(codes, include_breadth=True)
-                   if include_breadth else fetch_quote_result(codes))
+        payload = fetch_quote_result(codes, include_breadth=include_breadth, retry=self.retries.snapshots)
         try:
             self.data_ready.emit((*payload, generation))
         except RuntimeError:

@@ -387,6 +387,7 @@ class TrayIcon(QSystemTrayIcon):
         menu.addSeparator()
         self._settings_action = QAction("设置…", self, triggered=self._open_settings)
         menu.addAction(self._settings_action)
+        self._retry_action = menu.addAction("重试行情", source.quotes.retry_quotes)
         self._view_update_action = QAction("查看更新", self, triggered=self._open_about)
         menu.addAction(self._view_update_action)
         self._install_update_action = QAction("安装更新", self, triggered=self._install_update)
@@ -436,6 +437,7 @@ class TrayIcon(QSystemTrayIcon):
 
     def sync_settings(self):
         self._visibility_action.setText("隐藏行情" if self._source.widget_visible else "显示行情")
+        self._retry_action.setVisible(self._source.quotes.retries.can_retry)
         self._view_update_action.setVisible(bool(getattr(self._source, "has_update", False)))
         self._install_update_action.setVisible(
             bool(getattr(self._source, "update_ready", False))
@@ -730,3 +732,5 @@ def _add_settings_action(menu, source, text="设置…"):
         action.triggered.connect(lambda _checked=False: callback())
     else:
         action.setEnabled(False)
+    if source.quotes.retries.can_retry:
+        menu.addAction("重试行情", source.quotes.retry_quotes)
