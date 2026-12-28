@@ -2,6 +2,7 @@
 """程序数据目录、迁移与原子配置保存（纯 Python，无 Qt 依赖）。"""
 
 from configparser import ConfigParser, Error as IniError
+from collections.abc import Callable
 from contextlib import ExitStack, closing, contextmanager
 import json
 import os
@@ -280,7 +281,9 @@ def _backup_destination(target, folders, *, config):
     _copy_managed_data(target, backup, folders)
 
 
-def prepare_data_directory(directory: str, config: dict, *, cache_directory: str | None = None) -> dict:
+def prepare_data_directory(
+    directory: str, config: dict | Callable[[], dict], *, cache_directory: str | None = None, run_copy=None,
+) -> dict:
     """配置与缓存可分别迁移。最后写入位置记录，任一步失败时同时回滚两个目标。"""
     source, target = Path(config_paths()).resolve(), Path(directory).expanduser().resolve()
     old_cache = Path(cache_root()).resolve()
@@ -291,38 +294,50 @@ def prepare_data_directory(directory: str, config: dict, *, cache_directory: str
             if ((root in (source, old_cache) and root.is_relative_to(other) and other not in (source, old_cache))
                     or any(other.is_relative_to(root / name) for name in ("data", "cache", "assets", "updates", "logs"))):
                 raise OSError("所选目录与现有数据互相包含，请选择独立文件夹")
-    snapshot = dict(config)
     with ExitStack() as stack:
-        for root in dict.fromkeys((target, new_cache)):
-            moving_config = root == target and target != source
-            moving_cache = root == new_cache and new_cache != old_cache
-            if not moving_config and not moving_cache:
-                continue
-            _probe_directory(root)
-            temp = Path(stack.enter_context(tempfile.TemporaryDirectory(prefix=".stockwidget-relocate-", dir=root)))
+        def copy_files():
+            # 此阶段只处理磁盘文件。运行器须等待它完成，才可在调用线程提交配置及位置记录。
+            for root in dict.fromkeys((target, new_cache)):
+                moving_config = root == target and target != source
+                moving_cache = root == new_cache and new_cache != old_cache
+                if not moving_config and not moving_cache:
+                    continue
+                _probe_directory(root)
+                temp = Path(stack.enter_context(tempfile.TemporaryDirectory(prefix=".stockwidget-relocate-", dir=root)))
+                stage = temp / "files"
+                stage.mkdir()
+                folders = []
+                if moving_config:
+                    folders.append("assets")
+                    _copy_managed_data(source, stage, ["assets"])
+                if moving_cache:
+                    folders.extend(("data", "cache"))
+                    _copy_managed_data(old_cache, stage, ("data", "cache"))
+                    if root != target:
+                        save_file({"version": 1}, _CACHE_MARKER, directory=str(stage))
+                for path in stage.rglob("*"):
+                    path.chmod(path.stat().st_mode | (0o700 if path.is_dir() else 0o200))
+                _backup_destination(root, folders, config=moving_config)
+                stack.enter_context(_install_migration(stage, root, temp / "rollback", replace_history=moving_cache))
+
+        if run_copy is None:
+            copy_files()
+        else:
+            run_copy(copy_files)
+        # 后台复制期间仍可编辑设置。只在此处读取 Qt 持有的最新配置。
+        snapshot = dict(config() if callable(config) else config)
+        if target != source:
+            temp = Path(stack.enter_context(tempfile.TemporaryDirectory(prefix=".stockwidget-config-", dir=target)))
             stage = temp / "files"
-            stage.mkdir()
-            folders = []
-            if moving_config:
-                folders.append("assets")
-                _copy_managed_data(source, stage, ["assets"])
-                icon = snapshot.get("custom_icon_path")
-                if isinstance(icon, str) and Path(icon).is_file():
-                    destination = stage / "assets" / ("custom-icon" + Path(icon).suffix)
-                    destination.parent.mkdir(exist_ok=True)
-                    shutil.copy2(icon, destination)
-                    snapshot["custom_icon_path"] = str(target / destination.relative_to(stage))
-                save_file(snapshot, CONFIG_FILE, directory=str(stage))
-            if moving_cache:
-                folders.extend(("data", "cache"))
-                _copy_managed_data(old_cache, stage, ("data", "cache"))
-                if root != target:
-                    save_file({"version": 1}, _CACHE_MARKER, directory=str(stage))
-            for path in stage.rglob("*"):
-                path.chmod(path.stat().st_mode | (0o700 if path.is_dir() else 0o200))
-            _backup_destination(root, folders, config=moving_config)
-            stack.enter_context(_install_migration(stage, root, temp / "rollback", replace_history=moving_cache))
-        if target == source:
+            icon = snapshot.get("custom_icon_path")
+            if isinstance(icon, str) and Path(icon).is_file():
+                destination = stage / "assets" / ("custom-icon" + Path(icon).suffix)
+                destination.parent.mkdir(parents=True)
+                shutil.copy2(icon, destination)
+                snapshot["custom_icon_path"] = str(target / destination.relative_to(stage))
+            save_file(snapshot, CONFIG_FILE, directory=str(stage))
+            stack.enter_context(_install_migration(stage, target, temp / "rollback"))
+        else:
             save_file(snapshot, CONFIG_FILE, directory=str(target))
         _save_location(target, new_cache)
     return snapshot

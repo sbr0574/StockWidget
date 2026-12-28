@@ -424,12 +424,12 @@ class App(QApplication):
         """独立保留最近一次批量清空前的配置，启动备份不会覆盖它。"""
         save_file(self.current_config(), CLEAR_BACKUP, directory=self.pending_data_directory)
 
-    def change_data_directory(self, directory: str, *, cache_directory: str | None = None):
+    def change_data_directory(self, directory: str, *, cache_directory: str | None = None, run_copy=None):
         """缓存选择留空表示沿用当前选择，传空字符串则恢复跟随配置目录。"""
         cache = getattr(self, "custom_cache_root", None) if cache_directory is None else cache_directory
         directory = os.path.realpath(os.path.expanduser(directory))
         cache = os.path.realpath(os.path.expanduser(cache)) if cache else None
-        cfg = prepare_data_directory(directory, self.current_config(), cache_directory=cache)
+        cfg = prepare_data_directory(directory, self.current_config, cache_directory=cache, run_copy=run_copy)
         self.custom_cache_root = cache if cache and os.path.normcase(cache) != os.path.normcase(directory) else None
         self.pending_data_directory = directory if os.path.normcase(os.path.realpath(directory)) != os.path.normcase(
             os.path.realpath(config_paths())) else None

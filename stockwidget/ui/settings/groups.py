@@ -4,7 +4,7 @@ from contextlib import ExitStack
 import os
 import sys
 
-from PySide6.QtCore import QObject, QSignalBlocker, QUrl
+from PySide6.QtCore import QEventLoop, QObject, QSignalBlocker, QThread, Qt, QUrl
 from PySide6.QtGui import QColor, QDesktopServices
 from PySide6.QtWidgets import (
     QButtonGroup,
@@ -632,10 +632,24 @@ class BarAppearanceSettings(QObject):
                 self.btn_taskbar_color.setEnabled(not options.taskbar_auto_color)
 
 
+class _DirectoryCopy(QThread):
+    def __init__(self, copy_files):
+        super().__init__()
+        self.copy_files = copy_files
+        self.error = None
+
+    def run(self):
+        try:
+            self.copy_files()
+        except Exception as exc:
+            self.error = exc
+
+
 class DataDirectorySettings(_SettingsGroup):
     def bind(self, source, app):
         super().bind(source)
         self.app = app
+        self._moving = False
         self._publish(
             path=self._control(QLineEdit, "data_directory"),
             status=self._control(QLabel, "data_directory_status"),
@@ -663,6 +677,8 @@ class DataDirectorySettings(_SettingsGroup):
         self.size_label.setText(format_byte_size(size))
 
     def _sync(self):
+        if self._moving:
+            return
         pending = self.app.pending_data_directory if self.app is not None else None
         self.path.setText(pending or config_paths())
         custom = getattr(self.app, "custom_cache_root", None)
@@ -677,16 +693,22 @@ class DataDirectorySettings(_SettingsGroup):
         self._refresh_cache_size()
 
     def _choose_directory(self, *, cache=False, follow=False):
+        if self._moving:
+            return
         field = self.cache_path if cache else self.path
         title = "选择行情缓存目录" if cache else "选择配置与自选目录"
         path = "" if follow else QFileDialog.getExistingDirectory(self.group, title, field.text())
         if not follow and not path:
             return
+        self._moving = True
+        self.group.setEnabled(False)
+        self.status.setText("正在复制并备份数据，请稍候…")
+        self.status.show()
         try:
             if cache:
-                self.app.change_data_directory(self.path.text(), cache_directory=path)
+                self.app.change_data_directory(self.path.text(), cache_directory=path, run_copy=self._run_copy)
             else:
-                self.app.change_data_directory(path)
+                self.app.change_data_directory(path, run_copy=self._run_copy)
         except OSError:
             log_error("数据目录迁移失败")
             QMessageBox.warning(
@@ -694,6 +716,23 @@ class DataDirectorySettings(_SettingsGroup):
                 "目录切换失败",
                 "无法复制数据或保存目录选择。请检查权限、可用空间及目录是否正在使用，或选择其他文件夹。原目录保持不变。",
             )
+        finally:
+            self._moving = False
+            self.group.setEnabled(True)
+            self.sync()
+
+    @staticmethod
+    def _run_copy(copy_files):
+        # 仅禁用目录操作。Qt 仍可绘制、收取行情和处理其他设置。
+        worker = _DirectoryCopy(copy_files)
+        loop = QEventLoop()
+        worker.finished.connect(loop.quit, Qt.QueuedConnection)
+        worker.start()
+        loop.exec()
+        # 应用退出也会结束局部事件循环，须等待事务结束再决定提交或回滚。
+        worker.wait()
+        if worker.error is not None:
+            raise OSError("复制数据目录失败") from worker.error
 
     @staticmethod
     def _tooltip(button, message):

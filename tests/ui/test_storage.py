@@ -3,7 +3,8 @@
 from datetime import datetime, timezone
 from pathlib import Path
 import platform
-from unittest.mock import Mock, patch
+import threading
+from unittest.mock import ANY, Mock, patch
 
 from PySide6.QtCore import QObject, QPoint, Qt, Signal, QTimer
 from PySide6.QtGui import QPalette
@@ -208,20 +209,77 @@ class StorageSettingsTests(SettingsTestCase):
             self.assertEqual(dialog.ui.cache_directory.text(), dialog.ui.data_directory.text())
             self.assertFalse(dialog.ui.btn_follow_data_directory.isEnabled())
 
+    def test_migration_runs_off_gui_and_commits_latest_preferences_after_copy(self):
+        from stockwidget.core import config_store
+
+        owner = StorageApp()
+        self.addCleanup(delete, owner)
+        dialog, owner.win = self._make_dialog(app=owner, font_size=10)
+        owner.win.set_on_change(owner.save_now)
+        dialog.show()
+        dialog.ui.settings_pages.setCurrentWidget(dialog.ui.general)
+        destination = str(owner.win.history.cache.directory.parent.parent / "新目录")
+        unblock = threading.Event()
+        self.addCleanup(unblock.set)
+        workers, events = [], []
+        gui = threading.get_ident()
+        copy = config_store._copy_managed_data
+
+        def slow_copy(*args):
+            workers.append(threading.get_ident())
+            if not unblock.wait(2):
+                raise OSError("复制期间界面没有响应")
+            return copy(*args)
+
+        def change_during_copy():
+            events.append((dialog.ui.data_directory_status.text(), dialog.ui.btn_clear_cache.isEnabled()))
+            owner.win.set_font_size(13)
+            unblock.set()
+
+        with (patch.object(config_store, "_copy_managed_data", side_effect=slow_copy),
+              patch.object(config_store, "_save_location"),
+              patch("stockwidget.ui.settings.groups.QFileDialog.getExistingDirectory", return_value=destination),
+              patch.object(QMessageBox, "warning") as warning):
+            QTimer.singleShot(20, dialog, change_during_copy)
+            dialog.ui.btn_data_directory.click()
+            warning.assert_not_called()
+        self.assertTrue(workers)
+        self.assertNotIn(gui, workers)
+        self.assertIn("正在复制", events[0][0])
+        self.assertFalse(events[0][1])
+        self.assertTrue(dialog.ui.btn_clear_cache.isEnabled())
+        self.assertEqual(load_file(CONFIG_FILE, directory=destination)["font_size"], 13)
+
+    def test_migration_worker_failure_keeps_previous_location_and_restores_controls(self):
+        owner = StorageApp()
+        self.addCleanup(delete, owner)
+        dialog, owner.win = self._make_dialog(app=owner)
+        destination = str(owner.win.history.cache.directory.parent.parent / "新目录")
+        with (patch("stockwidget.core.config_store._copy_managed_data", side_effect=OSError()),
+              patch("stockwidget.core.config_store._save_location") as commit,
+              patch("stockwidget.ui.settings.groups.QFileDialog.getExistingDirectory", return_value=destination),
+              patch.object(QMessageBox, "warning") as warning):
+            dialog.ui.btn_data_directory.click()
+            warning.assert_called_once()
+            commit.assert_not_called()
+        self.assertIsNone(owner.pending_data_directory)
+        self.assertFalse((Path(destination) / CONFIG_FILE).exists())
+        self.assertTrue(dialog.ui.btn_data_directory.isEnabled())
+
     def test_directory_chooser_shows_pending_restart_and_handles_copy_errors(self):
         owner = StorageApp()
         self.addCleanup(delete, owner)
         dialog, owner.win = self._make_dialog(app=owner)
         target = str(Path(owner.win.history.cache.directory).parent.parent / "chosen")
 
-        def select(path):
+        def select(path, **kwargs):
             owner.pending_data_directory = path
             owner.save_state_changed.emit()
 
         with patch.object(owner, "change_data_directory", side_effect=select) as change, \
                 patch("stockwidget.ui.settings.groups.QFileDialog.getExistingDirectory", return_value=target):
             dialog.ui.btn_data_directory.click()
-            change.assert_called_once_with(target)
+            change.assert_called_once_with(target, run_copy=ANY)
         self.assertEqual(dialog.ui.data_directory.text(), target)
         self.assertIn("重启", dialog.ui.data_directory_status.text())
         original = owner.win.history.cache.directory
