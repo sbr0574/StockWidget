@@ -48,6 +48,27 @@ jobs:
       - name: Verify native build
         run: python .github/scripts/verify-build.py --arch ${{ matrix.arch }}
 
+      - name: Build and verify per-user installer
+        shell: pwsh
+        run: |
+          $nsis = Join-Path ${env:ProgramFiles(x86)} "NSIS"
+          if (-not (Test-Path "$nsis\makensis.exe")) {
+            choco install nsis --yes --no-progress
+            if ($LASTEXITCODE -ne 0) { throw "NSIS installation failed" }
+          }
+          $env:Path = "$nsis;$env:Path"
+          python .github/scripts/package-windows.py --arch ${{ matrix.arch }}
+          if ($LASTEXITCODE -ne 0) { throw "Installer build failed" }
+          python .github/scripts/verify-windows-installer.py --arch ${{ matrix.arch }}
+
+      - name: Upload installer
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: StockWidget-Windows-${{ matrix.arch }}-Setup.exe
+          path: StockWidget-Windows-${{ matrix.arch }}-Setup.exe
+          if-no-files-found: error
+          archive: false
+
       - name: Create release zip
         shell: pwsh
         env:

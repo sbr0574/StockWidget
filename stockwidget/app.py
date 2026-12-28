@@ -16,7 +16,7 @@ import resources.resources_rc  # noqa: F401  加载 Qt 内嵌资源（图标、�
 
 from stockwidget.constants import APP_NAME, APP_VERSION, CONFIG_FILE, DEFAULT_APP_ICON
 from stockwidget.core.config_store import (
-    CONFIG_BACKUP, ConfigurationReadError, cache_root, config_paths, history_cache_dir,
+    CONFIG_BACKUP, INSTALL_LOCATION, ConfigurationReadError, cache_root, config_paths, history_cache_dir,
     load_startup_configuration, prepare_data_directory, save_file,
 )
 from stockwidget.core.window_rules import best_screen
@@ -89,10 +89,12 @@ def _read_startup_config():
             return load_startup_configuration()
         except ConfigurationReadError as error:
             log_error("启动配置读取失败")
+            hint = ("请检查安装目录的读取权限及配置、缓存位置记录，然后重试。"
+                    if os.path.basename(str(error)) == INSTALL_LOCATION else
+                    f"请检查权限或文件内容。如需恢复，可先另存原件，再用同目录下的 {CONFIG_BACKUP}（如有）替换原件，然后重试。")
             answer = QMessageBox.critical(
                 None, "配置读取失败",
-                f"无法读取配置，已保留原文件。\n{error}\n\n请检查权限或文件内容。"
-                f"如需恢复，可先另存原件，再用同目录下的 {CONFIG_BACKUP}（如有）替换原件，然后重试。",
+                f"无法读取配置，已保留原文件。\n{error}\n\n{hint}",
                 QMessageBox.Retry | QMessageBox.Close, QMessageBox.Retry)
             if answer != QMessageBox.Retry:
                 raise SystemExit(1)

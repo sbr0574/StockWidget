@@ -47,7 +47,7 @@ jobs:
       - name: Download Windows packages from this run
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: StockWidget-Windows-*
+          pattern: StockWidget-Windows-*.zip
           path: ${{ runner.temp }}/release
           merge-multiple: true
           skip-decompress: true
@@ -134,6 +134,8 @@ jobs:
           assets=(
             "$ASSETS_DIR/StockWidget-Windows-x64.zip"
             "$ASSETS_DIR/StockWidget-Windows-arm64.zip"
+            "$ASSETS_DIR/StockWidget-Windows-x64-Setup.exe"
+            "$ASSETS_DIR/StockWidget-Windows-arm64-Setup.exe"
             "$ASSETS_DIR/StockWidget-macOS-x64.dmg"
             "$ASSETS_DIR/StockWidget-macOS-arm64.dmg"
             "$ASSETS_DIR/StockWidget-Linux-x64.zip"

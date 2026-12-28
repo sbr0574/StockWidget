@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """程序数据目录、迁移与原子配置保存（纯 Python，无 Qt 依赖）。"""
 
+from configparser import ConfigParser, Error as IniError
 from contextlib import ExitStack, closing, contextmanager
 import json
 import os
@@ -18,6 +19,7 @@ _active_directory = None
 _active_cache_root = None
 _CACHE_MARKER = ".stockwidget-cache.json"
 _LOCATION_FILE = "stockwidget_data_location.json"
+INSTALL_LOCATION = "StockWidget.install.ini"
 CONFIG_BACKUP = CONFIG_FILE + ".bak"
 
 
@@ -114,13 +116,19 @@ def load_file(file_name: str, fallback: dict | None = None, *, directory: str | 
 def save_file(data: dict, file_name: str, *, directory: str | None = None) -> None:
     """使用独立临时文件原子保存，避免后台线程相互覆盖。"""
     directory = directory or config_paths()
+    with _atomic_text(directory, file_name, "utf-8") as file:
+        json.dump(data, file, ensure_ascii=False, indent=2)
+
+
+@contextmanager
+def _atomic_text(directory, file_name, encoding):
     os.makedirs(directory, exist_ok=True)
     temporary = None
     try:
-        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=directory,
+        with tempfile.NamedTemporaryFile(mode="w", encoding=encoding, dir=directory,
                                          prefix=".stockwidget-", suffix=".tmp", delete=False) as file:
             temporary = file.name
-            json.dump(data, file, ensure_ascii=False, indent=2)
+            yield file
         os.replace(temporary, os.path.join(directory, file_name))
     finally:
         if temporary and os.path.exists(temporary):
@@ -145,7 +153,31 @@ def _location_directories():
     return tuple(dict.fromkeys((Path(default_data_directory()), program_directory())))
 
 
+def _installed_paths():
+    """安装版使用自己的 UTF-16 位置记录，更新 ZIP 只替换发行清单中的程序文件。"""
+    path = program_directory() / INSTALL_LOCATION
+    if sys.platform != "win32" or not os.path.lexists(path):
+        return None
+    try:
+        if path.is_symlink() or not path.is_file():
+            raise ValueError("无效的安装位置记录")
+        ini = ConfigParser(interpolation=None)
+        with path.open(encoding="utf-16") as stream:
+            ini.read_file(stream)
+        target = Path(ini["StockWidget"]["Configuration"])
+        cache = ini["StockWidget"]["Cache"]
+        if not target.is_absolute() or (cache and not Path(cache).is_absolute()):
+            raise ValueError("安装目录记录必须使用绝对路径")
+        return target.resolve(), Path(cache).resolve() if cache else None
+    except (OSError, ValueError, IniError, KeyError) as error:
+        raise ConfigurationReadError(path) from error
+
+
 def _save_location(directory: Path, cache: Path | None = None):
+    if _installed_paths() is not None:
+        with _atomic_text(program_directory(), INSTALL_LOCATION, "utf-16") as stream:
+            stream.write(f"[StockWidget]\nConfiguration={directory}\nCache={cache if cache and cache != directory else ''}\n")
+        return
     data = {"version": 1, "directory": str(directory), "portable": directory == program_directory()}
     if cache and cache != directory:
         data["cache_directory"] = str(cache)
@@ -185,9 +217,17 @@ def activate_data_directory() -> dict | None:
             log_error("数据目录位置读取失败")
             continue
     _, selected, cache = max(locations, key=lambda item: item[0], default=(0, default, None))
+    installed = _installed_paths()
+    if installed:
+        selected, cache = installed
+        if cache and cache != selected and not os.path.lexists(cache / _CACHE_MARKER):
+            try:
+                save_file({"version": 1}, _CACHE_MARKER, directory=str(cache))
+            except OSError:
+                log_error("无法登记独立行情缓存目录")
     if cache and cache != selected:
         _active_cache_root = str(cache)
-    if sys.platform == "win32" and selected == default:
+    if sys.platform == "win32" and selected == default and not installed:
         try:
             _probe_directory(default)
         except OSError:

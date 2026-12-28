@@ -126,6 +126,27 @@ class DataDirectoryTests(unittest.TestCase):
         self.assertEqual(Path(config_paths()), self.default)
         self.assertFalse((self.program / store._LOCATION_FILE).exists())
 
+    def test_installer_paths_are_independent_of_zip_and_atomic_after_changes(self):
+        self.program.mkdir()
+        install = self.program / store.INSTALL_LOCATION
+        cache = self.root / "独立 100%缓存"
+        config = self.root / "用户设置"
+        store._save_location(self.default)
+        install.write_text(f"[StockWidget]\nConfiguration={config}\nCache={cache}\n", encoding="utf-16")
+        self.assertEqual(store.load_startup_configuration(), {})
+        self.assertEqual(Path(config_paths()), config)
+        self.assertFalse((config / CONFIG_FILE).exists())
+        self.assertEqual(Path(history_cache_dir()), cache / "cache")
+        store.prepare_data_directory(str(self.target), {"watchlist": {"sh600000": {}}}, cache_directory=str(cache))
+        self.assertEqual(store.load_startup_configuration()["watchlist"], {"sh600000": {}})
+        self.assertEqual(Path(config_paths()), self.target)
+        self.assertEqual(Path(store.cache_root()), cache)
+        self.assertEqual(load_file(store._LOCATION_FILE, directory=str(self.default))["directory"], str(self.default))
+        install.write_text("[StockWidget]\nConfiguration=relative\nCache=\n", encoding="utf-16")
+        with self.assertRaises(store.ConfigurationReadError):
+            store.load_startup_configuration()
+        self.assertFalse((self.default / CONFIG_FILE).exists())
+
     def test_windows_fallback_preserves_readable_configuration_and_survives_restart(self):
         config = {"watchlist": {"sh600000": {"checked": True}}}
         save_file(config, CONFIG_FILE, directory=str(self.default))

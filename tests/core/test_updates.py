@@ -303,6 +303,8 @@ class ChangelogAndReleaseWorkflowTests(unittest.TestCase):
             for arch in ("x64", "arm64"):
                 for extension in formats:
                     (tmp / f"StockWidget-{platform}-{arch}.{extension}").write_bytes(b"package")
+                if platform == "Windows":
+                    (tmp / f"StockWidget-Windows-{arch}-Setup.exe").write_bytes(b"installer")
         (tmp / "update.json.sig").write_bytes(b"signature")
         commands = tmp / "commands"
 
@@ -322,6 +324,8 @@ class ChangelogAndReleaseWorkflowTests(unittest.TestCase):
                     call = commands.read_text().splitlines()[1]
                     self.assertTrue(call.startswith(f"release {verb} v2.3 "))
                     self.assertIn(f"--prerelease={flag}", call.split())
+                    for arch in ("x64", "arm64"):
+                        self.assertIn(f"StockWidget-Windows-{arch}-Setup.exe", commands.read_text())
         for tag, preview, flag in (("v2.4", True, "true"), ("v2.3", True, "false"),
                                    ("v2.3", "false", "false"), ("v2.3", False, "")):
             self.assertNotEqual(publish(tag, preview, flag).returncode, 0)
@@ -346,6 +350,8 @@ class ChangelogAndReleaseWorkflowTests(unittest.TestCase):
         for asset in (
             "StockWidget-Windows-x64.zip",
             "StockWidget-Windows-arm64.zip",
+            "StockWidget-Windows-x64-Setup.exe",
+            "StockWidget-Windows-arm64-Setup.exe",
             "StockWidget-macOS-x64.dmg",
             "StockWidget-macOS-arm64.dmg",
             "StockWidget-Linux-x64.zip",

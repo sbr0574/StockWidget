@@ -19,11 +19,37 @@ import package
 ROOT = Path(__file__).resolve().parents[1]
 BUILD_CHECK = runpy.run_path(str(ROOT / ".github/scripts/verify-build.py"))
 DMG_PACKAGER = runpy.run_path(str(ROOT / ".github/scripts/package-dmg.py"))
+WINDOWS_PACKAGER = runpy.run_path(str(ROOT / ".github/scripts/package-windows.py"))
 
 
 class BuildVerificationTests(unittest.TestCase):
     def setUp(self):
         self.directory = Path(self.enterContext(tempfile.TemporaryDirectory()))
+
+    def test_installer_uninstalls_only_build_inventory_and_empty_directories(self):
+        generate = WINDOWS_PACKAGER["uninstall_commands"]
+        files = {"StockWidget.exe", "Qt/plugins/platforms/qwindows.dll", "StockWidget.files.json"}
+        commands = list(generate(files))
+        self.assertEqual(len(commands), 6)
+        self.assertEqual(commands[-1], r'RMDir "$INSTDIR\Qt"')
+        self.assertIn(r'Delete "$INSTDIR\Qt\plugins\platforms\qwindows.dll"', commands)
+        self.assertNotIn("RMDir /r", "\n".join(commands))
+        for path in ("../other", "a/*", "/root", "Uninstall.exe", "StockWidget.install.ini", "$0.dll"):
+            with self.subTest(path=path), self.assertRaises(ValueError):
+                list(generate([path]))
+
+    def test_installer_rejects_wrong_architecture_and_unregistered_payload(self):
+        from stockwidget.constants import APP_VERSION
+        from stockwidget.platform.update_windows import write_inventory
+        (self.directory / "StockWidget.exe").write_bytes(
+            b"MZ".ljust(60, b"\0") + struct.pack("<I", 64) + b"PE\0\0" + struct.pack("<H", 0x8664))
+        write_inventory(self.directory, APP_VERSION)
+        build = WINDOWS_PACKAGER["build"]
+        with self.assertRaisesRegex(ValueError, "architecture"):
+            build(self.directory, self.directory, "arm64")
+        (self.directory / "private.txt").write_text("do not distribute")
+        with self.assertRaisesRegex(ValueError, "unregistered"):
+            build(self.directory, self.directory, "x64")
 
     def test_numeric_version_parsing_accepts_one_to_four_parts_and_rejects_invalid(self):
         self.assertEqual(package.parse_numeric_version("2"), (2, 0, 0, 0))
