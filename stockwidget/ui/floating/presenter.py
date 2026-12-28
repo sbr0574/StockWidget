@@ -453,6 +453,8 @@ class QuotePresenter(QObject):
         return rows
 
     def _project_float_page(self):
+        if self.window.installing_update:
+            return
         page = self.get_page("float")
         self.float_page = page.index
         full_rows = self._ordered_rows[page.start:page.stop]
@@ -633,6 +635,8 @@ class QuotePresenter(QObject):
     def refresh(self):
         """定时入口：将网络请求丢到后台线程执行，避免阻塞 UI。
         若上一轮请求尚未完成则跳过本次刷新，防止请求重叠。"""
+        if self.window.installing_update:
+            return
         watchlist_only = self._watchlist_only_polling()
         if not watchlist_only and self.window.position_controller.collapsed and not (
             self.window.taskbar_visible or self.window.menubar_visible or self.window.history.chart_visible
@@ -718,6 +722,9 @@ class QuotePresenter(QObject):
 
     def accept_result(self, payload):
         """主线程：处理请求结果并更新表格。payload = (ok, data, error)"""
+        # 启动时发出的首轮请求可能晚于更新包校验完成。
+        if self.window.installing_update:
+            return
         watchlist_only = self._watchlist_only_polling()
         if not watchlist_only and self.window.position_controller.collapsed and not (
             self.window.taskbar_visible or self.window.menubar_visible or self.window.history.chart_visible

@@ -79,6 +79,24 @@ class WidgetPositionTests(unittest.TestCase):
                 window.finish_drag()
                 self.assertEqual(window.pos(), point - QPoint(100, 100))
 
+    def test_update_notice_stays_visible_and_does_not_save_its_temporary_position(self):
+        window = self.window(boundary_check_enabled=True, edge_hide_enabled=True)
+        window.move(self.edge_position(window, "right"))
+        controller = window.position_controller
+        controller.recheck()
+        self.assertTrue(controller.collapsed)
+        original = window.current_config()["pos"]
+        window.set_installing_update(True)
+        self.app.processEvents()
+        controller.check_pointer()
+        self.assertFalse(controller.collapsed)
+        self.assertTrue(self.app.primaryScreen().availableGeometry().contains(window.geometry()))
+        self.assertEqual(window.current_config()["pos"], original)
+        window.set_installing_update(False)
+        self.app.processEvents()
+        self.assertEqual(window.current_config()["pos"], original)
+        self.assertTrue(controller.collapsed)
+
     def test_locating_expands_the_edge_strip_until_dismissed(self):
         window = self.window(boundary_check_enabled=True, edge_hide_enabled=True)
         window.move(self.edge_position(window, "left"))

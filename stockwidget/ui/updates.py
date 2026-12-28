@@ -151,6 +151,7 @@ class UpdateController(QObject):
         self._downloaded = None
         self._manual = False
         self._install_on_ready = False
+        self._startup_install = False
         self.release = None
         self.progress = None
         self.error = ""
@@ -173,6 +174,10 @@ class UpdateController(QObject):
     @property
     def available(self) -> bool:
         return self.release is not None and self.release.newer_than(APP_VERSION)
+
+    @property
+    def installing_on_startup(self) -> bool:
+        return self.state == "preparing" and self._startup_install
 
     def _staging_root(self) -> Path:
         return self._staging_dir if self._staging_dir is not None else Path(staged_update_dir())
@@ -223,7 +228,7 @@ class UpdateController(QObject):
                 self.error = ""
                 self.changed.emit()
                 if self.auto_download and self.auto_install and updater.UPDATED not in args:
-                    self.install()
+                    self.install(on_startup=True)
                 return
         self.check()
 
@@ -347,11 +352,12 @@ class UpdateController(QObject):
         self.state = "available"
         self.changed.emit()
 
-    def install(self):
+    def install(self, *, on_startup=False):
         if self.state != "ready" or not self._downloaded:
             return
         self._invalidate()
         self._install_on_ready = False
+        self._startup_install = on_startup
         path, package = self._downloaded
         version = self.release.version
         self._start("preparing", lambda cancel, _: updater.prepare(path, package, version, cancel))

@@ -19,6 +19,8 @@ from stockwidget.ui.controls.quote_view import bid_ask_width, paint_bid_ask
 
 
 def menubar_message(source) -> str:
+    if source.installing_update:
+        return source.message_label.text()
     if source.hide_notice.text():
         return source.hide_notice.text()
     if not source.get_surface_metrics("menubar"):

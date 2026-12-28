@@ -13,6 +13,8 @@ from stockwidget.app import App
 from stockwidget.core.updates import DEVELOPMENT, STABLE, Package, Release
 from stockwidget.data.update_download import Progress
 from stockwidget.platform import updater
+from stockwidget.ui.floating.menubar import menubar_message
+from stockwidget.ui.floating.taskbar import taskbar_message
 from stockwidget.ui.menus import TrayIcon, build_quote_menu
 from stockwidget.ui.settings.dialog import SettingsDialog
 from stockwidget.ui.updates import UpdateController, _save_staged
@@ -206,7 +208,7 @@ class UpdateSettingsTests(SettingsTestCase):
         ):
             task.startup(argv=[])
             self.assertEqual(task.state, "ready")
-            install.assert_called_once()
+            install.assert_called_once_with(on_startup=True)
             check.assert_not_called()
 
         # UPDATED 参数启动 -> 不再次自动安装
@@ -235,6 +237,75 @@ class UpdateSettingsTests(SettingsTestCase):
             self.assertFalse(archive.exists())
             self.assertFalse((task._staging_root() / "staged.json").exists())
             check.assert_called_once()
+
+    def test_startup_notice_survives_late_quotes_until_restart_or_failure(self):
+        dialog, win, task = self.build(auto_download_update=True, auto_install_update=True)
+        dialog.close()
+        win.show()
+        self.qt_app.processEvents()
+        app = SimpleNamespace(win=win, updates=task, settings_dlg=None, _has_update=True, _latest_version="99.0")
+        task.changed.connect(lambda: App._on_update_changed(app))
+        _, package = _make_archive(task._staging_root(), "test.zip")
+        _save_staged(task._staging_root(), STABLE, Release("v99.0", "GitHub"), package)
+        notice = "安装更新中，请等待程序重启..."
+        work = task._staging_root() / "work"
+        work.mkdir()
+        at_restart = []
+
+        def cancel_restart(_work):
+            at_restart.append(win.message_label.text())
+            return False
+
+        task._restart.side_effect = cancel_restart
+        with (
+            patch("stockwidget.ui.updates.updater.native_package", return_value=package.name),
+            patch("stockwidget.ui.updates.updater.prepare", return_value=work),
+        ):
+            task.startup(argv=[])
+            self.assertTrue(task.installing_on_startup)
+            win.quotes.accept_result((False, {}, "网络错误"))
+            win.quotes.accept_result((True, {}, None))
+            win.quotes.reproject()
+            self.assertTrue(win.message_label.isVisible())
+            self.assertEqual(win.message_label.text(), notice)
+            self.assertEqual(taskbar_message(win), notice)
+            self.assertEqual(menubar_message(win), notice)
+            self.assertTrue(win.table.isHidden() and win.card_view.isHidden() and win.pager.isHidden())
+            self.assertGreaterEqual(win.message_label.width(), win.message_label.sizeHint().width())
+            self.wait(task, "ready")
+            task._restart.assert_called_once_with(work)
+        self.assertEqual(at_restart, [notice])
+
+        # 取消重启后恢复行情，手动重试不再显示自动安装提示。
+        self.assertIn("取消重启", task.error)
+        self.assertFalse(win.installing_update)
+        win.quotes.accept_result((True, {}, None))
+        self.assertIn("添加自选股", win.message_label.text())
+        with patch("stockwidget.ui.updates.updater.prepare", side_effect=OSError):
+            task.install()
+            self.assertFalse(task.installing_on_startup)
+            self.wait(task, "error")
+        self.assertFalse(win.installing_update)
+
+    def test_failed_startup_preparation_restores_quotes_without_showing_hidden_float(self):
+        _, win, task = self.build()
+        self.assertFalse(win.isVisible())
+        app = SimpleNamespace(win=win, updates=task, settings_dlg=None, _has_update=True, _latest_version="99")
+        task.changed.connect(lambda: App._on_update_changed(app))
+        _, package = _make_archive(task._staging_root(), "test.zip")
+        _save_staged(task._staging_root(), STABLE, Release("v99", "GitHub"), package)
+        with (
+            patch("stockwidget.ui.updates.updater.native_package", return_value=package.name),
+            patch("stockwidget.ui.updates.updater.prepare", side_effect=OSError),
+        ):
+            task.startup(argv=[])
+            self.assertFalse(win.isVisible())
+            self.assertTrue(win.installing_update)
+            self.wait(task, "error")
+        self.assertFalse(win.installing_update)
+        self.assertFalse(win.isVisible())
+        self.assertNotIn("安装更新中", win.message_label.text())
+        task._restart.assert_not_called()
 
     def test_status_dots_and_request_install_when_ready(self):
         from stockwidget.ui.controls.settings_widgets import NavigationItemDelegate

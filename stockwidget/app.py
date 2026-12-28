@@ -245,6 +245,7 @@ class App(QApplication):
 
     def _on_update_changed(self):
         self.win.set_update_ready(self.updates.state == "ready")
+        self.win.set_installing_update(self.updates.installing_on_startup)
         available = self.updates.available
         version = self.updates.release.version if available else None
         if (available, version) != (self._has_update, self._latest_version):

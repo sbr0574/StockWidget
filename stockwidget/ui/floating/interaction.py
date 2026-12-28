@@ -289,7 +289,7 @@ class PositionController(QObject):
     def _bounded(self, rect, *, restoring=False):
         if self._drag_origin is not None:
             return rect, None
-        if sys.platform == "darwin":
+        if sys.platform == "darwin" or self.source.installing_update:
             # 旧版本可能将整个浮窗保存在菜单栏上方。按真实可用区域判断，
             # 保留上方副屏的负坐标，并让顶部收起条也能被鼠标触及。
             areas = [s.availableGeometry().getRect() for s in QApplication.screens()]
@@ -297,12 +297,13 @@ class PositionController(QObject):
             if area is None:
                 return rect, None
             bounded = self.source.boundary_check_enabled or self.source.edge_hide_enabled
-            if bounded or (restoring and not rect.intersects(QRect(*area))):
+            if self.source.installing_update or bounded or (restoring and not rect.intersects(QRect(*area))):
                 rect.moveTopLeft(QPoint(*clamp_point(rect.x(), rect.y(), area, rect.width(), rect.height())))
             elif rect.top() < area[1]:
                 # 只避开菜单栏。关闭边界检查时，其他方向仍允许拖出屏幕。
                 rect.moveTop(area[1])
-            return rect, QRect(*area) if bounded else None
+            # 在安装提示消失前保持展开，避免较长的提示被贴边收起。
+            return rect, QRect(*area) if bounded and not self.source.installing_update else None
         if not (self.source.boundary_check_enabled or self.source.edge_hide_enabled):
             return rect, None
         # 使用整个屏幕，允许双开浮窗经过任务栏；任务栏停靠仍由共用拖动处理。
@@ -458,7 +459,7 @@ class PositionController(QObject):
         else:
             self._apply(rect)
         self.recheck()
-        if (not self._anchored_default
+        if (not self._anchored_default and not self.source.installing_update
                 and before.topLeft() != self.full_geometry().topLeft()
                 and self.source._drag_pos is None and hasattr(self.source, "timer")):
             self.source._notify_change()
@@ -596,7 +597,7 @@ class HideController(QObject):
             return
         pending = {(now.date(), value) for value in due} - self._fired
         self._fired.update(pending)  # 隐藏时也消耗当天事件，呼出后不会重复隐藏。
-        if pending and self.source.widget_visible:
+        if pending and self.source.widget_visible and not self.source.installing_update:
             self.source.hide_widget()
 
     def _visibility_changed(self):

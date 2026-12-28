@@ -15,6 +15,8 @@ from stockwidget.ui.controls.style import accent_color
 
 
 def taskbar_message(source):
+    if source.installing_update:
+        return source.message_label.text()
     if source.hide_notice.text():
         return source.hide_notice.text()
     if not source.get_surface_metrics("taskbar"):

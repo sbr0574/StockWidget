@@ -133,6 +133,7 @@ class FloatLabel(DragBehaviorMixin, QWidget):
         self._watchlist_page_visible = False
         self.has_update = False
         self.update_ready = False
+        self._position_before_update = None
         self.taskbar_preview_active = False
         self._updating_topmost = False
         self._applied_float_colors = None
@@ -471,6 +472,32 @@ class FloatLabel(DragBehaviorMixin, QWidget):
         self.update_ready = ready
         self.update_ready_changed.emit(ready)
 
+    @property
+    def installing_update(self):
+        return self._position_before_update is not None
+
+    def set_installing_update(self, installing: bool):
+        """启动时用现有消息区提示重启，临时扩宽浮窗不改变保存的位置。"""
+        if self.installing_update == installing:
+            return
+        if installing:
+            self._position_before_update = self.position_controller.full_geometry().topLeft()
+            self.hide_controller.cancel_countdown()
+            self.position_controller.expand()
+            self.table.hide()
+            self.card_view.hide()
+            self._show_message("安装更新中，请等待程序重启...", kind="installing")
+            self._fit_to_contents()
+        else:
+            # 正常安装会直接退出。准备失败或取消重启时恢复原位置和行情。
+            position = self._position_before_update
+            self._position_before_update = None
+            self._show_message("加载中…", kind="loading")
+            self._fit_to_contents()
+            self.position_controller.restore_position(position)
+            self.position_controller.recheck()
+            self.quotes.refresh()
+
     def reset_settings(self):
         """清空所有页面配置、自选列表及浮窗位置，恢复到与删除并新建配置文件一致的初始状态。"""
         self.position_controller.set_locating(False)
@@ -583,6 +610,8 @@ class FloatLabel(DragBehaviorMixin, QWidget):
         self._on_change()
 
     def current_config(self):
+        position = (self._position_before_update if self.installing_update
+                    else self.position_controller.full_geometry().topLeft())
         return {
             "watchlist": {c: dict(e) for c, e in self.watchlist.items()},
 
@@ -610,8 +639,7 @@ class FloatLabel(DragBehaviorMixin, QWidget):
             **({"taskbar_offset": self._legacy_taskbar_offset}
                if self.taskbar_x is None and self._legacy_taskbar_offset else {}),
             **self.view_options.to_config(),
-            "pos": {"x": self.position_controller.full_geometry().x(),
-                    "y": self.position_controller.full_geometry().y()},
+            "pos": {"x": position.x(), "y": position.y()},
         }
 
     # ----- 外观/尺寸 -----
@@ -792,6 +820,8 @@ class FloatLabel(DragBehaviorMixin, QWidget):
             options.float_layout_mode == "horizontal" or content_h < vert_pager_h
         ) else Qt.Vertical
         self.pager.set_page(page, self.fg, self.font, orientation=pager_orientation)
+        if self.installing_update:
+            self.pager.hide()
 
         signature = (
             self.message_label.isHidden(),
