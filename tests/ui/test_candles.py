@@ -33,15 +33,13 @@ class CandleViewTests(HistoryTestCase):
         series.set_history(cache.get(instrument, "daily"), "2026-09-30", cache.clock())
         dialog.set_view("daily")
         self.wait_ready(window)
-        self.assertEqual(len(dialog.chart.viewport.source), DAILY_HISTORY + 1)  # 含最新报价
         self.assertEqual(fetch.call_count, 1)
-        menu = build_history_menu(dialog)
-        next(action for action in menu.actions() if action.text() == "K 线拖动缩放").trigger()
+        self.assertEqual(len(dialog.chart.viewport.source), DAILY_HISTORY + 1)
+        self.wheel(dialog.chart, -5)
         self.wait_ready(window)
         self.assertEqual(fetch.call_count, 2)
         self.assertTrue(fetch.call_args.kwargs["expanded"])
         self.assertEqual(dialog.chart.viewport.source, expected)
-        self.wheel(dialog.chart, -5)
         self.drag(dialog.chart, 70)
         before = dialog.chart.bars
         self.assertLess(before[-1].time, days[-1].time)
@@ -50,10 +48,7 @@ class CandleViewTests(HistoryTestCase):
         window.quotes.accept_result((True, {**window.quotes.watchlist_quotes(), "sh600000": quote}, None))
         self.assertEqual(dialog.chart.viewport.source[-1].close, 11)
         self.assertEqual(dialog.chart.bars, before)
-        dialog.navigation_button.click()
-        self.wheel(dialog.chart, 3)
-        self.assertEqual(dialog.chart.bars, before)
-        dialog.navigation_button.click()
+        history.reload()
         self.wait_ready(window)
         self.assertEqual(dialog.chart.bars, before)
         dialog.close()
@@ -67,7 +62,7 @@ class CandleViewTests(HistoryTestCase):
         self.assertEqual(fetch.call_count, 2)
 
     def test_scrolling_through_instruments_bounds_memory_and_restores_older_history_from_disk(self):
-        _, window = self.make_window(chart_enabled=True, chart_navigation_enabled=True)
+        _, window = self.make_window(chart_enabled=True)
         history = window.history
         daily = sample_bars(1350)
         fetcher = Mock(return_value=BarResult(daily, "sina", expanded=True))
@@ -96,6 +91,28 @@ class CandleViewTests(HistoryTestCase):
             self.assertTrue(history.clear_cache())
             self.assertFalse(history._recent_daily)
             self.assertFalse(disk.database.exists())
+
+    def test_delayed_expansion_honors_zoom_and_does_not_shift_an_active_drag(self):
+        _, dialog = self.open_candles()
+        chart = dialog.chart
+        source = chart.viewport.source
+        chart.set_data(source[-100:], "daily", chart.instrument)
+        self.wheel(chart, -40)
+        self.assertEqual(chart.bars, source[-100:])
+        chart.set_data(source, "daily", chart.instrument)
+        self.assertEqual(chart.bars, source)
+        chart.reset_viewport()
+        chart.set_data(source[-100:], "daily", chart.instrument)
+        chart.grab()
+        chart.begin_pan()
+        chart.pan_by(60)
+        dragged = chart.bars
+        self.assertLess(dragged[-1].time, source[-1].time)
+        chart.set_data(source, "daily", chart.instrument)
+        chart.pan_by(60)
+        self.assertEqual(chart.bars, dragged)
+        chart.end_pan(restore=True)
+        self.assertEqual(chart.bars, source[-30:])
 
     def open_candles(self):
         _, window = self.make_window(chart_enabled=True)
@@ -135,7 +152,6 @@ class CandleViewTests(HistoryTestCase):
     def test_dense_candles_reuse_pixels_only_for_hover_and_repaint_on_data_or_style_change(self):
         _, dialog = self.open_candles()
         chart = dialog.chart
-        dialog.navigation_button.click()
         self.wheel(chart, -40)
         chart.grab()
         layer = chart._candle_layer
@@ -164,7 +180,6 @@ class CandleViewTests(HistoryTestCase):
     def test_live_tail_outside_view_keeps_layer_but_revised_ma_history_invalidates_it(self):
         _, dialog = self.open_candles()
         chart = dialog.chart
-        dialog.navigation_button.click()
         self.wheel(chart, -12)
         chart.viewport.move(100)
         chart._update_viewport()
@@ -205,7 +220,7 @@ class CandleViewTests(HistoryTestCase):
         QTest.mouseRelease(chart, Qt.LeftButton, pos=end)
         QApplication.processEvents()
 
-    def test_navigation_button_and_menu_swap_drag_destination_without_downloads(self):
+    def test_candles_always_pan_and_zoom_without_controls_footer_or_downloads(self):
         window, dialog = self.open_candles()
         dialog.resize(dialog.minimumSize())
         dialog.move(25, 25)
@@ -213,14 +228,11 @@ class CandleViewTests(HistoryTestCase):
         chart.grab()
         calls = window.history.cache.get.call_count
         original = chart.bars
-        self.assertFalse(dialog.navigation_button.isChecked())
-        before = dialog.pos()
-        self.wheel(chart, -2)
-        self.drag(chart, 40)
-        self.assertNotEqual(dialog.pos(), before)
-        self.assertEqual(chart.bars, original)
-        dialog.navigation_button.click()
-        self.assertTrue(window.current_config()["chart_navigation_enabled"])
+        self.assertTrue(chart.navigable)
+        self.assertFalse(hasattr(dialog.ui, "navigation_button"))
+        self.assertNotIn("chart_navigation_enabled", window.current_config())
+        menu = build_history_menu(dialog)
+        self.assertNotIn("K 线拖动缩放", [action.text() for action in menu.actions()])
         before = dialog.pos()
         self.wheel(chart, -3)
         self.assertGreater(len(chart.bars), 30)
@@ -233,9 +245,8 @@ class CandleViewTests(HistoryTestCase):
         self.assertEqual(chart.bars, panned)
         self.assertFalse(chart.panning)
         self.assertTrue(dialog.isVisible())
-        self.assertIn(panned[0].time, dialog.status.text())
-        self.assertIn(panned[-1].time, dialog.status.text())
-        self.assertIn(str(len(chart.viewport.source)), dialog.status.text())
+        self.assertTrue(dialog.status.isHidden())
+        self.assertEqual((dialog.status.text(), dialog.status.toolTip()), ("", ""))
         offset = chart.viewport.start
         self.assertAlmostEqual(chart.averages[60][0], sum(
             bar.close for bar in chart.viewport.source[offset - 59:offset + 1]) / 60)
@@ -247,20 +258,18 @@ class CandleViewTests(HistoryTestCase):
         QTest.mouseDClick(chart, Qt.LeftButton, pos=chart._plot.center().toPoint())
         self.assertTrue(dialog.isVisible())
         self.assertEqual(chart.bars, original)
-        menu = build_history_menu(dialog)
-        action = next(action for action in menu.actions() if action.text() == "K 线拖动缩放")
-        self.assertTrue(action.isChecked())
-        action.trigger()
-        self.assertFalse(dialog.navigation_button.isChecked())
-        self.assertFalse(window.current_config()["chart_navigation_enabled"])
-        self.drag(chart, -40)
+        start = dialog.title.rect().center()
+        end = start + QPoint(40, 0)
+        QTest.mousePress(dialog.title, Qt.LeftButton, pos=start)
+        QTest.mouseMove(dialog.title, end)
+        QTest.mouseRelease(dialog.title, Qt.LeftButton, pos=end)
+        QApplication.processEvents()
         self.assertNotEqual(dialog.pos(), before)
         self.assertEqual(chart.bars, original)
         self.assertEqual(window.history.cache.get.call_count, calls)
 
-    def test_offline_range_keeps_warning_visible_at_minimum_width_and_clears_on_success(self):
+    def test_offline_warning_visible_at_minimum_width_and_clears_on_success(self):
         window, dialog = self.open_candles()
-        dialog.navigation_button.click()
         dialog.resize(dialog.minimumSize())
         history = window.history
         series = history._series_for(history.instrument, "daily")
@@ -269,17 +278,14 @@ class CandleViewTests(HistoryTestCase):
         history._render(series, "daily")
         self.wheel(dialog.chart, -5)
         self.assertIn("缓存（更新失败）", dialog.status.text())
-        self.assertIn("新浪历史行情请求超时", dialog.status.toolTip())
-        self.assertIn(result.bars[0].time, dialog.status.toolTip())
-        self.assertIn(dialog.chart.bars[-1].time, dialog.status.toolTip())
+        self.assertEqual(dialog.status.toolTip(), "新浪历史行情请求超时")
         series.result = result
         history._render(series, "daily")
         self.assertNotIn("更新失败", dialog.status.text())
         self.assertNotIn("请求超时", dialog.status.toolTip())
 
-    def test_period_bounds_and_status_text_are_visible_at_minimum_size(self):
+    def test_all_periods_are_navigable_at_minimum_size_and_minutes_still_move_window(self):
         window, dialog = self.open_candles()
-        dialog.navigation_button.click()
         dialog.resize(dialog.minimumSize())
         for view in ("weekly", "monthly"):
             dialog.set_view(view)
@@ -292,15 +298,13 @@ class CandleViewTests(HistoryTestCase):
             self.wheel(chart, 40)
             self.assertEqual(len(chart.bars), 5)
             self.drag(chart, 50)
-            self.assertTrue(dialog.status.isVisible())
-            self.assertTrue(dialog.rect().contains(dialog.navigation_button.mapTo(dialog, QPoint(0, 0))))
-            image = dialog.status.grab().toImage()
-            background = image.pixelColor(0, 0)
-            self.assertTrue(any(abs(image.pixelColor(x, y).lightness() - background.lightness()) > 60
-                                for x in range(image.width()) for y in range(image.height())))
+            self.assertTrue(chart.navigable)
+            self.assertLess(chart.bars[-1].time, chart.viewport.source[-1].time)
+            self.assertTrue(dialog.status.isHidden())
+            self.assertEqual(dialog.status.toolTip(), "")
         dialog.set_view("intraday")
         self.wait_ready(window)
-        self.assertFalse(dialog.navigation_button.isEnabled())
+        self.assertFalse(dialog.chart.navigable)
         before = dialog.pos()
         self.drag(dialog.chart, 40)
         self.assertNotEqual(dialog.pos(), before)

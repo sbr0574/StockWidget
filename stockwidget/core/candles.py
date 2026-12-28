@@ -116,10 +116,11 @@ class CandleViewport:
         count = self.count
         if not steps or not count:
             return False
-        length = min(len(self.source), max(5, round(count * .8 ** max(-40, min(40, steps)))))
+        # 首次缩小可能只拿到了表格的短历史。保留缩放意图，显示仍以实际数据为限。
+        self.length = max(5, round(count * .8 ** max(-40, min(40, steps))))
+        length = min(len(self.source), self.length)
         if length == count:
             return False
-        self.length = length
         self.move(self.start + round((count - length) * min(1, max(0, fraction))))
         return True
 

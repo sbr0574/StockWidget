@@ -77,6 +77,7 @@ def render_crosshair_badge_image(
 class HistoryChart(QWidget):
     readout_changed = Signal(str)
     readout_layout_changed = Signal()
+    older_requested = Signal()
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -111,7 +112,7 @@ class HistoryChart(QWidget):
         self._daily_centers = ()
         self._candle_layer = None
         self.viewport = CandleViewport()
-        self._navigation_enabled = False
+        self.browsing_history = False
         self._pan = None
         self._wheel_remainder = 0.0
         self._source_minutes = ()
@@ -321,11 +322,17 @@ class HistoryChart(QWidget):
             self.viewport = CandleViewport()
             self._wheel_remainder = 0.0
             self._pan = None
+        if not self.viewport.source or not minutes:
+            self.browsing_history = False
         if view in CANDLE_VIEWS:
             # 回看时仍接收末尾报价。只有可见 K 线或计算均线所需的前置数据变化才重绘。
             old, old_start = self.viewport.source, self.viewport.start
             self.viewport.load(minutes)
             start = self.viewport.start
+            if self.panning and start != old_start:
+                # 历史在拖动途中补齐时，拖动原点也随前置数据平移。
+                origin, anchor, pitch = self._pan
+                self._pan = origin + start - old_start, anchor, pitch
             visible = minutes[start:self.viewport.stop]
             warmup = max(MA_PERIODS) - 1
             if (visible and old and self.instrument == instrument and self.bars == visible
@@ -835,17 +842,11 @@ class HistoryChart(QWidget):
 
     @property
     def navigable(self):
-        return self._navigation_enabled and self.view in CANDLE_VIEWS
+        return self.view in CANDLE_VIEWS
 
     @property
     def panning(self):
         return self._pan is not None
-
-    def set_navigation_enabled(self, enabled):
-        if self._navigation_enabled != enabled:
-            self._navigation_enabled = enabled
-            self._wheel_remainder = 0.0
-            self._sync_navigation_cursor()
 
     def _sync_navigation_cursor(self):
         if self.navigable:
@@ -869,7 +870,14 @@ class HistoryChart(QWidget):
         self._pan = self.viewport.start, self.viewport.anchor, max(.001, pitch)
         self._sync_navigation_cursor()
 
+    def _browse_older(self):
+        if self.view == "daily" and not self.browsing_history:
+            self.browsing_history = True
+            self.older_requested.emit()
+
     def pan_by(self, pixels):
+        if pixels > 0:
+            self._browse_older()
         start, _, pitch = self._pan
         if self.viewport.move(start - round(pixels / pitch)):
             self._cursor_pos = None
@@ -897,6 +905,8 @@ class HistoryChart(QWidget):
         self._wheel_remainder += delta
         steps = math.trunc(self._wheel_remainder)
         self._wheel_remainder -= steps
+        if steps < 0:
+            self._browse_older()
         fraction = (event.position().x() - self._plot.left()) / max(1, self._plot.width())
         if self.viewport.zoom(steps, fraction):
             self._cursor_pos = event.position()

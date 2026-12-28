@@ -620,8 +620,7 @@ def build_history_menu(dialog):
         ("大盘总览", dialog.overview_button),
         ("显示数据", dialog.details_button),
         ("成交量", dialog.volume_button),
-        (dialog.order_book_button.toolTip() or "五档", dialog.order_book_button),
-        ("K 线拖动缩放", dialog.navigation_button),
+        (dialog.order_book_button.accessibleName(), dialog.order_book_button),
     ):
         action = menu.addAction(label)
         action.setCheckable(True)

@@ -495,37 +495,6 @@
             </property>
            </spacer>
           </item>
-          <item>
-           <widget class="QPushButton" name="navigation_button">
-            <property name="text">
-             <string>拖动缩放</string>
-            </property>
-            <property name="toolTip">
-             <string>开启后，在 K 线图上左右拖动，滚轮缩放，双击回到最新 30 根。关闭后拖动图表可移动浮窗。</string>
-            </property>
-            <property name="accessibleName">
-             <string>K 线拖动缩放</string>
-            </property>
-            <property name="checkable">
-             <bool>true</bool>
-            </property>
-            <property name="autoDefault">
-             <bool>false</bool>
-            </property>
-            <property name="minimumSize">
-             <size>
-              <width>54</width>
-              <height>24</height>
-             </size>
-            </property>
-            <property name="maximumSize">
-             <size>
-              <width>16777215</width>
-              <height>24</height>
-             </size>
-            </property>
-           </widget>
-          </item>
          </layout>
         </widget>
        </item>

@@ -198,15 +198,6 @@ class Ui_HistoryDialog(object):
 
         self.toolbar_layout.addItem(self.toolbar_space)
 
-        self.navigation_button = QPushButton(self.toolbar)
-        self.navigation_button.setObjectName(u"navigation_button")
-        self.navigation_button.setCheckable(True)
-        self.navigation_button.setAutoDefault(False)
-        self.navigation_button.setMinimumSize(QSize(54, 24))
-        self.navigation_button.setMaximumSize(QSize(16777215, 24))
-
-        self.toolbar_layout.addWidget(self.navigation_button)
-
 
         self.left_layout.addWidget(self.toolbar)
 
@@ -376,13 +367,6 @@ class Ui_HistoryDialog(object):
         self.btn_daily.setText(QCoreApplication.translate("HistoryDialog", u"\u65e5K", None))
         self.btn_weekly.setText(QCoreApplication.translate("HistoryDialog", u"\u5468K", None))
         self.btn_monthly.setText(QCoreApplication.translate("HistoryDialog", u"\u6708K", None))
-        self.navigation_button.setText(QCoreApplication.translate("HistoryDialog", u"\u62d6\u52a8\u7f29\u653e", None))
-#if QT_CONFIG(tooltip)
-        self.navigation_button.setToolTip(QCoreApplication.translate("HistoryDialog", u"\u5f00\u542f\u540e\uff0c\u5728 K \u7ebf\u56fe\u4e0a\u5de6\u53f3\u62d6\u52a8\uff0c\u6eda\u8f6e\u7f29\u653e\uff0c\u53cc\u51fb\u56de\u5230\u6700\u65b0 30 \u6839\u3002\u5173\u95ed\u540e\u62d6\u52a8\u56fe\u8868\u53ef\u79fb\u52a8\u6d6e\u7a97\u3002", None))
-#endif // QT_CONFIG(tooltip)
-#if QT_CONFIG(accessibility)
-        self.navigation_button.setAccessibleName(QCoreApplication.translate("HistoryDialog", u"K \u7ebf\u62d6\u52a8\u7f29\u653e", None))
-#endif // QT_CONFIG(accessibility)
         self.cb_ma5.setText(QCoreApplication.translate("HistoryDialog", u"MA5", None))
         self.cb_ma10.setText(QCoreApplication.translate("HistoryDialog", u"MA10", None))
         self.cb_ma20.setText(QCoreApplication.translate("HistoryDialog", u"MA20", None))

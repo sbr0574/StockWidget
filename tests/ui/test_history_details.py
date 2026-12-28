@@ -289,7 +289,7 @@ class HistoryDetailsTests(HistoryTestCase):
             menu = self._open_chart_menu(popup)
             self.assertEqual(
                 ["---" if action.isSeparator() else action.text() for action in menu.actions()],
-                ["固定", "大盘总览", "显示数据", "成交量", "五档", "K 线拖动缩放", "均线",
+                ["固定", "大盘总览", "显示数据", "成交量", "五档", "均线",
                  "---", "背景样式", "设置",
                  "---", "关闭图表", "隐藏浮窗"],
             )

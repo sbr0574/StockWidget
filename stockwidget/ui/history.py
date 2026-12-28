@@ -155,7 +155,7 @@ class HistoryDialog(QDialog):
         self.ui = Ui_HistoryDialog()
         self.ui.setupUi(self)
         for name in ("title_row", "title", "volume_button", "order_book_button", "details_button",
-                     "overview_button", "pin_button", "close_button", "navigation_button",
+                     "overview_button", "pin_button", "close_button",
                      "quote_header", "chart", "market_overview", "order_book", "status"):
             setattr(self, name, getattr(self.ui, name))
         self.extended_details = QuoteExtendedOverlay(self)
@@ -173,9 +173,7 @@ class HistoryDialog(QDialog):
         self.chart.flat = self.order_book.flat = self.market_overview.flat = self.quote_header.flat = True
         self.chart.readout_changed.connect(self._update_readout)
         self.chart.readout_layout_changed.connect(self._sync_readout_height)
-        self.chart.readout_layout_changed.connect(self._sync_range_status)
-        self._title_text = self._status_text = self._data_status = ""
-        self._data_stale = False
+        self._title_text = self._status_text = self._status_detail = ""
         for period in MA_PERIODS:
             getattr(self.ui, f"cb_ma{period}").set_subtext("—")
         self._sync_fixed_row_heights()
@@ -191,13 +189,10 @@ class HistoryDialog(QDialog):
         for button in self.view_buttons.values():
             self.view_group.addButton(button)
             button.setFixedWidth(button.fontMetrics().horizontalAdvance(button.text()) + 12)
-        self.navigation_button.setFixedWidth(self.navigation_button.fontMetrics().horizontalAdvance(
-            self.navigation_button.text()) + 14)
         self.view_group.buttonToggled.connect(self._view_changed)
         self.close_button.clicked.connect(self.close)
         for control, key in ((self.order_book_button, "chart_order_book_enabled"),
                              (self.details_button, "chart_details_enabled"),
-                             (self.navigation_button, "chart_navigation_enabled"),
                              (self.volume_button, "chart_volume_enabled")):
             control.toggled.connect(lambda checked, key=key: self.options_changed.emit({key: checked}))
         self._sync_top_buttons()
@@ -315,7 +310,6 @@ class HistoryDialog(QDialog):
         self.order_book_button.setEnabled(self._overview_mode or (self.view == "intraday" and not self._fx_mode))
         self.volume_button.setEnabled(self._overview_mode or not self._fx_mode)
         self.details_button.setEnabled(not self._overview_mode)
-        self.navigation_button.setEnabled(not self._overview_mode and self.view in CANDLE_VIEWS)
 
     def _resize_anchored(self, target_size: QSize, anchor_rect: QRect | None):
         """Resize while keeping the top-right corner fixed (expanding left/down),
@@ -415,13 +409,11 @@ class HistoryDialog(QDialog):
             with QSignalBlocker(self.pin_button):
                 self.pin_button.setChecked(options.chart_popup_pinned)
             self._sync_outside_grab()
-        self.chart.set_navigation_enabled(options.chart_navigation_enabled)
         self.chart.set_options(options.chart_ma_periods, options.chart_average_enabled,
                                options.chart_volume_enabled, unit_mode)
         turnover_changed = self.market_overview.set_show_turnover(options.chart_volume_enabled)
         for control, checked in ((self.order_book_button, options.chart_order_book_enabled),
                                  (self.details_button, options.chart_details_enabled),
-                                 (self.navigation_button, options.chart_navigation_enabled),
                                  (self.volume_button, options.chart_volume_enabled)):
             with QSignalBlocker(control):
                 control.setChecked(checked)
@@ -790,33 +782,17 @@ class HistoryDialog(QDialog):
         self._elide_labels()
 
     def set_status(self, text, *, stale=False):
-        self._data_status = text
-        self._data_stale = stale
-        self._sync_range_status()
-
-    def _sync_range_status(self):
-        status = self._data_status
-        full = ""
-        detail = ""
-        if self._data_stale:
-            # 保留失败原因供悬停查看，最窄窗口也必须能看到缓存提示。
-            detail = status
-            status = "缓存（更新失败）"
-        if self.chart.navigable and self.chart.bars:
-            source = self.chart.viewport.source
-            first, last = self.chart.bars[0], self.chart.bars[-1]
-            current = f"{first.period_start or first.time} — {last.time} · {len(self.chart.bars)} / {len(source)} 根"
-            full = f"可用范围 {source[0].period_start or source[0].time} — {source[-1].time}"
-            pieces = (status, current) if self._data_stale else (current, status)
-            status = " · ".join(filter(None, pieces))
-        self._status_text = status
-        self.status.setToolTip("\n".join(filter(None, (status, full, detail))))
-        self.status.setVisible(bool(status) and not self._overview_mode)
+        self._status_text = "缓存（更新失败）" if stale else text
+        self._status_detail = text if stale and text != self._status_text else ""
+        self.status.setVisible(bool(self._status_text) and not self._overview_mode)
         self._elide_labels()
 
     def _elide_labels(self):
-        for label, text in ((self.title, self._title_text), (self.status, self._status_text)):
-            label.setText(label.fontMetrics().elidedText(text, Qt.ElideRight, max(1, label.width())))
+        for label, text, detail in ((self.title, self._title_text, ""),
+                                    (self.status, self._status_text, self._status_detail)):
+            visible = label.fontMetrics().elidedText(text, Qt.ElideRight, max(1, label.width()))
+            label.setText(visible)
+            label.setToolTip(detail or (text if visible != text else ""))
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
@@ -1465,6 +1441,7 @@ class HistoryController(QObject):
         dialog = HistoryDialog(self.window)
         self.window.destroyed.connect(dialog.deleteLater)
         dialog.view_changed.connect(self._view_changed)
+        dialog.chart.older_requested.connect(self._load_older)
         dialog.dismissed.connect(self._on_dialog_dismissed)
         dialog.dismissed.connect(self.window.sync_refresh_timer)
         dialog.hide_quotes_requested.connect(self.window.hide_widget)
@@ -1684,11 +1661,7 @@ class HistoryController(QObject):
             self.window.quotes.sync_market_overview(self.needs_market_overview())
             self.window.quotes.sync_market_breadth(self.needs_market_breadth())
             self._apply_theme()
-            was_navigable = self.dialog is not None and self.dialog.chart.navigable
             self._apply_chart_options()
-            if (not was_navigable and self.chart_visible and self.dialog.chart.navigable
-                    and not self.dialog.overview_mode):
-                self.reload()
             self.window.quotes.set_detail_instrument(self.instrument if self.needs_quote_details() else None)
             if self.needs_market_overview() or self.needs_quote_details():
                 self._start_next_background()
@@ -1969,6 +1942,10 @@ class HistoryController(QObject):
                              history_day(instrument, now), series.loaded_day == history_day(instrument, now)))
                 return
 
+    def _load_older(self):
+        if self.instrument and not self._series_for(self.instrument, "daily").result.expanded:
+            self.reload()
+
     def reload(self):
         if (not self.dialog or not self.dialog.isVisible()
                 or not self.window.view_options.chart_enabled or self.dialog.overview_mode):
@@ -1988,7 +1965,8 @@ class HistoryController(QObject):
         key = (self._key(self.instrument, view), view)
         if key != self._displayed_key:
             self.dialog.chart.set_data((), self.dialog.view, self.instrument)
-        expand = view in {"weekly", "monthly"} or (view == "daily" and self.window.view_options.chart_navigation_enabled)
+        # 表格已备好近期日线时可立即出图，首次回看再补齐。周、月 K 首屏就需要长历史。
+        expand = view in ("weekly", "monthly") or (view == "daily" and self.dialog.chart.browsing_history)
         if not series.needs_download(now, expanded=expand):
             self._pending = None
             self.dialog.chart.set_loading(False)
@@ -2107,7 +2085,4 @@ class HistoryController(QObject):
         self.dialog.chart.set_data(bars, view, instrument, reference_price=series.reference_price,
                                    session_range=limits, now=self.cache.clock())
         self._displayed_key = (self._key(instrument, view), view)
-        pieces = [result.message]
-        if bars and view in CANDLE_VIEWS and len(bars) < 89:
-            pieces.append("历史不足时，部分均线从满足周期处开始显示")
-        self.dialog.set_status(" · ".join(piece for piece in pieces if piece), stale=result.stale)
+        self.dialog.set_status(result.message, stale=result.stale)
