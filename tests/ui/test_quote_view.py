@@ -3,7 +3,7 @@
 from unittest.mock import patch, Mock
 
 from PySide6.QtCore import QPoint, QRect, Qt, QEvent
-from PySide6.QtGui import QColor, QImage, QPainter, QMouseEvent
+from PySide6.QtGui import QColor, QFont, QFontMetrics, QImage, QPainter, QMouseEvent
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QStyleOptionViewItem
 from shiboken6 import delete
@@ -11,6 +11,7 @@ from shiboken6 import delete
 from stockwidget.core.quote_presentation import BidAskCell, direction_color_role
 from stockwidget.ui.controls.quote_view import (
     bid_ask_width,
+    paint_bid_ask,
     COLOR_ROLE_DOWN,
     COLOR_ROLE_NEUTRAL,
     COLOR_ROLE_TEXT,
@@ -167,6 +168,27 @@ class QuoteTableTests(QtTestCase):
         self.assertEqual(w.k_column_visible_index, 0)
         self.assertIs(w.table.itemDelegate(), w._default_item_delegate)
         self.assertEqual(w.model.index(0, 1).data(Qt.UserRole), cells[0])
+
+    def test_cocoa_bid_ask_marker_is_smaller_than_numbers_and_centered_at_both_scales(self):
+        with patch("stockwidget.ui.controls.quote_view.is_cocoa", return_value=True):
+            for scale in (1, 2):
+                font = QFont(self.window.font)
+                font.setPixelSize(13 * scale)
+                for marker in ("◀", "▶", ""):
+                    cell = BidAskCell("", "", "up", "down", marker)
+                    image = QImage(40 * scale, 20 * scale, QImage.Format_ARGB32_Premultiplied)
+                    image.fill(Qt.transparent)
+                    with QPainter(image) as painter:
+                        paint_bid_ask(painter, image.rect(), font, cell, self.window.model)
+                    ink = [(x, y) for x in range(image.width()) for y in range(image.height())
+                           if image.pixelColor(x, y).alpha() > 64]
+                    if not marker:
+                        self.assertFalse(ink)
+                        continue
+                    xs, ys = zip(*ink)
+                    self.assertLess(max(ys) - min(ys) + 1, QFontMetrics(font).capHeight())
+                    self.assertAlmostEqual((min(xs) + max(xs) + 1) / 2, image.width() / 2, delta=1)
+                    self.assertEqual(sum(xs) / len(xs) < (image.width() - 1) / 2, marker == "▶")
 
     def test_taskbar_keeps_its_independent_colors_for_both_sides(self):
         w = self.window

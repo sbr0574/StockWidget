@@ -33,6 +33,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from stockwidget.platform.capabilities import is_cocoa
 from stockwidget.core.quote_presentation import (
     BidAskCell,
     MiniChartCell,
@@ -197,18 +198,23 @@ class SimpleTableModel(QAbstractTableModel):
                 COLOR_ROLE_NEUTRAL: self.neutral_color}.get(role, self.text_color)
 
 
+def _bid_ask_slot(fm):
+    if is_cocoa():
+        return max(6, round(fm.capHeight() * 1.1))
+    return max(fm.horizontalAdvance(symbol) for symbol in ("▶", "◀")) + 2
+
+
 def bid_ask_width(cell, font, padding=4):
     """Symmetric halves keep the axis fixed even when the digit counts differ."""
     fm = QFontMetrics(font)
     half = max(fm.horizontalAdvance(cell.buy), fm.horizontalAdvance(cell.sell))
-    slot = max(fm.horizontalAdvance(symbol) for symbol in ("▶", "◀")) + 2
+    slot = _bid_ask_slot(fm)
     return half * 2 + slot + padding * 2 + 2
 
 
 def paint_bid_ask(painter, rect, font, cell, model, padding=4):
     fm = QFontMetrics(font)
-    gap = min(max(fm.horizontalAdvance(symbol) for symbol in ("▶", "◀")) + 2,
-              max(0, rect.width() - padding * 2))
+    gap = min(_bid_ask_slot(fm), max(0, rect.width() - padding * 2))
     center = rect.x() + rect.width() / 2
     left_edge, right_edge = center - gap / 2, center + gap / 2
     left = QRectF(rect.x() + padding, rect.y(), max(0, left_edge - rect.x() - padding), rect.height())
@@ -223,6 +229,18 @@ def paint_bid_ask(painter, rect, font, cell, model, padding=4):
         (middle, cell.marker, COLOR_ROLE_TEXT, Qt.AlignHCenter),
     ):
         painter.setPen(model.color_for_role(role))
+        if area is middle and is_cocoa():
+            # macOS 回退字体的三角字形明显偏大，按数字高度绘制并保持盘口中轴不变。
+            if text in ("▶", "◀") and gap >= 4:
+                half = min(max(2.0, fm.capHeight() * 0.34), area.height() / 2, (gap - 2) / 2)
+                dx = half * (0.8 if text == "▶" else -0.8)
+                cy = area.center().y()
+                painter.setRenderHint(QPainter.Antialiasing)
+                painter.setBrush(painter.pen().color())
+                painter.setPen(Qt.NoPen)
+                painter.drawPolygon(QPolygonF([QPointF(center - dx, cy - half), QPointF(center + dx, cy),
+                                               QPointF(center - dx, cy + half)]))
+            continue
         painter.drawText(area, int(alignment | Qt.AlignVCenter),
                          fm.elidedText(text, Qt.ElideRight, max(0, int(area.width()))))
     painter.restore()
