@@ -77,7 +77,7 @@ class UpdateSettingsTests(SettingsTestCase):
         staging = Path(window.history.cache.directory).parent / "updates"
         controller = UpdateController(window, Mock(return_value=True), staging_dir=staging)
         controller.supported = supported
-        app = Mock(pending_data_directory=None, save_error="", _icon_choice="Light_Classic",
+        app = Mock(pending_data_directory=None, custom_cache_root=None, save_error="", _icon_choice="Light_Classic",
                    _custom_icon_path="", app_version="2.2", updates=controller, _has_update=False,
                    _latest_version=None)
         app.code_data_state.return_value = ("current", "2026-12-21")
