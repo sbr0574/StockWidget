@@ -5,7 +5,7 @@ from math import isfinite
 import re
 import unicodedata
 
-from stockwidget.diagnostics import log_error
+from stockwidget.core.prices import effective_quote_prices
 
 
 _DIRECT_REGIONS = frozenset(("sh", "sz", "bj", "hk", "us"))
@@ -277,36 +277,6 @@ def currency_for_market(market: str, kind: str = "") -> str:
     if normalized in {"sh", "sz", "bj", ""} or str(kind or "").strip() == "期":
         return "CNY"
     return "OTHER"
-
-
-def effective_quote_prices(quote: dict | None) -> tuple[float | None, float | None]:
-    """返回行情快照的有效现价与昨收，与主行情表集合竞价和盘前补全口径一致。"""
-    if not isinstance(quote, dict):
-        return None, None
-    try:
-        current = float(quote.get("current_price") or 0)
-    except (TypeError, ValueError):
-        log_error("现价格式异常")
-        current = 0.0
-    try:
-        prev_close = float(quote.get("prev_close") or 0)
-    except (TypeError, ValueError):
-        log_error("昨收价格式异常")
-        prev_close = 0.0
-    purchaser = quote.get("purchaser_price") or ()
-    seller = quote.get("seller_price") or ()
-    if purchaser and seller:
-        try:
-            pur_1, sell_1 = float(purchaser[0] or 0), float(seller[0] or 0)
-            if isfinite(pur_1) and isfinite(sell_1) and pur_1 == sell_1 > 0:
-                current = sell_1
-        except (TypeError, ValueError):
-            log_error("买卖价格式异常")
-    if (not isfinite(current) or current <= 0) and isfinite(prev_close) and prev_close > 0:
-        current = prev_close
-    eff_current = current if isfinite(current) and current > 0 else None
-    eff_prev = prev_close if isfinite(prev_close) and prev_close > 0 else None
-    return eff_current, eff_prev
 
 
 def format_shares(value: float | None, *, editable: bool = False) -> str:

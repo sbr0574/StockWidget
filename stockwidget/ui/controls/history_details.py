@@ -83,7 +83,7 @@ def compute_quote_header_data(instrument, quote, unit_mode, volume_ratio=None, d
     instrument = instrument or {}
     code_text = f"{instrument.get('market', '').upper()}{instrument.get('code', '').upper()}"
     items = {key: ("—", "") for key in _ALL_METRIC_KEYS}
-    if not quote:
+    if not quote or quote.get("stale"):
         return code_text, items
     market, kind = instrument.get("market", ""), instrument.get("type")
     precision = price_precision(kind, market)

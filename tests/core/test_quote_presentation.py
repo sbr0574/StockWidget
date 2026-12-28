@@ -12,6 +12,7 @@ from stockwidget.core.quote_presentation import (
     BidAskCell,
     QuoteDisplayOptions,
     format_quote,
+    quote_detail_values,
     COLOR_ROLE_TEXT,
     COLOR_ROLE_UP,
     COLOR_ROLE_DOWN,
@@ -129,6 +130,21 @@ class WidgetFormattingTests(unittest.TestCase):
         self.assertEqual(row["盘口"], BidAskCell("10", "+2", COLOR_ROLE_UP, COLOR_ROLE_UP))
         self.assertEqual(row["浮盈"], "+20.00%")
         self.assertEqual(roles["盘口"], COLOR_ROLE_TEXT)
+
+    def test_auction_price_drives_market_cap_and_no_change_without_previous_close(self):
+        quote = _quote()
+        quote.update(current_price=0, prev_close=10)
+        quote["purchaser_price"][0] = quote["seller_price"][0] = 11
+        instrument = {"market": "sh", "type": "沪", "code": "600000"}
+        values = quote_detail_values(quote, instrument, {"total_shares": 1000, "float_shares": 400})
+        self.assertEqual((values["market_cap"], values["float_market_cap"]), (11000, 4400))
+        quote["prev_close"] = 0
+        row, roles, sort = format_quote(quote, "沪", "600000", market="sh")
+        self.assertEqual(row["现价"], "11.00 ")
+        for key in ("涨跌", "涨幅"):
+            self.assertEqual(row[key], "—")
+            self.assertEqual(roles[key], COLOR_ROLE_NEUTRAL)
+            self.assertIsNone(sort[key])
 
     def test_preopen_defaults_preserve_source_and_produce_flat_candle(self):
         quote = _quote()

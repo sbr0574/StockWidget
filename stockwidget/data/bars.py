@@ -16,6 +16,7 @@ import requests
 
 from stockwidget.data.network_errors import report_request_error
 from stockwidget.data.quotes import _sina_code, _SINA_HEADERS, request_quote
+from stockwidget.core.prices import effective_quote_prices
 from stockwidget.core.window_rules import quote_timestamp
 from stockwidget.diagnostics import log_error
 
@@ -248,7 +249,7 @@ def merge_quote(bars, instrument, view, quote, previous=None, *, gaps=False):
     A missing span must not be assigned wholesale to the newest minute.
     """
     current = quote_clock(quote, instrument)
-    price = _number(quote.get("current_price"), 0)
+    price, _ = effective_quote_prices(quote, allow_previous=False)
     opening = _number(quote.get("opening_price"), 0)
     if current is None or not price or not opening:
         return tuple(bars)
@@ -614,7 +615,7 @@ class HistorySeries:
             return
         current = quote_clock(quote, self.instrument)
         previous_clock = self._quote_clock
-        price = _number(quote.get("current_price"), 0)
+        price, _ = effective_quote_prices(quote, allow_previous=False)
         opening = _number(quote.get("opening_price"), 0)
         if (current is None or not price or not opening or (previous_clock and current < previous_clock)):
             return

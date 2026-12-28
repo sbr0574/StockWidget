@@ -4,6 +4,7 @@ from dataclasses import dataclass
 import math
 from typing import Mapping, Sequence
 
+from stockwidget.core.prices import effective_quote_prices
 from stockwidget.diagnostics import log_error
 
 
@@ -57,7 +58,7 @@ def quote_detail_values(quote, instrument, details=None):
     def ratio(numerator, denominator):
         return numerator / denominator if numerator is not None and denominator is not None and denominator > 0 else None
 
-    price = number("current_price") or number("prev_close")
+    price, _ = effective_quote_prices(data)
     total, floating = number("total_shares"), number("float_shares")
     total = total if total and total > 0 else None
     floating = floating if floating and floating > 0 else None
@@ -255,20 +256,11 @@ def format_overview_index(instrument: Mapping, quote: Mapping | None) -> dict:
     if not isinstance(quote, Mapping):
         return {"name": name, "price": "—", "change": "—", "change_pct": "—", "role": COLOR_ROLE_TEXT}
     precision = price_precision(instrument.get("type"), instrument.get("market", ""))
-    try:
-        current = float(quote.get("current_price") or 0)
-        prev_close = float(quote.get("prev_close") or 0)
-    except (TypeError, ValueError):
-        log_error("指数价格格式异常")
-        return {"name": name, "price": "—", "change": "—", "change_pct": "—", "role": COLOR_ROLE_TEXT}
-    if not (math.isfinite(current) and math.isfinite(prev_close)):
-        return {"name": name, "price": "—", "change": "—", "change_pct": "—", "role": COLOR_ROLE_TEXT}
-    if current == 0 and prev_close > 0:
-        current = prev_close
-    if current <= 0:
+    current, prev_close = effective_quote_prices(quote)
+    if current is None:
         return {"name": name, "price": "—", "change": "—", "change_pct": "—", "role": COLOR_ROLE_TEXT}
     price_text = f"{current:.{precision}f}"
-    if prev_close <= 0:
+    if prev_close is None:
         return {"name": name, "price": price_text, "change": "—", "change_pct": "—", "role": COLOR_ROLE_NEUTRAL}
     change = current - prev_close
     change_pct = (current / prev_close - 1) * 100
@@ -545,13 +537,15 @@ def format_quote(
     else:
         name += data["name"][:options.name_length]
 
+    current, previous = effective_quote_prices(data)
+    data["current_price"] = current or 0
+    data["prev_close"] = previous or 0
     # 一档盘口数据
     pur_1 = data["purchaser_price"][0]
     sell_1 = data["seller_price"][0]
     marker = ""
     if pur_1 == sell_1 > 0:
         # 集合竞价阶段
-        data["current_price"] = sell_1
         paired = int(data["seller_vol"][0] / lot_size)
         unpaired = int(
             (data["purchaser_vol"][1] or (-data["seller_vol"][1]))
@@ -575,8 +569,6 @@ def format_quote(
         s1_color_sign = -1 if (sell_1 and sell_v1) else 0
 
     # 盘前数据填充
-    if data["current_price"] == 0:
-        data["current_price"] = data["prev_close"]
     if data["opening_price"] == 0:
         data["opening_price"] = data["current_price"]
         data["high_price"] = data["current_price"]
@@ -605,7 +597,7 @@ def format_quote(
 
     # 浮盈计算（与成本价比较），仅显示百分比
     profit_pct = None
-    if cost is not None and cost > 0:
+    if current is not None and cost is not None and cost > 0:
         profit_pct = (data["current_price"] / cost - 1) * 100
         profit_label = f"{profit_pct:+.2f}%"
         profit_sign = (profit_pct > 0) - (profit_pct < 0)
@@ -670,6 +662,15 @@ def format_quote(
         "均值": avg,
         "量比": volume_ratio,
     }
+
+    if current is None:
+        format_data["现价"] = "—"
+        sort_values["现价"] = None
+    if not previous or current is None:
+        for header in ("涨跌", "涨幅"):
+            format_data[header] = "—"
+            sort_values[header] = None
+        color_roles["均值"] = COLOR_ROLE_NEUTRAL
 
     # 指数的成交额/成交量不是指数点位；日K的 MA 点位仍然有效。
     if is_index:
