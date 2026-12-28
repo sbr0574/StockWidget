@@ -17,7 +17,7 @@ from stockwidget.ui.floating.menubar import menubar_message
 from stockwidget.ui.floating.taskbar import taskbar_message
 from stockwidget.ui.menus import TrayIcon, build_quote_menu
 from stockwidget.ui.settings.dialog import SettingsDialog
-from stockwidget.ui.updates import UpdateController, _save_staged
+from stockwidget.ui.updates import UpdateController, _clear_staged, _save_staged
 from tests.support import SettingsTestCase
 
 
@@ -30,6 +30,48 @@ def _make_archive(folder: Path, name: str, payload: bytes = b"pkg-bytes") -> tup
 
 
 class UpdateSettingsTests(SettingsTestCase):
+    def test_clean_only_managed_files_even_when_updates_directory_is_shared(self):
+        _, _, task = self.build()
+        root = task._staging_root()
+        (root / "other").mkdir(parents=True)
+        foreign = [root / "other" / "notes.txt", root / "another.part", root / "random.dmg",
+                   root / "StockWidget-Windows-arm64.zip"]
+        for path in foreign:
+            path.write_bytes(b"keep")
+        task._receive(task._serial, "checking", Release("v1", "GitHub"))
+        partial = root / ("Gitee-" + "a" * 64 + ".part")
+        partial.touch()
+        task.stop()
+        self.assertFalse(partial.exists())
+        archive, package = _make_archive(root, "StockWidget-Windows-x64.zip")
+        _save_staged(root, STABLE, Release("v99", "GitHub"), package)
+        _clear_staged(root)
+        self.assertFalse(archive.exists())
+        manifest = root / "staged.json"
+        manifest.write_bytes(b"{}")
+        _clear_staged(root)
+        self.assertEqual(manifest.read_bytes(), b"{}")
+        for path in foreign:
+            self.assertEqual(path.read_bytes(), b"keep")
+
+    def test_update_and_history_cleanup_skip_linked_directories(self):
+        from stockwidget.data.bar_cache import BarCache
+        _, _, task = self.build()
+        root = task._staging_root()
+        other = root.parent / "other"
+        other.mkdir(parents=True)
+        try:
+            root.symlink_to(other, target_is_directory=True)
+        except OSError:
+            self.skipTest("当前系统不允许创建目录链接")
+        partial = other / ("GitHub-" + "b" * 64 + ".part")
+        partial.touch()
+        (other / "history.sqlite3").touch()
+        _clear_staged(root)
+        self.assertFalse(BarCache(root).clear())
+        self.assertTrue(partial.exists())
+        self.assertTrue((other / "history.sqlite3").exists())
+
     def build(self, supported=True, **config):
         _, window = self._make_dialog(**config)
         staging = Path(window.history.cache.directory).parent / "updates"
@@ -197,12 +239,12 @@ class UpdateSettingsTests(SettingsTestCase):
     def test_startup_auto_installs_staged_package_and_respects_flags(self):
         release = Release("v99.0", "GitHub")
         _, win, task = self.build(auto_download_update=True, auto_install_update=True)
-        archive, package = _make_archive(task._staging_root(), "test.zip", b"ready-bytes")
+        archive, package = _make_archive(task._staging_root(), "StockWidget-Windows-x64.zip", b"ready-bytes")
         _save_staged(task._staging_root(), STABLE, release, package)
 
         # auto_install=True 且正常启动 -> 自动调用 install()
         with (
-            patch("stockwidget.ui.updates.updater.native_package", return_value="test.zip"),
+            patch("stockwidget.ui.updates.updater.native_package", return_value=package.name),
             patch.object(task, "install") as install,
             patch.object(task, "check") as check,
         ):
@@ -213,7 +255,7 @@ class UpdateSettingsTests(SettingsTestCase):
 
         # UPDATED 参数启动 -> 不再次自动安装
         with (
-            patch("stockwidget.ui.updates.updater.native_package", return_value="test.zip"),
+            patch("stockwidget.ui.updates.updater.native_package", return_value=package.name),
             patch.object(task, "install") as install,
         ):
             task.startup(argv=[updater.UPDATED, "work"])
@@ -223,7 +265,7 @@ class UpdateSettingsTests(SettingsTestCase):
         # auto_install=False -> 停留在 ready，不自动安装
         win.set_update_options(auto_install=False)
         with (
-            patch("stockwidget.ui.updates.updater.native_package", return_value="test.zip"),
+            patch("stockwidget.ui.updates.updater.native_package", return_value=package.name),
             patch.object(task, "install") as install,
         ):
             task.startup(argv=[])

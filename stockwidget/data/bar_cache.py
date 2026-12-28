@@ -69,6 +69,8 @@ class BarCache:
         return hashlib.sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()
 
     def _connect(self):
+        if self.directory.is_symlink() or self.directory.is_junction() or self.database.is_symlink():
+            raise OSError("历史缓存目录或数据库不能是链接")
         self.directory.mkdir(parents=True, exist_ok=True)
         for attempt in range(2):
             db = sqlite3.connect(self.database, timeout=.25)
@@ -103,6 +105,8 @@ class BarCache:
                 self._remove_database()
 
     def _remove_database(self):
+        if self.directory.is_symlink() or self.directory.is_junction():
+            raise OSError("历史缓存目录不能是链接")
         for suffix in ("", "-journal", "-wal", "-shm"):
             Path(str(self.database) + suffix).unlink(missing_ok=True)
 

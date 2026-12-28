@@ -3,7 +3,7 @@
 import json
 import os
 from pathlib import Path
-import shutil
+import re
 import tempfile
 import threading
 
@@ -20,26 +20,53 @@ from stockwidget.platform import updater
 
 
 _STAGED_MANIFEST = "staged.json"
+_PARTIAL = re.compile(r"(?:GitHub|Gitee)-[a-f0-9]{64}\.part")
+_ARCHIVE = re.compile(r"StockWidget-(?:macOS-(?:arm64|x64)\.dmg|Windows-(?:arm64|x64)\.zip)")
+
+
+def _check_directory(directory: Path) -> None:
+    if directory.is_symlink() or directory.is_junction():
+        raise OSError("更新暂存目录不能是链接")
+
+
+def _staged_record(directory: Path) -> dict | None:
+    """旧版本也使用 updates/，仅认领本程序格式的清单和对应平台包。"""
+    _check_directory(directory)
+    path = directory / _STAGED_MANIFEST
+    if path.is_symlink():
+        raise OSError("更新清单不能是链接")
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return None
+    except ValueError as exc:
+        raise OSError("无法识别更新清单") from exc
+    if not (isinstance(data, dict) and data.get("version") == 1
+            and data.get("source") in ("GitHub", "Gitee") and "channel" in data
+            and isinstance(data.get("package"), dict) and "sha256" in data["package"]):
+        raise OSError("无法识别更新清单")
+    return data
 
 
 def _clear_staged(directory: Path) -> None:
-    if not directory.is_dir():
-        return
-    for entry in list(directory.iterdir()):
-        try:
-            if entry.is_dir() and not entry.is_symlink():
-                shutil.rmtree(entry, ignore_errors=True)
-            else:
-                entry.unlink(missing_ok=True)
-        except OSError:
-            log_error("更新暂存目录清理失败")
-            continue
+    _clear_partial_downloads(directory)
+    try:
+        data = _staged_record(directory)
+        if data:
+            name = data["package"].get("name")
+            if isinstance(name, str) and _ARCHIVE.fullmatch(name):
+                (directory / name).unlink(missing_ok=True)
+            (directory / _STAGED_MANIFEST).unlink(missing_ok=True)
+    except OSError:
+        log_error("更新暂存文件清理失败")
 
 
 def _clear_partial_downloads(directory: Path) -> None:
-    if not directory.is_dir():
+    if directory.is_symlink() or directory.is_junction() or not directory.is_dir():
         return
     for entry in list(directory.glob("*.part")):
+        if not _PARTIAL.fullmatch(entry.name) or not entry.is_file() or entry.is_symlink():
+            continue
         try:
             entry.unlink(missing_ok=True)
         except OSError:
@@ -48,6 +75,7 @@ def _clear_partial_downloads(directory: Path) -> None:
 
 
 def _save_staged(directory: Path, channel: str, release: Release, package: Package) -> None:
+    previous = _staged_record(directory)
     directory.mkdir(parents=True, exist_ok=True)
     payload = {
         "version": 1,
@@ -75,30 +103,22 @@ def _save_staged(directory: Path, channel: str, release: Release, package: Packa
                 os.remove(temporary)
             except OSError:
                 log_error("临时更新清单清理失败")
-    keep = {_STAGED_MANIFEST, package.name}
-    for entry in list(directory.iterdir()):
-        if entry.name in keep:
-            continue
+    _clear_partial_downloads(directory)
+    old = previous["package"].get("name") if previous else None
+    if isinstance(old, str) and old != package.name and _ARCHIVE.fullmatch(old):
         try:
-            if entry.is_dir() and not entry.is_symlink():
-                shutil.rmtree(entry, ignore_errors=True)
-            else:
-                entry.unlink(missing_ok=True)
+            (directory / old).unlink(missing_ok=True)
         except OSError:
             log_error("旧更新文件清理失败")
-            continue
 
 
 def _load_staged(
     directory: Path, channel: str, current_version: str, expected_name: str
 ) -> tuple[Release, Path, Package] | None:
-    manifest_path = directory / _STAGED_MANIFEST
-    if not manifest_path.is_file():
-        return None
     try:
-        data = json.loads(manifest_path.read_text(encoding="utf-8"))
-        if not isinstance(data, dict) or data.get("version") != 1:
-            raise ValueError("manifest version")
+        data = _staged_record(directory)
+        if data is None:
+            return None
         staged_channel = data.get("channel")
         tag = data.get("tag")
         source = data.get("source")
@@ -132,7 +152,7 @@ def _load_staged(
             return None
         package = Package(name, size, sha256)
         archive = directory / name
-        if not archive.is_file():
+        if archive.is_symlink() or not archive.is_file():
             raise ValueError("missing archive")
         package.check_file(archive)
         return release, archive, package
@@ -339,9 +359,13 @@ class UpdateController(QObject):
         root = self._staging_root()
 
         def fetch(cancel, progress):
+            staged = _staged_record(root)
             root.mkdir(parents=True, exist_ok=True)
+            name = updater.native_package()
+            if (root / name).exists() and (not staged or staged["package"].get("name") != name):
+                raise UpdateError("更新目录已有同名文件，请检查后重试。")
             try:
-                return download(release, updater.native_package(), root, cancel, progress)
+                return download(release, name, root, cancel, progress)
             except Exception:
                 _clear_partial_downloads(root)
                 raise

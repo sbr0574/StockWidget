@@ -149,7 +149,8 @@ def _log_files(directory):
     try:
         return [
             path for path in folder.iterdir()
-            if re.fullmatch(r".+\.log(?:\.\d+)?", path.name) and not path.is_symlink() and path.is_file()
+            if re.fullmatch(r"(?:stockwidget|crash)\.log(?:\.\d+)?", path.name)
+            and not path.is_symlink() and path.is_file()
         ]
     except FileNotFoundError:
         return []

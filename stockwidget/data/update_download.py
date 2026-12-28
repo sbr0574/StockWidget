@@ -162,6 +162,8 @@ def download(release: Release, name: str, directory: Path, cancel, progress) -> 
             break
         _check_cancel(cancel)
         partial = directory / f"{source}-{asset.sha256}.part"
+        if partial.is_symlink() or (partial.exists() and partial.stat().st_nlink > 1):
+            raise UpdateError("更新临时文件不能是链接。")
         try:
             _transfer(release, asset, partial, source, cancel, progress, switch_on_slow=index == 0 and source == "GitHub")
         except requests.RequestException as exc:
