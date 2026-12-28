@@ -36,6 +36,7 @@ from PySide6.QtWidgets import (
 from shiboken6 import isValid
 
 from stockwidget.constants import APP_VERSION, CODE_LIST_FILES, CODE_LIST_LABELS, DEFAULT_APP_ICON
+from stockwidget.core.config_store import CLEAR_BACKUP
 from stockwidget.core.updates import platform_arch_label
 from stockwidget.core.view_options import CHART_SHORTCUT_DEFAULTS
 from stockwidget.core.window_rules import MAX_HIDE_TIMES
@@ -557,13 +558,16 @@ class SettingsDialog(QDialog):
         self.ui.btn_manual_download.clicked.connect(self._open_manual_download)
         self.ui.btn_check_update.clicked.connect(self._check_update_manually)
         self.ui.btn_toggle_code_lists.toggled.connect(self._on_code_lists_toggled)
-        self.ui.btn_clear_watchlist.clicked.connect(self.watchlist_editor.clear_watchlist)
-        self.ui.btn_clear_holdings.clicked.connect(self.watchlist_editor.clear_holdings)
+        self.ui.btn_clear_watchlist.clicked.connect(partial(
+            self._confirm_clear, "清空自选列表", "将移除全部自选标的及其持仓数量和成本价。", self.watchlist_editor.clear_watchlist))
+        self.ui.btn_clear_holdings.clicked.connect(partial(
+            self._confirm_clear, "清空持仓信息", "将清空全部持仓数量和成本价，保留自选标的、顺序和勾选状态。", self.watchlist_editor.clear_holdings))
         self.ui.btn_reset_data.clicked.connect(self._reset_data_display)
         self.ui.btn_reset_appearance.clicked.connect(self._reset_appearance)
         self.ui.btn_reset_general.clicked.connect(self._reset_general)
         self.ui.btn_reset_shortcuts.clicked.connect(self._reset_shortcuts)
-        self.ui.btn_reset_settings.clicked.connect(self._reset_settings)
+        self.ui.btn_reset_settings.clicked.connect(partial(
+            self._confirm_clear, "清空所有设置", "将移除自选列表和全部持仓信息，重置所有设置及浮窗位置。", self._reset_settings))
         if hasattr(self.win, "update_availability_changed"):
             self.win.update_availability_changed.connect(self._sync_about_navigation)
 
@@ -916,6 +920,20 @@ class SettingsDialog(QDialog):
         self.win.reset_general()
         self._on_start_on_boot_toggled(self.win.start_on_boot)
         self._load_settings()
+
+    def _confirm_clear(self, title, scope, clear, _checked=False):
+        message = (f"{scope}\n\n清空前会在配置目录保存当前配置为 {CLEAR_BACKUP}，"
+                   f"替换上一次清空备份。\n\n确定要{title}吗？")
+        if QMessageBox.question(self, title, message, QMessageBox.Yes | QMessageBox.No, QMessageBox.No) != QMessageBox.Yes:
+            return
+        if self.app is not None:
+            try:
+                self.app.backup_before_clear()
+            except (OSError, ValueError, TypeError):
+                log_error("批量清空前备份失败")
+                QMessageBox.warning(self, "无法备份", "未清空任何数据。请检查配置目录的写入权限和可用空间。")
+                return
+        clear()
 
     def _reset_settings(self):
         self.win.reset_settings()

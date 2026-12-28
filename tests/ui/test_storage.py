@@ -12,7 +12,7 @@ from shiboken6 import delete
 
 from stockwidget.app import App
 from stockwidget.constants import APP_VERSION, CONFIG_FILE, CODE_LIST_FILES
-from stockwidget.core.config_store import data_cache_dir, format_byte_size, load_file, save_file, staged_update_dir
+from stockwidget.core.config_store import CLEAR_BACKUP, data_cache_dir, format_byte_size, load_file, save_file, staged_update_dir
 from stockwidget.data.bars import BarResult
 from stockwidget.ui.history import HistoryDialog
 from tests.data.test_bars import A_SHARE, sample_bars
@@ -22,6 +22,7 @@ from tests.support import SettingsTestCase
 class StorageApp(QObject):
     save_state_changed = Signal()
     current_config = App.current_config
+    backup_before_clear = App.backup_before_clear
     save_now = App.save_now
     change_data_directory = App.change_data_directory
     clear_history_cache = App.clear_history_cache
@@ -42,6 +43,45 @@ class StorageApp(QObject):
 
 
 class StorageSettingsTests(SettingsTestCase):
+    def test_batch_clear_decline_and_backup_failure_preserve_config_and_holdings(self):
+        owner = StorageApp()
+        self.addCleanup(delete, owner)
+        dialog, owner.win = self._make_dialog({"sh600519": {"checked": True, "cost": 3.25, "shares": 123}}, app=owner)
+        owner.win.set_on_change(owner.save_now)
+        before = owner.current_config()
+        for button in (dialog.ui.btn_clear_holdings, dialog.ui.btn_clear_watchlist, dialog.ui.btn_reset_settings):
+            with self.subTest(action=button.text()), patch.object(QMessageBox, "question", return_value=QMessageBox.No) as question:
+                with patch.object(owner, "backup_before_clear") as backup:
+                    button.click()
+                    backup.assert_not_called()
+                    self.assertIn("持仓", question.call_args.args[2])
+                    self.assertIn(CLEAR_BACKUP, question.call_args.args[2])
+                    self.assertEqual(question.call_args.args[-1], QMessageBox.No)
+                    self.assertEqual(before, owner.current_config())
+                with patch("stockwidget.app.save_file", side_effect=PermissionError()) as save, \
+                        patch.object(QMessageBox, "warning") as error:
+                    self.confirm_clear(button)
+                    error.assert_called_once()
+                    save.assert_called_once()
+                    self.assertEqual(before, owner.current_config())
+
+    def test_batch_clear_snapshot_uses_pending_directory_and_can_restore_exact_values(self):
+        owner = StorageApp()
+        self.addCleanup(delete, owner)
+        dialog, owner.win = self._make_dialog({"sh600519": {"checked": False, "cost": .0123456, "shares": 3.456789}},
+                                              app=owner)
+        owner.win.set_on_change(owner.save_now)
+        target = str(owner.win.history.cache.directory.parent.parent / "目标")
+        owner.pending_data_directory = target
+        before = owner.current_config()
+        self.confirm_clear(dialog.ui.btn_clear_watchlist)
+        self.assertEqual(load_file(CONFIG_FILE, directory=target)["watchlist"], {})
+        snapshot = load_file(CLEAR_BACKUP, directory=target)
+        self.assertEqual(snapshot["watchlist"], before["watchlist"])
+        _, restored = self._make_dialog(**snapshot)
+        self.assertEqual(restored.current_config()["watchlist"], before["watchlist"])
+        self.assertEqual(load_file(CLEAR_BACKUP), {})
+
     def test_opacity_limits_match_sliders_saved_values_and_applied_windows(self):
         self.enable_windows_taskbar()
         dialog, window = self._make_dialog(taskbar_enabled=True, opacity_pct=0,
@@ -85,7 +125,7 @@ class StorageSettingsTests(SettingsTestCase):
                                            taskbar_auto_color=False)
         window.set_taskbar_geometry(88, 192)
         dialog.ui.btn_reset_appearance.click()
-        dialog.ui.btn_reset_settings.click()
+        self.confirm_clear(dialog.ui.btn_reset_settings)
         options = window.view_options
         self.assertEqual((options.taskbar_rows, options.taskbar_font_size, options.taskbar_opacity_pct), (3, 8, 50))
         self.assertTrue(options.taskbar_auto_color)

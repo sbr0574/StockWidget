@@ -363,7 +363,7 @@ class SettingsDialogTests(SettingsTestCase):
             self.assertTrue(checkbox.isChecked())
             self.assertEqual(editor.keySequence().toString(), f"Ctrl+F{index}")
             self.assertTrue(restored.hotkey_results[key])
-        restored_dialog.ui.btn_reset_settings.click()
+        self.confirm_clear(restored_dialog.ui.btn_reset_settings)
         self.assertEqual(list(restored.hotkey_results), ["hotkey"])
         self.assertTrue(restored_dialog.ui.cb_hotkey_hide.isChecked())
         self.assertFalse(restored_dialog.ui.cb_hotkey_market_overview.isChecked())
@@ -515,7 +515,7 @@ class SettingsDialogTests(SettingsTestCase):
         self.assertEqual(restored_dialog.ui.keyseq_chart_shortcut_details.keySequence().toString(), "Ctrl+D")
         self.assertEqual(restored_dialog.ui.keyseq_chart_shortcut_close.keySequence().toString(), "")
         self.assertFalse(restored_dialog._chart_shortcut_status["close"].active)
-        restored_dialog.ui.btn_reset_settings.click()
+        self.confirm_clear(restored_dialog.ui.btn_reset_settings)
         for action, checkbox, editor in restored_dialog._chart_shortcut_rows:
             self.assertTrue(checkbox.isChecked())
             self.assertEqual(editor.keySequence().toString(QKeySequence.PortableText), CHART_SHORTCUT_DEFAULTS[action])
@@ -782,7 +782,7 @@ class SettingsDialogTests(SettingsTestCase):
             patch.object(window._hotkeys, "unregister_all") as unregister,
             patch("stockwidget.ui.floating.widget.apply_click_through") as click_through,
         ):
-            dialog.ui.btn_reset_settings.click()
+            self.confirm_clear(dialog.ui.btn_reset_settings)
 
         cfg = window.current_config()
         default_cfg = defaults.current_config()
@@ -854,7 +854,7 @@ class SettingsDialogTests(SettingsTestCase):
             self.assertFalse(dialog.ui.cb_float_on_top.isChecked())
             self.assertFalse(dialog.ui.cb_force_top.isChecked())
             self.assertFalse(dialog.ui.cb_force_top.isEnabled())
-            dialog.ui.btn_reset_settings.click()
+            self.confirm_clear(dialog.ui.btn_reset_settings)
             self.assertTrue(dialog.ui.cb_float_on_top.isChecked())
             self.assertTrue(dialog.ui.cb_force_top.isEnabled())
             self.assertFalse(dialog.ui.cb_force_top.isChecked())

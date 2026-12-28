@@ -16,7 +16,7 @@ import resources.resources_rc  # noqa: F401  加载 Qt 内嵌资源（图标、�
 
 from stockwidget.constants import APP_NAME, APP_VERSION, CONFIG_FILE, DEFAULT_APP_ICON
 from stockwidget.core.config_store import (
-    CONFIG_BACKUP, INSTALL_LOCATION, ConfigurationReadError, cache_root, config_paths, history_cache_dir,
+    CLEAR_BACKUP, CONFIG_BACKUP, INSTALL_LOCATION, ConfigurationReadError, cache_root, config_paths, history_cache_dir,
     load_startup_configuration, prepare_data_directory, save_file,
 )
 from stockwidget.core.window_rules import best_screen
@@ -419,6 +419,10 @@ class App(QApplication):
             self.save_state_changed.emit()
         self._save_error_reported = False
         return True
+
+    def backup_before_clear(self):
+        """独立保留最近一次批量清空前的配置，启动备份不会覆盖它。"""
+        save_file(self.current_config(), CLEAR_BACKUP, directory=self.pending_data_directory)
 
     def change_data_directory(self, directory: str, *, cache_directory: str | None = None):
         """缓存选择留空表示沿用当前选择，传空字符串则恢复跟随配置目录。"""

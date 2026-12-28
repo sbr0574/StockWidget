@@ -469,7 +469,7 @@ class WatchlistDialogTests(SettingsTestCase):
         changes = Mock()
         window.set_on_change(changes)
         before = window.current_config()
-        dialog.ui.btn_clear_watchlist.click()
+        self.confirm_clear(dialog.ui.btn_clear_watchlist)
         self.qt_app.processEvents()
         self.assertEqual(window.watchlist, {})
         self.assertEqual(dialog.ui.list_codes.rowCount(), 0)
@@ -497,7 +497,7 @@ class WatchlistDialogTests(SettingsTestCase):
         # 打开未完成快速添加行后点击“清空持仓信息”，仅清零持仓与成本并移除临时空行。
         dialog.watchlist_editor._start_quick_add()
         self.qt_app.processEvents()
-        dialog.ui.btn_clear_holdings.click()
+        self.confirm_clear(dialog.ui.btn_clear_holdings)
         self.qt_app.processEvents()
 
         self.assertEqual(list(window.watchlist), ["sh600519", "sz000001"])

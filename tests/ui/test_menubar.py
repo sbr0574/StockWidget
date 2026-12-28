@@ -852,7 +852,7 @@ class MenuBarSettingsTests(SettingsTestCase):
             self.assertFalse(window.view_options.menubar_sync_metrics)
             self.assertEqual(window.display_mode, "float")
 
-            dialog.ui.btn_reset_settings.click()
+            self.confirm_clear(dialog.ui.btn_reset_settings)
             self.assertFalse(window.view_options.hide_tray_icon)
             self.assertEqual(dialog.ui.floating_scroll.horizontalScrollBar().maximum(), 0)
             self.assertEqual(dialog.ui.general_scroll.horizontalScrollBar().maximum(), 0)

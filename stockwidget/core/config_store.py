@@ -21,6 +21,7 @@ _CACHE_MARKER = ".stockwidget-cache.json"
 _LOCATION_FILE = "stockwidget_data_location.json"
 INSTALL_LOCATION = "StockWidget.install.ini"
 CONFIG_BACKUP = CONFIG_FILE + ".bak"
+CLEAR_BACKUP = CONFIG_FILE + ".before-clear"
 
 
 class ConfigurationReadError(OSError):

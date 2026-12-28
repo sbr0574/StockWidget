@@ -9,7 +9,7 @@ import unittest
 from PySide6.QtCore import Qt, QPointF
 from PySide6.QtGui import QMouseEvent
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication, QAbstractItemDelegate, QScrollArea
+from PySide6.QtWidgets import QApplication, QAbstractItemDelegate, QMessageBox, QScrollArea
 from shiboken6 import delete
 
 from stockwidget.platform.taskbar import TaskbarArea
@@ -85,6 +85,12 @@ class QtTestCase(unittest.TestCase):
 
 
 class SettingsTestCase(QtTestCase):
+
+    def confirm_clear(self, button):
+        with patch.object(QMessageBox, "question", return_value=QMessageBox.Yes) as prompt:
+            button.click()
+            prompt.assert_called_once()
+            self.assertEqual(prompt.call_args.args[-1], QMessageBox.No)
 
     def setUp(self):
         root = self.enterContext(tempfile.TemporaryDirectory())

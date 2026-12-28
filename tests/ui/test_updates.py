@@ -142,7 +142,7 @@ class UpdateSettingsTests(SettingsTestCase):
             self.assertTrue(restored.ui.rb_update_development.isChecked())
             self.assertFalse(restored.ui.cb_auto_download.isChecked())
             self.assertFalse(restored.ui.cb_auto_install.isChecked())
-            ui.btn_reset_settings.click()
+            self.confirm_clear(ui.btn_reset_settings)
             self.assertEqual(win.update_channel, STABLE)
             self.assertTrue(win.auto_download_update)
             self.assertTrue(win.auto_install_update)
