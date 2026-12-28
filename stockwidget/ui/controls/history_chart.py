@@ -8,6 +8,7 @@ from PySide6.QtCore import QPointF, QRectF, Qt, Signal
 from PySide6.QtGui import QColor, QFont, QFontInfo, QFontMetrics, QImage, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import QWidget
 
+from stockwidget.core.candles import CANDLE_VIEWS
 from stockwidget.core.quote_presentation import format_value, price_precision, should_use_english_units, volume_lot_size
 from stockwidget.data.bars import (
     Bar, MA_PERIODS, _five_minute_time_fast, _is_futures, _minute_key_str, _minute_sessions,
@@ -174,7 +175,7 @@ class HistoryChart(QWidget):
         return (price_len, vol_len, change_len, self.view, self.reference_price is not None)
 
     def _try_incremental_update(self, minutes, view, instrument, reference, session_range, now):
-        if (view == "daily" or self.view != view or not self.bars or len(minutes) < 2
+        if (view in CANDLE_VIEWS or self.view != view or not self.bars or len(minutes) < 2
                 or any(self.instrument.get(key) != instrument.get(key) for key in ("market", "code", "type"))):
             return False
         prev = self._source_minutes
@@ -316,12 +317,13 @@ class HistoryChart(QWidget):
         futures = _is_futures(instrument)
         self._opening_starts = frozenset(start for start, _ in _minute_sessions(instrument) if start != 0)
         self.bars = (five_minute_bars(minutes, instrument) if view == "five_day" else
-                     tuple(bars[-30:] if view == "daily" else bars))
-        self.averages = {period: moving_average(bars, period)[-30:] for period in MA_PERIODS} if view == "daily" else {}
+                     tuple(bars[-30:] if view in CANDLE_VIEWS else bars))
+        self.averages = ({period: moving_average(bars[-(30 + period - 1):], period)[-30:] for period in MA_PERIODS}
+                         if view in CANDLE_VIEWS else {})
         self.minute_averages = ([bar.average for bar in self.bars] if view == "five_day" else
-                                intraday_average(self.bars, instrument) if view != "daily" else [])
+                                intraday_average(self.bars, instrument) if view not in CANDLE_VIEWS else [])
         self.opening_prices = {}
-        if view != "daily":
+        if view not in CANDLE_VIEWS:
             first_minutes = {}
             for bar in minutes:
                 first_minutes.setdefault(_stamp_trading_date(bar.time, futures), bar)
@@ -361,14 +363,14 @@ class HistoryChart(QWidget):
         self._daily_centers = ()
 
         # Record incremental state for subsequent live ticks of the same instrument/view.
-        self._source_minutes = minutes if view != "daily" else ()
-        self._source_day = _stamp_trading_date(minutes[-1].time, futures) if (view != "daily" and minutes) else None
+        self._source_minutes = minutes if view not in CANDLE_VIEWS else ()
+        self._source_day = _stamp_trading_date(minutes[-1].time, futures) if (view not in CANDLE_VIEWS and minutes) else None
         self._timeline_day = (history_day(instrument, now or datetime.now(timezone.utc))
                               if view == "intraday" else None)
         self._avg_prefix_state = (None, 0, 0, 0, 0)
         self._last_5m_start = 0
         self._last_5m_key = None
-        if view != "daily" and minutes:
+        if view not in CANDLE_VIEWS and minutes:
             last_day = self._source_day
             is_index = instrument.get("type") == "指"
             start = len(minutes) - 1
@@ -446,8 +448,8 @@ class HistoryChart(QWidget):
             if not radius:
                 radius = 10 ** -price_precision(self.instrument.get("type"), self.instrument.get("market", ""), self.instrument.get("code"))
             return self.reference_price - radius, self.reference_price + radius
-        values = [price for bar in self.bars for price in ((bar.low, bar.high) if self.view == "daily" else (bar.close,))]
-        if self.view == "daily":
+        values = [price for bar in self.bars for price in ((bar.low, bar.high) if self.view in CANDLE_VIEWS else (bar.close,))]
+        if self.view in CANDLE_VIEWS:
             values += [value for period in self.periods for value in self.averages[period] if value is not None]
         else:
             values += list(self.opening_prices.values())
@@ -457,7 +459,7 @@ class HistoryChart(QWidget):
                 values.append(self.reference_price)
         low, high = min(values), max(values)
         padding = max((high - low) * .08, abs(high) * .002, .001)
-        if self.view != "daily" and self.reference_price:
+        if self.view not in CANDLE_VIEWS and self.reference_price:
             radius = max(high - self.reference_price, self.reference_price - low) + padding
             return self.reference_price - radius, self.reference_price + radius
         return (max(0, low - padding) if low > 0 else low - padding), high + padding
@@ -536,7 +538,7 @@ class HistoryChart(QWidget):
         axis_metrics = QFontMetrics(axis_font)
         painter.setFont(axis_font)
         low, high = self.price_range()
-        reference = self.reference_price if self.view != "daily" else None
+        reference = self.reference_price if self.view not in CANDLE_VIEWS else None
         max_volume = max(bar.volume for bar in self.bars)
         labels = [self._price(price) for price in (low, high)]
         if self.show_volume:
@@ -561,7 +563,7 @@ class HistoryChart(QWidget):
         volume_rect = self._volume_plot = QRectF(plot.left(), plot.bottom() + volume_gap, plot.width(), volume_height)
         step = plot.width() / len(self._time_axis)
         ratio = self.devicePixelRatioF()
-        if self.view == "daily":
+        if self.view in CANDLE_VIEWS:
             daily_stroke, daily_bar_w, daily_lefts = self._daily_slot_layout(plot, len(self._time_axis), ratio)
             self._daily_centers = tuple((slot_left + daily_bar_w / 2.0) / ratio for slot_left in daily_lefts)
             x_at = lambda i: self._daily_centers[self._positions[i]]
@@ -606,7 +608,7 @@ class HistoryChart(QWidget):
             painter.setPen(QPen(zero_color, 1))
             painter.drawLine(QPointF(plot.left(), reference_y), QPointF(plot.right(), reference_y))
             axis_label(reference, reference_y)
-        if self.view == "daily":
+        if self.view in CANDLE_VIEWS:
             painter.save()
             painter.setRenderHint(QPainter.Antialiasing, False)
             painter.scale(1.0 / ratio, 1.0 / ratio)
@@ -662,7 +664,7 @@ class HistoryChart(QWidget):
             painter.drawLine(volume_rect.bottomLeft(), volume_rect.bottomRight())
             scale_volume = max(1, max_volume)
             bottom = round(volume_rect.bottom() * ratio)
-            if self.view == "daily":
+            if self.view in CANDLE_VIEWS:
                 vol_height_px = max(1, bottom - round(volume_rect.top() * ratio))
                 painter.save()
                 painter.scale(1.0 / ratio, 1.0 / ratio)
@@ -723,10 +725,14 @@ class HistoryChart(QWidget):
                 labels.append((QRectF(center - width / 2, time_top, width, time_height), label))
             return labels
         for i in sorted({0, len(times) // 4, len(times) // 2, 3 * len(times) // 4, len(times) - 1}):
-            label = (times[i][5:10] if self.view == "daily" else
-                     times[i][11:16] if self.view == "intraday" else times[i][5:16])
+            if self.view == "monthly":
+                label = times[i][:7]
+            elif self.view in CANDLE_VIEWS:
+                label = times[i][:10] if times[0][:4] != times[-1][:4] else times[i][5:10]
+            else:
+                label = times[i][11:16]
             width = axis_metrics.horizontalAdvance(label) + 4
-            center = (self._daily_centers[i] if self.view == "daily" and len(self._daily_centers) == len(times)
+            center = (self._daily_centers[i] if self.view in CANDLE_VIEWS and len(self._daily_centers) == len(times)
                       else self._plot.left() + step * (i + .5))
             x = min(self.width() - width - 8, max(8, center - width / 2))
             labels.append((QRectF(x, time_top, width, time_height), label))
@@ -783,7 +789,7 @@ class HistoryChart(QWidget):
     def _locate_cursor(self):
         if self._cursor_pos is None or not self._time_axis or not self._plot.width():
             self._hover_slot = None
-        elif self.view == "daily" and len(self._daily_centers) == len(self._time_axis):
+        elif self.view in CANDLE_VIEWS and len(self._daily_centers) == len(self._time_axis):
             cursor_x = self._cursor_pos.x()
             self._hover_slot = min(range(len(self._daily_centers)),
                                    key=lambda idx: abs(self._daily_centers[idx] - cursor_x))
@@ -803,13 +809,13 @@ class HistoryChart(QWidget):
 
     def readout_text(self, i=None, *, rich=False):
         if not self.bars:
-            return "开 —  高 —  低 —  收 —  量 —" if self.view == "daily" else EMPTY_MINUTE_READOUT
+            return "开 —  高 —  低 —  收 —  量 —" if self.view in CANDLE_VIEWS else EMPTY_MINUTE_READOUT
         if i is None:
             if self._cursor_pos is not None and self._hover is None and self._hover_slot is not None:
                 return EMPTY_MINUTE_READOUT
             i = self._hover if self._hover is not None else len(self.bars) - 1
         bar = self.bars[i]
-        if self.view != "daily":
+        if self.view not in CANDLE_VIEWS:
             average = self.minute_averages[i]
             change = f"{(bar.close / self.reference_price - 1) * 100:+.2f}%" if self.reference_price else "—"
             price = f"{self._price(bar.close)} ({change})"
@@ -825,7 +831,7 @@ class HistoryChart(QWidget):
                 f"低 {self._price(bar.low)}  收 {self._price(bar.close)}  量 {self._volume(bar.volume)}")
 
     def ma_values(self, i=None):
-        if self.view != "daily" or not self.bars:
+        if self.view not in CANDLE_VIEWS or not self.bars:
             return {period: "—" for period in MA_PERIODS}
         if i is None:
             if self._cursor_pos is not None and self._hover is None and self._hover_slot is not None:
@@ -846,7 +852,7 @@ class HistoryChart(QWidget):
         prices.extend(value for values in self.averages.values() for value in values if value is not None)
         price = self._price(max(prices))
         volume = max((self._volume(bar.volume) for bar in self.bars), key=len)
-        if self.view != "daily":
+        if self.view not in CANDLE_VIEWS:
             change = max((f"{(bar.close / self.reference_price - 1) * 100:+.2f}%" for bar in self.bars), key=len) if self.reference_price else "—"
             return f"价格 {price} ({change})  均 {price}  量 {volume}"
         return f"开 {price}  高 {price}  低 {price}  收 {price}  量 {volume}"
@@ -861,7 +867,7 @@ class HistoryChart(QWidget):
             self._emit_crosshair_badges(())
             return
         step = plot.width() / len(self._time_axis)
-        if self.view == "daily":
+        if self.view in CANDLE_VIEWS:
             crosshair_x = (self._daily_centers[self._hover_slot]
                            if 0 <= self._hover_slot < len(self._daily_centers)
                            else plot.left() + step * (self._hover_slot + .5))
@@ -874,7 +880,7 @@ class HistoryChart(QWidget):
             painter.drawLine(QPointF(crosshair_x, volume.top()), QPointF(crosshair_x, volume.bottom()))
         tracked_price = None
         tracked_y = None
-        if self.view != "daily" and self._hover is not None:
+        if self.view not in CANDLE_VIEWS and self._hover is not None:
             tracked_price = self.bars[self._hover].close
             tracked_y = max(plot.top(), min(plot.bottom(), plot.bottom() - (tracked_price - low) / (high - low) * plot.height()))
             if abs(tracked_y - point.y()) >= .5:
@@ -942,7 +948,7 @@ class HistoryChart(QWidget):
             cursor_left = QRectF(card_pad, point.y() - label_height / 2, left - card_pad - 3, label_height)
             border = overlap_border(cursor_left, tracked_left)
             badge("cursor_left", cursor_left, self._price(price), border=border)
-            if self.reference_price and self.view != "daily":
+            if self.reference_price and self.view not in CANDLE_VIEWS:
                 badge(
                     "cursor_right",
                     QRectF(plot.right() + 2, point.y() - label_height / 2, right - card_pad - 2, label_height),
@@ -956,7 +962,11 @@ class HistoryChart(QWidget):
         axis_metrics = QFontMetrics(axis_font)
         time_height = axis_metrics.height() + 4
         stamp = self._time_axis[self._hover_slot]
-        label = stamp[11:16] if self.view == "intraday" else stamp[5:16] if self.view == "five_day" else stamp[5:10]
+        label = stamp[11:16] if self.view == "intraday" else stamp[5:16] if self.view == "five_day" else stamp[:10]
+        if self.view in {"weekly", "monthly"} and self._hover is not None:
+            start = self.bars[self._hover].period_start
+            if start and start != label:
+                label = f"{start} — {label}"
         width = axis_metrics.horizontalAdvance(label) + 10
         x = max(card_pad, min(self.width() - card_pad - width, crosshair_x - width / 2))
         badge("time_bottom", QRectF(x, self.height() - time_height - 2, width, time_height), label)

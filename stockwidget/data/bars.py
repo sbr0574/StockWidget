@@ -4,6 +4,7 @@ Minute timestamps are normalized to the instrument's exchange wall clock.
 Missing prices are rejected rather than turned into zero-price candles.
 """
 
+from bisect import bisect_left, bisect_right
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta, timezone
 from functools import lru_cache
@@ -16,25 +17,15 @@ import requests
 
 from stockwidget.data.network_errors import report_request_error
 from stockwidget.data.quotes import _sina_code, _SINA_HEADERS, request_quote
+from stockwidget.core.candles import Bar, CANDLE_VIEWS, CandlePeriods, aggregate_candles
 from stockwidget.core.prices import effective_quote_prices
 from stockwidget.core.window_rules import quote_timestamp
 from stockwidget.diagnostics import log_error
 
 
 MA_PERIODS = (5, 10, 20, 30, 60)
-DAILY_HISTORY = 100  # 30 visible candles + 59 warm-up candles for MA60.
-
-
-@dataclass(frozen=True)
-class Bar:
-    time: str
-    open: float
-    high: float
-    low: float
-    close: float
-    volume: float = 0
-    amount: float | None = None
-    average: float | None = None
+DAILY_HISTORY = 100  # Small batch for table metrics and incremental cache updates.
+DAILY_BATCH = 1970  # Sina's CN JSON endpoint returns no bars at 2000.
 
 
 @dataclass(frozen=True)
@@ -44,6 +35,7 @@ class BarResult:
     message: str = ""
     cached: bool = False
     stale: bool = False
+    expanded: bool = False
 
 
 @lru_cache(maxsize=16)
@@ -174,11 +166,13 @@ def quote_volume_ratio(bars, quote, instrument):
     elapsed = sum(max(0, min(minute, end) - start) for start, end in _minute_sessions(instrument))
     if elapsed <= 0 or not quote.get("opening_price"):
         return None
-    previous = sorted({bar.time[:10]: bar.volume for bar in bars
-                       if len(bar.time) == 10 and bar.time < current.date().isoformat()}.items())[-5:]
-    total = sum(volume for _day, volume in previous)
+    # History is sorted and unique by session. Do not scan decades of cached
+    # prices on every quote just to display five completed daily volumes.
+    end = bisect_left(bars, current.date().isoformat(), key=lambda bar: bar.time)
+    previous = bars[max(0, end - 5):end]
+    total = sum(bar.volume for bar in previous)
     volume = _number(quote.get("deals_vol"), 0)
-    if len(previous) != 5 or total <= 0 or volume <= 0:
+    if len(previous) != 5 or any(len(bar.time) != 10 for bar in previous) or total <= 0 or volume <= 0:
         return None
     return volume / elapsed / (total / 5 / 240)
 
@@ -189,10 +183,10 @@ def quote_moving_average(bars, quote, instrument, period):
         return None
     current = quote_clock(quote, instrument) if quote else None
     if current:
-        bars = tuple(bar for bar in bars if bar.time[:10] <= current.date().isoformat())
+        end = bisect_right(bars, current.date().isoformat(), key=lambda bar: bar.time[:10])
+        bars = bars[max(0, end - period):end]
         bars = merge_quote(bars, instrument, "daily", quote)
-    values = moving_average(bars, period)
-    return values[-1] if values else None
+    return sum(bar.close for bar in bars[-period:]) / period if len(bars) >= period else None
 
 
 def minute_gaps(bars, instrument, current):
@@ -328,7 +322,8 @@ class HistorySeries:
     """Historical bootstrap plus live observations, without a polling timer."""
     def __init__(self, instrument, view):
         self.instrument = dict(instrument)
-        self.view = "daily" if view == "daily" else "five_day"
+        self.view = "daily" if view in CANDLE_VIEWS else "five_day"
+        self._periods = CandlePeriods()
         self.result = BarResult()
         self.loaded_day = None
         self.repair_needed = False
@@ -434,6 +429,8 @@ class HistorySeries:
         return bars
 
     def bars_for_view(self, view):
+        if view in CANDLE_VIEWS:
+            return self._periods.bars(self.result.bars, view)
         if view == "intraday":
             return self.intraday_bars()
         if view == "five_day" and self.view != "daily":
@@ -491,8 +488,10 @@ class HistorySeries:
                     return previous
         return self._compute_prev_day_close(bars, day)
 
-    def needs_download(self, now):
+    def needs_download(self, now, *, expanded=False):
         if self.loaded_day is not None and self.loaded_day != history_day(self.instrument, now):
+            return True
+        if expanded and not self.result.expanded and not self.repair_needed:
             return True
         if now.timestamp() < self.retry_after:
             return False
@@ -502,6 +501,7 @@ class HistorySeries:
                 or (self.refresh_seconds > 0 and current is not None and current != self._history_quote_clock))
 
     def set_history(self, result, day, now):
+        self._periods = CandlePeriods()
         if not result.bars and self.result.bars:
             result = replace(result, bars=self.result.bars, source=self.result.source, cached=True, stale=True)
         elif self.result.bars:
@@ -518,6 +518,8 @@ class HistorySeries:
                     merged[stamp] = replace(bar, high=max(bar.high, live.high), low=min(bar.low, live.low))
             result = replace(result, bars=select_bars(tuple(sorted(merged.values(), key=lambda bar: bar.time)),
                                                      self.view, self.instrument))
+        if self.result.expanded and not result.expanded:
+            result = replace(result, expanded=True)
         self.result, self.loaded_day = result, day
         self.repair_needed = result.stale or not result.bars
         self._rebuild_session_index()
@@ -729,8 +731,8 @@ def trading_date(bar, instrument):
 
 
 def select_bars(bars, view, instrument):
-    if view == "daily":
-        return tuple(bars[-DAILY_HISTORY:])
+    if view in CANDLE_VIEWS:
+        return aggregate_candles(bars, view)
     if not bars:
         return ()
     futures = _is_futures(instrument)
@@ -949,7 +951,7 @@ def volume_directions(bars, view, instrument):
     Flat minutes retain the last direction; an unknown first direction is
     neutral. Daily candles continue to use their own open/close direction.
     """
-    if view == "daily":
+    if view in CANDLE_VIEWS:
         return [1 if bar.close >= bar.open else -1 for bar in bars]
     result = []
     day = previous = None
@@ -1177,7 +1179,25 @@ def _parse_fx_daily(text):
     return _ordered(bars)
 
 
-def request_sina_bars(instrument, view):
+def _cn_daily_archive(symbol):
+    """K2 is a single unadjusted archive. Some instruments only have JSON bars."""
+    if not re.fullmatch(r"(?:sh|sz|bj)\d{6}", symbol):
+        return ()
+    url = f"https://finance.sina.com.cn/realstock/company/{symbol}/hisdata_klc2/klc_kl.js"
+    response = requests.get(url, headers=_SINA_HEADERS, timeout=5)
+    try:
+        if response.status_code in {404, 410}:
+            return ()
+        response.raise_for_status()
+        try:
+            return decode_sina_daily(response.text)
+        except (ValueError, IndexError, OverflowError):
+            return ()
+    finally:
+        response.close()
+
+
+def request_sina_bars(instrument, view, *, expanded=False):
     market, code = instrument.get("market", ""), str(instrument.get("code", ""))
     daily = view == "daily"
     futures = instrument.get("type") == "期" or not market
@@ -1192,9 +1212,13 @@ def request_sina_bars(instrument, view):
         if not daily:
             params.update(scale=1, datalen=7200)
     elif market in {"sh", "sz", "bj"}:
+        if daily and expanded:
+            archive = _cn_daily_archive(_sina_code(instrument))
+            if archive:
+                return archive
         url = "https://quotes.sina.cn/cn/api/jsonp_v2.php/=/CN_MarketDataService.getKLineData"
         params = {"symbol": _sina_code(instrument), "scale": 240 if daily else 1,
-                  "ma": "no", "datalen": DAILY_HISTORY if daily else 1970}
+                  "ma": "no", "datalen": DAILY_HISTORY if daily and not expanded else DAILY_BATCH}
     elif market in {"hk", "us"} and daily:
         symbol = code.upper().replace("_", ".")
         if market == "us" and instrument.get("type") == "指":
@@ -1213,7 +1237,7 @@ def request_sina_bars(instrument, view):
         params = {"symbol": code.upper(), "callback": "sw"}
     elif market == "gb" and daily:
         url = "https://gi.finance.sina.com.cn/hq/daily"
-        params = {"symbol": code.upper(), "num": DAILY_HISTORY}
+        params = {"symbol": code.upper(), "num": 1000 if expanded else DAILY_HISTORY}
     else:
         return ()
     response = requests.get(url, params=params, headers=_SINA_HEADERS, timeout=5)
@@ -1246,17 +1270,23 @@ def request_sina_bars(instrument, view):
     return select_bars(bars, view, instrument)
 
 
-def fetch_bars(instrument, view):
+def fetch_bars(instrument, view, *, expanded=False):
     if view not in {"intraday", "five_day", "daily"}:
         raise ValueError("Unknown history view")
     if instrument.get("market") == "gb" and view != "daily":
         return BarResult(message="新浪暂未提供该指数的分钟历史")
     try:
-        bars = request_sina_bars(instrument, view)
+        bars = (request_sina_bars(instrument, view, expanded=True) if expanded
+                else request_sina_bars(instrument, view))
         if bars:
-            dates = {trading_date(bar, instrument) for bar in bars}
-            message = f"接口仅返回 {len(dates)} 个交易日" if view == "five_day" and len(dates) < 5 else ""
-            return BarResult(tuple(bars), "sina", message)
+            full = view == "daily" and (expanded or _is_futures(instrument)
+                                        or instrument.get("market") in {"us", "hk", "fx"})
+            message = ""
+            if view == "five_day":
+                dates = {trading_date(bar, instrument) for bar in bars}
+                if len(dates) < 5:
+                    message = f"接口仅返回 {len(dates)} 个交易日"
+            return BarResult(tuple(bars), "sina", message, expanded=full)
     except requests.RequestException as error:
         return BarResult(message="暂无可用历史数据 · 新浪：" + report_request_error("新浪历史行情", error))
     except (ValueError, TypeError, KeyError, AttributeError, IndexError, OverflowError):

@@ -17,6 +17,7 @@ from PySide6.QtWidgets import (
 )
 from shiboken6 import isValid
 
+from stockwidget.core.candles import CANDLE_VIEWS
 from stockwidget.core.quote_presentation import MARKET_OVERVIEW_QUOTES, MARKET_TURNOVER_INDICES, is_cn_index
 from stockwidget.core.view_options import CHART_SHORTCUT_DEFAULTS
 from stockwidget.core.window_rules import adjacent_popup_position, best_screen
@@ -180,7 +181,7 @@ class HistoryDialog(QDialog):
         self._sync_readout_height()
         self.view_group = QButtonGroup(self)
         self._view = "intraday"
-        self.view_buttons = {view: getattr(self.ui, f"btn_{view}") for view in ("intraday", "five_day", "daily")}
+        self.view_buttons = {view: getattr(self.ui, f"btn_{view}") for view in ("intraday", "five_day", *CANDLE_VIEWS)}
         for button in self.view_buttons.values():
             self.view_group.addButton(button)
             button.setFixedWidth(button.fontMetrics().horizontalAdvance(button.text()) + 12)
@@ -417,7 +418,7 @@ class HistoryDialog(QDialog):
                 control.setChecked(period in options.chart_ma_periods)
             control.set_subtext_color(color)
         self._average_enabled = bool(options.chart_average_enabled)
-        self.ui.ma_row.setVisible(not self._overview_mode and self.view == "daily" and options.chart_average_enabled)
+        self.ui.ma_row.setVisible(not self._overview_mode and self.view in CANDLE_VIEWS and options.chart_average_enabled)
         book_changed = self._book_enabled != bool(options.chart_order_book_enabled)
         details_changed = self._details_enabled != bool(options.chart_details_enabled)
         self._book_enabled = bool(options.chart_order_book_enabled)
@@ -472,7 +473,7 @@ class HistoryDialog(QDialog):
             self.market_overview.hide()
             self.quote_header.setVisible(self._details_enabled)
             self.ui.toolbar.show()
-            self.ui.ma_row.setVisible(self.view == "daily" and self._average_enabled)
+            self.ui.ma_row.setVisible(self.view in CANDLE_VIEWS and self._average_enabled)
             self.chart.show()
             self.ui.chart_readout.show()
             self.status.setVisible(bool(self._status_text))
@@ -1762,7 +1763,7 @@ class HistoryController(QObject):
     @staticmethod
     def _key(instrument, view):
         return (*(instrument.get(field) for field in ("market", "code", "type")),
-                "daily" if view == "daily" else "five_day")
+                "daily" if view in CANDLE_VIEWS else "five_day")
 
     def _series_for(self, instrument, view):
         key = self._key(instrument, view)
@@ -1886,11 +1887,11 @@ class HistoryController(QObject):
         now = self.cache.clock()
         day = history_day(self.instrument, now)
         request = (self._generation, dict(self.instrument), view, day,
-                   series.loaded_day == day)
+                   series.loaded_day == day and series.needs_download(now))
         key = (self._key(self.instrument, view), view)
         if key != self._displayed_key:
             self.dialog.chart.set_data((), self.dialog.view, self.instrument)
-        if not series.needs_download(now):
+        if not series.needs_download(now, expanded=view in {"weekly", "monthly"}):
             self._pending = None
             self.dialog.chart.set_loading(False)
             self._render(series, view)
@@ -1907,13 +1908,19 @@ class HistoryController(QObject):
     def _start(self, request):
         self._busy = True
         self._pending = None
-        threading.Thread(target=self._worker, args=(request, self.cache.generation), daemon=True).start()
+        _, instrument, view, *_ = request
+        expanded = (view in CANDLE_VIEWS and self.chart_visible and not self.dialog.overview_mode
+                    and self.instrument and self.dialog.view in CANDLE_VIEWS
+                    and self._key(instrument, view) == self._key(self.instrument, self.dialog.view))
+        threading.Thread(target=self._worker, args=(request, self.cache.generation, bool(expanded)), daemon=True).start()
 
-    def _worker(self, request, cache_generation):
+    def _worker(self, request, cache_generation, expanded=False):
         generation, instrument, view, day, repair = request
         try:
-            result = self.cache.get(instrument, "daily" if view == "daily" else "five_day",
-                                    repair=repair, generation=cache_generation)
+            result = self.cache.get(instrument, "daily" if view in CANDLE_VIEWS else "five_day",
+                                    repair=repair, generation=cache_generation, expanded=expanded)
+            if expanded and result.bars and not result.stale:
+                result = replace(result, expanded=True)
         except Exception:
             log_error("历史数据处理失败")
             result = BarResult(message="暂无可用历史数据 · 历史数据处理失败")
@@ -1932,7 +1939,7 @@ class HistoryController(QObject):
             surfaces.append("menubar")
         for surface in surfaces:
             metrics = self.window.get_surface_metrics(surface)
-            if view == "daily":
+            if view in CANDLE_VIEWS:
                 if (options.average_period and "average" in metrics) or "volume_ratio" in metrics:
                     return True
             elif options.mini_chart_type == "trend" and "kline" in metrics:
@@ -1972,7 +1979,7 @@ class HistoryController(QObject):
             affects_table = self._table_needs_history_view(view)
             if affects_table:
                 self._pending_reproject = True
-                if view == "daily":
+                if view in CANDLE_VIEWS:
                     self._pending_reproject_reformat = True
         if self._pending is not None:
             pending, self._pending = self._pending, None
@@ -2000,6 +2007,6 @@ class HistoryController(QObject):
         pieces = [result.message]
         if result.stale:
             pieces.append("缓存（更新失败）")
-        if bars and view == "daily" and len(bars) < 89:
+        if bars and view in CANDLE_VIEWS and len(bars) < 89:
             pieces.append("历史不足时，部分均线从满足周期处开始显示")
         self.dialog.set_status(" · ".join(piece for piece in pieces if piece))

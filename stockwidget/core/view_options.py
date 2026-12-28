@@ -78,6 +78,8 @@ CHART_SHORTCUT_DEFAULTS = {
     "intraday": "1",
     "five_day": "2",
     "daily": "3",
+    "weekly": "4",
+    "monthly": "5",
     "volume": "V",
     "order_book": "B",
     "details": "D",

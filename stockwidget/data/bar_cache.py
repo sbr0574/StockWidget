@@ -17,7 +17,8 @@ import sqlite3
 import threading
 
 from stockwidget.core.config_store import history_cache_dir
-from stockwidget.data.bars import BarResult, fetch_bars, history_day, make_bar, market_now, select_bars, trading_date
+from stockwidget.core.candles import CANDLE_VIEWS
+from stockwidget.data.bars import DAILY_HISTORY, BarResult, fetch_bars, history_day, make_bar, market_now, select_bars, trading_date
 from stockwidget.diagnostics import log_error
 
 
@@ -64,7 +65,8 @@ class BarCache:
     def key(instrument, view):
         identity = {name: str(instrument.get(name, "")).strip().lower()
                     for name in ("market", "code", "type", "timezone")}
-        identity.update(version=3, view="daily" if view == "daily" else "five_day",
+        # Keep the old digest so upgrading can extend an existing 100-day entry.
+        identity.update(version=3, view="daily" if view in CANDLE_VIEWS else "five_day",
                         adjustment="none", daily_count=100)
         return hashlib.sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()
 
@@ -81,8 +83,11 @@ class BarCache:
                     raise sqlite3.DatabaseError("Unsupported history cache version")
                 db.execute("""CREATE TABLE IF NOT EXISTS entries (
                     id INTEGER PRIMARY KEY, cache_key TEXT NOT NULL UNIQUE, saved_at REAL NOT NULL, stamp TEXT NOT NULL,
-                    active INTEGER NOT NULL, day TEXT NOT NULL, source TEXT NOT NULL, message TEXT NOT NULL
+                    active INTEGER NOT NULL, day TEXT NOT NULL, source TEXT NOT NULL, message TEXT NOT NULL,
+                    expanded INTEGER NOT NULL DEFAULT 0
                 )""")
+                if "expanded" not in {row[1] for row in db.execute("PRAGMA table_info(entries)")}:
+                    db.execute("ALTER TABLE entries ADD COLUMN expanded INTEGER NOT NULL DEFAULT 0")
                 db.execute("""CREATE TABLE IF NOT EXISTS bars (
                     entry_id INTEGER NOT NULL REFERENCES entries(id) ON DELETE CASCADE,
                     time TEXT NOT NULL, open REAL NOT NULL, high REAL NOT NULL, low REAL NOT NULL,
@@ -155,20 +160,21 @@ class BarCache:
                 log_error("财务缓存写入失败")
                 return False
 
-    def _read(self, key):
+    def _read(self, key, *, limit=-1):
         if self.database.exists():
             try:
                 with closing(self._connect()) as db, db:
-                    row = db.execute("SELECT id, saved_at, stamp, active, day, source, message FROM entries WHERE cache_key = ?",
+                    row = db.execute("SELECT id, saved_at, stamp, active, day, source, message, expanded FROM entries WHERE cache_key = ?",
                                      (key,)).fetchone()
                     if row:
-                        payload = dict(zip(("saved_at", "stamp", "active", "day", "source", "message"), row[1:]))
+                        payload = dict(zip(("saved_at", "stamp", "active", "day", "source", "message", "expanded"), row[1:]))
                         bars = tuple(make_bar(*values) for values in db.execute(
-                            "SELECT time, open, high, low, close, volume, amount, average FROM bars WHERE entry_id = ? ORDER BY time",
-                            (row[0],)))
+                            "SELECT time, open, high, low, close, volume, amount, average FROM bars WHERE entry_id = ? ORDER BY time DESC LIMIT ?",
+                            (row[0], limit)))[::-1]
                         if not math.isfinite(payload["saved_at"]):
                             raise ValueError("Invalid cache timestamp")
-                        return payload, BarResult(bars, payload["source"], payload["message"], cached=True)
+                        return payload, BarResult(bars, payload["source"], payload["message"], cached=True,
+                                                  expanded=bool(payload["expanded"]) and limit < 0)
             except (OSError, sqlite3.Error, ValueError, TypeError) as error:
                 log_error("历史缓存读取失败")
                 if getattr(error, "sqlite_errorcode", None) in {sqlite3.SQLITE_CORRUPT, sqlite3.SQLITE_NOTADB}:
@@ -187,13 +193,17 @@ class BarCache:
                 log_error("历史缓存含无效数值")
                 return False
             with closing(self._connect()) as db, db:
-                db.execute("DELETE FROM entries WHERE cache_key = ?", (key,))
-                entry = db.execute("""INSERT INTO entries (cache_key, saved_at, stamp, active, day, source, message)
-                                      VALUES (?, ?, ?, ?, ?, ?, ?)""",
-                                   (key, payload["saved_at"], payload["stamp"], payload["active"],
-                                    payload.get("day", ""), payload["source"], payload.get("message", "")))
-                db.executemany("INSERT INTO bars VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                               ((entry.lastrowid, *row) for row in rows))
+                if not payload.get("expanded"):
+                    db.execute("DELETE FROM entries WHERE cache_key = ?", (key,))
+                db.execute("""INSERT INTO entries (cache_key, saved_at, stamp, active, day, source, message, expanded)
+                              VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(cache_key) DO UPDATE SET
+                              saved_at=excluded.saved_at, stamp=excluded.stamp, active=excluded.active,
+                              day=excluded.day, source=excluded.source, message=excluded.message, expanded=excluded.expanded""",
+                           (key, payload["saved_at"], payload["stamp"], payload["active"], payload.get("day", ""),
+                            payload["source"], payload.get("message", ""), payload.get("expanded", False)))
+                entry_id = db.execute("SELECT id FROM entries WHERE cache_key = ?", (key,)).fetchone()[0]
+                db.executemany("INSERT OR REPLACE INTO bars VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                               ((entry_id, *row) for row in rows))
             return True
         except (OSError, sqlite3.Error, ValueError, TypeError, KeyError):
             log_error("历史缓存写入失败")
@@ -215,9 +225,12 @@ class BarCache:
                 log_error("历史缓存清理失败")
                 return False
 
-    def get(self, instrument, view, *, repair=False, generation=None):
-        if view not in {"intraday", "five_day", "daily"}:
+    def get(self, instrument, view, *, repair=False, generation=None, expanded=False):
+        daily = view in CANDLE_VIEWS
+        if not daily and view not in {"intraday", "five_day"}:
             raise ValueError("Unknown history view")
+        expanded = daily and (expanded or view != "daily")
+        limit = DAILY_HISTORY if daily and not expanded else -1
         with self._lock:
             if generation is not None and generation != self._generation:
                 return BarResult()
@@ -225,21 +238,28 @@ class BarCache:
             now = self.clock()
             stamp, active = cache_state(instrument, now)
             key = self.key(instrument, view)
-            payload, cached = self._read(key)
-            ttl = 86400 if view == "daily" else 60 if active else 43200
+            payload, cached = self._read(key, limit=limit)
+            ttl = 86400 if daily else 60 if active else 43200
             if payload and not cached.bars:
                 ttl = 300  # Temporary outages/unsupported responses aren't permanent.
             if payload:
                 age = now.timestamp() - float(payload.get("saved_at", 0))
-                valid = (payload.get("day") == history_day(instrument, now) if view == "daily"
+                valid = (payload.get("day") == history_day(instrument, now) if daily
                          else payload.get("stamp") == stamp and payload.get("active") == active)
-                if not repair and valid and age >= 0 and ((view == "daily" and cached.bars) or age < ttl):
+                covered = not expanded or cached.expanded or not cached.bars
+                if not repair and covered and valid and age >= 0 and ((daily and cached.bars) or age < ttl):
                     return replace(cached, bars=select_bars(cached.bars, view, instrument))
                 if cached.bars and now.timestamp() < self._retry_after.get(key, 0):
                     return replace(cached, bars=select_bars(cached.bars, view, instrument), stale=True,
                                    message="缓存数据，稍后重试更新")
-        request_view = "daily" if view == "daily" else "five_day"
-        result = self.fetcher(instrument, request_view)
+        request_view = "daily" if daily else "five_day"
+        # The archive is needed once. Subsequent sessions only require the most
+        # recent batch unless the last successful download was too long ago.
+        archive = bool(daily and payload and payload["expanded"] and cached.bars)
+        long_gap = archive and age >= DAILY_HISTORY * 86400
+        extend = (expanded and not archive) or long_gap
+        result = (self.fetcher(instrument, request_view, expanded=True) if extend
+                  else self.fetcher(instrument, request_view))
         with self._lock:
             if generation != self._generation:
                 return result  # A clear must not be undone by a late download.
@@ -257,7 +277,14 @@ class BarCache:
                 result = replace(result, bars=bars)
                 if len({trading_date(bar, instrument) for bar in bars}) >= 5 and result.message.startswith("接口仅返回"):
                     result = replace(result, message="")
-            self._write(key, {"saved_at": now.timestamp(), "stamp": stamp, "active": active,
+            archive = daily and bool(result.bars) and (archive or extend or result.expanded)
+            self._write(key, {"saved_at": now.timestamp(), "stamp": stamp, "active": active, "expanded": archive,
                                "day": history_day(instrument, now),
                                "source": result.source, "message": result.message}, result.bars)
-            return replace(result, bars=select_bars(result.bars, view, instrument))
+            bars = result.bars
+            if archive and cached and cached.bars:
+                by_date = {bar.time: bar for bar in (*cached.bars, *bars)}
+                bars = tuple(by_date[date] for date in sorted(by_date))
+            if limit > 0:
+                bars = bars[-limit:]
+            return replace(result, bars=select_bars(bars, view, instrument), expanded=archive and expanded)

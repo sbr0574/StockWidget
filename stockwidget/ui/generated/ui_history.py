@@ -176,6 +176,24 @@ class Ui_HistoryDialog(object):
 
         self.toolbar_layout.addWidget(self.btn_daily)
 
+        self.btn_weekly = QPushButton(self.toolbar)
+        self.btn_weekly.setObjectName(u"btn_weekly")
+        self.btn_weekly.setCheckable(True)
+        self.btn_weekly.setAutoDefault(False)
+        self.btn_weekly.setMinimumSize(QSize(28, 24))
+        self.btn_weekly.setMaximumSize(QSize(16777215, 24))
+
+        self.toolbar_layout.addWidget(self.btn_weekly)
+
+        self.btn_monthly = QPushButton(self.toolbar)
+        self.btn_monthly.setObjectName(u"btn_monthly")
+        self.btn_monthly.setCheckable(True)
+        self.btn_monthly.setAutoDefault(False)
+        self.btn_monthly.setMinimumSize(QSize(28, 24))
+        self.btn_monthly.setMaximumSize(QSize(16777215, 24))
+
+        self.toolbar_layout.addWidget(self.btn_monthly)
+
         self.toolbar_space = QSpacerItem(8, 0, QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
 
         self.toolbar_layout.addItem(self.toolbar_space)
@@ -347,6 +365,8 @@ class Ui_HistoryDialog(object):
         self.btn_intraday.setText(QCoreApplication.translate("HistoryDialog", u"\u5206\u65f6", None))
         self.btn_five_day.setText(QCoreApplication.translate("HistoryDialog", u"5\u65e5", None))
         self.btn_daily.setText(QCoreApplication.translate("HistoryDialog", u"\u65e5K", None))
+        self.btn_weekly.setText(QCoreApplication.translate("HistoryDialog", u"\u5468K", None))
+        self.btn_monthly.setText(QCoreApplication.translate("HistoryDialog", u"\u6708K", None))
         self.cb_ma5.setText(QCoreApplication.translate("HistoryDialog", u"MA5", None))
         self.cb_ma10.setText(QCoreApplication.translate("HistoryDialog", u"MA10", None))
         self.cb_ma20.setText(QCoreApplication.translate("HistoryDialog", u"MA20", None))
