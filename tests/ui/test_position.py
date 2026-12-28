@@ -169,9 +169,9 @@ class WidgetPositionTests(unittest.TestCase):
                     float_matrix_rows=3,
                     float_matrix_cols=2,
                 )
-                window.watchlist = {str(i): {"checked": True} for i in range(6)}
-
                 def quotes(count, name, price):
+                    # A missing quote now keeps a placeholder; vary subscriptions to vary row count.
+                    window.watchlist = {str(i): {"checked": True} for i in range(count)}
                     rows = {str(i): {"name": name, "price": price} for i in range(count)}
                     with patch("stockwidget.ui.floating.presenter.format_quote", side_effect=lambda data, *args, **kwargs: (
                             {"名称": data["name"], "现价": data["price"]}, {}, {})):
@@ -195,12 +195,12 @@ class WidgetPositionTests(unittest.TestCase):
         window = self.window(visible_metrics=["price"], name_visible=False)
         window.watchlist = {"test": {"checked": True}}
         with patch("stockwidget.ui.floating.presenter.format_quote", return_value=({"现价": "1.23"}, {}, {})):
-            window.quotes.accept_result((True, {"test": {}}, None))
+            window.quotes.accept_result((True, {"test": {"current_price": 1.23}}, None))
             compact = window.size()
             window.quotes.accept_result((False, None, "Quote request failed; retrying the data source"))
             self.assertGreater(window.width(), compact.width())
             self.assertGreater(window.height(), compact.height())
-            window.quotes.accept_result((True, {"test": {}}, None))
+            window.quotes.accept_result((True, {"test": {"current_price": 1.23}}, None))
             self.assertEqual(window.size(), compact)
 
     def test_default_initial_position_and_reset_keep_window_inside_primary_available_area(self):
@@ -257,7 +257,7 @@ class WidgetPositionTests(unittest.TestCase):
         def quotes(name, price):
             with patch("stockwidget.ui.floating.presenter.format_quote", return_value=(
                     {"名称": name, "现价": price}, {}, {})):
-                window.quotes.accept_result((True, {"test": {}}, None))
+                window.quotes.accept_result((True, {"test": {"name": name, "current_price": float(price)}}, None))
 
         quotes("A", "1.23")
         compact = window.size()
@@ -325,7 +325,7 @@ class WidgetPositionTests(unittest.TestCase):
         window = self.window(visible_metrics=["name", "price"], name_visible=True)
         window.watchlist = {"test": {"checked": True}}
         with patch("stockwidget.ui.floating.presenter.format_quote", return_value=({"名称": "A", "现价": "1.23"}, {}, {})):
-            window.quotes.accept_result((True, {"test": {}}, None))
+            window.quotes.accept_result((True, {"test": {"current_price": 1.23}}, None))
         compact = window.size()
         start = window.pos() + QPoint(10, 10)
         window.begin_drag(start)
@@ -333,7 +333,7 @@ class WidgetPositionTests(unittest.TestCase):
         self.assertTrue(window._dragging)
         with patch("stockwidget.ui.floating.presenter.format_quote",
                    return_value=({"名称": "A much wider stock name", "现价": "123456.78"}, {}, {})):
-            window.quotes.accept_result((True, {"test": {}}, None))
+            window.quotes.accept_result((True, {"test": {"current_price": 123456.78}}, None))
         # Geometry stays stable while dragging; model text still updates.
         self.assertEqual(window.size(), compact)
         self.assertEqual(window.model.index(0, 0).data(), "A much wider stock name")
