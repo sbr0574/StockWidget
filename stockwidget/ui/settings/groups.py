@@ -23,9 +23,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from stockwidget.core.config_store import (
-    cache_root, config_paths, directory_size_bytes, format_byte_size, history_cache_dir,
-)
+from stockwidget.core.config_store import cache_root, config_paths, format_byte_size
 from stockwidget.core.updates import DEVELOPMENT, STABLE
 from stockwidget.core.view_options import (
     MAX_TASKBAR_ROWS,
@@ -673,7 +671,7 @@ class DataDirectorySettings(_SettingsGroup):
         self.sync()
 
     def _refresh_cache_size(self):
-        size = directory_size_bytes(history_cache_dir()) + log_size_bytes(config_paths())
+        size = self.source.history.cache.size_bytes() + log_size_bytes(config_paths())
         self.size_label.setText(format_byte_size(size))
 
     def _sync(self):

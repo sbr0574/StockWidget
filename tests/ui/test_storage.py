@@ -451,6 +451,11 @@ class StorageSettingsTests(SettingsTestCase):
 
         history = window.history.cache
         logs = history.directory.parent / "logs"
+        private = history.directory / "私人资料" / "history.sqlite3"
+        private.parent.mkdir(parents=True)
+        private.write_bytes(b"p" * 4096)
+        unrelated = history.directory / "notes.txt"
+        unrelated.write_bytes(b"notes" * 1024)
         logs.mkdir(parents=True)
         (logs / "stockwidget.log").write_bytes(b"e" * 1024)
         (logs / "crash.log.1").write_bytes(b"c" * 1024)
@@ -471,6 +476,8 @@ class StorageSettingsTests(SettingsTestCase):
         self.assertEqual(label.text(), "0 B")
         self.assertFalse(list(logs.iterdir()))
         self.assertTrue(staged_pkg.is_file())
+        self.assertEqual(private.stat().st_size, 4096)
+        self.assertEqual(unrelated.stat().st_size, 5120)
 
     def test_log_cleanup_failure_still_clears_history_and_reports_partial_failure(self):
         owner = StorageApp()

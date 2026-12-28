@@ -71,8 +71,7 @@ class BarCache:
         return hashlib.sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()
 
     def _connect(self, *, timeout=.25):
-        if self.directory.is_symlink() or self.directory.is_junction() or self.database.is_symlink():
-            raise OSError("历史缓存目录或数据库不能是链接")
+        self._database_files()
         self.directory.mkdir(parents=True, exist_ok=True)
         for attempt in range(2):
             db = sqlite3.connect(self.database, timeout=timeout)
@@ -109,11 +108,35 @@ class BarCache:
                 log_error("历史数据库损坏，尝试重建")
                 self._remove_database()
 
-    def _remove_database(self):
+    def _database_files(self):
         if self.directory.is_symlink() or self.directory.is_junction():
             raise OSError("历史缓存目录不能是链接")
-        for suffix in ("", "-journal", "-wal", "-shm"):
-            Path(str(self.database) + suffix).unlink(missing_ok=True)
+        files = tuple(Path(str(self.database) + suffix) for suffix in ("", "-journal", "-wal", "-shm"))
+        if any(path.is_symlink() or path.is_junction() for path in files):
+            raise OSError("历史缓存文件不能是链接")
+        return files
+
+    def _legacy_files(self):
+        if self.directory.exists():
+            for path in self.directory.iterdir():
+                if (re.fullmatch(r"[0-9a-f]{64}(?:\.json|.*\.tmp)", path.name)
+                        and not path.is_symlink() and path.is_file()):
+                    yield path
+
+    def size_bytes(self):
+        """仅统计清理操作覆盖的文件，避免遍历同目录的私人文件夹。"""
+        size = 0
+        try:
+            for path in (*self._database_files(), *self._legacy_files()):
+                if path.is_file():
+                    size += path.stat().st_size
+        except OSError:
+            log_error("无法读取历史缓存大小")
+        return size
+
+    def _remove_database(self):
+        for path in self._database_files():
+            path.unlink(missing_ok=True)
 
     @staticmethod
     def _fundamentals_key(instrument):
@@ -221,10 +244,8 @@ class BarCache:
             self._retry_after.clear()
             try:
                 self._remove_database()
-                if self.directory.exists():
-                    for path in self.directory.iterdir():
-                        if re.fullmatch(r"[0-9a-f]{64}(?:\.json|.*\.tmp)", path.name):
-                            path.unlink()
+                for path in self._legacy_files():
+                    path.unlink(missing_ok=True)
                 return True
             except OSError:
                 log_error("历史缓存清理失败")

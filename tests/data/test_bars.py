@@ -352,6 +352,36 @@ class CacheTests(unittest.TestCase):
             self.assertFalse(self.cache.clear())
         self.assertTrue(self.cache.database.exists())
 
+    def test_cache_size_and_clear_share_legacy_and_database_file_scope(self):
+        paths = [self.cache.database, Path(self.tmp) / "history.sqlite3-journal",
+                 Path(self.tmp) / ("b" * 64 + ".json"), Path(self.tmp) / ("a" * 64 + ".tmp")]
+        for path in paths:
+            path.write_bytes(b"data")
+        private = Path(self.tmp) / "archive.tmp"
+        private.write_bytes(b"private")
+        self.assertEqual(self.cache.size_bytes(), 16)
+        self.assertTrue(self.cache.clear())
+        self.assertEqual(self.cache.size_bytes(), 0)
+        self.assertTrue(all(not p.exists() for p in paths))
+        self.assertEqual(private.read_bytes(), b"private")
+
+    def test_linked_sidecar_prevents_sqlite_open_and_partial_removal(self):
+        self.cache.get(A_SHARE, "daily")
+        before = self.cache.database.read_bytes()
+        private = Path(self.tmp) / "private"
+        private.write_bytes(b"keep")
+        link = Path(self.tmp) / "history.sqlite3-journal"
+        try:
+            link.symlink_to(private)
+        except OSError:
+            self.skipTest("此环境不支持创建符号链接")
+        with self.assertRaises(OSError):
+            self.cache._connect()
+        self.assertFalse(self.cache.clear())
+        self.assertTrue(link.is_symlink())
+        self.assertEqual(private.read_bytes(), b"keep")
+        self.assertEqual(self.cache.database.read_bytes(), before)
+
     def test_us_and_futures_trading_windows(self):
         us = {"market": "us", "code": "aapl"}
         self.assertTrue(cache_state(us, datetime(2026, 7, 1, 14, tzinfo=timezone.utc))[1])

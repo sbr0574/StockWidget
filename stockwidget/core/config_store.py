@@ -66,27 +66,6 @@ def staged_update_dir() -> str:
     return os.path.join(config_paths(), "updates")
 
 
-def directory_size_bytes(directory: str | Path) -> int:
-    """累加目录下所有常规文件的字节数，忽略符号链接和不可访问项。"""
-    root = Path(directory)
-    try:
-        if not root.is_dir():
-            return 0
-        entries = list(root.rglob("*"))
-    except OSError:
-        log_error("无法读取缓存目录")
-        return 0
-    total = 0
-    for entry in entries:
-        try:
-            if not entry.is_symlink() and entry.is_file():
-                total += entry.stat().st_size
-        except OSError:
-            log_error("无法读取缓存文件大小")
-            continue
-    return total
-
-
 def format_byte_size(num_bytes: int) -> str:
     """将字节数格式化为简洁可读的大小文本。"""
     size = max(0, int(num_bytes or 0))
