@@ -1,5 +1,6 @@
 """History plotting with QtGui only; no extra charting/runtime dependency."""
 
+from bisect import bisect_left
 from dataclasses import replace
 import math
 from datetime import datetime, timezone
@@ -109,6 +110,7 @@ class HistoryChart(QWidget):
         self._indices = {}
         self._day_ranges = ()
         self._daily_centers = ()
+        self._candle_layer = None
         self.viewport = CandleViewport()
         self._navigation_enabled = False
         self._pan = None
@@ -315,6 +317,7 @@ class HistoryChart(QWidget):
         cleaned_range = tuple(price for price in session_range if price and math.isfinite(price) and price > 0)
         if self._try_incremental_update(minutes, view, instrument, reference, cleaned_range, now):
             return
+        self._candle_layer = None
         if self.view != view or any(self.instrument.get(key) != instrument.get(key) for key in ("market", "code", "type")):
             self._cursor_pos = None
             self.viewport = CandleViewport()
@@ -538,6 +541,30 @@ class HistoryChart(QWidget):
     def paintEvent(self, event):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.Antialiasing)
+        ratio = self.devicePixelRatioF()
+        width, height = math.ceil(self.width() * ratio), math.ceil(self.height() * ratio)
+        # 密集 K 线只缓存一张静态底图。十字线和原生坐标标签仍逐帧在上层更新。
+        if self.view in CANDLE_VIEWS and len(self.bars) >= 200 and 0 < width * height <= 4_194_304:
+            key = (width, height, ratio, self.font().key(), self.palette().cacheKey(), self.flat,
+                   self.show_volume, self.unit_mode, frozenset(self.periods), self.up_color.rgba(),
+                   self.down_color.rgba(), self.neutral_color.rgba() if self.neutral_color else None)
+            if self._candle_layer is None or self._candle_layer[0] != key:
+                image = QImage(width, height, QImage.Format_ARGB32_Premultiplied)
+                image.setDevicePixelRatio(ratio)
+                image.fill(Qt.transparent)
+                with QPainter(image) as layer:
+                    layer.setRenderHint(QPainter.Antialiasing)
+                    geometry = self._paint_series(layer)
+                self._candle_layer = (key, image, geometry)
+            _, image, geometry = self._candle_layer
+            painter.drawImage(0, 0, image)
+        else:
+            self._candle_layer = None
+            geometry = self._paint_series(painter)
+        if geometry:
+            self._draw_crosshair(painter, *geometry)
+
+    def _paint_series(self, painter):
         palette = self.palette()
         if not self.flat:
             card = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
@@ -723,7 +750,7 @@ class HistoryChart(QWidget):
         painter.setPen(text_color)
         for rect, label in self._time_labels():
             painter.drawText(rect, Qt.AlignCenter, label)
-        self._draw_crosshair(painter, low, high, max_volume, left, right, label_height)
+        return low, high, max_volume, left, right, label_height
 
     def _time_labels(self):
         """Keep both endpoints and omit intermediate ticks that would overlap."""
@@ -879,8 +906,11 @@ class HistoryChart(QWidget):
             self._hover_slot = None
         elif self.view in CANDLE_VIEWS and len(self._daily_centers) == len(self._time_axis):
             cursor_x = self._cursor_pos.x()
-            self._hover_slot = min(range(len(self._daily_centers)),
-                                   key=lambda idx: abs(self._daily_centers[idx] - cursor_x))
+            centers = self._daily_centers
+            slot = bisect_left(centers, cursor_x)
+            if slot > 0 and (slot == len(centers) or cursor_x - centers[slot - 1] <= centers[slot] - cursor_x):
+                slot -= 1
+            self._hover_slot = slot
         else:
             self._hover_slot = min(len(self._time_axis) - 1, max(0, int(
                 (self._cursor_pos.x() - self._plot.left()) / self._plot.width() * len(self._time_axis))))

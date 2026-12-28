@@ -3,8 +3,8 @@
 from dataclasses import replace
 from unittest.mock import Mock, patch
 
-from PySide6.QtCore import QPoint, Qt
-from PySide6.QtGui import QWheelEvent
+from PySide6.QtCore import QPoint, QPointF, Qt
+from PySide6.QtGui import QColor, QWheelEvent
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 
@@ -82,6 +82,35 @@ class CandleViewTests(HistoryTestCase):
         history.open_row("float", 0)
         self.wait_ready(window)
         self.assertEqual(history.cache.get.call_count, calls)
+
+    def test_dense_candles_reuse_pixels_only_for_hover_and_repaint_on_data_or_style_change(self):
+        _, dialog = self.open_candles()
+        chart = dialog.chart
+        dialog.navigation_button.click()
+        self.wheel(chart, -40)
+        chart.grab()
+        layer = chart._candle_layer
+        self.assertIsNotNone(layer)
+        with patch.object(chart, "_paint_series", wraps=chart._paint_series) as paint:
+            for x, expected in ((chart._plot.left(), 0), (chart._plot.right(), len(chart.bars) - 1)):
+                chart._cursor_pos = QPointF(x, chart._plot.center().y())
+                chart._locate_cursor()
+                self.assertEqual(chart._hover, expected)
+                chart.grab()
+                self.assertIn(chart.bars[expected].time, chart._last_crosshair_badges[-1][2])
+                self.assertIs(layer, chart._candle_layer)
+            paint.assert_not_called()
+            chart.up_color = QColor("magenta")
+            chart.grab()
+            self.assertIsNot(layer, chart._candle_layer)
+            bars = (*chart.bars[:-1], replace(chart.bars[-1], high=9999))
+            chart.set_data(bars, "daily", chart.instrument)
+            chart.grab()
+            self.assertEqual(paint.call_count, 2)
+            self.assertGreater(chart.price_range()[1], 9999)
+        chart.reset_viewport()
+        chart.grab()
+        self.assertIsNone(chart._candle_layer)
 
     @staticmethod
     def wheel(chart, steps, *, pixels=0):
