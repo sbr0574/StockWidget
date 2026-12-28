@@ -24,6 +24,7 @@ VIAddVersionKey "FileVersion" "${VERSION}"
 !define UNINSTALL_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\StockWidget"
 !define MUI_ABORTWARNING
 !insertmacro MUI_PAGE_WELCOME
+!define MUI_PAGE_CUSTOMFUNCTION_LEAVE ValidateInstallDirectory
 !insertmacro MUI_PAGE_DIRECTORY
 Page custom StoragePage StorageLeave
 !insertmacro MUI_PAGE_INSTFILES
@@ -135,9 +136,22 @@ FunctionEnd
 Function ValidatePath
   Pop $0
   System::Call 'shlwapi::PathIsRelativeW(w r0)i.r1'
+  StrCpy $2 $0 2
+  StrCpy $3 $0 2 1
   ${If} $1 != 0
     MessageBox MB_OK|MB_ICONEXCLAMATION "请选择绝对路径。" /SD IDOK
     Abort
+  ${EndIf}
+  ${If} $2 != "\\"
+  ${AndIf} $3 != ":\"
+  ${AndIf} $3 != ":/"
+    MessageBox MB_OK|MB_ICONEXCLAMATION "请选择绝对路径。" /SD IDOK
+    Abort
+  ${EndIf}
+  ; 选择位置时只检查现有目录，避免在尚未安装时创建子目录。
+  ${If} $StorageDialog != ""
+  ${AndIfNot} ${FileExists} "$0\."
+    Return
   ${EndIf}
   ClearErrors
   CreateDirectory "$0"
@@ -149,14 +163,12 @@ Function ValidatePath
   Delete "$1"
 FunctionEnd
 
-Section "StockWidget"
-  ${If} ${Silent}
-    Call ValidateStorage
-  ${EndIf}
+Function ValidateInstallDirectory
   ; 只允许安装到空目录或当前用户已登记的安装目录，防止覆盖同名文件。
   ReadRegStr $0 HKCU "Software\StockWidget" "InstallDir"
   ${If} $0 != $INSTDIR
   ${OrIfNot} ${FileExists} "$INSTDIR\${LOCATION}"
+    StrCpy $2 ""
     FindFirst $1 $2 "$INSTDIR\*"
     ${DoWhile} $2 != ""
       ${If} $2 != "."
@@ -169,6 +181,13 @@ Section "StockWidget"
     ${Loop}
     FindClose $1
   ${EndIf}
+FunctionEnd
+
+Section "StockWidget"
+  ; 静默与交互安装均先检查程序目录，再创建配置和缓存目录。
+  Call ValidateInstallDirectory
+  StrCpy $StorageDialog ""
+  Call ValidateStorage
   SetOutPath "$INSTDIR"
   File /r "${PAYLOAD}\*"
   ClearErrors
