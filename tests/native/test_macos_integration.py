@@ -317,11 +317,18 @@ class CocoaBackgroundBlurTests(QtTestCase):
                 effect_ptr, kind = _MACOS_BLUR_VIEWS[window]
                 self.assertEqual(kind, "glass")
 
+                # AppKit 调整过活跃玻璃的参数（macOS 27.3 为 0.75）。
+                # 以同一窗口真正处于焦点时的材质为基准，失焦不能改变它。
+                bridge["void"](ns_window, sel(b"becomeKeyWindow"))
+                wait_ms(80)
+                self.assertTrue(get_bool(ns_window, sel(b"isKeyWindow")))
+                active_radius = self._glass_blur_radius(bridge, effect_ptr)
+                self.assertIsNotNone(active_radius)
                 bridge["void"](ns_window, sel(b"resignKeyWindow"))
                 wait_ms(120)
                 self.assertFalse(get_bool(ns_window, sel(b"isKeyWindow")))
                 self.assertTrue(get_bool(ns_window, sel(b"_hasActiveAppearance")))
-                self.assertEqual(self._glass_blur_radius(bridge, effect_ptr), "0")
+                self.assertEqual(self._glass_blur_radius(bridge, effect_ptr), active_radius)
 
                 # Switching material to "blur" mounts NSVisualEffectView and restores default non-key appearance.
                 window.set_view_options(float_blur_mode="blur")
@@ -1092,6 +1099,9 @@ class CocoaBackgroundBlurTests(QtTestCase):
 
                     bridge["void"](ns_window, sel(b"becomeKeyWindow"))
                     wait_ms(40)
+                    self.assertTrue(get_bool(ns_window, sel(b"isKeyWindow")))
+                    active_radius = self._glass_blur_radius(bridge, effect_ptr)
+                    self.assertIsNotNone(active_radius)
                     bridge["void"](ns_window, sel(b"resignKeyWindow"))
                     window.activateWindow()
                     wait_ms(120)
@@ -1105,7 +1115,7 @@ class CocoaBackgroundBlurTests(QtTestCase):
                     self.assertTrue(cgs_win)
                     self.assertTrue(get_bool(cgs_win, sel(b"hasKeyAppearance")))
                     self.assertTrue(get_bool(cgs_win, sel(b"hasMainAppearance")))
-                    self.assertEqual(self._glass_blur_radius(bridge, effect_ptr), "0")
+                    self.assertEqual(self._glass_blur_radius(bridge, effect_ptr), active_radius)
 
                     # Switching chart material to "blur" releases active appearance in AppKit and SkyLight.
                     window.set_view_options(chart_blur_mode="blur")
