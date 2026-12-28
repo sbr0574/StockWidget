@@ -1931,13 +1931,13 @@ class HistoryController(QObject):
             if series.needs_download(now):
                 self._start((self._generation, dict(self.instrument), "daily", history_day(self.instrument, now), False))
                 return
-        wanted = {self._key(entry, view) for view in ("intraday", "daily")
-                  for entry in self.window.quotes.history_instruments(view).values()}
+        # A new projection schedules a fresh queue on the next event loop pass.
+        # Do not rebuild the same watchlist for every completed download.
+        if self._history_scheduled:
+            return
         while self._history_pending:
             key = next(iter(self._history_pending))
             instrument, view = self._history_pending.pop(key)
-            if key not in wanted:
-                continue
             now = self.cache.clock()
             series = self._series_for(instrument, view)
             if series.needs_download(now):

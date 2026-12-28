@@ -212,7 +212,8 @@ class QuotePresenter(QObject):
             return None
         offset = page.start + row
         key = self._ordered_keys[offset] if offset < len(self._ordered_keys) else None
-        return self.window.checked_codes.get(key)
+        entry = self.window.watchlist.get(key)
+        return dict(entry) if entry and entry.get("checked") else None
 
     def _rebuild_quote_index(self):
         index = {}
@@ -352,8 +353,8 @@ class QuotePresenter(QObject):
         if (not instrument or self._detail_busy
                 or not (self.window.widget_visible or self.window.history.chart_visible)):
             return
-        if not any((entry.get("market"), entry.get("code")) == (instrument.get("market"), instrument.get("code"))
-                   for entry in self.window.checked_codes.values()):
+        if not any(entry.get("checked") and (entry.get("market"), entry.get("code")) ==
+                   (instrument.get("market"), instrument.get("code")) for entry in self.window.watchlist.values()):
             return
         # Fundamentals don't need the global quote cadence. Activity uses the
         # existing refresh events, with no separate refresh timer.
@@ -440,9 +441,11 @@ class QuotePresenter(QObject):
             keys = (self._ordered_keys if view == "daily" and self.sort_header in {"均值", "量比"}
                     else self._ordered_keys[page.start:page.stop])
             for key in keys:
-                instrument = self.window.checked_codes.get(key)
-                if instrument and (trend or average or (instrument.get("market") in {"sh", "sz", "bj"}
-                                                        and instrument.get("type") not in {"指", "期"})):
+                instrument = self.window.watchlist.get(key)
+                if not instrument or not instrument.get("checked"):
+                    continue
+                if trend or average or (instrument.get("market") in {"sh", "sz", "bj"}
+                                        and instrument.get("type") not in {"指", "期"}):
                     result[key] = instrument
         return result
 
@@ -455,9 +458,9 @@ class QuotePresenter(QObject):
             key = keys[i] if i < len(keys) else None
             raw = row[column]
             candle = raw.get("k", ()) if isinstance(raw, dict) else ()
-            instrument = self.window.checked_codes.get(key)
             points = ()
-            if kind == "trend" and instrument and hasattr(self.window, "history"):
+            instrument = self.window.watchlist.get(key) if kind == "trend" else None
+            if instrument and instrument.get("checked") and hasattr(self.window, "history"):
                 points, reference = self.window.history.mini_chart_data(instrument)
                 if len(candle) == 5:
                     candle = (*candle[:4], reference or 0)

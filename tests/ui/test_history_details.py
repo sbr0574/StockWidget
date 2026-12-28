@@ -2,7 +2,7 @@
 
 from dataclasses import replace
 from datetime import datetime, timedelta, timezone
-from unittest.mock import patch
+from unittest.mock import PropertyMock, patch
 
 from PySide6.QtCore import QEvent, QPoint, QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QFontMetrics, QMouseEvent, QPainter, QTextDocument
@@ -1866,6 +1866,23 @@ class HistoryDetailsTests(HistoryTestCase):
 
 
 class QuoteHistoryMetricTests(HistoryTestCase):
+    def test_mini_charts_and_history_queue_do_not_copy_checked_rows_per_symbol(self):
+        _, window = self.make_window(chart_enabled=True, visible_metrics=["name", "kline", "average"],
+                                     average_period=5, mini_chart_type="trend")
+        presenter = window.quotes
+        ordered = list(presenter._ordered_keys)
+        with patch.object(type(window), "checked_codes", new_callable=PropertyMock,
+                          side_effect=AssertionError("copied the full watchlist")):
+            self.assertEqual(list(presenter.history_instruments("intraday")), ordered)
+            self.assertEqual(list(presenter.history_instruments("daily")), ordered)
+            self.assertEqual(presenter.instrument_at("float", 0), window.watchlist[ordered[0]])
+            with patch.object(window.history, "mini_chart_data", return_value=((), 10)) as project:
+                presenter._mini_cells([[{}] for _ in ordered], ["迷你图"], ordered)
+                self.assertEqual(project.call_count, len(ordered))
+                window.view_options.mini_chart_type = "kline"
+                presenter._mini_cells([[{}] for _ in ordered], ["迷你图"], ordered)
+                self.assertEqual(project.call_count, len(ordered))
+
     def test_ratio_and_ma_share_daily_download_with_both_surfaces_and_chart(self):
         settings, window = self.make_window(chart_enabled=True, float_paging_enabled=True, float_max_rows=1,
                                              taskbar_enabled=True, taskbar_sync_metrics=False,
