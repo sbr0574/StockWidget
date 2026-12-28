@@ -283,7 +283,7 @@ class QuotePresenter(QObject):
             self._watchlist_quotes.clear()
             return
         allowed = set(allowed_keys)
-        updated = {code: dict(quote) for code, quote in self._watchlist_quotes.items() if code in allowed}
+        updated = {code: dict(quote, stale=True) for code, quote in self._watchlist_quotes.items() if code in allowed}
         for code in allowed:
             quote = raw_data.get(code)
             if not isinstance(quote, dict):
@@ -629,7 +629,7 @@ class QuotePresenter(QObject):
 
     def reproject(self, *, reformat: bool = True):
         if reformat and self._latest_quotes and self._last_keys:
-            self._format_rows({key: self._latest_quotes[key] for key in self._last_keys if key in self._latest_quotes})
+            self._format_rows({key: self._latest_quotes.get(key) for key in self._last_keys})
         self.project_rows(
             self._last_full_rows,
             self._last_color_roles,
@@ -710,6 +710,12 @@ class QuotePresenter(QObject):
             type_ = entry.get("type") or code_info.get("type")
             market = entry.get("market") or code_info.get("market") or ""
             display_code = entry.get("code") or code_info.get("code") or c
+            if not d or d.get("stale"):
+                label = entry.get("name") or (d or {}).get("name") or display_code
+                full_rows.append({"名称": label, "现价": "未更新" if d else "暂无"})
+                full_color_roles.append({})
+                sort_values.append({})
+                continue
             derived = (self.window.history.quote_metrics({**code_info, **entry}, d)
                        if hasattr(self.window, "history") else {})
             row, color_roles, row_sort_values = format_quote(
@@ -738,9 +744,8 @@ class QuotePresenter(QObject):
         if len(payload) > 3 and payload[3] != self._quote_generation:
             return
         if watchlist_only:
-            if ok and isinstance(data, dict):
-                self._merge_watchlist_quotes(data, self.window.watchlist_tracked_codes)
-                self.quotes_updated.emit()
+            self._merge_watchlist_quotes(data if ok and isinstance(data, dict) else {}, self.window.watchlist_tracked_codes)
+            self.quotes_updated.emit()
             return
         raw_data = data if ok and isinstance(data, dict) else {}
         raw_breadth = raw_data.get(MARKET_BREADTH_KEY)
@@ -755,6 +760,10 @@ class QuotePresenter(QObject):
             # 请求期间可能删除、取消勾选或调整顺序，以当前自选列表为准。
             data = {code: raw_data[code] for code in checked_codes if code in raw_data}
         if not ok:
+            self._latest_quotes = {key: dict(value, stale=True) for key, value in self._latest_quotes.items()}
+            self._rebuild_quote_index()
+            self._merge_watchlist_quotes({}, tracked_unchecked)
+            self.quotes_updated.emit()
             self.window.hide_controller.cancel_countdown()
             self.window._show_message(error or "请求失败", is_error=True)
             self.window._fit_to_contents()
@@ -770,10 +779,10 @@ class QuotePresenter(QObject):
             if old_time is not None and (new_time is None or new_time < old_time):
                 data[code] = old
 
-        self._last_keys = list(data)
+        self._last_keys = list(checked_codes)
         # Retain the last accepted time through partial/empty responses, so a
         # later response cannot roll back an instrument that was briefly absent.
-        self._latest_quotes = {code: dict(data.get(code, previous.get(code)))
+        self._latest_quotes = {code: dict(data[code]) if code in data else dict(previous[code], stale=True)
                                for code in checked_codes if code in data or code in previous}
         self._rebuild_quote_index()
         self._merge_watchlist_quotes(raw_data, tracked_unchecked)
@@ -796,8 +805,8 @@ class QuotePresenter(QObject):
         if hasattr(self.window, "history"):
             self.window.history.sync_quotes()
 
-        self._format_rows(data)
-        if data:
+        self._format_rows({key: self._latest_quotes.get(key) for key in self._last_keys})
+        if checked_codes:
             self.window._clear_message()
         else:
             self.window._show_message("请在设置面板中添加自选股", is_error=True)

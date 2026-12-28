@@ -149,19 +149,15 @@ def request_quote_details(instrument, fundamentals=None):
 
 def _as_float(value) -> float:
     """把行情数字转为 float；盘前的 '-'、空值等占位符按 0 处理。"""
-    try:
-        return float(value) if value not in (None, "", "-", "--") else 0.0
-    except (TypeError, ValueError):
-        log_error("行情数值格式异常")
-        return 0.0
+    number = float(value) if value not in (None, "", "-", "--") else 0.0
+    if not math.isfinite(number):
+        raise ValueError("行情数值不是有限数")
+    return number
 
 
 def _as_int(value) -> int:
-    try:
-        return int(_as_float(value))
-    except (OverflowError, ValueError):
-        log_error("行情整数格式异常")
-        return 0
+    return int(_as_float(value))
+
 
 def _new_entry(name, opening, prev_close, current, high, low,
                vol, amt, pur_vol, pur_price, sell_vol, sell_price,
@@ -370,20 +366,57 @@ def parse_sina_market_breadth(parts: list) -> dict | None:
     }
 
 
+def _parse_sina_record(instrument, parts):
+    market = str(instrument.get("market") or "").strip().lower()
+    is_index = instrument.get("type") == "指"
+    if instrument.get("type") == "期" or not market:
+        required, parser, args = 18, _parse_sina_futures, ()
+    elif market == "hk":
+        required, parser, args = 19, _parse_sina_hk, (is_index,)
+    elif market == "us":
+        required, parser, args = 27, _parse_sina_us, (is_index,)
+    elif market == "gb":
+        required, parser, args = 12, _parse_sina_global, ()
+    else:
+        required, parser, args = 32, _parse_sina_a, (is_index, market)
+    if len(parts) < required:
+        raise ValueError("行情字段不完整")
+    entry = parser(parts, *args)
+    if any(len(entry[field]) != 5 for field in ("purchaser_vol", "purchaser_price", "seller_vol", "seller_price")):
+        raise ValueError("行情盘口不完整")
+    if entry["date"] not in ("", "0") and quote_timestamp(entry) is None:
+        raise ValueError("行情时间无效")
+    if max(entry["current_price"], entry["prev_close"], entry["purchaser_price"][0]) <= 0:
+        raise ValueError("行情价格不可用")
+    return entry
+
+
 def request_quote(instruments: dict[str, dict], *, include_breadth: bool = False) -> dict:
-    """新浪财经实时行情。输入和输出均以代码表 key 为索引。"""
+    """按批收集新浪有效快照，单批故障不能丢弃其他批已返回的报价。"""
     data = {}
-    if not instruments:
-        return {}
-    if len(instruments) > 120:
-        items = list(instruments.items())
-        for offset in range(0, len(items), 120):
-            batch = dict(items[offset:offset + 120])
-            if include_breadth and offset == 0:
-                data.update(request_quote(batch, include_breadth=True))
-            else:
-                data.update(request_quote(batch))
-        return data
+    items = list(instruments.items())
+    failure = None
+    for offset in range(0, len(items), 120):
+        batch = dict(items[offset:offset + 120])
+        try:
+            data.update(_request_batch(batch, include_breadth and offset == 0))
+        except (requests.RequestException, ValueError) as error:
+            failure = error
+            status = getattr(getattr(error, "response", None), "status_code", None)
+            if status in (401, 403, 429) or isinstance(error, (requests.exceptions.SSLError, requests.exceptions.ProxyError)):
+                break
+    if failure is not None:
+        if not any(key != MARKET_BREADTH_KEY for key in data):
+            raise failure
+        if isinstance(failure, requests.RequestException):
+            report_request_error("新浪部分行情", failure)
+        else:
+            log_error("新浪部分行情批次解析失败")
+    return data
+
+
+def _request_batch(instruments, include_breadth):
+    data = {}
     requested = {}
     labels = []
     for key, instrument in instruments.items():
@@ -404,46 +437,27 @@ def request_quote(instruments: dict[str, dict], *, include_breadth: bool = False
     finally:
         response.close()
     matched = False
-    for line in text.split("\n"):
-        if not line or '"' not in line:
-            continue
-        key = line.split('="')[0]
-        body = line.split('="')[1]
-        if '"' not in body:
-            continue
-        parts = body.split('"', 1)[0].split(",")
-        if "hq_str_" not in key:
-            continue
-        sname = key.split("hq_str_", 1)[1].strip()
-        if include_breadth and sname.lower() == MARKET_BREADTH_SYMBOL:
-            breadth = parse_sina_market_breadth(parts)
-            if breadth is not None:
-                data[MARKET_BREADTH_KEY] = breadth
-            continue
-        request_info = requested.get(sname.lower())
-        if request_info is None:
-            continue
-        matched = True
-        if len(parts) < 3:
-            continue
-        canonical_key, instrument = request_info
-        market = str(instrument.get("market", "") or "").strip().lower()
-        is_index = str(instrument.get("type", "") or "").strip() == "指"
-        if instrument.get("type") == "期":
-            entry = _parse_sina_futures(parts)
-        elif market == "hk":
-            entry = _parse_sina_hk(parts, is_index=is_index)
-        elif market == "us":
-            entry = _parse_sina_us(parts, is_index=is_index)
-        elif market == "gb":
-            entry = _parse_sina_global(parts)
-        elif market in {"sh", "sz", "bj"}:
-            entry = _parse_sina_a(parts, is_index=is_index, market=market)
-        elif not market:
-            entry = _parse_sina_futures(parts)
-        else:
-            continue
-        data[canonical_key] = entry
+    rejected = 0
+    for symbol, body in re.findall(r'hq_str_([A-Za-z0-9_.-]+)\s*=\s*"([^"\r\n]*)"', text):
+        sname = symbol.lower()
+        parts = body.split(",")
+        try:
+            if include_breadth and sname == MARKET_BREADTH_SYMBOL:
+                breadth = parse_sina_market_breadth(parts)
+                if breadth is not None:
+                    data[MARKET_BREADTH_KEY] = breadth
+                continue
+            if sname not in requested:
+                continue
+            matched = True
+            if not body:
+                continue
+            canonical_key, instrument = requested[sname]
+            data[canonical_key] = _parse_sina_record(instrument, parts)
+        except (ValueError, TypeError, IndexError, OverflowError):
+            rejected += 1
+    if rejected:
+        log_error(f"新浪行情忽略 {rejected} 条无效记录")
     if not matched:
         raise ValueError("Invalid Sina quote response")
     return data

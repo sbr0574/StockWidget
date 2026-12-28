@@ -76,6 +76,18 @@ class QuoteFreshnessTests(SettingsTestCase):
             self.accept({"sh600000": self.quote(50, time="09:59:00")})
             self.assertEqual(self.window.quotes.quote_for(self.codes["sh600000"])["current_price"], 100)
 
+    def test_partial_response_keeps_row_identity_and_marks_last_snapshot_stale(self):
+        presenter = self.window.quotes
+        self.accept({"sh600001": self.quote()})
+        self.assertEqual(presenter._last_keys, list(self.codes))
+        self.assertEqual(presenter._last_full_rows[0]["现价"], "暂无")
+        self.accept({"sh600000": self.quote()})
+        self.assertTrue(presenter.watchlist_quotes()["sh600001"]["stale"])
+        self.assertEqual(presenter._last_full_rows[1]["现价"], "未更新")
+        self.assertEqual(presenter.instrument_at("float", 1)["code"], "600001")
+        self.accept({"sh600001": self.quote(101)})
+        self.assertFalse(presenter.watchlist_quotes()["sh600001"].get("stale"))
+
     def test_invalidation_accepts_fresh_state_and_rejects_late_previous_result(self):
         self.accept({"sh600000": self.quote()})
         generation = self.window.quotes._quote_generation

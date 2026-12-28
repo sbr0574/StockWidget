@@ -155,6 +155,21 @@ class SinaQuoteTransportTests(unittest.TestCase):
         with patch("stockwidget.data.quotes.requests.get",return_value=denied):
             with self.assertRaises(requests.HTTPError): request_quote({"sh600000":SHARE})
 
+    def test_invalid_record_and_timeout_do_not_discard_other_quotes(self):
+        codes = {f"sh{n:06}": {"market": "sh", "code": f"{n:06}"} for n in range(121)}
+        valid = self.response("sh000000")
+        valid.text += '\nvar hq_str_sh000001="股,1,2";\nvar hq_str_sh000002="股,1,2,3,4,5,6,7,8,9";'
+        valid.text += "\n" + self.response("sh000003").text.replace(",11,", ",NaN,")
+        valid.text += "\n" + self.response("sh000004").text.replace("15:00:00", "99:00:00")
+        for batches, expected in (([valid, requests.Timeout()], "sh000000"),
+                                  ([requests.Timeout(), self.response("sh000120")], "sh000120")):
+            with patch("stockwidget.data.quotes.requests.get", side_effect=batches):
+                ok, data, error = fetch_quote_result(codes)
+                self.assertTrue(ok)
+                self.assertIsNone(error)
+                self.assertEqual(list(data), [expected])
+                self.assertEqual(len(data[expected]["seller_price"]), 5)
+
     def test_large_watchlists_are_batched_and_html_is_not_successful_empty_data(self):
         instruments={f"sh{n:06}":{"market":"sh","code":f"{n:06}"} for n in range(121)}
         def get(url,**kwargs):
