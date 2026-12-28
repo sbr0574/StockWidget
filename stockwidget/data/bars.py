@@ -215,7 +215,7 @@ def minute_gaps(bars, instrument, current):
                 candidate += timedelta(minutes=1)
     dates = {current.date(), *(stamp.date() for stamp in observed)}
     sessions = _minute_sessions(instrument)
-    is_global = instrument.get("market") == "gb"
+    is_global = instrument.get("market") in {"gb", "fx"}
     for date in dates:
         midnight = datetime.combine(date, datetime.min.time())
         date_str = date.isoformat()
@@ -1163,6 +1163,20 @@ def _parse_us_minutes(text):
     return _ordered(bars)
 
 
+def _parse_fx_daily(text):
+    payload = _sina_payload(text)
+    if not isinstance(payload, str):
+        return ()
+    bars = []
+    for item in payload.split("|"):
+        try:
+            day, opening, low, high, close = item.split(",")[:5]
+            bars.append(make_bar(day, opening, high, low, close))
+        except ValueError:
+            continue
+    return _ordered(bars)
+
+
 def request_sina_bars(instrument, view):
     market, code = instrument.get("market", ""), str(instrument.get("code", ""))
     daily = view == "daily"
@@ -1171,6 +1185,12 @@ def request_sina_bars(instrument, view):
         method = "getDailyKLine" if daily else "getFewMinLine"
         url = "https://stock2.finance.sina.com.cn/futures/api/jsonp.php/=/InnerFuturesNewService." + method
         params = {"symbol": code.upper(), "type": market_now(instrument).strftime("%Y_%m_%d") if daily else "1"}
+    elif market == "fx":
+        method = "getDayKLine" if daily else "getMinKline"
+        url = "https://vip.stock.finance.sina.com.cn/forex/api/jsonp.php/=/NewForexService." + method
+        params = {"symbol": _sina_code(instrument)}
+        if not daily:
+            params.update(scale=1, datalen=7200)
     elif market in {"sh", "sz", "bj"}:
         url = "https://quotes.sina.cn/cn/api/jsonp_v2.php/=/CN_MarketDataService.getKLineData"
         params = {"symbol": _sina_code(instrument), "scale": 240 if daily else 1,
@@ -1202,7 +1222,9 @@ def request_sina_bars(instrument, view):
         text = response.text
     finally:
         response.close()
-    if market in {"hk", "us"} and daily:
+    if market == "fx" and daily:
+        bars = _parse_fx_daily(text)
+    elif market in {"hk", "us"} and daily:
         bars = decode_sina_daily(text)
     elif market == "us":
         bars = _parse_us_minutes(text)

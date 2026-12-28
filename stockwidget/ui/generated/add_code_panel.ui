@@ -116,6 +116,16 @@
        </widget>
       </item>
       <item>
+       <widget class="FilledCheckBox" name="category_filter_fx">
+        <property name="text">
+         <string>汇率</string>
+        </property>
+        <property name="checked">
+         <bool>true</bool>
+        </property>
+       </widget>
+      </item>
+      <item>
        <spacer name="categoryFilterSpacer">
         <property name="orientation">
          <enum>Qt::Orientation::Horizontal</enum>

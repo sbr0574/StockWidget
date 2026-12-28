@@ -1,5 +1,6 @@
 """Floating chart popup and bounded asynchronous history request lifecycle."""
 
+from dataclasses import replace
 import sys
 import threading
 import time
@@ -128,6 +129,7 @@ class HistoryDialog(QDialog):
         self._context_menu = None
         self._native_resize_cursor = False
         self._book_enabled = False
+        self._fx_mode = False
         self._details_enabled = False
         self._breadth_mode = False
         self._overview_mode = False
@@ -299,7 +301,8 @@ class HistoryDialog(QDialog):
         book_label = "涨跌分布" if (self._overview_mode or self._breadth_mode) else "五档"
         self.order_book_button.setToolTip(book_label)
         self.order_book_button.setAccessibleName(book_label)
-        self.order_book_button.setEnabled(self._overview_mode or self.view == "intraday")
+        self.order_book_button.setEnabled(self._overview_mode or (self.view == "intraday" and not self._fx_mode))
+        self.volume_button.setEnabled(self._overview_mode or not self._fx_mode)
         self.details_button.setEnabled(not self._overview_mode)
 
     def _resize_anchored(self, target_size: QSize, anchor_rect: QRect | None):
@@ -388,8 +391,12 @@ class HistoryDialog(QDialog):
             if self.close_button.isEnabled():
                 self.close_button.click()
 
-    def set_chart_options(self, options, unit_mode):
+    def set_chart_options(self, options, unit_mode, *, fx=False):
         restoring, self._restoring = self._restoring, True
+        self._fx_mode = fx
+        if fx and not self._overview_mode:
+            options = replace(options, chart_volume_enabled=False, chart_order_book_enabled=False)
+        self._sync_top_buttons()
         self._sync_shortcuts(options)
         anchor_rect = self.frameGeometry() if self.isVisible() else None
         if self.pin_button.isChecked() != options.chart_popup_pinned:
@@ -1491,6 +1498,7 @@ class HistoryController(QObject):
             and not self.dialog.overview_mode
             and self.window.view_options.chart_details_enabled
             and self.instrument is not None
+            and self.instrument.get("market") != "fx"
         )
 
     def _overview_return_instrument(self):
@@ -1510,7 +1518,7 @@ class HistoryController(QObject):
         self.window.quotes.sync_market_breadth(self.needs_market_breadth())
         self.window.quotes.set_detail_instrument(self.instrument if self.needs_quote_details() else None)
         if enabled:
-            self._update_details()
+            self._apply_chart_options()
             self._refresh_overview()
         else:
             self._apply_chart_options()
@@ -1636,7 +1644,7 @@ class HistoryController(QObject):
         if self.dialog:
             options = self.window.view_options
             self.dialog.set_breadth_mode(is_cn_index(self.instrument))
-            self.dialog.set_chart_options(options, self.window.unit_mode)
+            self.dialog.set_chart_options(options, self.window.unit_mode, fx=(self.instrument or {}).get("market") == "fx")
             self._update_details()
 
     def _sync_navigation_buttons(self):

@@ -3,7 +3,7 @@
 ################################################################################
 ## Form generated from reading UI file 'add_code_panel.ui'
 ##
-## Created by: Qt User Interface Compiler version 6.11.3
+## Created by: Qt User Interface Compiler version 6.9.3
 ##
 ## WARNING! All changes made in this file will be lost when recompiling UI file!
 ################################################################################
@@ -79,6 +79,12 @@ class Ui_AddCodePanel(object):
         self.category_filter_futures.setChecked(True)
 
         self.categoryFilterLayout.addWidget(self.category_filter_futures)
+
+        self.category_filter_fx = FilledCheckBox(self.category_filters)
+        self.category_filter_fx.setObjectName(u"category_filter_fx")
+        self.category_filter_fx.setChecked(True)
+
+        self.categoryFilterLayout.addWidget(self.category_filter_fx)
 
         self.categoryFilterSpacer = QSpacerItem(0, 0, QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
 
@@ -200,6 +206,7 @@ class Ui_AddCodePanel(object):
         self.category_filter_fund.setText(QCoreApplication.translate("AddCodePanel", u"\u57fa\u91d1", None))
         self.category_filter_index.setText(QCoreApplication.translate("AddCodePanel", u"\u6307\u6570", None))
         self.category_filter_futures.setText(QCoreApplication.translate("AddCodePanel", u"\u671f\u8d27", None))
+        self.category_filter_fx.setText(QCoreApplication.translate("AddCodePanel", u"\u6c47\u7387", None))
         self.region_filter_title.setText(QCoreApplication.translate("AddCodePanel", u"\u5730\u533a", None))
         self.region_filter_all.setText(QCoreApplication.translate("AddCodePanel", u"\u5168\u9009", None))
         self.region_filter_sh.setText(QCoreApplication.translate("AddCodePanel", u"\u6caa", None))

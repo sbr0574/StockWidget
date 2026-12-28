@@ -36,7 +36,7 @@ def cache_state(instrument, now):
         active = local.weekday() < 5 and opening <= minutes < closing
         phase = "before" if minutes < opening else "open" if minutes < closing else "closed"
     # Unknown global exchanges: poll conservatively, do not freeze a guessed close.
-    if instrument.get("market") == "gb":
+    if instrument.get("market") in {"gb", "fx"}:
         active, phase = True, "unknown"
     if local.weekday() >= 5 and not active:
         while day.weekday() >= 5:

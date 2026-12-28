@@ -53,4 +53,6 @@ def currency_for_market(market, kind="", code="", currency=None):
 
 def price_precision(security_type, market="", code=""):
     """同一证券在浮窗、盘口、持仓和图表中使用同一精度。"""
+    if market == "fx":
+        return 6
     return 3 if security_type == "基" or market == "us" or _shanghai_b(market, code) else 2

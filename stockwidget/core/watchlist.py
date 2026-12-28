@@ -13,6 +13,7 @@ _SPECIAL_CATEGORIES = {
     "基": "fund",
     "指": "index",
     "期": "futures",
+    "汇": "fx",
 }
 _WHITESPACE_RE = re.compile(r"\s+")
 
@@ -52,7 +53,7 @@ def normalize_stock_entry(item: dict) -> dict:
 
 
 def _entry_category(type_: str) -> str:
-    """将现有 type 标签归入四个互斥类别。"""
+    """将现有 type 标签归入互斥类别。"""
     return _SPECIAL_CATEGORIES.get(str(type_ or "").strip(), "stock")
 
 
@@ -381,8 +382,8 @@ def compute_watchlist_holdings(
         code = info.get("code") or str(key).removeprefix(market)
         currency = currency_for_market(market, kind, code, info.get("currency"))
         precision = price_precision(kind, market, code)
-        shares = None if kind == "指" else parse_holding_shares(info.get("shares"))
-        cost = None if kind == "指" else parse_positive_cost(info.get("cost"))
+        shares = None if kind in {"指", "汇"} else parse_holding_shares(info.get("shares"))
+        cost = None if kind in {"指", "汇"} else parse_positive_cost(info.get("cost"))
         current_price, prev_close = effective_quote_prices(quotes.get(key))
 
         market_value = None
@@ -507,12 +508,12 @@ def normalize_watchlist(watchlist: dict, codes: dict | None = None) -> dict:
                 entry[field] = metadata[field]
         entry["checked"] = bool(entry.get("checked", True))
         entry["type"] = str(entry.get("type", "") or "").strip()
-        is_index = entry["type"] == "指"
-        val = None if is_index else parse_positive_cost(entry.get("cost"))
+        read_only = entry["type"] in {"指", "汇"}
+        val = None if read_only else parse_positive_cost(entry.get("cost"))
         if val is not None and val.is_integer():
             val = int(val)
         entry["cost"] = val
-        shares = None if is_index else parse_holding_shares(entry.get("shares"))
+        shares = None if read_only else parse_holding_shares(entry.get("shares"))
         if shares is not None and shares.is_integer():
             shares = int(shares)
         entry["shares"] = shares

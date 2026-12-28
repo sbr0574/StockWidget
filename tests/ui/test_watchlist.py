@@ -382,6 +382,24 @@ class AddCodePanelInputTests(QtTestCase):
 
 
 class WatchlistDialogTests(SettingsTestCase):
+    def test_fx_category_can_search_add_and_check_a_pair_without_position_fields(self):
+        from stockwidget.core.exchange_rates import FX_CODES
+        dialog, win = self._make_dialog(codes={**CODES, **FX_CODES})
+        editor = dialog.watchlist_editor
+        editor._show_add_code_panel()
+        panel = editor.add_code_panel
+        for key, box in panel.category_filters.option_checkboxes.items():
+            box.setChecked(key == "fx")
+        for term in ("USD/CNY", "美元人民币", "usdcny"):
+            panel.search_input.setText(term)
+            panel.refresh_results(reset_page=True)
+            self.assertEqual(panel.result_model.item(0).data(ENTRY_ROLE)["key"], "fxusdcny")
+        panel._activate_index(panel.result_model.index(0, 0))
+        self.assertIn("fxusdcny", win.checked_codes)
+        self.assertEqual(win.watchlist["fxusdcny"]["name"], "美元兑人民币")
+        for col in (COL_HOLDING, COL_COST_PRICE):
+            self.assertFalse(editor.list_codes.item(0, col).flags() & Qt.ItemIsEditable)
+
     def test_close_and_unrelated_edit_preserve_unknown_symbols_precision_and_pages(self):
         from stockwidget.data.quotes import _sina_code
         saved = {
@@ -577,7 +595,7 @@ class WatchlistDialogTests(SettingsTestCase):
         self.assertEqual(panel.search_input.placeholderText(), SEARCH_PLACEHOLDER)
         self.assertEqual(
             [box.text() for box in panel.category_filters.option_checkboxes.values()],
-            ["股票", "基金", "指数", "期货"],
+            ["股票", "基金", "指数", "期货", "汇率"],
         )
         self.assertEqual(
             [box.text() for box in panel.region_filters.option_checkboxes.values()],

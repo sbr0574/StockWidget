@@ -80,7 +80,7 @@ def quote_detail_values(quote, instrument, details=None):
     })
     if volume and not (result["inside_volume"] or result["outside_volume"]):
         result["inside_volume"] = result["outside_volume"] = None
-    if instrument.get("type") in {"指", "基", "期"}:
+    if instrument.get("type") in {"指", "基", "期", "汇"}:
         for key in ("pe_ttm", "pe_static", "pe_dynamic", "pb", "market_cap", "total_shares",
                     "float_market_cap", "float_shares", "turnover_rate", "inside_volume", "outside_volume"):
             result[key] = None
@@ -526,7 +526,7 @@ def format_quote(
 
     # 名称显示
     name = f"({security_type})" if security_type is not None and options.type_visible else ""
-    name += f"{display_code} " if options.code_visible else ""
+    name += f"{display_code.upper() if market == 'fx' else display_code} " if options.code_visible else ""
     if options.name_length == -1:
         name += data["name"]
     else:
@@ -600,7 +600,7 @@ def format_quote(
         profit_label = "-"
         profit_sign = 0
 
-    is_index = security_type == "指"
+    is_index = security_type in {"指", "汇"}
     english_units = should_use_english_units(options.unit_mode, market)
     bid_ask = (BidAskCell("-", "-") if is_index else BidAskCell(
         b1_label, s1_label, direction_color_role(b1_color_sign), direction_color_role(s1_color_sign), marker))

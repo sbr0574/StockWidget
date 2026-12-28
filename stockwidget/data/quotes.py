@@ -203,6 +203,8 @@ def _sina_code(instrument: dict) -> str:
         return "rt_hk" + code.upper()
     if market == "us":
         return "gb_" + code
+    if market == "fx" and re.fullmatch("[a-z]{6}", code):
+        return "fx_s" + code
     if market == "gb":
         return "b_" + code.upper()
     if not market:
@@ -366,11 +368,22 @@ def parse_sina_market_breadth(parts: list) -> dict | None:
     }
 
 
+def _parse_sina_fx(parts, instrument):
+    """新浪 fx_s 快照中第 8 项为最新价，3 为昨收，5 至 7 为开高低。"""
+    return _new_entry(
+        name=instrument.get("name") or parts[9], opening=parts[5], prev_close=parts[3], current=parts[8],
+        high=parts[6], low=parts[7], vol=0, amt=0,
+        pur_vol=_Z5, pur_price=_Z5, sell_vol=_Z5, sell_price=_Z5, date=parts[17], time=parts[0],
+    )
+
+
 def _parse_sina_record(instrument, parts):
     market = str(instrument.get("market") or "").strip().lower()
     is_index = instrument.get("type") == "指"
     if instrument.get("type") == "期" or not market:
         required, parser, args = 18, _parse_sina_futures, ()
+    elif market == "fx":
+        required, parser, args = 18, _parse_sina_fx, (instrument,)
     elif market == "hk":
         required, parser, args = 19, _parse_sina_hk, (is_index,)
     elif market == "us":

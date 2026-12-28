@@ -757,7 +757,9 @@ class WatchlistEditor(QObject):
             entry = normalize_watchlist({value_key: metadata or {}}, self._codes).get(value_key, {})
             entry["name"] = str(name or "").strip() or entry.get("name", "")
             display_code = entry.get("code") or display_code or value_key
-            is_index = entry.get("type") == "指"
+            if entry.get("market") == "fx":
+                display_code = display_code.upper()
+            read_only = entry.get("type") in {"指", "汇"}
 
             check_item = self.list_codes.item(row, COL_CHECK)
             if check_item is None:
@@ -785,12 +787,12 @@ class WatchlistEditor(QObject):
             if shares_item is None:
                 shares_item = QTableWidgetItem("")
                 self.list_codes.setItem(row, COL_HOLDING, shares_item)
-            if is_index:
-                # 指数不允许设置持仓
+            if read_only:
+                # 指数和汇率不允许设置持仓
                 shares_item.setFlags(readonly_flags)
                 shares_item.setText("")
                 shares_item.setData(Qt.UserRole, None)
-                shares_item.setToolTip("指数不支持设置持仓")
+                shares_item.setToolTip("指数和汇率不支持设置持仓")
             else:
                 shares_item.setFlags(editable_flags)
                 shares_item.setText(format_shares(shares, editable=True))
@@ -801,12 +803,12 @@ class WatchlistEditor(QObject):
             if cost_item is None:
                 cost_item = QTableWidgetItem("")
                 self.list_codes.setItem(row, COL_COST_PRICE, cost_item)
-            if is_index:
-                # 指数不允许设置成本
+            if read_only:
+                # 指数和汇率不允许设置成本
                 cost_item.setFlags(readonly_flags)
                 cost_item.setText("")
                 cost_item.setData(Qt.UserRole, None)
-                cost_item.setToolTip("指数不支持设置成本")
+                cost_item.setToolTip("指数和汇率不支持设置成本")
             else:
                 cost_item.setFlags(editable_flags)
                 cost_item.setText(format_shares(cost, editable=True))

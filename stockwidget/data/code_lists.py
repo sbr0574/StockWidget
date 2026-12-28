@@ -17,6 +17,7 @@ from stockwidget.constants import (
     CODE_LIST_LABELS,
 )
 from stockwidget.core.config_store import data_cache_dir, load_file, save_file
+from stockwidget.core.exchange_rates import FX_CODES
 from stockwidget.data.network_errors import report_request_error
 from stockwidget.diagnostics import log_error
 
@@ -331,4 +332,4 @@ class CodeListManager:
             payload = self._payloads.get(filename)
             if _valid_codes(payload):
                 merged.update(payload["codes"])
-        self._codes = merged
+        self._codes = {**merged, **FX_CODES}

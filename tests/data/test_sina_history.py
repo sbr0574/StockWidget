@@ -20,6 +20,24 @@ SHARE = {"market": "sh", "code": "600000", "type": "沪"}
 
 
 class SinaDailyCodecTests(unittest.TestCase):
+    def test_fx_snapshot_daily_and_minute_use_sina_pair_direction(self):
+        from stockwidget.core.exchange_rates import FX_CODES
+        from stockwidget.core.quote_presentation import format_quote
+        instrument = FX_CODES["fxusdcny"]
+        raw = "10:00:00,7.11,7.12,7.09,100,7.10,7.13,7.08,7.1155,在岸人民币,0,0,0,,0,0,,2026-11-23"
+        with patch("stockwidget.data.quotes.requests.get", return_value=Mock(text=f'var hq_str_fx_susdcny="{raw}";')):
+            quote = request_quote({"fxusdcny": instrument})["fxusdcny"]
+        self.assertEqual((quote["current_price"], quote["prev_close"]), (7.1155, 7.09))
+        row, _, _ = format_quote(quote, "汇", "usdcny", market="fx")
+        self.assertEqual((row["现价"].strip(), row["成交量"]), ("7.115500", "-"))
+        daily = '=("2026-11-20,7.10,7.08,7.13,7.1155,|invalid");'
+        minute = '=([{"d":"2026-11-20 10:00","o":"7.1","h":"7.13","l":"7.08","c":"7.1155"}]);'
+        for view, data in (("daily", daily), ("intraday", minute)):
+            with patch("stockwidget.data.bars.requests.get", return_value=Mock(text=data)) as get:
+                bar, = request_sina_bars(instrument, view)
+                self.assertEqual(get.call_args.kwargs["params"]["symbol"], "fx_susdcny")
+                self.assertEqual((bar.open, bar.high, bar.low, bar.close), (7.10, 7.13, 7.08, 7.1155))
+
     def test_daily_delta_prices_volume_and_dates_match_reference(self):
         bars = decode_sina_daily(DAILY + " /* optional transport signature */")
         self.assertEqual([bar.time for bar in bars], ["1990-12-20", "1990-12-21"])

@@ -65,6 +65,7 @@ CATEGORY_FILTER_ITEMS = (
     ("基金", "fund"),
     ("指数", "index"),
     ("期货", "futures"),
+    ("汇率", "fx"),
 )
 REGION_FILTER_ITEMS = (
     ("沪", "sh"),

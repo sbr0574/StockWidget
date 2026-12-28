@@ -98,7 +98,9 @@ class CodeListManagerTests(unittest.TestCase):
         manager = _load_manager(self.resources, self.local_status, Mock())
 
         self.assertEqual(manager.state(), ("cached", self.local_date))
-        self.assertEqual(len(manager.codes()), len(CODE_LIST_FILES))
+        from stockwidget.core.exchange_rates import FX_CODES
+        self.assertEqual(len(manager.codes()), len(CODE_LIST_FILES) + len(FX_CODES))
+        self.assertEqual(manager.codes()["fxusdcny"]["market"], "fx")
 
     def test_category_stats_returns_ordered_labels_counts_and_dates(self):
         from stockwidget.constants import CODE_LIST_LABELS
