@@ -5,7 +5,7 @@ from math import isfinite
 import re
 import unicodedata
 
-from stockwidget.core.prices import effective_quote_prices
+from stockwidget.core.prices import currency_for_market, effective_quote_prices, price_precision
 
 
 _DIRECT_REGIONS = frozenset(("sh", "sz", "bj", "hk", "us"))
@@ -267,18 +267,6 @@ CURRENCY_LABELS = {
 }
 
 
-def currency_for_market(market: str, kind: str = "") -> str:
-    """按市场标识归类持仓币种；沪深北及国内期货归人民币。"""
-    normalized = _normalize_text(market)
-    if normalized == "hk":
-        return "HKD"
-    if normalized == "us":
-        return "USD"
-    if normalized in {"sh", "sz", "bj", ""} or str(kind or "").strip() == "期":
-        return "CNY"
-    return "OTHER"
-
-
 def format_shares(value: float | None, *, editable: bool = False) -> str:
     """格式化持仓数量：编辑态无千分位，展示态带千分位且保留有效小数。"""
     parsed = parse_holding_shares(value)
@@ -390,8 +378,9 @@ def compute_watchlist_holdings(
         info = entry if isinstance(entry, dict) else {}
         market = _normalize_text(info.get("market", ""))
         kind = str(info.get("type", "") or "").strip()
-        currency = currency_for_market(market, kind)
-        precision = 3 if kind == "基" or market == "us" else 2
+        code = info.get("code") or str(key).removeprefix(market)
+        currency = currency_for_market(market, kind, code, info.get("currency"))
+        precision = price_precision(kind, market, code)
         shares = None if kind == "指" else parse_holding_shares(info.get("shares"))
         cost = None if kind == "指" else parse_positive_cost(info.get("cost"))
         current_price, prev_close = effective_quote_prices(quotes.get(key))
@@ -471,7 +460,7 @@ def compute_watchlist_holdings(
         )
 
     summaries: list[CurrencyHoldingSummary] = []
-    for currency in CURRENCY_ORDER:
+    for currency in (*CURRENCY_ORDER, *sorted(groups.keys() - set(CURRENCY_ORDER))):
         bucket = groups.get(currency)
         if not bucket:
             continue

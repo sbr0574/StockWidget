@@ -405,7 +405,7 @@ class HistoryChart(QWidget):
         self.set_periods(periods if average else ())
 
     def _price(self, value):
-        precision = price_precision(self.instrument.get("type"), self.instrument.get("market", ""))
+        precision = price_precision(self.instrument.get("type"), self.instrument.get("market", ""), self.instrument.get("code"))
         return f"{value:.{precision}f}"
 
     def axis_font(self, base: QFont | None = None) -> QFont:
@@ -444,7 +444,7 @@ class HistoryChart(QWidget):
             prices.extend(self.session_range)
             radius = max(abs(price - self.reference_price) for price in prices)
             if not radius:
-                radius = 10 ** -price_precision(self.instrument.get("type"), self.instrument.get("market", ""))
+                radius = 10 ** -price_precision(self.instrument.get("type"), self.instrument.get("market", ""), self.instrument.get("code"))
             return self.reference_price - radius, self.reference_price + radius
         values = [price for bar in self.bars for price in ((bar.low, bar.high) if self.view == "daily" else (bar.close,))]
         if self.view == "daily":

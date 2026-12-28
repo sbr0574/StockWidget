@@ -86,7 +86,7 @@ def compute_quote_header_data(instrument, quote, unit_mode, volume_ratio=None, d
     if not quote or quote.get("stale"):
         return code_text, items
     market, kind = instrument.get("market", ""), instrument.get("type")
-    precision = price_precision(kind, market)
+    precision = price_precision(kind, market, instrument.get("code"))
     formatted, roles, values = format_quote(
         quote, kind, instrument.get("code", ""), market=market,
         options=QuoteDisplayOptions(unit_mode=unit_mode),
@@ -653,7 +653,7 @@ class OrderBookWidget(QWidget):
         self.breadth_summary = None
         market, kind = instrument.get("market", ""), instrument.get("type")
         lot = volume_lot_size(kind, market)
-        precision = price_precision(kind, market)
+        precision = price_precision(kind, market, instrument.get("code"))
         previous = quote.get("prev_close", 0)
         purchase, sale = quote.get("purchaser_price", ()), quote.get("seller_price", ())
         auction = bool(purchase and sale and purchase[0] == sale[0] > 0)

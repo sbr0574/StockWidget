@@ -38,6 +38,8 @@
 
     <img width="469" height="349" alt="image" src="https://github.com/user-attachments/assets/54c3a42a-8496-475d-8ccf-3762e254f6cf" />
 
+持仓按证券交易币种分组。[沪市 B 股](https://english.sse.com.cn/start/trading/mechanism/)使用美元并显示三位小数，[深市 B 股](https://investor.szse.cn/knowledge/t20200408_575791.html)使用港币。港股按[港交所证券代号分配方案](https://www.hkex.com.hk/-/media/HKEX-Market/Products/Securities/Stock-Code-Allocation-Plan/scap_c.pdf)区分港币、人民币和美元柜台。
+
 - 浮窗可选显示指标：**名称、现价、涨跌、涨幅、浮盈、一档数量、委比、成交量、成交额、均值、量比、迷你图**。在“数据与显示 → 指标显示”中添加、移除或排序；Windows / macOS 可开关**浮窗与任务栏 / 菜单栏共用指标排布**（默认关闭），下方左右分为**浮窗**和**任务栏 / 菜单栏**指标池，三端均支持**双行**（双行开启时左侧显示 `"1"` / `"2"` 标记），主浮窗切换指标排列方向为“纵向”时改为**双列**（所有指标居中，双行对齐支持左/中/右、双列对齐支持顶部/居中/底部，且始终可编辑）。
 
     <img width="330" height="141" alt="image" src="https://github.com/user-attachments/assets/41207091-8124-4f2f-8794-9c17ce1b0102" />

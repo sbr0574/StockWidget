@@ -193,6 +193,24 @@ class WidgetFormattingTests(unittest.TestCase):
         self.assertEqual(row["名称"], "(基)501001 Te")
         self.assertEqual(row["现价"], "12.346 ")
 
+    def test_b_share_and_hk_counter_currencies_use_the_security_code(self):
+        from stockwidget.core.watchlist import compute_watchlist_holdings
+        for market, code, kind, currency, expected in (
+            ("sh", "900901", "沪", "USD", "0.486"), ("sz", "200011", "深", "HKD", "0.49"),
+            ("hk", "80700", "港", "CNY", "0.49"), ("hk", "00700", "港", "HKD", "0.49"),
+            ("hk", "09618", "港", "HKD", "0.49"), ("hk", "09988", "港", "HKD", "0.49"),
+            ("hk", "09001", "基", "USD", "0.486"), ("hk", "41500", "基", "USD", "0.486"),
+        ):
+            with self.subTest(market=market, code=code):
+                quote = dict(_quote(), current_price=0.486)
+                row, _, _ = format_quote(quote, kind, code, market=market)
+                self.assertEqual(row["现价"].strip(), expected)
+                instrument = {"market": market, "code": code, "type": kind, "shares": 100}
+                rows, summaries = compute_watchlist_holdings({"key": instrument}, {"key": quote})
+                self.assertEqual(rows["key"].currency, currency)
+                self.assertEqual(summaries[0].currency, currency)
+                self.assertEqual(rows["key"].precision, len(expected.split(".")[1]))
+
     def test_market_units_and_explicit_overrides_apply_to_volume_and_amount(self):
         cases = (
             ("us", "美", "aapl", 123456, "auto",

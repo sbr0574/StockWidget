@@ -4,7 +4,7 @@ from dataclasses import dataclass
 import math
 from typing import Mapping, Sequence
 
-from stockwidget.core.prices import effective_quote_prices
+from stockwidget.core.prices import effective_quote_prices, price_precision
 from stockwidget.diagnostics import log_error
 
 
@@ -255,7 +255,7 @@ def format_overview_index(instrument: Mapping, quote: Mapping | None) -> dict:
     name = str(instrument.get("name") or (quote or {}).get("name") or instrument.get("code") or "")
     if not isinstance(quote, Mapping):
         return {"name": name, "price": "—", "change": "—", "change_pct": "—", "role": COLOR_ROLE_TEXT}
-    precision = price_precision(instrument.get("type"), instrument.get("market", ""))
+    precision = price_precision(instrument.get("type"), instrument.get("market", ""), instrument.get("code"))
     current, prev_close = effective_quote_prices(quote)
     if current is None:
         return {"name": name, "price": "—", "change": "—", "change_pct": "—", "role": COLOR_ROLE_TEXT}
@@ -510,11 +510,6 @@ class QuoteDisplayOptions:
     average_period: int = 0
 
 
-def price_precision(security_type, market=""):
-    """Shared price precision for quotes and historical charts."""
-    return 3 if security_type == "基" or market == "us" else 2
-
-
 def format_quote(
     data: dict,
     security_type: str | None,
@@ -593,7 +588,7 @@ def format_quote(
             arrow = "↓"
     k_payload = {"k": (data["opening_price"], data["current_price"], data["high_price"], data["low_price"], data["prev_close"])}
 
-    precision = price_precision(security_type, market)
+    precision = price_precision(security_type, market, display_code)
 
     # 浮盈计算（与成本价比较），仅显示百分比
     profit_pct = None
