@@ -42,6 +42,7 @@ from stockwidget.core.watchlist import (
     format_money,
     format_pnl_percent,
     format_shares,
+    normalize_watchlist,
     parse_holding_shares,
     parse_positive_cost,
     search_suggestions,
@@ -359,7 +360,7 @@ class _TwoLineMetricDelegate(_WatchlistDelegate):
             return
         if self.field == "cost":
             parsed = parse_positive_cost(editor.text())
-            text = "" if parsed is None else f"{parsed:g}"
+            text = format_shares(parsed, editable=True)
             with QSignalBlocker(self.owner.list_codes):
                 model.setData(index, parsed, Qt.UserRole)
             model.setData(index, text, Qt.EditRole)
@@ -369,6 +370,7 @@ class _TwoLineMetricDelegate(_WatchlistDelegate):
 
 class CodeCompleterDelegate(_WatchlistDelegate):
     DETAILS_ROLE = Qt.UserRole + 1
+    SECURITY_ROLE = Qt.UserRole + 2
 
     def __init__(self, owner):
         super().__init__(owner)
@@ -432,7 +434,6 @@ class CodeCompleterDelegate(_WatchlistDelegate):
         if editor.property("_code_editor_initialized"):
             return
         editor.setProperty("_code_editor_initialized", True)
-        self.owner._remember_editor_value(editor, index)
         editor.clear()
 
     def setModelData(self, editor, model, index):
@@ -572,7 +573,10 @@ class WatchlistEditor(QObject):
 
     def close(self):
         self.add_code_panel.hide()
-        self._on_codes_changed(None)
+        for editor in self._viewport.findChildren(QLineEdit):
+            if editor.isVisible() and editor.property("_metric_editor_initialized"):
+                self.list_codes.commitData(editor)
+                self.list_codes.closeEditor(editor, QAbstractItemDelegate.EndEditHint.NoHint)
 
     def eventFilter(self, obj, ev):
         # 表格析构会先销毁模型，再销毁子对象；此时 Python 回调仍可能到达。
@@ -648,7 +652,7 @@ class WatchlistEditor(QObject):
             checked = bool(entry.get("checked", True))
             cost = entry.get("cost")
             shares = entry.get("shares")
-            self._append_code_row(code, entry.get("name", ""), checked, cost, shares)
+            self._append_code_row(code, entry.get("name", ""), checked, cost, shares, entry)
         self._refresh_empty_watchlist_hint()
         self._refresh_holdings_display()
         # 打开面板时不预选任何条目
@@ -659,11 +663,21 @@ class WatchlistEditor(QObject):
         """代码表异步替换后刷新快速搜索和添加面板。"""
         self._codes = codes
         self._search_index_source = None
-        self._ensure_search_index()
+        rows = normalize_watchlist(self._collect_watchlist_from_list(), codes)
+        with QSignalBlocker(self.list_codes.model()):
+            for row in range(self.list_codes.rowCount()):
+                item = self.list_codes.item(row, COL_SECURITY)
+                key = item.data(Qt.UserRole) if item else None
+                if key in rows:
+                    entry = rows[key]
+                    self._set_code_row(row, key, entry["code"], entry["name"], entry["checked"],
+                                       entry["cost"], entry["shares"], entry)
+        self._refresh_holdings_display(rows)
         for editor in self.list_codes.findChildren(CodeSearchEditor):
             if editor.isVisible():
                 self._update_suggestions(editor, editor.text())
         if self.add_code_panel.isVisible():
+            self._ensure_search_index()
             self.add_code_panel.set_context(
                 self._search_index, self._existing_code_keys()
             )
@@ -696,17 +710,17 @@ class WatchlistEditor(QObject):
         ev.accept()
         self._on_codes_changed(None)
 
-    def _append_code_row(self, code: str = "", name: str = "", checked: bool = False, cost=None, shares=None):
+    def _append_code_row(self, code: str = "", name: str = "", checked: bool = False, cost=None, shares=None, metadata=None):
         self._insert_code_row(
-            self.list_codes.rowCount(), code, name, checked, cost, shares
+            self.list_codes.rowCount(), code, name, checked, cost, shares, metadata
         )
 
     def _insert_code_row(self, row: int, code: str = "", name: str = "",
-                         checked: bool = False, cost=None, shares=None):
+                         checked: bool = False, cost=None, shares=None, metadata=None):
         with QSignalBlocker(self.list_codes):
             row = max(0, min(int(row), self.list_codes.rowCount()))
             self.list_codes.insertRow(row)
-            self._set_code_row(row, code, code, name, checked, cost, shares)
+            self._set_code_row(row, code, code, name, checked, cost, shares, metadata)
 
     def _ensure_search_index(self):
         """代码表对象变化时重建索引；普通查询复用已规范化记录。"""
@@ -733,15 +747,16 @@ class WatchlistEditor(QObject):
         return suggestions[0] if suggestions else None
 
     def _set_code_row(self, row: int, value_key: str, display_code: str = "", name: str = "",
-                      checked: bool = False, cost=None, shares=None):
+                      checked: bool = False, cost=None, shares=None, metadata=None):
         with QSignalBlocker(self.list_codes):
             value_key = str(value_key or "").strip().lower()
             display_code = str(display_code or "").strip()
             cost = parse_positive_cost(cost)
             shares = parse_holding_shares(shares)
-            entry = dict(self._entry_for_text(value_key) or self._entry_for_text(display_code) or {})
-            entry["code"] = entry.get("code") or display_code or value_key
+            # 只按证券键精确补全已有行。相似代码仅供用户主动搜索。
+            entry = normalize_watchlist({value_key: metadata or {}}, self._codes).get(value_key, {})
             entry["name"] = str(name or "").strip() or entry.get("name", "")
+            display_code = entry.get("code") or display_code or value_key
             is_index = entry.get("type") == "指"
 
             check_item = self.list_codes.item(row, COL_CHECK)
@@ -756,9 +771,10 @@ class WatchlistEditor(QObject):
                 code_item = QTableWidgetItem("")
                 code_item.setFlags(Qt.ItemIsSelectable | Qt.ItemIsEditable | Qt.ItemIsEnabled | Qt.ItemIsDragEnabled)
                 self.list_codes.setItem(row, COL_SECURITY, code_item)
-            code_item.setText(entry_display_text(entry))
+            code_item.setText(entry_display_text({**entry, "code": display_code}))
+            code_item.setData(CodeCompleterDelegate.SECURITY_ROLE, entry)
             code_item.setData(Qt.UserRole, value_key)
-            details = "  ·  ".join(str(part) for part in (entry.get("type"), entry["code"]) if part)
+            details = "  ·  ".join(str(part) for part in (entry.get("type"), display_code) if part)
             code_item.setData(CodeCompleterDelegate.DETAILS_ROLE, (entry["name"], details))
             code_item.setToolTip(code_item.text())
 
@@ -793,7 +809,7 @@ class WatchlistEditor(QObject):
                 cost_item.setToolTip("指数不支持设置成本")
             else:
                 cost_item.setFlags(editable_flags)
-                cost_item.setText("" if cost is None else f"{cost:g}")
+                cost_item.setText(format_shares(cost, editable=True))
                 cost_item.setData(Qt.UserRole, cost)
                 cost_item.setToolTip("双击修改成本价")
 
@@ -1014,43 +1030,21 @@ class WatchlistEditor(QObject):
 
             value = str(code_item.data(Qt.UserRole) or "").strip().lower()
             if not value:
-                value = str(code_item.text() or "").strip().lower()
-            if not value:
                 continue
-
-            resolved = self._entry_for_text(value)
-            type_ = str(resolved.get("type", "") or "") if resolved else ""
-            entry = {
-                "checked": False,
-                "cost": None,
-                "shares": None,
-                "name": "",
-                "type": type_,
-                "code": str(resolved.get("code", "") or "") if resolved else "",
-                "market": str(resolved.get("market", "") or "") if resolved else "",
-            }
-            if check_item is not None and check_item.checkState() == Qt.Checked:
-                entry["checked"] = True
-            # 指数不允许设置持仓与成本
-            if type_ != "指":
-                if shares_item is not None:
-                    shares = parse_holding_shares(shares_item.text())
-                    if shares is not None and shares.is_integer():
-                        shares = int(shares)
-                    entry["shares"] = shares
-                if cost_item is not None:
-                    cost = parse_positive_cost(cost_item.text())
-                    if cost is not None and cost.is_integer():
-                        cost = int(cost)
-                    entry["cost"] = cost
-            if resolved:
-                entry["name"] = str(resolved.get("name", "") or "")
+            entry = dict(code_item.data(CodeCompleterDelegate.SECURITY_ROLE) or {})
+            entry["checked"] = check_item is not None and check_item.checkState() == Qt.Checked
+            entry["shares"] = shares_item.data(Qt.UserRole) if shares_item else None
+            entry["cost"] = cost_item.data(Qt.UserRole) if cost_item else None
             watchlist[value] = entry
         return watchlist
 
-    def _on_codes_changed(self, _item):
+    def _on_codes_changed(self, item):
         if not self.is_active():
             return
+        if item is not None and item.column() in (COL_HOLDING, COL_COST_PRICE):
+            parse = parse_holding_shares if item.column() == COL_HOLDING else parse_positive_cost
+            with QSignalBlocker(self.list_codes):
+                item.setData(Qt.UserRole, parse(item.text()))
         self._cleanup_code_rows()
         watchlist = self._collect_watchlist_from_list()
         self.watchlist_changed.emit(watchlist)
@@ -1107,7 +1101,7 @@ class WatchlistEditor(QObject):
                     row = editor.property("_row")
                     row = int(row) if row is not None else -1
                     if row >= 0:
-                        self._restore_or_remove_row(row, editor.property("_previous_editor_value"))
+                        self._remove_placeholder(row)
             self.list_codes.closeEditor(
                 editor, QAbstractItemDelegate.EndEditHint.RevertModelCache
             )
@@ -1147,6 +1141,7 @@ class WatchlistEditor(QObject):
                     bool(entry.get("checked", True)),
                     entry.get("cost"),
                     entry.get("shares"),
+                    entry,
                 )
             self.list_codes.setCurrentCell(-1, -1)
         self._update_watchlist_action_buttons()
@@ -1320,8 +1315,8 @@ class WatchlistEditor(QObject):
             return
         shares_item = self.list_codes.item(row, COL_HOLDING)
         cost_item = self.list_codes.item(row, COL_COST_PRICE)
-        shares = parse_holding_shares(shares_item.text()) if shares_item is not None else None
-        cost = parse_positive_cost(cost_item.text()) if cost_item is not None else None
+        shares = shares_item.data(Qt.UserRole) if shares_item else None
+        cost = cost_item.data(Qt.UserRole) if cost_item else None
         entry = editor.property("_selected_entry")
         text = str(editor.text() or "").strip()
         if not isinstance(entry, dict):
@@ -1333,44 +1328,17 @@ class WatchlistEditor(QObject):
             self._set_code_row(
                 row, entry["key"], entry["code"], entry["name"], True, cost, shares
             )
+            self._on_codes_changed(None)
         else:
-            # 无效或重复输入均恢复旧行；新增空行则直接移除。
-            self._restore_or_remove_row(row, editor.property("_previous_editor_value"))
-        self._on_codes_changed(None)
-
-    def _remember_editor_value(self, editor: QLineEdit, index):
-        row = index.row()
-        code_item = self.list_codes.item(row, COL_SECURITY)
-        shares_item = self.list_codes.item(row, COL_HOLDING)
-        cost_item = self.list_codes.item(row, COL_COST_PRICE)
-        check_item = self.list_codes.item(row, COL_CHECK)
-        previous = {
-            "key": str(code_item.data(Qt.UserRole) or "") if code_item else "",
-            "code": str(code_item.text() or "") if code_item else "",
-            "shares": parse_holding_shares(shares_item.text()) if shares_item else None,
-            "cost": parse_positive_cost(cost_item.text()) if cost_item else None,
-            "checked": check_item.checkState() == Qt.Checked if check_item else True,
-        }
-        editor.setProperty("_previous_editor_value", previous)
+            self._remove_placeholder(row)
 
     def _cancel_code_editor(self, editor: QLineEdit):
         row = editor.property("_row")
-        row = int(row) if row is not None else -1
-        if row < 0:
-            return
-        self._restore_or_remove_row(row, editor.property("_previous_editor_value"))
-        self._on_codes_changed(None)
+        if row is not None:
+            self._remove_placeholder(int(row))
 
-    def _restore_or_remove_row(self, row: int, previous):
-        if isinstance(previous, dict) and (previous["key"] or previous["code"]):
-            self._set_code_row(
-                row,
-                previous["key"],
-                previous["code"],
-                "",
-                previous["checked"],
-                previous.get("cost"),
-                previous.get("shares"),
-            )
-        elif 0 <= row < self.list_codes.rowCount():
+    def _remove_placeholder(self, row: int):
+        # 搜索框提交前没有改写原行，取消时仅移除快速新增的空白行。
+        item = self.list_codes.item(row, COL_SECURITY)
+        if item is not None and not item.data(Qt.UserRole):
             self.list_codes.removeRow(row)

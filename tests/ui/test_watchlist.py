@@ -382,6 +382,40 @@ class AddCodePanelInputTests(QtTestCase):
 
 
 class WatchlistDialogTests(SettingsTestCase):
+    def test_close_and_unrelated_edit_preserve_unknown_symbols_precision_and_pages(self):
+        from stockwidget.data.quotes import _sina_code
+        saved = {
+            "usaapl": {"market": "us", "code": "aapl", "name": "苹果", "type": "美",
+                       "cost": 123.45678, "shares": 1.23456789, "timezone": "America/New_York"},
+            "usabc": {"market": "us", "code": "abc", "name": "旧名", "type": "美"},
+        }
+        dialog, window = self._make_dialog(saved, codes={})
+        before = window.current_config()["watchlist"]
+        changed = Mock()
+        dialog.watchlist_editor.watchlist_changed.connect(changed)
+        dialog.show()
+        window.quotes.float_page = 2
+        dialog.close()
+        changed.assert_not_called()
+        self.assertEqual(window.quotes.float_page, 2)
+        self.assertEqual(window.watchlist, before)
+        window.set_codes_list({"usabcd": {"market": "us", "code": "abcd", "name": "近似", "type": "美"}})
+        dialog.refresh_code_search()
+        dialog.ui.list_codes.item(1, COL_CHECK).setCheckState(Qt.Unchecked)
+        self.assertEqual(window.watchlist["usaapl"], before["usaapl"])
+        self.assertEqual(_sina_code(window.watchlist["usaapl"]), "gb_aapl")
+        self.assertEqual(window.watchlist["usabc"], {**before["usabc"], "checked": False})
+
+    def test_delayed_exact_match_hydrates_blanks_without_resetting_edited_values(self):
+        dialog, window = self._make_dialog({"sh600519": {"cost": 123.456789}}, codes={})
+        window.set_codes_list(CODES)
+        dialog.refresh_code_search()
+        self.assertEqual(window.watchlist["sh600519"]["market"], "sh")
+        self.assertIn("贵州茅台", dialog.ui.list_codes.item(0, COL_SECURITY).text())
+        dialog.ui.list_codes.item(0, COL_HOLDING).setText("0.00000123")
+        self.assertEqual(window.watchlist["sh600519"]["cost"], 123.456789)
+        self.assertEqual(window.watchlist["sh600519"]["shares"], 0.00000123)
+
     def test_clear_watchlist_closes_editor_without_restoring_entries(self):
         dialog, window = self._make_dialog({"sh600519": {"checked": False, "cost": 100}})
         editor = self._start_code_editor(dialog)

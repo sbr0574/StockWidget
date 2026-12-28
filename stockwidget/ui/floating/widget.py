@@ -1064,7 +1064,10 @@ class FloatLabel(DragBehaviorMixin, QWidget):
     # ----- 应用设置 -----
     def set_watchlist(self, watchlist: dict):
         """整体替换自选列表（key -> {code, market, checked, cost, shares, name, type}）。"""
-        self.watchlist = normalize_watchlist(watchlist, self.codes_list)
+        updated = normalize_watchlist(watchlist, self.codes_list)
+        if self.watchlist == updated and list(self.watchlist) == list(updated):
+            return
+        self.watchlist = updated
         self.quotes.invalidate(reset_pages=True)
         self._notify_change()
         was_active = self.timer.isActive()

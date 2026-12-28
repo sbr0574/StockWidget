@@ -316,9 +316,9 @@ def format_shares(value: float | None, *, editable: bool = False) -> str:
         return "" if editable else "—"
     if parsed.is_integer():
         return str(int(parsed)) if editable else f"{int(parsed):,}"
-    text = f"{parsed:.6f}".rstrip("0").rstrip(".") if editable else f"{parsed:.4f}".rstrip("0").rstrip(".")
     if editable:
-        return text
+        return str(parsed)
+    text = f"{parsed:.4f}".rstrip("0").rstrip(".")
     whole, _, frac = text.partition(".")
     formatted_whole = f"{int(whole):,}"
     return f"{formatted_whole}.{frac}" if frac else formatted_whole
@@ -541,8 +541,11 @@ def normalize_watchlist(watchlist: dict, codes: dict | None = None) -> dict:
         key = str(key).strip().lower()
         if not key:
             continue
-        entry = dict((codes or {}).get(key) or {})
-        entry.update(info or {})
+        metadata = (codes or {}).get(key) or {}
+        entry = {**metadata, **info}
+        for field in ("name", "code", "type", "market", "timezone"):
+            if not entry.get(field) and metadata.get(field):
+                entry[field] = metadata[field]
         entry["checked"] = bool(entry.get("checked", True))
         entry["type"] = str(entry.get("type", "") or "").strip()
         is_index = entry["type"] == "指"
