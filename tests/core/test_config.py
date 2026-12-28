@@ -94,6 +94,7 @@ class DataDirectoryTests(unittest.TestCase):
         self.default, self.program = self.root / "default", self.root / "program"
         self.target = self.root / "selected"
         self.enterContext(patch.object(store, "_active_directory", None))
+        self.enterContext(patch.object(store, "_active_cache_root", None))
         self.enterContext(patch.object(store, "default_data_directory", return_value=str(self.default)))
         self.enterContext(patch.object(store, "program_directory", return_value=self.program))
         self.enterContext(patch.object(store.sys, "platform", "win32"))
@@ -308,6 +309,42 @@ class DataDirectoryTests(unittest.TestCase):
         self.assertEqual(load_file(CONFIG_FILE), copied)
         self.assertEqual(Path(store.data_cache_dir()), self.target / "data")
         self.assertEqual(Path(history_cache_dir()), self.target / "cache")
+
+    def test_independent_cache_root_rolls_back_then_restarts_and_follows_configuration_again(self):
+        store.activate_data_directory()
+        cache_root = self.root / "缓存 目录"
+        history = Path(store.history_cache_dir())
+        codes = Path(store.data_cache_dir())
+        codes.mkdir()
+        history.mkdir()
+        (codes / "codes.json").write_text("data")
+        db = sqlite3.connect(history / "history.sqlite3")
+        self.addCleanup(db.close)
+        db.execute("PRAGMA journal_mode=WAL")
+        db.execute("CREATE TABLE test (value TEXT)")
+        db.execute("INSERT INTO test VALUES ('ok')")
+        db.commit()
+        config = {"watchlist": {"sh600000": {}}}
+        with patch.object(store, "_save_location", side_effect=PermissionError()), self.assertRaises(OSError):
+            store.prepare_data_directory(str(self.target), config, cache_directory=str(cache_root))
+        self.assertFalse((self.target / CONFIG_FILE).exists())
+        self.assertFalse((cache_root / "cache").exists())
+        store.prepare_data_directory(str(self.target), config, cache_directory=str(cache_root))
+        self.assertEqual(Path(store.cache_root()), self.default)
+        self.assertFalse((self.target / "cache").exists())
+        self.assertFalse((cache_root / CONFIG_FILE).exists())
+        store.activate_data_directory()
+        self.assertEqual(store.initialize_data_directory(), config)
+        self.assertEqual(Path(store.data_cache_dir()), cache_root / "data")
+        self.assertEqual(Path(store.history_cache_dir()), cache_root / "cache")
+        copy = sqlite3.connect(cache_root / "cache" / "history.sqlite3")
+        self.assertEqual(copy.execute("SELECT * FROM test").fetchall(), [("ok",)])
+        copy.close()
+        store.prepare_data_directory(str(self.target), config)
+        store.activate_data_directory()
+        self.assertEqual(Path(store.cache_root()), self.target)
+        self.assertEqual((self.target / "data" / "codes.json").read_text(), "data")
+        self.assertTrue((cache_root / "cache" / "history.sqlite3").exists())
 
     def test_existing_destination_is_backed_up_before_replacement(self):
         store.activate_data_directory()

@@ -150,6 +150,24 @@ class StorageSettingsTests(SettingsTestCase):
             owner.quit.assert_called_once()
             critical.assert_not_called()
 
+    def test_choose_independent_cache_then_follow_config(self):
+        owner = StorageApp()
+        self.addCleanup(delete, owner)
+        dialog, owner.win = self._make_dialog(app=owner)
+        original = owner.win.history.cache.directory
+        chosen = str(original.parent.parent / "缓存")
+        self.assertFalse(dialog.ui.btn_follow_data_directory.isEnabled())
+        with patch("stockwidget.core.config_store._save_location"), \
+                patch("stockwidget.ui.settings.groups.QFileDialog.getExistingDirectory", return_value=chosen):
+            dialog.ui.btn_cache_directory.click()
+            self.assertTrue(dialog.ui.btn_follow_data_directory.isEnabled())
+            self.assertEqual(Path(dialog.ui.cache_directory.text()), Path(chosen).resolve())
+            self.assertIn("重启", dialog.ui.data_directory_status.text())
+            self.assertEqual(owner.win.history.cache.directory, original)
+            dialog.ui.btn_follow_data_directory.click()
+            self.assertEqual(dialog.ui.cache_directory.text(), dialog.ui.data_directory.text())
+            self.assertFalse(dialog.ui.btn_follow_data_directory.isEnabled())
+
     def test_directory_chooser_shows_pending_restart_and_handles_copy_errors(self):
         owner = StorageApp()
         self.addCleanup(delete, owner)

@@ -24,7 +24,7 @@ from PySide6.QtWidgets import (
 )
 
 from stockwidget.core.config_store import (
-    config_paths, directory_size_bytes, format_byte_size, history_cache_dir,
+    cache_root, config_paths, directory_size_bytes, format_byte_size, history_cache_dir,
 )
 from stockwidget.core.updates import DEVELOPMENT, STABLE
 from stockwidget.core.view_options import (
@@ -640,12 +640,18 @@ class DataDirectorySettings(_SettingsGroup):
             path=self._control(QLineEdit, "data_directory"),
             status=self._control(QLabel, "data_directory_status"),
             choose=self._control(QPushButton, "btn_data_directory"),
+            cache_path=self._control(QLineEdit, "cache_directory"),
+            choose_cache=self._control(QPushButton, "btn_cache_directory"),
+            follow=self._control(QPushButton, "btn_follow_data_directory"),
             open=self._control(QPushButton, "btn_open_cache_dir"),
             clear=self._control(QPushButton, "btn_clear_cache"),
             size_label=self._control(QLabel, "cache_size_label"),
         )
         self.choose.setEnabled(app is not None)
         self.choose.clicked.connect(self._choose_directory)
+        self.choose_cache.setEnabled(app is not None)
+        self.choose_cache.clicked.connect(lambda: self._choose_directory(cache=True))
+        self.follow.clicked.connect(lambda: self._choose_directory(cache=True, follow=True))
         self.open.clicked.connect(self._open_directory)
         self.clear.clicked.connect(self._clear_cache)
         if app is not None:
@@ -659,17 +665,28 @@ class DataDirectorySettings(_SettingsGroup):
     def _sync(self):
         pending = self.app.pending_data_directory if self.app is not None else None
         self.path.setText(pending or config_paths())
+        custom = getattr(self.app, "custom_cache_root", None)
+        self.cache_path.setText(custom or self.path.text())
+        self.follow.setEnabled(bool(custom))
+        for field in (self.path, self.cache_path):
+            field.setToolTip(field.text())
+        pending = pending or os.path.realpath(self.cache_path.text()) != os.path.realpath(cache_root())
         error = self.app.save_error if self.app is not None else ""
         self.status.setText(error or ("目录已复制，重启后使用新位置。重启前的缓存和日志仍保存在原目录。" if pending else ""))
         self.status.setVisible(bool(self.status.text()))
         self._refresh_cache_size()
 
-    def _choose_directory(self):
-        path = QFileDialog.getExistingDirectory(self.group, "选择数据目录", self.path.text())
-        if not path:
+    def _choose_directory(self, *, cache=False, follow=False):
+        field = self.cache_path if cache else self.path
+        title = "选择行情缓存目录" if cache else "选择配置与自选目录"
+        path = "" if follow else QFileDialog.getExistingDirectory(self.group, title, field.text())
+        if not follow and not path:
             return
         try:
-            self.app.change_data_directory(path)
+            if cache:
+                self.app.change_data_directory(self.path.text(), cache_directory=path)
+            else:
+                self.app.change_data_directory(path)
         except OSError:
             log_error("数据目录迁移失败")
             QMessageBox.warning(

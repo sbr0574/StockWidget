@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """程序数据目录、迁移与原子配置保存（纯 Python，无 Qt 依赖）。"""
 
-from contextlib import closing
+from contextlib import ExitStack, closing, contextmanager
 import json
 import os
 from pathlib import Path
@@ -15,6 +15,8 @@ from stockwidget.constants import APP_NAME, CONFIG_FILE, CODE_LIST_FILES, CODES_
 from stockwidget.diagnostics import log_error
 
 _active_directory = None
+_active_cache_root = None
+_CACHE_MARKER = ".stockwidget-cache.json"
 _LOCATION_FILE = "stockwidget_data_location.json"
 CONFIG_BACKUP = CONFIG_FILE + ".bak"
 
@@ -43,12 +45,17 @@ def config_paths() -> str:
     return _active_directory or default_data_directory()
 
 
+def cache_root() -> str:
+    """代码表和图表历史共用的根目录。未指定时跟随配置目录。"""
+    return _active_cache_root or config_paths()
+
+
 def data_cache_dir() -> str:
-    return os.path.join(config_paths(), "data")
+    return os.path.join(cache_root(), "data")
 
 
 def history_cache_dir() -> str:
-    return os.path.join(config_paths(), "cache")
+    return os.path.join(cache_root(), "cache")
 
 
 def staged_update_dir() -> str:
@@ -138,8 +145,10 @@ def _location_directories():
     return tuple(dict.fromkeys((Path(default_data_directory()), program_directory())))
 
 
-def _save_location(directory: Path):
+def _save_location(directory: Path, cache: Path | None = None):
     data = {"version": 1, "directory": str(directory), "portable": directory == program_directory()}
+    if cache and cache != directory:
+        data["cache_directory"] = str(cache)
     locations = _location_directories() if sys.platform == "win32" else (Path(default_data_directory()),)
     for root in locations:
         try:
@@ -154,7 +163,8 @@ def _save_location(directory: Path):
 
 def activate_data_directory() -> dict | None:
     """启动时确定本次会话的目录；运行过程中不随权限变化切换。"""
-    global _active_directory
+    global _active_directory, _active_cache_root
+    _active_cache_root = None
     default = Path(default_data_directory())
     locations = []
     # 兼容旧版写入程序目录的位置记录，保留既有目录选择。
@@ -168,11 +178,15 @@ def activate_data_directory() -> dict | None:
             if not target.is_absolute():
                 continue
             target = target.resolve()
-            locations.append((path.stat().st_mtime_ns, target))
+            raw = data.get("cache_directory")
+            cache = Path(raw) if isinstance(raw, str) and raw and Path(raw).is_absolute() else None
+            locations.append((path.stat().st_mtime_ns, target, cache))
         except (OSError, ValueError):
             log_error("数据目录位置读取失败")
             continue
-    selected = max(locations, key=lambda item: item[0])[1] if locations else default
+    _, selected, cache = max(locations, key=lambda item: item[0], default=(0, default, None))
+    if cache and cache != selected:
+        _active_cache_root = str(cache)
     if sys.platform == "win32" and selected == default:
         try:
             _probe_directory(default)
@@ -189,7 +203,7 @@ def activate_data_directory() -> dict | None:
                 try:
                     if config is not None and os.path.lexists(default / CONFIG_FILE):
                         save_file(config, CONFIG_FILE, directory=str(fallback))
-                    _save_location(fallback)
+                    _save_location(fallback, cache)
                 except OSError:
                     log_error("备用配置保存失败")
                 return config
@@ -197,8 +211,8 @@ def activate_data_directory() -> dict | None:
     return None
 
 
-def _copy_managed_data(source: Path, stage: Path):
-    for name in ("data", "cache", "assets"):
+def _copy_managed_data(source: Path, stage: Path, names):
+    for name in names:
         path = source / name
         if not path.exists():
             continue
@@ -210,40 +224,66 @@ def _copy_managed_data(source: Path, stage: Path):
             shutil.copytree(path, stage / name, dirs_exist_ok=True)
 
 
-def prepare_data_directory(directory: str, config: dict) -> dict:
-    """复制当前数据并保存下次启动位置；不删除原目录或切换在途请求。"""
+def _backup_destination(target, folders, *, config):
+    names = (*folders, CONFIG_FILE) if config else folders
+    if not any(os.path.lexists(target / name) for name in names):
+        return
+    known_config = (target / CONFIG_FILE).is_file() and not (target / CONFIG_FILE).is_symlink()
+    known_cache = load_file(_CACHE_MARKER, directory=str(target)) == {"version": 1}
+    if not known_config and (not known_cache or (config and os.path.lexists(target / CONFIG_FILE))):
+        raise OSError("目标目录已有同名数据文件，请选择其他文件夹")
+    backup = target / ("previous-data-" + str(time.time_ns()))
+    backup.mkdir()
+    if config and known_config:
+        shutil.copy2(target / CONFIG_FILE, backup / CONFIG_FILE)
+    _copy_managed_data(target, backup, folders)
+
+
+def prepare_data_directory(directory: str, config: dict, *, cache_directory: str | None = None) -> dict:
+    """配置与缓存可分别迁移。最后写入位置记录，任一步失败时同时回滚两个目标。"""
     source, target = Path(config_paths()).resolve(), Path(directory).expanduser().resolve()
-    if target == source:
-        save_file(config, CONFIG_FILE, directory=str(target))
-        _save_location(target)
-        return config
-    if source.is_relative_to(target) or any(target.is_relative_to(source / name) for name in ("data", "cache", "assets")):
-        raise OSError("所选目录与现有数据互相包含，请选择独立文件夹")
-    _probe_directory(target)
-    existing = [target / name for name in (CONFIG_FILE, "data", "cache", "assets") if os.path.lexists(target / name)]
-    if existing and not (target / CONFIG_FILE).is_file():
-        raise OSError("目标目录已有同名数据文件夹，请选择其他文件夹")
+    old_cache = Path(cache_root()).resolve()
+    new_cache = Path(cache_directory).expanduser().resolve() if cache_directory else target
+    roots = {source, target, old_cache, new_cache}
+    for root in roots:
+        for other in roots - {root}:
+            if ((root in (source, old_cache) and root.is_relative_to(other) and other not in (source, old_cache))
+                    or any(other.is_relative_to(root / name) for name in ("data", "cache", "assets", "updates", "logs"))):
+                raise OSError("所选目录与现有数据互相包含，请选择独立文件夹")
     snapshot = dict(config)
-    with tempfile.TemporaryDirectory(prefix=".stockwidget-relocate-", dir=target) as temporary:
-        stage = Path(temporary) / "files"
-        stage.mkdir()
-        _copy_managed_data(source, stage)
-        icon = snapshot.get("custom_icon_path")
-        if isinstance(icon, str) and Path(icon).is_file():
-            destination = stage / "assets" / ("custom-icon" + Path(icon).suffix)
-            destination.parent.mkdir(exist_ok=True)
-            shutil.copy2(icon, destination)
-            snapshot["custom_icon_path"] = str(target / destination.relative_to(stage))
-        for path in stage.rglob("*"):
-            path.chmod(path.stat().st_mode | (0o700 if path.is_dir() else 0o200))
-        save_file(snapshot, CONFIG_FILE, directory=str(stage))
-        if existing:
-            backup = target / ("previous-data-" + str(time.time_ns()))
-            backup.mkdir()
-            shutil.copy2(target / CONFIG_FILE, backup / CONFIG_FILE)
-            _copy_managed_data(target, backup)
-        _install_migration(stage, target, Path(temporary) / "rollback",
-                           replace_history=True, finalize=lambda: _save_location(target))
+    with ExitStack() as stack:
+        for root in dict.fromkeys((target, new_cache)):
+            moving_config = root == target and target != source
+            moving_cache = root == new_cache and new_cache != old_cache
+            if not moving_config and not moving_cache:
+                continue
+            _probe_directory(root)
+            temp = Path(stack.enter_context(tempfile.TemporaryDirectory(prefix=".stockwidget-relocate-", dir=root)))
+            stage = temp / "files"
+            stage.mkdir()
+            folders = []
+            if moving_config:
+                folders.append("assets")
+                _copy_managed_data(source, stage, ["assets"])
+                icon = snapshot.get("custom_icon_path")
+                if isinstance(icon, str) and Path(icon).is_file():
+                    destination = stage / "assets" / ("custom-icon" + Path(icon).suffix)
+                    destination.parent.mkdir(exist_ok=True)
+                    shutil.copy2(icon, destination)
+                    snapshot["custom_icon_path"] = str(target / destination.relative_to(stage))
+                save_file(snapshot, CONFIG_FILE, directory=str(stage))
+            if moving_cache:
+                folders.extend(("data", "cache"))
+                _copy_managed_data(old_cache, stage, ("data", "cache"))
+                if root != target:
+                    save_file({"version": 1}, _CACHE_MARKER, directory=str(stage))
+            for path in stage.rglob("*"):
+                path.chmod(path.stat().st_mode | (0o700 if path.is_dir() else 0o200))
+            _backup_destination(root, folders, config=moving_config)
+            stack.enter_context(_install_migration(stage, root, temp / "rollback", replace_history=moving_cache))
+        if target == source:
+            save_file(snapshot, CONFIG_FILE, directory=str(target))
+        _save_location(target, new_cache)
     return snapshot
 
 
@@ -353,9 +393,11 @@ def _rewrite_legacy_links(source, stage):
             path.symlink_to(replacement)
 
 
-def _install_migration(stage, root, backups, *, replace_history=False, finalize=None):
+@contextmanager
+def _install_migration(stage, root, backups, *, replace_history=False):
     """完成所有文件准备后安装；落盘失败时恢复原目标文件。"""
     changed = []
+    created = []
     try:
         boundary = root.resolve()
         if replace_history:
@@ -376,7 +418,11 @@ def _install_migration(stage, root, backups, *, replace_history=False, finalize=
             if not destination.parent.resolve().is_relative_to(boundary):
                 raise OSError("迁移目标超出程序数据目录，已保留旧目录")
             if path.is_dir() and not path.is_symlink():
-                destination.mkdir(parents=True, exist_ok=True)
+                if not destination.exists():
+                    destination.mkdir()
+                    created.append(destination)
+                elif not destination.is_dir() or destination.is_symlink() or destination.is_junction():
+                    raise OSError("目标目录包含链接或同名文件")
                 continue
             if destination.name == "history.sqlite3" and any(
                     Path(str(destination) + suffix).exists() for suffix in ("-wal", "-shm", "-journal")):
@@ -391,14 +437,18 @@ def _install_migration(stage, root, backups, *, replace_history=False, finalize=
                 shutil.copy2(destination, backup, follow_symlinks=False)
             os.replace(path, destination)
             changed.append((destination, backup if existed else None))
-        if finalize is not None:
-            finalize()
-    except OSError:
+        yield
+    except Exception:
         for destination, backup in reversed(changed):
             if backup is not None:
                 os.replace(backup, destination)
             else:
                 destination.unlink(missing_ok=True)
+        for path in reversed(created):
+            try:
+                path.rmdir()
+            except OSError:
+                log_error("迁移回滚时保留非空目录")
         raise
 
 
@@ -453,8 +503,8 @@ def initialize_data_directory() -> dict:
         if isinstance(icon, str) and icon.startswith(str(legacy) + os.sep):
             config["custom_icon_path"] = str(migrated / Path(icon).relative_to(legacy))
         save_file(config, CONFIG_FILE, directory=str(stage))
-        _install_migration(stage, root, Path(temporary) / "backups")
-        if _read_configuration(root) != config:
-            raise OSError("迁移配置校验失败")
+        with _install_migration(stage, root, Path(temporary) / "backups"):
+            if _read_configuration(root) != config:
+                raise OSError("迁移配置校验失败")
     shutil.rmtree(legacy)
     return config

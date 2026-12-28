@@ -16,7 +16,8 @@ import resources.resources_rc  # noqa: F401  加载 Qt 内嵌资源（图标、�
 
 from stockwidget.constants import APP_NAME, APP_VERSION, CONFIG_FILE, DEFAULT_APP_ICON
 from stockwidget.core.config_store import (
-    CONFIG_BACKUP, ConfigurationReadError, config_paths, load_startup_configuration, prepare_data_directory, save_file,
+    CONFIG_BACKUP, ConfigurationReadError, cache_root, config_paths, history_cache_dir,
+    load_startup_configuration, prepare_data_directory, save_file,
 )
 from stockwidget.core.window_rules import best_screen
 from stockwidget.data.bar_cache import BarCache
@@ -121,6 +122,7 @@ class App(QApplication):
             log_error("程序数据目录初始化失败")
             QMessageBox.critical(None, "程序数据目录错误", "无法完成程序数据迁移或旧目录清理，请检查目录权限与可用性。迁移失败时不会删除旧目录。")
             raise SystemExit(1)
+        self.custom_cache_root = cache_root() if cache_root() != config_paths() else None
         self.code_manager = CodeListManager()
 
         self.setQuitOnLastWindowClosed(False)
@@ -411,9 +413,13 @@ class App(QApplication):
         self._save_error_reported = False
         return True
 
-    def change_data_directory(self, directory: str):
+    def change_data_directory(self, directory: str, *, cache_directory: str | None = None):
+        """缓存选择留空表示沿用当前选择，传空字符串则恢复跟随配置目录。"""
+        cache = getattr(self, "custom_cache_root", None) if cache_directory is None else cache_directory
         directory = os.path.realpath(os.path.expanduser(directory))
-        cfg = prepare_data_directory(directory, self.current_config())
+        cache = os.path.realpath(os.path.expanduser(cache)) if cache else None
+        cfg = prepare_data_directory(directory, self.current_config(), cache_directory=cache)
+        self.custom_cache_root = cache if cache and os.path.normcase(cache) != os.path.normcase(directory) else None
         self.pending_data_directory = directory if os.path.normcase(os.path.realpath(directory)) != os.path.normcase(
             os.path.realpath(config_paths())) else None
         self._custom_icon_path = cfg.get("custom_icon_path", "")
@@ -423,9 +429,10 @@ class App(QApplication):
 
     def clear_history_cache(self) -> bool:
         cleared = self.win.history.clear_cache()
-        if self.pending_data_directory:
-            pending = BarCache(os.path.join(self.pending_data_directory, "cache"))
-            cleared = pending.clear() and cleared
+        selected = getattr(self, "custom_cache_root", None) or self.pending_data_directory or config_paths()
+        pending = os.path.join(selected, "cache")
+        if os.path.realpath(pending) != os.path.realpath(history_cache_dir()):
+            cleared = BarCache(pending).clear() and cleared
         return cleared
 
     def set_app_icon(self, choice):
