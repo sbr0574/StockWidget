@@ -10,13 +10,62 @@ from PySide6.QtWidgets import QApplication
 
 from stockwidget.core.candles import CandleViewport, aggregate_candles
 from stockwidget.data.bar_cache import BarCache
-from stockwidget.data.bars import DAILY_HISTORY, BarResult
+from stockwidget.data.bars import DAILY_HISTORY, BarResult, merge_quote
 from stockwidget.ui.menus import build_history_menu
 from tests.data.test_bars import sample_bars
 from tests.ui.test_history import HistoryTestCase
 
 
 class CandleViewTests(HistoryTestCase):
+    def test_navigation_extends_table_history_once_then_reopens_from_disk(self):
+        _, window = self.make_window(chart_enabled=True)
+        history = window.history
+        history.open_row("float", 0)
+        self.wait_ready(window)
+        instrument, dialog = history.instrument, history.dialog
+        days = tuple(bar for bar in sample_bars(260) if bar.time < "2026-09-30")
+        quote = window.quotes.quote_for(instrument)
+        expected = merge_quote(days, instrument, "daily", quote)
+        fetch = Mock(side_effect=lambda inst, view, **opts:
+                     BarResult(days if opts.get("expanded") else days[-DAILY_HISTORY:]))
+        cache = history.cache = BarCache(history.cache.directory, clock=history.cache.clock, fetcher=fetch)
+        series = history._series_for(instrument, "daily")
+        series.set_history(cache.get(instrument, "daily"), "2026-09-30", cache.clock())
+        dialog.set_view("daily")
+        self.wait_ready(window)
+        self.assertEqual(len(dialog.chart.viewport.source), DAILY_HISTORY + 1)  # 含最新报价
+        self.assertEqual(fetch.call_count, 1)
+        menu = build_history_menu(dialog)
+        next(action for action in menu.actions() if action.text() == "K 线拖动缩放").trigger()
+        self.wait_ready(window)
+        self.assertEqual(fetch.call_count, 2)
+        self.assertTrue(fetch.call_args.kwargs["expanded"])
+        self.assertEqual(dialog.chart.viewport.source, expected)
+        self.wheel(dialog.chart, -5)
+        self.drag(dialog.chart, 70)
+        before = dialog.chart.bars
+        self.assertLess(before[-1].time, days[-1].time)
+        quote = dict(quote, current_price=11, time="10:01:00")
+        expected = merge_quote(days, instrument, "daily", quote)
+        window.quotes.accept_result((True, {**window.quotes.watchlist_quotes(), "sh600000": quote}, None))
+        self.assertEqual(dialog.chart.viewport.source[-1].close, 11)
+        self.assertEqual(dialog.chart.bars, before)
+        dialog.navigation_button.click()
+        self.wheel(dialog.chart, 3)
+        self.assertEqual(dialog.chart.bars, before)
+        dialog.navigation_button.click()
+        self.wait_ready(window)
+        self.assertEqual(dialog.chart.bars, before)
+        dialog.close()
+        history._series.clear()
+        history._recent_daily.clear()
+        history.cache = BarCache(cache.directory, clock=cache.clock, fetcher=fetch)
+        history._open(instrument)
+        self.wait_ready(window)
+        self.assertTrue(history._series_for(instrument, "daily").result.cached)
+        self.assertEqual(dialog.chart.viewport.source, expected)
+        self.assertEqual(fetch.call_count, 2)
+
     def test_scrolling_through_instruments_bounds_memory_and_restores_older_history_from_disk(self):
         _, window = self.make_window(chart_enabled=True, chart_navigation_enabled=True)
         history = window.history
