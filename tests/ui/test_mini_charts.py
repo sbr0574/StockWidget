@@ -137,13 +137,20 @@ class MiniChartTests(SettingsTestCase):
         history = window.history
         window.set_view_options(mini_chart_type="trend")
         self.ready(history, 1)
+        points = self.charts(window.model)[0].points
+        self.assertTrue(points)
         window.set_watchlist({key: {**value, "name": "更新后的名称"} for key, value in window.watchlist.items()})
+        self.assertEqual(self.charts(window.model)[0].points, points)
+        self.assertEqual(history.cache.get.call_count, 1)
+        # 移除第一只证券才会改变当前页的身份，不能把第一只的走势沿用到第二只。
+        window.set_watchlist({key: value for key, value in window.watchlist.items() if key != "sh600000"})
         self.assertEqual(self.charts(window.model)[0].points, ())
         data = {key: _new_entry("新源", 100, 100, 106, 108, 98, 1, 100,
                          [0] * 5, [0] * 5, [0] * 5, [0] * 5, "2026-09-30", "09:32:00")
                 for key in window.checked_codes}
         window.quotes.accept_result((True, data, None))
         self.ready(history, 2)
+        self.assertEqual(history.cache.get.call_args.args[0]["code"], "600001")
         self.assertEqual(history.cache.get.call_args.args[1], "five_day")
         self.assertEqual(self.charts(window.model)[0].points[-1][1], 106)
         window.history.open_row("float", 0)
