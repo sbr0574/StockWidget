@@ -98,6 +98,27 @@ class DataDirectoryTests(unittest.TestCase):
         self.enterContext(patch.object(store, "program_directory", return_value=self.program))
         self.enterContext(patch.object(store.sys, "platform", "win32"))
 
+    def test_corrupt_configuration_never_becomes_a_first_run_or_overwrites_backup(self):
+        original = {"watchlist": {"usaapl": {"cost": 123.45678}}}
+        save_file(original, CONFIG_FILE, directory=str(self.default))
+        self.assertEqual(store.load_startup_configuration(), original)
+        path = self.default / CONFIG_FILE
+        for raw in ('{"watch', '[]', '{"watchlist":[]}', '{"watchlist":{"usaapl":false}}'):
+            with self.subTest(raw=raw):
+                path.write_text(raw, encoding="utf-8")
+                with self.assertRaises(store.ConfigurationReadError):
+                    store.load_startup_configuration()
+                self.assertEqual(path.read_text(encoding="utf-8"), raw)
+                self.assertEqual(load_file(store.CONFIG_BACKUP), original)
+
+    def test_windows_fallback_does_not_commit_empty_configuration_after_read_failure(self):
+        save_file({"watchlist": []}, CONFIG_FILE, directory=str(self.default))
+        with patch.object(store, "_probe_directory", side_effect=[PermissionError(), None]):
+            with self.assertRaises(store.ConfigurationReadError):
+                store.activate_data_directory()
+        self.assertFalse((self.program / CONFIG_FILE).exists())
+        self.assertFalse((self.program / store._LOCATION_FILE).exists())
+
     def test_windows_prefers_appdata_even_when_program_directory_contains_configuration(self):
         save_file({"portable": True}, CONFIG_FILE, directory=str(self.program))
         self.assertIsNone(store.activate_data_directory())

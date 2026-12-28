@@ -533,7 +533,11 @@ def compute_watchlist_holdings(
 def normalize_watchlist(watchlist: dict, codes: dict | None = None) -> dict:
     """规范化自选列表，并从代码表补齐旧配置缺少的证券元数据。"""
     result = {}
-    for key, info in (watchlist or {}).items():
+    if not isinstance(watchlist, dict):
+        return result
+    for key, info in watchlist.items():
+        if not isinstance(info, dict):
+            continue
         key = str(key).strip().lower()
         if not key:
             continue

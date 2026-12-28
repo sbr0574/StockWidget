@@ -276,12 +276,13 @@ class FloatLabel(DragBehaviorMixin, QWidget):
         self._register_current()
 
     def _load_appearance_config(self, cfg: dict):
-        font_family = cfg.get("font_family", default_font_family())
-        font_size = int(cfg.get("font_size", 10))
-        self.font = QFont(font_family, max(MIN_FONT_PT, min(MAX_FONT_PT, font_size)))
-        self.fg = QColor(cfg.get("fg", "#FFFFFF"))
-        bg = cfg.get("bg", {"r":0,"g":0,"b":0,"a":191})
-        self.bg = QColor(bg["r"], bg["g"], bg["b"], bounded_int(bg["a"], 191, round(MIN_BG_ALPHA_PCT * 2.55), 255))
+        font_family = cfg.get("font_family")
+        font_size = bounded_int(cfg.get("font_size"), 10, MIN_FONT_PT, MAX_FONT_PT)
+        self.font = QFont(font_family if isinstance(font_family, str) else default_font_family(), font_size)
+        self.fg = _config_color(cfg.get("fg"), QColor("#FFFFFF"))
+        bg = cfg["bg"] if isinstance(cfg.get("bg"), dict) else {}
+        self.bg = QColor(*(bounded_int(bg.get(c), 0, 0, 255) for c in "rgb"),
+                         bounded_int(bg.get("a"), 191, round(MIN_BG_ALPHA_PCT * 2.55), 255))
         self.opacity_pct = bounded_int(cfg.get("opacity_pct", 90), 90, MIN_OPACITY_PCT, 100)
         self.unicolor = bool(cfg.get("unicolor", True))
         self.up_color = _config_color(cfg.get("up_color"), DEFAULT_UP_COLOR)
@@ -292,16 +293,16 @@ class FloatLabel(DragBehaviorMixin, QWidget):
         # 加载数据与显示配置
         self.header_visible = bool(cfg.get("header_visible", False))
         self.grid_visible = bool(cfg.get("grid_visible", False))
-        self.line_extra_px = int(cfg.get("line_extra_px", 1))
+        self.line_extra_px = bounded_int(cfg.get("line_extra_px"), 1, 0, 20)
         self.code_visible = bool(cfg.get("code_visible", False))
         self.type_visible = bool(cfg.get("type_visible", False))
-        self.name_length = int(cfg.get("name_length", -1))
+        self.name_length = bounded_int(cfg.get("name_length"), -1, -1, 4)
         self.unit_mode = str(cfg.get("unit_mode", "auto"))
         if self.unit_mode not in ("cn", "en", "auto"):
             self.unit_mode = "auto"
         self.visible_metrics = visible_metrics_from_config(cfg)
         # 加载其他配置
-        self.refresh_seconds = int(cfg.get("refresh_seconds", 2))
+        self.refresh_seconds = bounded_int(cfg.get("refresh_seconds"), 2, 1, 60)
         self.scheduled_hide_enabled = bool(cfg.get("scheduled_hide_enabled", False))
         self.scheduled_hide_times = normalize_hide_times(cfg.get("scheduled_hide_times", []))
         self.auto_hide_enabled = bool(cfg.get("auto_hide_enabled", False))

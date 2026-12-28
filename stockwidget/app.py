@@ -16,7 +16,7 @@ import resources.resources_rc  # noqa: F401  加载 Qt 内嵌资源（图标、�
 
 from stockwidget.constants import APP_NAME, APP_VERSION, CONFIG_FILE, DEFAULT_APP_ICON
 from stockwidget.core.config_store import (
-    activate_data_directory, config_paths, initialize_data_directory, prepare_data_directory, save_file,
+    CONFIG_BACKUP, ConfigurationReadError, config_paths, load_startup_configuration, prepare_data_directory, save_file,
 )
 from stockwidget.core.window_rules import best_screen
 from stockwidget.data.bar_cache import BarCache
@@ -82,6 +82,21 @@ def _load_custom_icon(path) -> tuple[str, QIcon]:
     return normalized, icon
 
 
+def _read_startup_config():
+    while True:
+        try:
+            return load_startup_configuration()
+        except ConfigurationReadError as error:
+            log_error("启动配置读取失败")
+            answer = QMessageBox.critical(
+                None, "配置读取失败",
+                f"无法读取配置，已保留原文件。\n{error}\n\n请检查权限或文件内容。"
+                f"如需恢复，可先另存原件，再用同目录下的 {CONFIG_BACKUP}（如有）替换原件，然后重试。",
+                QMessageBox.Retry | QMessageBox.Close, QMessageBox.Retry)
+            if answer != QMessageBox.Retry:
+                raise SystemExit(1)
+
+
 class App(QApplication):
     codes_loaded = Signal(object)
     codes_refresh_finished = Signal(object)
@@ -99,9 +114,7 @@ class App(QApplication):
         try:
             with capture_startup_errors(config_paths):
                 sync_macos_dock_icon()
-                cfg = activate_data_directory()
-                if cfg is None:
-                    cfg = initialize_data_directory()
+                cfg = _read_startup_config()
         except OSError:
             log_error("程序数据目录初始化失败")
             QMessageBox.critical(None, "程序数据目录错误", "无法完成程序数据迁移或旧目录清理，请检查目录权限与可用性。迁移失败时不会删除旧目录。")

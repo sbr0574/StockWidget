@@ -16,6 +16,11 @@ from stockwidget.diagnostics import log_error
 
 _active_directory = None
 _LOCATION_FILE = "stockwidget_data_location.json"
+CONFIG_BACKUP = CONFIG_FILE + ".bak"
+
+
+class ConfigurationReadError(OSError):
+    """存在配置但无法可靠读取，必须在启动自动保存前处理。"""
 
 
 def default_data_directory() -> str:
@@ -180,10 +185,9 @@ def activate_data_directory() -> dict | None:
                 log_error("备用数据目录不可写")
             else:
                 _active_directory = str(fallback)
-                config = None
+                config = None if os.path.lexists(fallback / CONFIG_FILE) else _read_configuration(default)
                 try:
-                    if not (fallback / CONFIG_FILE).exists():
-                        config = load_file(CONFIG_FILE, directory=str(default))
+                    if config is not None and os.path.lexists(default / CONFIG_FILE):
                         save_file(config, CONFIG_FILE, directory=str(fallback))
                     _save_location(fallback)
                 except OSError:
@@ -243,16 +247,36 @@ def prepare_data_directory(directory: str, config: dict) -> dict:
 
 
 def _read_configuration(directory):
+    path = Path(directory) / CONFIG_FILE
     try:
-        with open(os.path.join(directory, CONFIG_FILE), encoding="utf-8") as file:
+        with open(path, encoding="utf-8") as file:
             config = json.load(file)
         if not isinstance(config, dict):
             raise ValueError("配置不是 JSON 对象")
+        watchlist = config.get("watchlist", {})
+        if not isinstance(watchlist, dict) or any(
+                not key.strip() or not isinstance(entry, dict) for key, entry in watchlist.items()):
+            raise ValueError("自选列表格式无效")
         return config
-    except FileNotFoundError:
-        return {}
-    except (OSError, ValueError) as error:
-        raise OSError("无法读取原配置，已保留原文件") from error
+    except FileNotFoundError as error:
+        if not os.path.lexists(path):
+            return {}
+        raise ConfigurationReadError(path) from error
+    except (OSError, ValueError, RecursionError) as error:
+        raise ConfigurationReadError(path) from error
+
+
+def load_startup_configuration() -> dict:
+    """只在成功读入后备份一次，避免后续自动保存将本次启动前的快照冲掉。"""
+    config = activate_data_directory()
+    if config is None:
+        config = initialize_data_directory()
+    if config:
+        try:
+            save_file(config, CONFIG_BACKUP)
+        except OSError:
+            log_error("配置备份失败")
+    return config
 
 
 def _stage_history(source: Path, target: Path):
@@ -368,10 +392,10 @@ def initialize_data_directory() -> dict:
     """仅迁移 macOS 的 ~/StockWidget；完整保存后删除旧目录。"""
     root = Path(config_paths())
     if sys.platform != "darwin":
-        return load_file(CONFIG_FILE)
+        return _read_configuration(root)
     legacy = Path(os.path.expanduser("~")) / APP_NAME
     if legacy == root or not os.path.lexists(legacy):
-        return load_file(CONFIG_FILE)
+        return _read_configuration(root)
     if legacy.is_symlink() and legacy.resolve() == root.resolve():
         config = _read_configuration(root)
         legacy.unlink()

@@ -13,13 +13,51 @@ from PySide6.QtGui import QColor, QIcon, QImage, QPalette, QPixmap
 from shiboken6 import delete
 import requests
 
-from stockwidget.app import App, _load_custom_icon, _normalize_icon_choice, _tray_icon
+from stockwidget.app import App, _load_custom_icon, _normalize_icon_choice, _read_startup_config, _tray_icon
 from stockwidget.core import config_store
 from stockwidget.constants import CONFIG_FILE, CODE_LIST_FILES
 from stockwidget.data import update_check
 from stockwidget.ui.controls.style import ApplicationTheme, is_dark_theme, theme_palette
 
 from tests.support import QtTestCase, SettingsTestCase
+
+
+class StartupConfigurationTests(SettingsTestCase):
+    def test_retry_after_one_denied_read_recovers_original_before_any_auto_save(self):
+        from PySide6.QtWidgets import QMessageBox
+        root = Path(config_store.config_paths())
+        self.enterContext(patch.object(config_store, "activate_data_directory", return_value=None))
+        self.enterContext(patch.object(config_store.sys, "platform", "linux"))
+        original = {"watchlist": {"usaapl": {"checked": True, "cost": 123.45678}}}
+        config_store.save_file(original, CONFIG_FILE)
+        saved_open = open
+        denied = False
+
+        def once(path, *args, **kwargs):
+            nonlocal denied
+            if path == root / CONFIG_FILE and not denied:
+                denied = True
+                raise PermissionError()
+            return saved_open(path, *args, **kwargs)
+
+        with patch("builtins.open", side_effect=once), patch.object(
+                QMessageBox, "critical", return_value=QMessageBox.Retry) as prompt:
+            self.assertEqual(_read_startup_config(), original)
+            prompt.assert_called_once()
+        self.assertEqual(config_store.load_file(CONFIG_FILE), original)
+        self.assertEqual(config_store.load_file(config_store.CONFIG_BACKUP), original)
+        with patch.object(config_store, "_read_configuration",
+                          side_effect=config_store.ConfigurationReadError(root / CONFIG_FILE)), \
+                patch.object(QMessageBox, "critical", return_value=QMessageBox.Close):
+            with self.assertRaises(SystemExit):
+                _read_startup_config()
+        self.assertEqual(config_store.load_file(CONFIG_FILE), original)
+
+    def test_invalid_optional_fields_do_not_prevent_window_creation(self):
+        _, win = self._make_dialog(bg={"r": 1}, fg=[], font_size={}, font_family=False,
+                                   line_extra_px=[], name_length=None, refresh_seconds=None)
+        self.assertEqual(win.bg.getRgb(), (1, 0, 0, 191))
+        self.assertEqual((win.refresh_seconds, win.line_extra_px, win.name_length), (2, 1, -1))
 
 
 class ApplicationThemeTests(QtTestCase):
