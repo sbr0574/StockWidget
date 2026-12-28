@@ -407,6 +407,9 @@ class CocoaBackgroundBlurTests(QtTestCase):
             dialog = SettingsDialog(window)
             self.addCleanup(delete, dialog)
             dialog.show()
+            # 命中测试使用 WindowServer 的全局坐标，避免默认居中时与系统弹窗重叠。
+            self.app.processEvents()
+            dialog.move(dialog.screen().availableGeometry().topLeft() + QPoint(20, 40))
             ui = dialog.ui
             for page, combo in ((ui.watchlist, None), (ui.data, ui.cmb_name_length), (ui.floating, ui.cmb_font)):
                 ui.settings_pages.setCurrentWidget(page)
