@@ -464,6 +464,11 @@ def compute_watchlist_holdings(
     return rows, tuple(summaries)
 
 
+def security_identity(entry):
+    """Only subscription and exchange-clock fields affect the cached price series."""
+    return tuple(entry.get(field) for field in ("market", "code", "type", "timezone"))
+
+
 def normalize_watchlist(watchlist: dict, codes: dict | None = None) -> dict:
     """规范化自选列表，并从代码表补齐旧配置缺少的证券元数据。"""
     result = {}

@@ -22,6 +22,7 @@ from stockwidget.core.quote_presentation import (
     MARKET_OVERVIEW_QUOTES, MARKET_TURNOVER_INDICES, is_cn_index, previous_turnover,
 )
 from stockwidget.core.view_options import CHART_SHORTCUT_DEFAULTS
+from stockwidget.core.watchlist import security_identity
 from stockwidget.core.window_rules import adjacent_popup_position, best_screen
 from stockwidget.core.config_store import history_cache_dir
 from stockwidget.data.bar_cache import BarCache
@@ -1207,6 +1208,8 @@ class HistoryController(QObject):
         self._pending = None
         self._displayed_key = None
         self._series = {}
+        self._discard_active = False
+        self._active_key = None
         self._turnover_checks = {}
         self._history_pending = {}
         self._history_scheduled = False
@@ -1781,6 +1784,25 @@ class HistoryController(QObject):
         self._discard_cached_history()
         return cleared
 
+    def metadata_changed(self, previous):
+        selected = None
+        for key, old in previous.items():
+            for view in ("daily", "intraday"):
+                identity = self._key(old, view)
+                if identity == self._active_key:
+                    self._discard_active = True
+                self._series.pop(identity, None)
+                self._history_pending.pop(identity, None)
+                self._turnover_checks.pop(identity, None)
+            if self._is_current_instrument(old):
+                selected = self.window.watchlist[key]
+        if selected:
+            self.instrument = dict(selected)
+            self._sync_dialog_title()
+            if self.chart_visible and not self.dialog.overview_mode:
+                self._apply_chart_options()
+                self.reload()
+
     def _discard_cached_history(self):
         self.click_timer.stop()
         self._clicked_instrument = None
@@ -1805,8 +1827,7 @@ class HistoryController(QObject):
 
     @staticmethod
     def _key(instrument, view):
-        return (*(instrument.get(field) for field in ("market", "code", "type")),
-                "daily" if view in CANDLE_VIEWS else "five_day")
+        return (*security_identity(instrument), "daily" if view in CANDLE_VIEWS else "five_day")
 
     def _series_for(self, instrument, view):
         key = self._key(instrument, view)
@@ -1962,6 +1983,7 @@ class HistoryController(QObject):
         self._busy = True
         self._pending = None
         _, instrument, view, *_ = request
+        self._active_key = self._key(instrument, view)
         expanded = (view in CANDLE_VIEWS and self.chart_visible and not self.dialog.overview_mode
                     and self.instrument and self.dialog.view in CANDLE_VIEWS
                     and self._key(instrument, view) == self._key(self.instrument, self.dialog.view))
@@ -2015,11 +2037,13 @@ class HistoryController(QObject):
         self._flush_deferred_reproject()
 
     def _accept(self, payload):
+        obsolete, self._discard_active = self._discard_active, False
+        self._active_key = None
         self._busy = False
         generation, instrument, view, day, repair, result = payload
         affects_table = False
         had_bars = False
-        if generation >= self._discard_before and (self.window.widget_visible or self.chart_visible):
+        if not obsolete and generation >= self._discard_before and (self.window.widget_visible or self.chart_visible):
             series = self._series_for(instrument, view)
             had_bars = bool(series.result.bars)
             series.set_history(result, day, self.cache.clock())

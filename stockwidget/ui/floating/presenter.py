@@ -25,6 +25,7 @@ from stockwidget.core.quote_presentation import (
 )
 from stockwidget.core.view_options import matrix_slot, page_slice
 from stockwidget.core.window_rules import quote_timestamp
+from stockwidget.core.watchlist import security_identity
 from stockwidget.data.quotes import MARKET_BREADTH_KEY, fetch_quote_result, request_quote_details
 from stockwidget.diagnostics import log_error
 
@@ -130,6 +131,26 @@ class QuotePresenter(QObject):
         self.window.hide_controller.cancel_countdown()
         if hasattr(self.window, "history"):
             self.window.history.invalidate_quotes()
+
+    def metadata_changed(self, previous):
+        """Hydrating one legacy entry must not erase other symbols or their histories."""
+        current = self.window.watchlist
+        changed = {key for key, entry in current.items() if security_identity(previous[key]) != security_identity(entry)}
+        if changed:
+            self._quote_generation += 1
+            for key in changed:
+                self._latest_quotes.pop(key, None)
+                self._watchlist_quotes.pop(key, None)
+                old = self._detail_key(previous[key])
+                self._detail_values.pop(old, None)
+                self._fundamentals.pop(old, None)
+            self._rebuild_quote_index()
+            self.window.history.metadata_changed({key: previous[key] for key in changed})
+        if self._last_keys:
+            self._format_rows({key: self._latest_quotes.get(key) for key in self._last_keys})
+            self.reproject(reformat=False)
+        if changed and self.window.timer.isActive():
+            self.refresh()
 
     def view_options_changed(self, previous):
         """同步设置只改变有效视图；各显示面的页码仍独立维护。"""

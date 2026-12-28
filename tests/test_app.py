@@ -346,6 +346,15 @@ class AppCodeRefreshTests(unittest.TestCase):
         settings.refresh_code_search.assert_called_once_with()
         app._schedule_codes_refresh.assert_called_once_with(1800)
 
+        app.win.reset_mock()
+        settings.reset_mock()
+        manager.reset_mock()
+        App._on_codes_refresh_finished(app, {"updated": (), "retry_seconds": 1800})
+        app.win.set_codes_list.assert_not_called()
+        manager.codes.assert_not_called()
+        settings.refresh_data_state.assert_called_once_with()
+        settings.refresh_code_search.assert_not_called()
+
     def test_network_finished_propagates_update_availability_to_window_and_settings(self):
         settings = Mock()
         settings.isVisible.return_value = True

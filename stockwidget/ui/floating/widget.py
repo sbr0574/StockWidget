@@ -20,7 +20,7 @@ from stockwidget.core.view_options import (
     split_metric_ids, taskbar_font_point_limit,
 )
 from stockwidget.core.exchange_rates import rate_instruments
-from stockwidget.core.watchlist import normalize_watchlist
+from stockwidget.core.watchlist import normalize_watchlist, security_identity
 from stockwidget.core.window_rules import normalize_hide_times
 from stockwidget.diagnostics import log_error
 from stockwidget.platform.capabilities import (
@@ -1064,7 +1064,20 @@ class FloatLabel(DragBehaviorMixin, QWidget):
         updated = normalize_watchlist(watchlist, self.codes_list)
         if self.watchlist == updated and list(self.watchlist) == list(updated):
             return
+        old = self.watchlist
+        old_tracked = set(self.watchlist_tracked_codes) if self.watchlist_page_visible else set()
         self.watchlist = updated
+        if list(old) == list(updated) and all(
+                old[key].get("checked") == entry["checked"] and security_identity(old[key]) == security_identity(entry)
+                for key, entry in updated.items()):
+            self._notify_change()
+            self.quotes.reproject()
+            if self.watchlist_page_visible:
+                was_active = self.timer.isActive()
+                self.sync_refresh_timer()
+                if was_active and set(self.watchlist_tracked_codes) - old_tracked:
+                    self.quotes.refresh()
+            return
         self.quotes.invalidate(reset_pages=True)
         self._notify_change()
         was_active = self.timer.isActive()
@@ -1079,16 +1092,20 @@ class FloatLabel(DragBehaviorMixin, QWidget):
 
     def set_codes_list(self, codes_list: dict):
         """替换代码表，并用新代码表补齐自选项元数据。"""
+        if self.codes_list == (codes_list or {}):
+            return
         self.codes_list = codes_list or {}
-        self.watchlist = normalize_watchlist(self.watchlist, self.codes_list)
-        self.quotes.invalidate()
+        before = self.watchlist
+        self.watchlist = normalize_watchlist(before, self.codes_list)
+        if before != self.watchlist:
+            self.quotes.metadata_changed(before)
 
     def _set_display_option(self, attr, value):
         if getattr(self, attr) == value:
             return
         setattr(self, attr, value)
         self._notify_change()
-        self.quotes.refresh()
+        self.quotes.reproject()
         self.display_flags_changed.emit()
 
     def set_type_visible(self, visible: bool):

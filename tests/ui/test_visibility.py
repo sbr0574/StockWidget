@@ -140,6 +140,9 @@ class HidingTests(QtTestCase):
         self.restore_and_countdown()
         generation = self.win.quotes._quote_generation
         self.win.set_watchlist(dict(self.win.watchlist))
+        self.assertEqual(self.win.quotes._quote_generation, generation)
+        self.assertIsNotNone(self.win.hide_controller._deadline)
+        self.win.set_watchlist({"sh600000": self.win.watchlist["sh600000"]})
         self.assertEqual(self.win.hide_notice.text(), "")
         self.win.quotes.accept_result((True, {code: entry() for code in CODES}, None, generation))
         self.assertIsNone(self.win.hide_controller._deadline)

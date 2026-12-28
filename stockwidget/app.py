@@ -356,11 +356,14 @@ class App(QApplication):
 
     def _on_codes_refresh_finished(self, result: dict):
         self._codes_refresh_running = False
-        self.win.set_codes_list(self.code_manager.codes())
+        changed = bool(result.get("updated", True))
+        if changed:
+            self.win.set_codes_list(self.code_manager.codes())
         if self.settings_dlg is not None and self.settings_dlg.isVisible():
             try:
                 self.settings_dlg.refresh_data_state()
-                self.settings_dlg.refresh_code_search()
+                if changed:
+                    self.settings_dlg.refresh_code_search()
             except Exception:
                 log_error("证券数据刷新失败")
         retry_seconds = result.get("retry_seconds")

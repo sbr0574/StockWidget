@@ -102,6 +102,38 @@ class QuoteFreshnessTests(SettingsTestCase):
         self.accept({"sh600000": self.quote(100)})
         self.assertEqual(self.window.quotes.quote_for(self.codes["sh600000"])["current_price"], 100)
 
+    def test_code_list_and_presentation_updates_reuse_quotes_and_history(self):
+        window = self.window
+        self.accept({code: self.quote() for code in self.codes})
+        key = "sh600000"
+        series = window.history._series_for(window.watchlist[key], "daily")
+        initial = window.quotes._quote_generation
+        with patch.object(window.quotes, "refresh") as fetch:
+            window.set_codes_list(dict(self.codes))
+            window.set_codes_list({**self.codes, "sh600099": {"market": "sh", "code": "600099"}})
+            window.set_type_visible(not window.type_visible)
+            window.set_code_visible(not window.code_visible)
+            window.set_name_length(1)
+            window.set_unit_mode("en")
+            window.set_watchlist({**window.watchlist, key: {**window.watchlist[key], "cost": 8}})
+            fetch.assert_not_called()
+        self.assertEqual(window.quotes._quote_generation, initial)
+        self.assertEqual(window.quotes.quote_for(window.watchlist[key])["current_price"], 100)
+        self.assertIs(window.history._series_for(window.watchlist[key], "daily"), series)
+
+    def test_metadata_upgrade_only_invalidates_changed_security(self):
+        window = self.window
+        self.accept({code: self.quote() for code in self.codes})
+        unchanged = window.watchlist["sh600000"]
+        series = window.history._series_for(unchanged, "daily")
+        changed = "sh600001"
+        old = window.history._series_for(window.watchlist[changed], "daily")
+        window.set_codes_list({**self.codes, changed: {**self.codes[changed], "type": "沪"}})
+        self.assertNotIn(changed, window.quotes._latest_quotes)
+        self.assertEqual(window.quotes.quote_for(unchanged)["current_price"], 100)
+        self.assertIs(window.history._series_for(unchanged, "daily"), series)
+        self.assertNotIn(old, window.history._series.values())
+
 
 class QuoteWorkerTests(unittest.TestCase):
     def test_errors_identify_source_and_keep_generation(self):
