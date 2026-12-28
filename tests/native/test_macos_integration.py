@@ -443,17 +443,26 @@ class CocoaBackgroundBlurTests(QtTestCase):
                             import ctypes
                             from PySide6.QtCore import QEventLoop, QTimer
                             from stockwidget.platform.window import _NSPoint
-                            loop = QEventLoop()
-                            QTimer.singleShot(80, loop.quit)
-                            loop.exec()
                             win_at_pt = ctypes.CFUNCTYPE(
                                 ctypes.c_long, ctypes.c_void_p, ctypes.c_void_p, _NSPoint, ctypes.c_long
                             )(("objc_msgSend", bridge["objc"]))
                             wnum = bridge["long"](native, sel(b"windowNumber"))
-                            frame = bridge["rect"](native, sel(b"frame"))
-                            mid_pt = _NSPoint(frame.origin.x + frame.size.width / 2.0, frame.origin.y + frame.size.height / 2.0)
-                            hit_win = win_at_pt(bridge["cls"](b"NSWindow"), sel(b"windowNumberAtPoint:belowWindowWithWindowNumber:"), mid_pt, 0)
-                            self.assertEqual(hit_win, wnum)
+                            # WindowServer 在弹窗显示动画和外观切换期间还可能命中父窗口。
+                            # 等待命中稳定，背板和设置窗口都不能截获最终的点击。
+                            consecutive = 0
+                            for attempt in range(20):
+                                loop = QEventLoop()
+                                QTimer.singleShot(80 if attempt == 0 else 20, loop.quit)
+                                loop.exec()
+                                frame = bridge["rect"](native, sel(b"frame"))
+                                mid_pt = _NSPoint(frame.origin.x + frame.size.width / 2.0,
+                                                  frame.origin.y + frame.size.height / 2.0)
+                                hit_win = win_at_pt(bridge["cls"](b"NSWindow"),
+                                                  sel(b"windowNumberAtPoint:belowWindowWithWindowNumber:"), mid_pt, 0)
+                                consecutive = consecutive + 1 if hit_win == wnum else 0
+                                if consecutive == 3:
+                                    break
+                            self.assertEqual(consecutive, 3, (hit_win, wnum))
                     if combo is None:
                         popup.hide()
                     else:
