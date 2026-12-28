@@ -145,6 +145,95 @@ class CodeListManagerTests(unittest.TestCase):
         self.assertEqual(len(fetched), 1)
         save.assert_not_called()
 
+    def manifest(self, *changed):
+        status = _status("2026-09-01", "2026-09-01T09:01:00+08:00")
+        status["files"] = {name: {"last_update": "2026-09-01" if name in changed else self.local_date,
+                                  "updated": name in changed, "error": False} for name in CODE_LIST_FILES}
+        return status
+
+    def test_same_manifest_repairs_only_file_reverted_to_old_resource(self):
+        name = "stock_sh.json"
+        status = self.manifest(name)
+        fetch = Mock(side_effect=[status, _payload(name, "2026-09-01"), status])
+        manager = _load_manager(self.resources, status, fetch)
+        with patch("stockwidget.data.code_lists.save_file") as save:
+            self.assertEqual(manager.sync_remote()["updated"], (name,))
+            self.assertEqual([item.args[1] for item in save.call_args_list], [name, CODES_STATUS_FILE])
+            self.assertEqual(manager.sync_remote()["updated"], ())
+        self.assertEqual(fetch.call_count, 3)
+        self.assertEqual(manager.category_stats()[0]["last_update"], "2026-09-01")
+
+    def test_new_run_with_unchanged_contents_only_updates_manifest(self):
+        status = self.manifest()
+        fetch = Mock(return_value=status)
+        manager = _load_manager(self.resources, self.local_status, fetch)
+        before = manager.codes()
+        with patch("stockwidget.data.code_lists.save_file") as save:
+            result = manager.sync_remote()
+            save.assert_called_once_with(status, CODES_STATUS_FILE, directory=data_cache_dir())
+        self.assertEqual(result["updated"], ())
+        self.assertIs(manager.codes(), before)
+        self.assertEqual(fetch.call_count, 1)
+
+    def test_rejects_lagging_mirror_and_incomplete_status_without_overwriting_cache(self):
+        name = "stock_hk.json"
+        status = self.manifest(name)
+        for problem in ("older", "missing", "lagging"):
+            def fetch(url):
+                if name in url:
+                    return self.resources[name]
+                if problem == "older":
+                    return _status("2026-07-01", "2026-07-01")
+                if problem == "missing":
+                    return {**status, "files": {name: status["files"][name]}}
+                return status
+
+            manager = _load_manager(self.resources, self.local_status, fetch)
+            with self.subTest(problem=problem), patch("stockwidget.data.code_lists.save_file") as save:
+                self.assertEqual(manager.sync_remote()["state"], "cached")
+                self.assertTrue(manager.last_error())
+                save.assert_not_called()
+
+    def test_server_failure_keeps_old_category_and_publishes_good_changes_once(self):
+        name = "stock_hk.json"
+        status = self.manifest(name)
+        status["files"]["stock_sh.json"].update(error=True, error_message="private URL")
+        fetch = Mock(side_effect=[status, _payload(name, "2026-09-01"), status])
+        manager = _load_manager(self.resources, self.local_status, fetch)
+        with patch("stockwidget.data.code_lists.save_file") as save:
+            first = manager.sync_remote()
+            self.assertEqual((first["state"], first["updated"]), ("cached", (name,)))
+            self.assertIn("沪市股票", manager.last_error())
+            self.assertNotIn("private", manager.last_error())
+            self.assertTrue(manager.category_stats()[0]["error"])
+            self.assertEqual(manager.sync_remote()["updated"], ())
+            self.assertEqual(save.call_count, 1)
+            self.assertEqual(save.call_args.args[1], name)
+
+    def test_same_day_revision_and_older_download_retry_another_mirror(self):
+        name = "stock_sh.json"
+        status = self.manifest(name)
+        local = {**status, "started_at": "2026-09-01T08:01:00+08:00"}
+        data = _payload(name, "2026-09-01")
+        data["codes"]["stock_sh"]["name"] = "更新后的名称"
+        fetch = Mock(side_effect=[status, self.resources[name], data])
+        manager = _load_manager({**self.resources, name: _payload(name, "2026-09-01")}, local, fetch)
+        with patch("stockwidget.data.code_lists.save_file"):
+            self.assertEqual(manager.sync_remote()["updated"], (name,))
+        self.assertEqual(manager.codes()["stock_sh"]["name"], "更新后的名称")
+        self.assertEqual(fetch.call_count, 3)
+        self.assertIn("gitee", fetch.call_args.args[0])
+
+    def test_does_not_downgrade_to_legacy_manifest_or_older_file(self):
+        for local, status in ((self.manifest(), _status("2026-09-02", "2026-09-02")),
+                              (self.local_status, _status("2026-09-02", "2026-09-02"))):
+            def fetch(url):
+                return status if CODES_STATUS_FILE in url else _payload(CODE_LIST_FILES[0], "2026-08-01")
+            manager = _load_manager(self.resources, local, fetch)
+            with self.subTest(modern=bool(local["files"])), patch("stockwidget.data.code_lists.save_file") as save:
+                self.assertEqual(manager.sync_remote()["state"], "cached")
+                save.assert_not_called()
+
     def test_newer_remote_run_downloads_all_nine_and_saves_status_last(self):
         remote_date = "2026-08-31"
         remote_status = _status(

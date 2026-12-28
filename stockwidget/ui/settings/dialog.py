@@ -1094,6 +1094,8 @@ class SettingsDialog(QDialog):
         latest_date = ""
         for row, entry in enumerate(rows):
             label = str(entry.get("label") or entry.get("filename") or "")
+            if entry.get("error"):
+                label += "（未更新）"
             count = int(entry.get("count") or 0)
             date_text = str(entry.get("last_update") or "").strip()
             total_count += count
