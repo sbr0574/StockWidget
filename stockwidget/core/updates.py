@@ -1,6 +1,6 @@
 """更新范围、版本顺序和发布包约定，不依赖 Qt 或网络。"""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import hashlib
 import json
 from pathlib import Path
@@ -95,6 +95,8 @@ class Package:
     name: str
     size: int
     sha256: str
+    manifest: bytes = field(default=b"", repr=False, compare=False)
+    signature: bytes = field(default=b"", repr=False, compare=False)
 
     def check_file(self, path: Path):
         if path.stat().st_size != self.size:
@@ -125,4 +127,4 @@ def verify_manifest(body: bytes, signature: bytes, public_key: str, release: Rel
             raise ValueError()
     except (TypeError, KeyError, ValueError) as exc:
         raise UpdateError("清单中没有适用的更新包。") from exc
-    return Package(name, size, digest)
+    return Package(name, size, digest, body, signature)

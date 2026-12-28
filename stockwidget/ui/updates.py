@@ -1,5 +1,6 @@
 """应用持有的更新任务，设置窗口关闭后仍能继续下载并持久化已校验包。"""
 
+import base64
 import json
 import os
 from pathlib import Path
@@ -10,9 +11,9 @@ import threading
 from PySide6.QtCore import QObject, QTimer, Signal, Slot
 from shiboken6 import isValid
 
-from stockwidget.constants import APP_VERSION
+from stockwidget.constants import APP_VERSION, UPDATE_PUBLIC_KEY
 from stockwidget.core.config_store import staged_update_dir
-from stockwidget.core.updates import Package, Release, STABLE, UpdateError
+from stockwidget.core.updates import Package, Release, STABLE, UpdateError, verify_manifest
 from stockwidget.data.update_check import find_release
 from stockwidget.data.update_download import Cancelled, download
 from stockwidget.diagnostics import log_error
@@ -36,12 +37,18 @@ def _staged_record(directory: Path) -> dict | None:
     if path.is_symlink():
         raise OSError("更新清单不能是链接")
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
+        if not path.is_file() and path.exists():
+            raise OSError("更新清单不是普通文件")
+        with path.open("rb") as file:
+            raw = file.read(192 * 1024 + 1)
+        if len(raw) > 192 * 1024:
+            raise OSError("更新清单过大")
+        data = json.loads(raw)
     except FileNotFoundError:
         return None
-    except ValueError as exc:
+    except (ValueError, RecursionError) as exc:
         raise OSError("无法识别更新清单") from exc
-    if not (isinstance(data, dict) and data.get("version") == 1
+    if not (isinstance(data, dict) and data.get("version") in (1, 2)
             and data.get("source") in ("GitHub", "Gitee") and "channel" in data
             and isinstance(data.get("package"), dict) and "sha256" in data["package"]):
         raise OSError("无法识别更新清单")
@@ -78,7 +85,9 @@ def _save_staged(directory: Path, channel: str, release: Release, package: Packa
     previous = _staged_record(directory)
     directory.mkdir(parents=True, exist_ok=True)
     payload = {
-        "version": 1,
+        "version": 2,
+        "manifest": base64.b64encode(package.manifest).decode("ascii"),
+        "signature": base64.b64encode(package.signature).decode("ascii"),
         "channel": channel,
         "tag": release.tag,
         "source": release.source,
@@ -150,16 +159,25 @@ def _load_staged(
         if not release.newer_than(current_version):
             _clear_staged(directory)
             return None
-        package = Package(name, size, sha256)
+        if data["version"] != 2:
+            raise ValueError("unsigned legacy record")
+        # 只以发布时签名的原始字节为准。暂存的摘要仅用于检查记录是否一致。
+        package = verify_manifest(
+            base64.b64decode(data["manifest"], validate=True),
+            base64.b64decode(data["signature"], validate=True),
+            UPDATE_PUBLIC_KEY, release, expected_name,
+        )
+        if package.size != size or package.sha256 != sha256:
+            raise ValueError("staged package metadata")
         archive = directory / name
         if archive.is_symlink() or not archive.is_file():
             raise ValueError("missing archive")
         package.check_file(archive)
         return release, archive, package
-    except (OSError, ValueError, TypeError, UpdateError):
+    except (OSError, KeyError, ValueError, TypeError, UpdateError) as exc:
         log_error("暂存更新校验失败")
         _clear_staged(directory)
-        return None
+        raise UpdateError("已下载的更新无法验证，请重新检查并下载更新。") from exc
 
 
 class UpdateController(QObject):
@@ -245,7 +263,11 @@ class UpdateController(QObject):
             try:
                 expected = updater.native_package()
                 staged = _load_staged(self._staging_root(), self.channel, APP_VERSION, expected)
-            except (UpdateError, OSError):
+            except UpdateError as exc:
+                self.state, self.error = "error", str(exc)
+                self.changed.emit()
+                return
+            except OSError:
                 log_error("暂存更新读取失败")
                 staged = None
             if staged is not None:

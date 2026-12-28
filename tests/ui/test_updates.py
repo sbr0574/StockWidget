@@ -1,32 +1,42 @@
 import hashlib
+import json
 from pathlib import Path
 from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
 
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from PySide6.QtGui import QIcon
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QLabel
 from shiboken6 import delete
 
 from stockwidget.app import App
-from stockwidget.core.updates import DEVELOPMENT, STABLE, Package, Release
+from stockwidget.core.updates import DEVELOPMENT, REPOSITORY, STABLE, Package, Release, UpdateError, verify_manifest
 from stockwidget.data.update_download import Progress
 from stockwidget.platform import updater
 from stockwidget.ui.floating.menubar import menubar_message
 from stockwidget.ui.floating.taskbar import taskbar_message
 from stockwidget.ui.menus import TrayIcon, build_quote_menu
 from stockwidget.ui.settings.dialog import SettingsDialog
-from stockwidget.ui.updates import UpdateController, _clear_staged, _save_staged
+from stockwidget.ui.updates import UpdateController, _clear_staged, _load_staged, _save_staged
 from tests.support import SettingsTestCase
 
 
-def _make_archive(folder: Path, name: str, payload: bytes = b"pkg-bytes") -> tuple[Path, Package]:
+_TEST_KEY = Ed25519PrivateKey.generate()
+_TEST_PUBLIC = _TEST_KEY.public_key().public_bytes_raw().hex()
+
+
+def _make_archive(folder: Path, name: str, payload: bytes = b"pkg-bytes", *, tag="v99.0") -> tuple[Path, Package]:
     folder.mkdir(parents=True, exist_ok=True)
     archive = folder / name
     archive.write_bytes(payload)
     digest = hashlib.sha256(payload).hexdigest()
-    return archive, Package(name, len(payload), digest)
+    body = json.dumps({
+        "repository": REPOSITORY, "tag": tag, "preview": False,
+        "files": {name: {"size": len(payload), "sha256": digest}},
+    }).encode()
+    return archive, verify_manifest(body, _TEST_KEY.sign(body).hex().encode(), _TEST_PUBLIC, Release(tag, "GitHub"), name)
 
 
 class UpdateSettingsTests(SettingsTestCase):
@@ -73,6 +83,7 @@ class UpdateSettingsTests(SettingsTestCase):
         self.assertTrue((other / "history.sqlite3").exists())
 
     def build(self, supported=True, **config):
+        self.enterContext(patch("stockwidget.ui.updates.UPDATE_PUBLIC_KEY", _TEST_PUBLIC))
         _, window = self._make_dialog(**config)
         staging = Path(window.history.cache.directory).parent / "updates"
         controller = UpdateController(window, Mock(return_value=True), staging_dir=staging)
@@ -236,6 +247,56 @@ class UpdateSettingsTests(SettingsTestCase):
             self.assertTrue((task._staging_root() / "staged.json").is_file())
             self.assertTrue((task._staging_root() / "test.zip").is_file())
 
+    def test_restore_requires_original_signed_manifest_and_matching_channel_arch_and_archive(self):
+        _, _, task = self.build()
+        root, name = task._staging_root(), "StockWidget-Windows-x64.zip"
+        for case in ("old", "missing", "signature", "manifest", "tag", "preview", "channel", "arch", "payload",
+                     "size", "digest", "replaced"):
+            with self.subTest(case=case):
+                archive, package = _make_archive(root, name)
+                _save_staged(root, STABLE, Release("v99.0", "GitHub"), package)
+                target = root / "staged.json"
+                data = json.loads(target.read_bytes())
+                if case == "old":
+                    data["version"] = 1
+                elif case == "missing":
+                    data.pop("signature")
+                elif case in ("signature", "manifest"):
+                    data[case] = "YQ=="
+                elif case == "tag":
+                    data["tag"] = "v98"
+                elif case == "preview":
+                    data["preview"] = True
+                elif case == "channel":
+                    data["channel"] = DEVELOPMENT
+                elif case == "payload":
+                    archive.write_bytes(b"bad-bytes")
+                elif case == "size":
+                    data["package"]["size"] += 1
+                elif case == "digest":
+                    data["package"]["sha256"] = "a" * 64
+                elif case == "replaced":
+                    archive.write_bytes(b"other")
+                    data["package"].update(size=5, sha256=hashlib.sha256(b"other").hexdigest())
+                target.write_text(json.dumps(data))
+                expected = "StockWidget-Windows-arm64.zip" if case == "arch" else name
+                with self.assertRaisesRegex(UpdateError, "重新检查"):
+                    _load_staged(root, STABLE, "2.3.1", expected)
+                self.assertFalse(archive.exists())
+                self.assertFalse(target.exists())
+
+    def test_unsigned_staged_update_stops_and_prompts_for_download(self):
+        _, _, task = self.build()
+        name = "StockWidget-Windows-arm64.zip"
+        archive, _ = _make_archive(task._staging_root(), name)
+        pkg = Package(name, archive.stat().st_size, hashlib.sha256(archive.read_bytes()).hexdigest())
+        _save_staged(task._staging_root(), STABLE, Release("v99.0", "GitHub"), pkg)
+        with patch("stockwidget.ui.updates.updater.native_package", return_value=name), patch.object(task, "install") as install:
+            task.startup(argv=[])
+            self.wait(task, "error")
+            self.assertIn("下载更新", task.error)
+            install.assert_not_called()
+
     def test_startup_auto_installs_staged_package_and_respects_flags(self):
         release = Release("v99.0", "GitHub")
         _, win, task = self.build(auto_download_update=True, auto_install_update=True)
@@ -334,7 +395,7 @@ class UpdateSettingsTests(SettingsTestCase):
         self.assertFalse(win.isVisible())
         app = SimpleNamespace(win=win, updates=task, settings_dlg=None, _has_update=True, _latest_version="99")
         task.changed.connect(lambda: App._on_update_changed(app))
-        _, package = _make_archive(task._staging_root(), "test.zip")
+        _, package = _make_archive(task._staging_root(), "test.zip", tag="v99")
         _save_staged(task._staging_root(), STABLE, Release("v99", "GitHub"), package)
         with (
             patch("stockwidget.ui.updates.updater.native_package", return_value=package.name),
