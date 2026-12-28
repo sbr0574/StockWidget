@@ -240,7 +240,7 @@ class NativeMenuBarHost:
         self._button_target = None
         self._views = {}
         self._last_frames = {}
-        self._last_event_key = None
+        self._last_clicks: dict[str, tuple[float, int | None]] = {}
 
     def cursor_pos(self) -> tuple[int, int] | None:
         bridge = self._bridge
@@ -462,42 +462,11 @@ class NativeMenuBarHost:
             return self._slot_at_screen_x(float(pos.x), window, height)
         return None, None
 
-    def _event_key(self, event):
-        if not event:
-            return None
-        bridge = self._bridge
-        sel = bridge["sel"]
-        return (
-            float(bridge["double"](event, sel(b"timestamp"))),
-            int(bridge["ulong"](event, sel(b"type"))),
-        )
-
     def _handle_mouse(self, view, selector, event):
-        bridge = self._bridge
-        sel = bridge["sel"]
-        key = self._event_key(event)
-        if key is not None and key == self._last_event_key:
-            return
-        self._last_event_key = key
-        kind = bridge["mouse_actions"][selector]
-        modifiers = int(bridge["ulong"](event, sel(b"modifierFlags")))
-        if kind == "left" and (modifiers & _NS_EVENT_MODIFIER_COMMAND):
-            return
-        if kind == "left" and (modifiers & _NS_EVENT_MODIFIER_CONTROL):
-            kind = "right"
-        window = bridge["ptr"](view, sel(b"window"))
-        if not window:
-            return
-        height = _primary_screen_height(bridge)
-        if height <= 0.0:
-            return
-        slot, anchor = self._resolve_click_target(view, window, event, height)
-        if slot is None:
-            return
-        self._on_click(slot, kind, anchor)
+        self._dispatch_click(view, event, self._bridge["mouse_actions"][selector], released=False)
 
     def _handle_button_action(self, sender):
-        """兜底处理落在 NSStatusBarWindow 外边距（按钮未覆盖区）的按下事件。"""
+        """兜底处理按钮边距及远程状态项仅上报松开的点击。"""
         if not self._button or not self._views:
             return
         bridge = self._bridge
@@ -506,36 +475,48 @@ class NativeMenuBarHost:
         event = bridge["ptr"](ns_app, sel(b"currentEvent")) if ns_app else None
         if not event:
             return
-        key = self._event_key(event)
-        if key is not None and key == self._last_event_key:
-            return
-        self._last_event_key = key
         ev_type = int(bridge["ulong"](event, sel(b"type")))
-        modifiers = int(bridge["ulong"](event, sel(b"modifierFlags")))
-        if ev_type in (_NS_EVENT_TYPE_RIGHT_MOUSE_DOWN, _NS_EVENT_TYPE_RIGHT_MOUSE_UP) or (
-            ev_type in (_NS_EVENT_TYPE_LEFT_MOUSE_DOWN, _NS_EVENT_TYPE_LEFT_MOUSE_UP)
-            and (modifiers & _NS_EVENT_MODIFIER_CONTROL)
-        ):
-            kind = "right"
+        if ev_type in (_NS_EVENT_TYPE_RIGHT_MOUSE_DOWN, _NS_EVENT_TYPE_RIGHT_MOUSE_UP):
+            button = "right"
         elif ev_type in (_NS_EVENT_TYPE_LEFT_MOUSE_DOWN, _NS_EVENT_TYPE_LEFT_MOUSE_UP):
-            if modifiers & _NS_EVENT_MODIFIER_COMMAND:
-                return
-            kind = "left"
+            button = "left"
         else:
             return
-        window = bridge["ptr"](self._button, sel(b"window"))
+        released = ev_type in (_NS_EVENT_TYPE_LEFT_MOUSE_UP, _NS_EVENT_TYPE_RIGHT_MOUSE_UP)
+        self._dispatch_click(None, event, button, released=released)
+
+    def _dispatch_click(self, view, event, button: str, *, released: bool):
+        bridge = self._bridge
+        sel = bridge["sel"]
+        timestamp = float(bridge["double"](event, sel(b"timestamp")))
+        number = int(bridge["long"](event, sel(b"eventNumber")))
+        # 子视图和按钮可能上报同一次点击。按物理键配对按下和松开，
+        # 无有效编号的合成事件只合并相同时间戳，保留连续点击和单独的松开。
+        previous = self._last_clicks.get(button)
+        if previous is not None:
+            last_time, press_number = previous
+            if timestamp == last_time or (released and number > 0 and number == press_number):
+                if released:
+                    self._last_clicks[button] = timestamp, None
+                return
+        window = bridge["ptr"](view or self._button, sel(b"window"))
         if not window:
             return
         height = _primary_screen_height(bridge)
         if height <= 0.0:
             return
-        slot, anchor = self._resolve_click_target(None, window, event, height)
+        slot, anchor = self._resolve_click_target(view, window, event, height)
         if slot is None:
             return
+        self._last_clicks[button] = timestamp, None if released else number
+        modifiers = int(bridge["ulong"](event, sel(b"modifierFlags")))
+        if button == "left" and modifiers & _NS_EVENT_MODIFIER_COMMAND:
+            return
+        kind = "right" if modifiers & _NS_EVENT_MODIFIER_CONTROL else button
         self._on_click(slot, kind, anchor)
 
     def hide(self):
-        self._last_event_key = None
+        self._last_clicks.clear()
         if not self._item:
             return
         bridge = self._bridge

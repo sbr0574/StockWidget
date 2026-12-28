@@ -1,6 +1,7 @@
 """macOS 菜单栏行情渲染、槽位点击、右键菜单、翻页、双开与设置同步测试。"""
 
-from unittest.mock import Mock, patch
+import unittest
+from unittest.mock import Mock, call, patch
 
 from PySide6.QtCore import QPoint, QRect, Qt
 from PySide6.QtGui import QColor, QIcon, QPixmap
@@ -8,7 +9,7 @@ from PySide6.QtTest import QTest
 from shiboken6 import delete
 
 from stockwidget.core.quote_presentation import BidAskCell
-from stockwidget.platform.menubar import cocoa_rect_to_qt
+from stockwidget.platform.menubar import NativeMenuBarHost, cocoa_rect_to_qt
 from stockwidget.ui.floating.menubar import MenuBarController, menubar_message, render_menubar_slots
 from stockwidget.ui.floating.presenter import QuotePresenter
 from stockwidget.ui.floating.widget import FloatLabel
@@ -58,6 +59,68 @@ class _FakeNativeHost:
     def close(self):
         self.closed = True
         self.hide()
+
+
+class MenuBarMouseTests(unittest.TestCase):
+    def setUp(self):
+        self.enterContext(patch("sys.platform", "darwin"))
+        self.enterContext(patch("stockwidget.platform.menubar._primary_screen_height", return_value=900))
+        self.current_event = None
+        bridge = {
+            "sel": bytes, "cls": bytes,
+            "ptr": lambda obj, key: self.current_event if key == b"currentEvent" else 1,
+            "ulong": dict.__getitem__, "long": dict.__getitem__, "double": dict.__getitem__,
+            "mouse_actions": {b"mouseDown:": "left", b"rightMouseDown:": "right"},
+        }
+        self.enterContext(patch("stockwidget.platform.menubar._macos_menubar_bridge", return_value=bridge))
+        self.click = Mock()
+        self.host = NativeMenuBarHost(self.click)
+        self.host._button = 1
+        self.host._views = {-1: 2, 0: 3}
+        self.anchor = (100, 0, 24, 24)
+        self.host._resolve_click_target = Mock(return_value=(-1, self.anchor))
+
+    def button_action(self, kind, timestamp, number, modifiers=0):
+        self.current_event = {b"type": kind, b"timestamp": timestamp, b"eventNumber": number,
+                              b"modifierFlags": modifiers}
+        self.host._handle_button_action(self.host._button)
+
+    def test_button_release_after_view_press_does_not_toggle_the_menu_again(self):
+        for slot, down, selector, button in ((-1, 1, b"mouseDown:", "left"), (0, 3, b"rightMouseDown:", "right")):
+            with self.subTest(slot=slot):
+                self.click.reset_mock()
+                self.host._resolve_click_target.return_value = slot, self.anchor
+                press = {b"type": down, b"timestamp": 10.0, b"eventNumber": 42, b"modifierFlags": 0}
+                self.host._handle_mouse(self.host._views[slot], selector, press)
+                self.button_action(down, 10.0, 42)
+                self.button_action(down + 1, 10.06, 42)
+                self.click.assert_called_once_with(slot, button, self.anchor)
+
+                # 下一次真实点击即使紧随松开，也应能收起菜单。
+                self.button_action(down, 10.07, 43)
+                self.button_action(down + 1, 10.08, 43)
+                self.assertEqual(self.click.call_args_list, [call(slot, button, self.anchor)] * 2)
+
+    def test_remote_button_events_keep_release_only_clicks_and_control_click(self):
+        self.button_action(1, 1.0, 0, 1 << 18)
+        self.button_action(2, 1.0, 0)  # 合成事件可能同时间戳且没有有效编号
+        self.button_action(2, 2.0, 0)
+        self.button_action(4, 3.0, 23)
+        self.button_action(4, 3.0, 23)
+        self.button_action(4, 4.0, 23)  # 后续独立的松开可以复用事件编号
+        self.assertEqual(self.click.call_args_list, [
+            call(-1, "right", self.anchor), call(-1, "left", self.anchor),
+            call(-1, "right", self.anchor), call(-1, "right", self.anchor),
+        ])
+
+    def test_command_click_and_hide_do_not_leak_pending_presses(self):
+        self.button_action(1, 1.0, 15, 1 << 20)
+        self.button_action(2, 1.1, 15)
+        self.click.assert_not_called()
+        self.button_action(1, 2.0, 16)
+        self.host.hide()
+        self.button_action(2, 3.0, 16)
+        self.assertEqual(self.click.call_args_list, [call(-1, "left", self.anchor)] * 2)
 
 
 class MenuBarRenderAndControllerTests(QtTestCase):
