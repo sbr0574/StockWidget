@@ -161,6 +161,31 @@ class CandleViewTests(HistoryTestCase):
         chart.grab()
         self.assertIsNone(chart._candle_layer)
 
+    def test_live_tail_outside_view_keeps_layer_but_revised_ma_history_invalidates_it(self):
+        _, dialog = self.open_candles()
+        chart = dialog.chart
+        dialog.navigation_button.click()
+        self.wheel(chart, -12)
+        chart.viewport.move(100)
+        chart._update_viewport()
+        chart.grab()
+        layer = chart._candle_layer
+        self.assertIsNotNone(layer)
+        first_average = chart.averages[60][0]
+        bars = list(chart.viewport.source)
+        bars[-1] = replace(bars[-1], close=777)
+        chart.set_data(bars, "daily", chart.instrument)
+        chart.grab()
+        self.assertIs(layer, chart._candle_layer)
+        self.assertEqual(chart.viewport.source[-1].close, 777)
+        bars[99] = replace(bars[99], close=bars[99].close + 60)
+        chart.set_data(bars, "daily", chart.instrument)
+        chart.grab()
+        self.assertIsNot(layer, chart._candle_layer)
+        self.assertAlmostEqual(chart.averages[60][0], first_average + 1)
+        chart.reset_viewport()
+        self.assertEqual(chart.bars[-1].close, 777)
+
     @staticmethod
     def wheel(chart, steps, *, pixels=0):
         pos = chart._plot.center()

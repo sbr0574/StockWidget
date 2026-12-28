@@ -316,19 +316,29 @@ class HistoryChart(QWidget):
         cleaned_range = tuple(price for price in session_range if price and math.isfinite(price) and price > 0)
         if self._try_incremental_update(minutes, view, instrument, reference, cleaned_range, now):
             return
-        self._candle_layer = None
         if self.view != view or any(self.instrument.get(key) != instrument.get(key) for key in ("market", "code", "type")):
             self._cursor_pos = None
             self.viewport = CandleViewport()
             self._wheel_remainder = 0.0
             self._pan = None
+        if view in CANDLE_VIEWS:
+            # 回看时仍接收末尾报价。只有可见 K 线或计算均线所需的前置数据变化才重绘。
+            old, old_start = self.viewport.source, self.viewport.start
+            self.viewport.load(minutes)
+            start = self.viewport.start
+            visible = minutes[start:self.viewport.stop]
+            warmup = max(MA_PERIODS) - 1
+            if (visible and old and self.instrument == instrument and self.bars == visible
+                    and old[max(0, old_start - warmup):old_start] == minutes[max(0, start - warmup):start]):
+                self.reference_price, self.session_range = reference, cleaned_range
+                return
+        self._candle_layer = None
         self.view, self.instrument = view, instrument
         self._sync_navigation_cursor()
         futures = _is_futures(instrument)
         self._opening_starts = frozenset(start for start, _ in _minute_sessions(instrument) if start != 0)
         if view in CANDLE_VIEWS:
-            self.viewport.load(minutes)
-            self.bars = minutes[self.viewport.start:self.viewport.stop]
+            self.bars = visible
             self.averages = {period: moving_average(self.viewport.with_warmup(period), period)[-len(self.bars):]
                              for period in MA_PERIODS}
         else:
@@ -405,7 +415,7 @@ class HistoryChart(QWidget):
 
         self._locate_cursor()
         self._emit_readout()
-        self._last_readout_dims = self._compute_readout_dims()
+        self._last_readout_dims = None if view in CANDLE_VIEWS else self._compute_readout_dims()
         self.readout_layout_changed.emit()
         self.update()
 
@@ -638,7 +648,6 @@ class HistoryChart(QWidget):
             painter.drawLine(QPointF(plot.left(), y), QPointF(plot.right(), y))
             if plot.height() >= 4 * label_height or i in {0, 2, 4}:
                 axis_label(high - (high - low) * fraction, y)
-        dates = [trading_date(bar, self.instrument) for bar in self.bars]
         boundaries = ([plot.left() + plot.width() * i / 4 for i in range(5)] if self.view == "intraday" else
                       [plot.left() + step * start for start, stop, day in self._day_ranges] + [plot.right()]
                       if self.view == "five_day" else [plot.left(), plot.right()])
@@ -685,6 +694,7 @@ class HistoryChart(QWidget):
                     self._line(painter, self.averages[period], x_at, y_at, QColor(color),
                                width=self._indicator_width())
         else:
+            dates = [trading_date(bar, self.instrument) for bar in self.bars]
             openings = {}
             for i, price in self.opening_prices.items():
                 start = next((start for start, stop, day in self._day_ranges if start <= self._positions[i] < stop), 0)
