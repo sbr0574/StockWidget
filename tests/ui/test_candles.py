@@ -141,6 +141,11 @@ class CandleViewTests(HistoryTestCase):
             self.assertAlmostEqual(dialog.chart.averages[60][0], sum(b.close for b in expected[-89:-29]) / 60)
             self.assertFalse(dialog.ui.ma_row.isHidden())
             self.assertFalse(dialog.chart.grab().isNull())
+            chart = dialog.chart
+            chart.set_pointer(chart._plot.center())
+            chart.grab()
+            stamp = chart.bars[chart._hover].time
+            self.assertEqual(chart._last_crosshair_badges[-1][2], stamp[:7] if view == "monthly" else stamp[:10])
         for name in ("weekly", "monthly"):
             dialog._trigger_chart_shortcut(name)
             self.assertEqual(dialog.view, name)

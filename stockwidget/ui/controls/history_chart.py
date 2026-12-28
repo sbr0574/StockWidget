@@ -1096,11 +1096,12 @@ class HistoryChart(QWidget):
         axis_metrics = QFontMetrics(axis_font)
         time_height = axis_metrics.height() + 4
         stamp = self._time_axis[self._hover_slot]
-        label = stamp[11:16] if self.view == "intraday" else stamp[5:16] if self.view == "five_day" else stamp[:10]
-        if self.view in {"weekly", "monthly"} and self._hover is not None:
-            start = self.bars[self._hover].period_start
-            if start and start != label:
-                label = f"{start} — {label}"
+        if self.view == "intraday":
+            label = stamp[11:16]
+        elif self.view == "five_day":
+            label = stamp[5:16]
+        else:
+            label = stamp[:7] if self.view == "monthly" else stamp[:10]
         width = axis_metrics.horizontalAdvance(label) + 10
         x = max(card_pad, min(self.width() - card_pad - width, crosshair_x - width / 2))
         badge("time_bottom", QRectF(x, self.height() - time_height - 2, width, time_height), label)
