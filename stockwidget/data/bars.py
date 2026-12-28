@@ -437,6 +437,15 @@ class HistorySeries:
             return self.result.bars
         return select_bars(self.result.bars, view, self.instrument)
 
+    def compact_daily(self):
+        """退出近期图表后只保留指标和均线预热所需的日线，完整历史仍在 SQLite 中。"""
+        if self.view != "daily" or len(self.result.bars) <= DAILY_HISTORY:
+            return
+        self.result = replace(self.result, bars=self.result.bars[-DAILY_HISTORY:], expanded=False)
+        self._periods = CandlePeriods()
+        self._rebuild_session_index()
+        self.version += 1
+
     def mini_trend(self, now):
         """Cached (points, reference) for the current trading day; updates in O(1) on live ticks."""
         bars = self.result.bars

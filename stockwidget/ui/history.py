@@ -54,6 +54,7 @@ from stockwidget.ui.controls.style import (
 from stockwidget.ui.menus import build_history_menu
 
 
+_RECENT_DAILY_LIMIT = 6
 _KEYPAD_MIRROR_KEYS = frozenset({
     Qt.Key_0, Qt.Key_1, Qt.Key_2, Qt.Key_3, Qt.Key_4,
     Qt.Key_5, Qt.Key_6, Qt.Key_7, Qt.Key_8, Qt.Key_9,
@@ -1208,6 +1209,7 @@ class HistoryController(QObject):
         self._pending = None
         self._displayed_key = None
         self._series = {}
+        self._recent_daily = {}
         self._discard_active = False
         self._active_key = None
         self._turnover_checks = {}
@@ -1773,6 +1775,7 @@ class HistoryController(QObject):
         self._pending_reproject = False
         self._pending_reproject_reformat = False
         self._series.clear()
+        self._recent_daily.clear()
         self._turnover_checks.clear()
         self._displayed_key = None
         self._sync_navigation_buttons()
@@ -1792,6 +1795,7 @@ class HistoryController(QObject):
                 if identity == self._active_key:
                     self._discard_active = True
                 self._series.pop(identity, None)
+                self._recent_daily.pop(identity, None)
                 self._history_pending.pop(identity, None)
                 self._turnover_checks.pop(identity, None)
             if self._is_current_instrument(old):
@@ -1811,6 +1815,7 @@ class HistoryController(QObject):
         self.window.quotes.clear_details()
         self._discard_before = self._generation
         self._series.clear()
+        self._recent_daily.clear()
         self._turnover_checks.clear()
         self._history_pending.clear()
         self._displayed_key = None
@@ -1838,6 +1843,16 @@ class HistoryController(QObject):
         if quote:
             series.update_quote(quote)
         return series
+
+    def _remember_daily(self, series):
+        if series.view != "daily" or not series.result.expanded:
+            return
+        key = self._key(series.instrument, "daily")
+        self._recent_daily.pop(key, None)
+        self._recent_daily[key] = series
+        while len(self._recent_daily) > _RECENT_DAILY_LIMIT:
+            oldest = next(iter(self._recent_daily))
+            self._recent_daily.pop(oldest).compact_daily()
 
     def sync_quotes(self):
         """Ingest latest accepted quotes into tracked history series before table projection."""
@@ -2047,6 +2062,7 @@ class HistoryController(QObject):
             series = self._series_for(instrument, view)
             had_bars = bool(series.result.bars)
             series.set_history(result, day, self.cache.clock())
+            self._remember_daily(series)
             if self.dialog and self.dialog.isVisible():
                 self._update_details()
             if (generation == self._generation and self.dialog and self.dialog.isVisible() and self.instrument
@@ -2072,6 +2088,7 @@ class HistoryController(QObject):
                 self._flush_deferred_reproject()
 
     def _render(self, series, view):
+        self._remember_daily(series)
         result = series.result
         instrument = series.instrument
         bars = series.bars_for_view(view)

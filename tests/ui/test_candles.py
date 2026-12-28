@@ -1,6 +1,7 @@
 """K-line period controls and reuse of the underlying daily history."""
 
 from dataclasses import replace
+from unittest.mock import Mock, patch
 
 from PySide6.QtCore import QPoint, Qt
 from PySide6.QtGui import QWheelEvent
@@ -8,13 +9,45 @@ from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 
 from stockwidget.core.candles import CandleViewport, aggregate_candles
-from stockwidget.data.bars import BarResult
+from stockwidget.data.bar_cache import BarCache
+from stockwidget.data.bars import DAILY_HISTORY, BarResult
 from stockwidget.ui.menus import build_history_menu
 from tests.data.test_bars import sample_bars
 from tests.ui.test_history import HistoryTestCase
 
 
 class CandleViewTests(HistoryTestCase):
+    def test_scrolling_through_instruments_bounds_memory_and_restores_older_history_from_disk(self):
+        _, window = self.make_window(chart_enabled=True, chart_navigation_enabled=True)
+        history = window.history
+        daily = sample_bars(1350)
+        fetcher = Mock(return_value=BarResult(daily, "sina", expanded=True))
+        disk = BarCache(history.cache.directory, clock=history.cache.clock, fetcher=fetcher)
+        history.open_row("float", 0)
+        self.wait_ready(window)
+        history.cache = disk
+        with patch("stockwidget.ui.history._RECENT_DAILY_LIMIT", 2):
+            history.dialog.set_view("weekly")
+            self.wait_ready(window)
+            first = history._series_for(history.instrument, "weekly")
+            full = history.dialog.chart.viewport.source
+            self.assertGreater(len(full), DAILY_HISTORY)
+            for _ in range(3):
+                history._navigate(1)
+                self.wait_ready(window)
+            self.assertEqual(len(history._recent_daily), 2)
+            self.assertEqual(first.result.bars, daily[-DAILY_HISTORY:])
+            self.assertFalse(first.result.expanded)
+            self.assertLess(len(first.bars_for_view("weekly")), len(full))
+            history._open(first.instrument)
+            self.wait_ready(window)
+            self.assertEqual(history.dialog.chart.viewport.source, full)
+            self.assertTrue(first.result.cached)
+            self.assertEqual(fetcher.call_count, 4)
+            self.assertTrue(history.clear_cache())
+            self.assertFalse(history._recent_daily)
+            self.assertFalse(disk.database.exists())
+
     def open_candles(self):
         _, window = self.make_window(chart_enabled=True)
         history = window.history
