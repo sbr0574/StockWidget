@@ -3,7 +3,7 @@
 import time
 
 from PySide6.QtCore import QObject, QPoint, QPointF, QRect, QSize, Qt, QTimer
-from PySide6.QtGui import QBrush, QColor, QCursor, QFont, QFontMetrics, QGuiApplication, QImage, QPainter, QPolygonF
+from PySide6.QtGui import QColor, QCursor, QFont, QFontMetrics, QGuiApplication, QImage, QPainter, QPen, QPolygonF
 from PySide6.QtWidgets import QApplication
 
 from stockwidget.core.quote_presentation import BidAskCell, MiniChartCell, metric_headers
@@ -300,15 +300,14 @@ def render_menubar_pager_arrow(
     leading_pad_pt: int = 4,
     trailing_pad_pt: int = 4,
 ) -> QImage:
-    """渲染菜单栏手动翻页左右方向三角形块图像。"""
+    """绘制圆角细线翻页箭头，保留原有按钮和分隔线的占位。"""
     dpr = max(1.0, float(dpr))
     height_px = max(16, round(float(height_pt) * dpr))
     sep_px = round(1.0 * dpr) if draw_separator else 0
     pad_l = round(max(0, leading_pad_pt) * dpr)
     pad_r = round(max(0, trailing_pad_pt) * dpr)
-    tri_w = max(5.0, round(5.5 * dpr))
-    tri_h = max(7.0, round(8.0 * dpr))
-    width_px = sep_px + pad_l + round(tri_w) + pad_r
+    slot = round(5.5 * dpr)
+    width_px = sep_px + pad_l + slot + pad_r
 
     image = QImage(width_px, height_px, QImage.Format_ARGB32_Premultiplied)
     image.fill(Qt.transparent)
@@ -317,23 +316,16 @@ def render_menubar_pager_arrow(
         if draw_separator:
             _paint_separator(painter, height_px, dpr, color)
         painter.setRenderHint(QPainter.Antialiasing, True)
-        painter.setPen(Qt.NoPen)
-        painter.setBrush(QBrush(color))
-        cx = sep_px + pad_l + tri_w / 2.0
-        cy = height_px / 2.0
-        if direction == "prev":
-            triangle = QPolygonF([
-                QPointF(cx - tri_w / 2.0, cy),
-                QPointF(cx + tri_w / 2.0, cy - tri_h / 2.0),
-                QPointF(cx + tri_w / 2.0, cy + tri_h / 2.0),
-            ])
-        else:
-            triangle = QPolygonF([
-                QPointF(cx + tri_w / 2.0, cy),
-                QPointF(cx - tri_w / 2.0, cy - tri_h / 2.0),
-                QPointF(cx - tri_w / 2.0, cy + tri_h / 2.0),
-            ])
-        painter.drawPolygon(triangle)
+        ink = QColor(color)
+        ink.setAlphaF(color.alphaF() * (0.70 if color.lightnessF() > 0.5 else 0.53))
+        painter.setPen(QPen(ink, dpr, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+        cx, cy = sep_px + pad_l + slot / 2, height_px / 2
+        dx = (2 if direction == "next" else -2) * dpr
+        painter.drawPolyline(QPolygonF([
+            QPointF(cx - dx, cy - 4 * dpr),
+            QPointF(cx + dx, cy),
+            QPointF(cx - dx, cy + 4 * dpr),
+        ]))
     finally:
         painter.end()
     image.setDevicePixelRatio(dpr)

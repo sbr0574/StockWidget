@@ -10,7 +10,7 @@ from shiboken6 import delete
 
 from stockwidget.core.quote_presentation import BidAskCell
 from stockwidget.platform.menubar import NativeMenuBarHost, cocoa_rect_to_qt
-from stockwidget.ui.floating.menubar import MenuBarController, menubar_message, render_menubar_slots
+from stockwidget.ui.floating.menubar import MenuBarController, menubar_message, render_menubar_pager_arrow, render_menubar_slots
 from stockwidget.ui.floating.presenter import QuotePresenter
 from stockwidget.ui.floating.widget import FloatLabel
 from stockwidget.ui.menus import TrayIcon, build_quote_menu
@@ -625,7 +625,25 @@ class MenuBarRenderAndControllerTests(QtTestCase):
         self.assertNotEqual(center_img, right_img)
         self.assertNotEqual(left_img, right_img)
 
-    def test_menubar_manual_paging_shows_triangle_arrows_and_pages_on_click(self):
+    def test_pager_chevrons_are_open_mirrored_and_keep_their_hit_areas(self):
+        for dpr in (1, 2):
+            for color in (QColor("#ffffff"), QColor("#000000")):
+                left, right = (render_menubar_pager_arrow(direction, 22, dpr, color)
+                               for direction in ("prev", "next"))
+                self.assertEqual(left.width(), 8 * dpr + round(5.5 * dpr))
+                self.assertEqual(left.devicePixelRatio(), dpr)
+                self.assertEqual(left.size(), right.size())
+                x, y = left.width() // 2, left.height() // 2
+                for image, dx in ((left, -2), (right, 2)):
+                    # 1 倍缩放时斜线抗锯齿可能覆盖中心旁的半个像素。
+                    tip = x + dx * dpr
+                    self.assertGreater(max(image.pixelColor(i, y).alpha() for i in range(tip - 1, tip + 2)), 20)
+                    self.assertEqual(image.pixelColor(x - dx * dpr // 2, y).alpha(), 0)
+                    self.assertEqual(image.pixelColor(x - dx * dpr, y).alpha(), 0)
+                    self.assertTrue(any(image.pixelColor(i, y - 3 * dpr).alpha() for i in range(image.width())))
+                    self.assertTrue(any(image.pixelColor(i, y + 3 * dpr).alpha() for i in range(image.width())))
+
+    def test_menubar_manual_paging_shows_chevrons_and_pages_on_click(self):
         self._populate_quotes(6)
         host = _FakeNativeHost(Mock())
         tray = Mock()
@@ -636,7 +654,7 @@ class MenuBarRenderAndControllerTests(QtTestCase):
         with patch("stockwidget.ui.floating.menubar.is_cocoa", return_value=True), \
                 patch("stockwidget.ui.floating.menubar.NativeMenuBarHost", return_value=host):
             self.controller = MenuBarController(self.window, Mock(), tray=tray)
-            # 非手动模式或单页时不显示翻页三角
+            # 非手动模式或单页时不显示翻页箭头
             self.window.set_view_options(menubar_max_items=4, menubar_page_mode="first")
             self.controller.apply_mode()
             self.assertEqual([f[0] for f in host.frames], [-1, 0, 1, 2, 3])
@@ -653,7 +671,7 @@ class MenuBarRenderAndControllerTests(QtTestCase):
             self.assertIn("上一页", prev_frame[7])
             self.assertIn("下一页", next_frame[7])
 
-            # 左键点击左右三角翻页，右键点击三角打开上下文菜单
+            # 左键点击左右箭头翻页，右键点击箭头打开上下文菜单
             self.controller._dispatch_click(-3, "left", QRect(200, 0, 14, 22))
             self.assertEqual(self.window.quotes.menubar_page, 1)
             self.controller._dispatch_click(-2, "left", QRect(120, 0, 14, 22))
