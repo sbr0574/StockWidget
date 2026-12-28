@@ -269,21 +269,15 @@ class QuotePresenter(QObject):
 
     def watchlist_quotes(self) -> dict:
         """返回自选列表可用的行情快照（含当前浮窗行情与自选页打开期间拉取的持仓行情）。"""
-        merged = {code: dict(quote) for code, quote in self._watchlist_quotes.items()}
-        for code, quote in self._latest_quotes.items():
-            old = merged.get(code)
-            old_time = quote_timestamp(old) if old is not None else None
-            new_time = quote_timestamp(quote)
-            if old is None or old_time is None or (new_time is not None and new_time >= old_time):
-                merged[code] = dict(quote)
-        return merged
+        return {code: dict(quote) for code, quote in {**self._latest_quotes, **self._watchlist_quotes}.items()}
 
     def _merge_watchlist_quotes(self, raw_data: dict, allowed_keys) -> None:
         if not self.window.watchlist_page_visible:
             self._watchlist_quotes.clear()
             return
         allowed = set(allowed_keys)
-        updated = {code: dict(quote, stale=True) for code, quote in self._watchlist_quotes.items() if code in allowed}
+        previous = {**self._latest_quotes, **self._watchlist_quotes}
+        updated = {code: dict(previous[code], stale=True) for code in allowed if code in previous}
         for code in allowed:
             quote = raw_data.get(code)
             if not isinstance(quote, dict):

@@ -382,6 +382,34 @@ class AddCodePanelInputTests(QtTestCase):
 
 
 class WatchlistDialogTests(SettingsTestCase):
+    def test_conversion_uses_only_required_rates_without_adding_them_to_the_float(self):
+        from stockwidget.core.exchange_rates import FX_CODES
+        codes = {**FX_CODES, "usa": {"market": "us", "code": "a", "name": "美股", "type": "美"},
+                 "sh900901": {"market": "sh", "code": "900901", "name": "沪B", "type": "沪"},
+                 "hk00700": {"market": "hk", "code": "00700", "name": "港股", "type": "港"}}
+        dialog, win = self._make_dialog({"usa": {"shares": 2}, "sh900901": {"shares": 20},
+                                         "hk00700": {"checked": False, "shares": 10}}, codes=codes)
+        win.show()
+        dialog.resize(840, 500)
+        dialog.show()
+        self.qt_app.processEvents()
+        self.assertEqual(set(win.watchlist_unchecked_tracked_codes), {"fxusdcny", "fxhkdcny", "hk00700"})
+        self.assertEqual(set(win.checked_codes), {"usa", "sh900901"})
+        editor = dialog.watchlist_editor
+        editor.set_quotes({"usa": {"current_price": 100}, "fxusdcny": {"current_price": 7}})
+        self.assertIn("缺少汇率 HKD", editor.summary_label.text())
+        self.assertIn("已报价 1/2", editor.summary_label.text())
+        self.assertNotIn("100.00%", editor.summary_label.text())
+        editor.set_quotes({key: {"current_price": value, "prev_close": value - .1} for key, value in
+                           (("fxusdcny", 7), ("fxhkdcny", .9), ("hk00700", 350), ("usa", 100), ("sh900901", .5))})
+        self.qt_app.processEvents()
+        self.assertIn("4,620.00", editor.summary_label.text())
+        self.assertIn("USD/CNY", editor.summary_label.toolTip())
+        self.assertEqual(dialog.ui.watchlist_scroll.horizontalScrollBar().maximum(), 0)
+        self.assertLessEqual(editor.summary_label.minimumSizeHint().width(), editor.summary_label.width())
+        dialog.close()
+        self.assertFalse(win.watchlist_page_visible)
+
     def test_fx_category_can_search_add_and_check_a_pair_without_position_fields(self):
         from stockwidget.core.exchange_rates import FX_CODES
         dialog, win = self._make_dialog(codes={**CODES, **FX_CODES})
@@ -1033,16 +1061,18 @@ class WatchlistDialogTests(SettingsTestCase):
             "sh501001": {"current_price": 3.0, "prev_close": 2.5},
             "hk00700": {"current_price": 280.0, "prev_close": 290.0},
             "gb_aapl": {"current_price": 220.0, "prev_close": 200.0},
+            "fxusdcny": {"current_price": 7},
+            "fxhkdcny": {"current_price": .9},
         })
         self.qt_app.processEvents()
 
-        # 持仓 > 0 且有成本：成本下方显示现价，显示市值/累计盈亏/当日盈亏/人民币持仓占比（12,000 / 15,000 = 80%）
+        # 持仓 > 0 且有成本：成本下方显示现价，显示市值/累计盈亏/当日盈亏/全币种持仓占比
         role = _TwoLineMetricDelegate.DISPLAY_ROLE
         self.assertEqual(table.item(0, COL_HOLDING).data(role)[:2], ("100", "12,000.00"))
         self.assertEqual(table.item(0, COL_COST_PRICE).data(role)[:2], ("100", "120.00"))
         self.assertEqual(table.item(0, COL_TOTAL_PNL).data(role), ("+2,000.00", "+20.00%", "up", "up"))
         self.assertEqual(table.item(0, COL_DAILY_PNL).data(role), ("+1,000.00", "+9.09%", "up", "up"))
-        self.assertEqual(table.item(0, COL_WEIGHT).data(role)[0], "80.00%")
+        self.assertEqual(table.item(0, COL_WEIGHT).data(role)[0], f"{12000 / 21370:.2%}")
 
         # 仅有成本（shares=None）：显示成本/现价、累计盈亏百分比与今日涨跌幅
         self.assertEqual(table.item(1, COL_HOLDING).data(role)[:2], ("—", ""))
@@ -1051,19 +1081,21 @@ class WatchlistDialogTests(SettingsTestCase):
         self.assertEqual(table.item(1, COL_DAILY_PNL).data(role), ("—", "+7.14%", "muted", "up"))
         self.assertEqual(table.item(1, COL_WEIGHT).data(role)[0], "—")
 
-        # 仅有持仓数量（cost=None）：显示持仓/市值、—/现价、今日盈亏及人民币持仓占比（3,000 / 15,000 = 20%）
+        # 仅有持仓数量（cost=None）：显示持仓/市值、—/现价、今日盈亏及全币种持仓占比
         self.assertEqual(table.item(2, COL_HOLDING).data(role)[:2], ("1,000", "3,000.00"))
         self.assertEqual(table.item(2, COL_COST_PRICE).data(role)[:2], ("—", "3.000"))
         self.assertEqual(table.item(2, COL_TOTAL_PNL).data(role)[:2], ("—", ""))
         self.assertEqual(table.item(2, COL_DAILY_PNL).data(role), ("+500.00", "+20.00%", "up", "up"))
-        self.assertEqual(table.item(2, COL_WEIGHT).data(role)[0], "20.00%")
+        self.assertEqual(table.item(2, COL_WEIGHT).data(role)[0], f"{3000 / 21370:.2%}")
 
-        # 港股与美股不计入人民币持仓占比，底部汇总按币种分别展示
-        self.assertEqual(table.item(3, COL_WEIGHT).data(role)[0], "—")
+        # 港股与美股折合人民币计算权重，保留各币种汇总
+        self.assertEqual(table.item(3, COL_WEIGHT).data(role)[0], f"{2520 / 21370:.2%}")
         self.assertEqual(table.item(4, COL_COST_PRICE).data(role)[:2], ("200", "220.000"))
-        self.assertEqual(table.item(4, COL_WEIGHT).data(role)[0], "—")
+        self.assertEqual(table.item(4, COL_WEIGHT).data(role)[0], f"{3850 / 21370:.2%}")
         summary = dialog.ui.watchlist_summary_label.text()
         self.assertIn("人民币", summary)
+        self.assertIn("折合人民币", summary)
+        self.assertIn("21,370.00", summary)
         self.assertIn("港币", summary)
         self.assertIn("美元", summary)
         self.assertIn("+2,000.00", summary)

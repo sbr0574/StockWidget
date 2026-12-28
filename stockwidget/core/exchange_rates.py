@@ -1,5 +1,8 @@
 """内置新浪即期汇率品种。代码方向为一单位左侧货币可兑换的右侧货币数。"""
 
+from stockwidget.core.prices import currency_for_market, effective_quote_prices
+
+
 CURRENCY_NAMES = {
     "CNY": "人民币", "USD": "美元", "HKD": "港元", "EUR": "欧元", "GBP": "英镑",
     "JPY": "日元", "AUD": "澳元", "CAD": "加元", "CHF": "瑞士法郎", "NZD": "新西兰元",
@@ -22,3 +25,24 @@ def _instrument(pair):
 
 
 FX_CODES = {"fx" + pair.lower(): _instrument(pair) for pair in _PAIRS}
+
+
+def instrument_currency(entry):
+    return currency_for_market(entry.get("market"), entry.get("type"), entry.get("code"), entry.get("currency"))
+
+
+def rate_key(currency):
+    return "fx" + currency.lower() + "cny"
+
+
+def rate_instruments(holdings):
+    """仅订阅实际持仓所需的人民币直兑汇率，相同币种只请求一次。"""
+    return {key: FX_CODES[key] for entry in holdings.values()
+            if (key := rate_key(instrument_currency(entry))) in FX_CODES}
+
+
+def cny_rate(currency, quotes):
+    if currency == "CNY":
+        return 1.0
+    rate, _ = effective_quote_prices(quotes.get(rate_key(currency)), allow_previous=False)
+    return rate

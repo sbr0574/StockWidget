@@ -12,6 +12,34 @@ from stockwidget.core.watchlist import (
 
 
 class WatchlistTests(unittest.TestCase):
+    def test_incomplete_or_stale_holdings_never_claim_full_weights(self):
+        from stockwidget.core.watchlist import compute_watchlist_holdings
+        watchlist = {
+            "a": {"market": "sh", "shares": 10, "cost": 10},
+            "b": {"market": "sz", "shares": 10},
+        }
+        quotes = {"a": {"current_price": 11}, "b": {"current_price": 19, "stale": True}}
+        rows, (summary,) = compute_watchlist_holdings(watchlist, quotes)
+        self.assertIsNone(rows["a"].weight_pct)
+        self.assertIsNone(rows["b"].market_value)
+        self.assertEqual((summary.priced_count, summary.holding_count, summary.market_value), (1, 2, 110))
+        self.assertEqual((summary.cost_count, summary.previous_count), (1, 0))
+        quotes["b"].pop("stale")
+        rows, (summary,) = compute_watchlist_holdings(watchlist, quotes)
+        self.assertAlmostEqual(rows["a"].weight_pct, 110 / 300 * 100)
+        self.assertEqual(summary.priced_count, 2)
+
+    def test_missing_fx_never_uses_previous_close_or_zero_as_a_rate(self):
+        from stockwidget.core.watchlist import compute_watchlist_holdings
+        watchlist = {"a": {"market": "sh", "shares": 1}, "b": {"market": "us", "shares": 2}}
+        for fx in ({}, {"current_price": 0, "prev_close": 7}, {"current_price": 7, "stale": True}):
+            rows, (cny, usd, combined) = compute_watchlist_holdings(watchlist, {
+                "a": {"current_price": 10}, "b": {"current_price": 20}, "fxusdcny": fx})
+            self.assertIsNone(combined.market_value)
+            self.assertEqual(combined.missing_rates, ("USD",))
+            self.assertEqual((cny.market_value, usd.market_value), (10, 40))
+            self.assertTrue(all(row.weight_pct is None for row in rows.values()))
+
     def test_invalid_costs_are_rejected_consistently(self):
         for cost in (None, "", "invalid", 0, -1, "nan", "inf", float("-inf")):
             with self.subTest(cost=cost):

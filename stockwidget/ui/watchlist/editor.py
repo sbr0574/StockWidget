@@ -36,6 +36,7 @@ from PySide6.QtWidgets import (
 )
 from shiboken6 import isValid
 
+from stockwidget.core.exchange_rates import rate_key
 from stockwidget.core.watchlist import (
     build_search_index,
     compute_watchlist_holdings,
@@ -934,14 +935,15 @@ class WatchlistEditor(QObject):
                         _TwoLineMetricDelegate.DISPLAY_ROLE,
                         (f"{holding.weight_pct:.2f}%", "", "", ""),
                     )
-                    weight_item.setToolTip("占全部人民币持仓市值的比例")
+                    weight_item.setToolTip(f"折合人民币 {format_money(holding.cny_market_value)}，占全部持仓市值的比例")
                 else:
                     weight_item.setData(_TwoLineMetricDelegate.DISPLAY_ROLE, ("—", "", "muted", ""))
-                    weight_item.setToolTip(
-                        "仅统计人民币市场持仓占比"
-                        if holding.has_holding and holding.currency != "CNY"
-                        else ""
-                    )
+                    weight_item.setToolTip("缺少持仓报价或汇率，暂不计算整体占比" if holding.has_holding else "")
+                if holding.has_position_info:
+                    quote = self._quotes.get(key, {})
+                    stamp = f"{quote.get('date', '')} {quote.get('time', '')}".strip()
+                    note = f"上次报价 {stamp}，本轮未更新" if quote.get("stale") else stamp
+                    cost_item.setToolTip(f"成本与现价（{holding.currency}）  {note}\n双击修改成本价")
 
         self._update_summary_label(summaries)
         self._viewport.update()
@@ -966,35 +968,55 @@ class WatchlistEditor(QObject):
             return f'<span style="font-weight:600;">{escape(text)}</span>'
 
         if not summaries:
+            self.summary_label.setToolTip("")
             self.summary_label.setText(
                 f'<span style="color:{muted};">持仓汇总：暂无持仓（双击“持仓/市值”列可设置持仓数量）</span>'
             )
             return
 
-        rows_html = []
-        for idx, summary in enumerate(summaries):
-            mv_text = escape(format_money(summary.market_value))
-            row_pad = "padding-top: 3px;" if idx > 0 else ""
-            rows_html.append(
-                f'<tr>'
-                f'<td style="{row_pad} padding-right: 12px; white-space: nowrap;">'
-                f'<b>{escape(summary.label)}</b>'
-                f'<span style="color:{muted};">（{summary.holding_count}只）</span>'
-                f'</td>'
-                f'<td style="{row_pad} padding-right: 16px; white-space: nowrap;">'
-                f'<span style="color:{muted};">总市值 </span><b>{mv_text}</b>'
-                f'</td>'
-                f'<td style="{row_pad} padding-right: 16px; white-space: nowrap;">'
-                f'<span style="color:{muted};">持仓盈亏 </span>'
-                f'{styled_pnl(summary.total_pnl, summary.total_pnl_pct, summary.total_pnl_role)}'
-                f'</td>'
-                f'<td style="{row_pad} white-space: nowrap;">'
-                f'<span style="color:{muted};">今日盈亏 </span>'
-                f'{styled_pnl(summary.daily_pnl, summary.daily_pnl_pct, summary.daily_pnl_role)}'
-                f'</td>'
-                f'</tr>'
-            )
-        self.summary_label.setText(f'<table cellspacing="0" cellpadding="0">{"".join(rows_html)}</table>')
+        def coverage(available, count):
+            if available == count:
+                return ""
+            return f' <span style="color:{muted};">{available}/{count}</span>'
+
+        def cells(items):
+            return "<tr>" + "".join(
+                f'<td align="{"right" if index else "left"}" style="padding:2px 4px;">{item}</td>'
+                for index, item in enumerate(items)) + "</tr>"
+
+        partial = any(s.priced_count < s.holding_count for s in summaries if s.currency != "TOTAL")
+        headings = ("币种 · 持仓", "已报价市值" if partial else "总市值", "持仓盈亏", "今日盈亏")
+        rows_html = [cells([f'<span style="color:{muted};">{heading}</span>' for heading in headings])]
+        tips = ["盈亏按可计算的持仓统计，分数表示已覆盖的持仓只数。"]
+        for summary in summaries:
+            count = summary.holding_count
+            label = f"<b>{escape(summary.label)}</b>"
+            if summary.currency == "TOTAL":
+                if summary.missing_rates or partial:
+                    missing = []
+                    if partial:
+                        missing.append("缺少持仓报价")
+                    if summary.missing_rates:
+                        missing.append("缺少汇率 " + "、".join(summary.missing_rates))
+                    rows_html.append(f'<tr><td colspan="4">{escape("，".join(missing))}，暂不计算折合总额和占比。</td></tr>')
+                    continue
+                tips.append("按新浪最新汇率折合人民币，不包含汇兑损益。")
+            else:
+                if summary.currency != "CNY" and summary.exchange_rate:
+                    snapshot = self._quotes.get(rate_key(summary.currency), {})
+                    tips.append(f"{summary.currency}/CNY  {summary.exchange_rate:.6f}  "
+                                f"{snapshot.get('date', '')} {snapshot.get('time', '')}".rstrip())
+                count_text = (f"已报价 {summary.priced_count}/{count}" if summary.priced_count < count else f"{count} 只")
+                label += f' <span style="color:{muted};">{count_text}</span>'
+            rows_html.append(cells((
+                label, f"<b>{escape(format_money(summary.market_value))}</b>",
+                styled_pnl(summary.total_pnl, summary.total_pnl_pct, summary.total_pnl_role)
+                + coverage(summary.cost_count, count),
+                styled_pnl(summary.daily_pnl, summary.daily_pnl_pct, summary.daily_pnl_role)
+                + coverage(summary.previous_count, count),
+            )))
+        self.summary_label.setToolTip("\n".join(tips))
+        self.summary_label.setText(f'<table width="100%" cellspacing="0" cellpadding="0">{"".join(rows_html)}</table>')
 
     def _cleanup_code_rows(self):
         with QSignalBlocker(self.list_codes):

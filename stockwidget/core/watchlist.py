@@ -1,10 +1,11 @@
 """证券元数据、自选校验与搜索索引；界面和代码缓存共用这些纯规则。"""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from math import isfinite
 import re
 import unicodedata
 
+from stockwidget.core.exchange_rates import cny_rate, instrument_currency
 from stockwidget.core.prices import currency_for_market, effective_quote_prices, price_precision
 
 
@@ -327,6 +328,7 @@ class WatchlistRowHolding:
     daily_pnl_pct: float | None
     weight_pct: float | None
     precision: int
+    cny_market_value: float | None = None
 
     @property
     def has_holding(self) -> bool:
@@ -356,6 +358,12 @@ class CurrencyHoldingSummary:
     daily_pnl: float | None
     daily_pnl_pct: float | None
 
+    priced_count: int = 0
+    cost_count: int = 0
+    previous_count: int = 0
+    exchange_rate: float | None = None
+    missing_rates: tuple[str, ...] = ()
+
     @property
     def total_pnl_role(self) -> str:
         return _pnl_role(self.total_pnl)
@@ -365,128 +373,94 @@ class CurrencyHoldingSummary:
         return _pnl_role(self.daily_pnl)
 
 
+@dataclass(slots=True)
+class _HoldingTotals:
+    count: int = 0
+    priced: int = 0
+    costs: int = 0
+    previous: int = 0
+    value: float = 0.0
+    pnl: float = 0.0
+    cost_basis: float = 0.0
+    daily: float = 0.0
+    previous_basis: float = 0.0
+
+    def add(self, row, rate):
+        self.count += 1
+        if row.market_value is None or rate is None:
+            return
+        self.priced += 1
+        self.value += row.market_value * rate
+        if row.total_pnl is not None:
+            self.costs += 1
+            self.pnl += row.total_pnl * rate
+            self.cost_basis += row.cost * row.shares * rate
+        if row.daily_pnl is not None:
+            self.previous += 1
+            self.daily += row.daily_pnl * rate
+            self.previous_basis += (row.market_value - row.daily_pnl) * rate
+
+    def summary(self, currency, rate, missing=()):
+        complete = currency != "TOTAL" or self.priced == self.count
+        return CurrencyHoldingSummary(
+            currency=currency, label="折合人民币" if currency == "TOTAL" else CURRENCY_LABELS.get(currency, currency),
+            holding_count=self.count, priced_count=self.priced, cost_count=self.costs, previous_count=self.previous,
+            market_value=self.value if self.priced and complete else None,
+            total_pnl=self.pnl if self.costs and complete else None,
+            total_pnl_pct=self.pnl / self.cost_basis * 100 if self.cost_basis > 0 and complete else None,
+            daily_pnl=self.daily if self.previous and complete else None,
+            daily_pnl_pct=self.daily / self.previous_basis * 100 if self.previous_basis > 0 and complete else None,
+            exchange_rate=rate, missing_rates=missing,
+        )
+
+
 def compute_watchlist_holdings(
     watchlist: dict,
     quotes: dict | None = None,
 ) -> tuple[dict[str, WatchlistRowHolding], tuple[CurrencyHoldingSummary, ...]]:
-    """计算自选列表逐行持仓/市值/盈亏/人民币占比以及按币种分组的底部汇总。"""
+    """保留原币统计，按本轮可用汇率折合人民币；缺任一持仓价格或汇率时不提供整体权重。"""
     quotes = quotes or {}
-    preliminary = []
-    cny_total_mv = 0.0
-    groups: dict[str, dict] = {}
-
+    rows = {}
+    groups = {}
+    rates = {}
+    portfolio = _HoldingTotals()
     for key, entry in (watchlist or {}).items():
         info = entry if isinstance(entry, dict) else {}
-        market = _normalize_text(info.get("market", ""))
-        kind = str(info.get("type", "") or "").strip()
+        market = _normalize_text(info.get("market"))
+        kind = str(info.get("type") or "").strip()
         code = info.get("code") or str(key).removeprefix(market)
-        currency = currency_for_market(market, kind, code, info.get("currency"))
-        precision = price_precision(kind, market, code)
-        shares = None if kind in {"指", "汇"} else parse_holding_shares(info.get("shares"))
-        cost = None if kind in {"指", "汇"} else parse_positive_cost(info.get("cost"))
-        current_price, prev_close = effective_quote_prices(quotes.get(key))
-
-        market_value = None
-        total_pnl = None
-        total_pnl_pct = None
-        daily_pnl = None
-        daily_pnl_pct = None
-
-        if shares is not None and shares > 0:
-            bucket = groups.setdefault(currency, {
-                "count": 0,
-                "mv": 0.0,
-                "has_mv": False,
-                "total_pnl": 0.0,
-                "cost_basis": 0.0,
-                "has_total_pnl": False,
-                "daily_pnl": 0.0,
-                "prev_basis": 0.0,
-                "has_daily_pnl": False,
-            })
-            bucket["count"] += 1
-            if current_price is not None:
-                market_value = shares * current_price
-                bucket["mv"] += market_value
-                bucket["has_mv"] = True
-                if currency == "CNY":
-                    cny_total_mv += market_value
-                if cost is not None:
-                    cost_basis = shares * cost
-                    total_pnl = (current_price - cost) * shares
-                    total_pnl_pct = (current_price / cost - 1.0) * 100.0
-                    bucket["total_pnl"] += total_pnl
-                    bucket["cost_basis"] += cost_basis
-                    bucket["has_total_pnl"] = True
-                if prev_close is not None:
-                    prev_basis = shares * prev_close
-                    daily_pnl = (current_price - prev_close) * shares
-                    daily_pnl_pct = (current_price / prev_close - 1.0) * 100.0
-                    bucket["daily_pnl"] += daily_pnl
-                    bucket["prev_basis"] += prev_basis
-                    bucket["has_daily_pnl"] = True
-        elif cost is not None and current_price is not None:
-            total_pnl_pct = (current_price / cost - 1.0) * 100.0
-            if prev_close is not None:
-                daily_pnl_pct = (current_price / prev_close - 1.0) * 100.0
-
-        preliminary.append((
-            key, currency, shares, cost, current_price, market_value,
-            total_pnl, total_pnl_pct, daily_pnl, daily_pnl_pct, precision,
-        ))
-
-    rows: dict[str, WatchlistRowHolding] = {}
-    for (
-        key, currency, shares, cost, current_price, market_value,
-        total_pnl, total_pnl_pct, daily_pnl, daily_pnl_pct, precision,
-    ) in preliminary:
-        weight_pct = (
-            (market_value / cny_total_mv) * 100.0
-            if currency == "CNY" and market_value is not None and cny_total_mv > 0
-            else None
+        currency = instrument_currency({**info, "code": code})
+        read_only = kind in {"指", "汇"}
+        shares = None if read_only else parse_holding_shares(info.get("shares"))
+        cost = None if read_only else parse_positive_cost(info.get("cost"))
+        current, previous = effective_quote_prices(quotes.get(key))
+        value = shares * current if shares and current else None
+        total_pct = (current / cost - 1) * 100 if current and cost else None
+        daily_pct = (current / previous - 1) * 100 if current and previous and (shares or cost) else None
+        if shares and currency not in rates:
+            rates[currency] = cny_rate(currency, quotes)
+        rate = rates.get(currency)
+        row = WatchlistRowHolding(
+            key=key, currency=currency, shares=shares, cost=cost, current_price=current,
+            market_value=value, total_pnl=(current - cost) * shares if value and cost else None,
+            total_pnl_pct=total_pct, daily_pnl=(current - previous) * shares if value and previous else None,
+            daily_pnl_pct=daily_pct, precision=price_precision(kind, market, code), weight_pct=None,
+            cny_market_value=value * rate if value and rate else None,
         )
-        rows[key] = WatchlistRowHolding(
-            key=key,
-            currency=currency,
-            shares=shares,
-            cost=cost,
-            current_price=current_price,
-            market_value=market_value,
-            total_pnl=total_pnl,
-            total_pnl_pct=total_pnl_pct,
-            daily_pnl=daily_pnl,
-            daily_pnl_pct=daily_pnl_pct,
-            weight_pct=weight_pct,
-            precision=precision,
-        )
+        rows[key] = row
+        if shares:
+            groups.setdefault(currency, _HoldingTotals()).add(row, 1)
+            portfolio.add(row, rate)
 
-    summaries: list[CurrencyHoldingSummary] = []
-    for currency in (*CURRENCY_ORDER, *sorted(groups.keys() - set(CURRENCY_ORDER))):
-        bucket = groups.get(currency)
-        if not bucket:
-            continue
-        total_pnl = bucket["total_pnl"] if bucket["has_total_pnl"] else None
-        total_pnl_pct = (
-            (bucket["total_pnl"] / bucket["cost_basis"]) * 100.0
-            if bucket["has_total_pnl"] and bucket["cost_basis"] > 0
-            else None
-        )
-        daily_pnl = bucket["daily_pnl"] if bucket["has_daily_pnl"] else None
-        daily_pnl_pct = (
-            (bucket["daily_pnl"] / bucket["prev_basis"]) * 100.0
-            if bucket["has_daily_pnl"] and bucket["prev_basis"] > 0
-            else None
-        )
-        summaries.append(CurrencyHoldingSummary(
-            currency=currency,
-            label=CURRENCY_LABELS.get(currency, currency),
-            holding_count=bucket["count"],
-            market_value=bucket["mv"] if bucket["has_mv"] else None,
-            total_pnl=total_pnl,
-            total_pnl_pct=total_pnl_pct,
-            daily_pnl=daily_pnl,
-            daily_pnl_pct=daily_pnl_pct,
-        ))
+    if portfolio.priced == portfolio.count and portfolio.value > 0:
+        for key, row in rows.items():
+            if row.cny_market_value is not None:
+                rows[key] = replace(row, weight_pct=row.cny_market_value / portfolio.value * 100)
+    summaries = [groups[currency].summary(currency, rates[currency])
+                 for currency in (*CURRENCY_ORDER, *sorted(groups.keys() - set(CURRENCY_ORDER))) if currency in groups]
+    if groups.keys() - {"CNY"}:
+        missing = tuple(currency for currency, rate in rates.items() if rate is None)
+        summaries.append(portfolio.summary("TOTAL", 1, missing))
     return rows, tuple(summaries)
 
 

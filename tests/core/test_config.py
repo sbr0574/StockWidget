@@ -732,33 +732,39 @@ class PageMathTests(unittest.TestCase):
             "sh501001": {"current_price": 0.0, "prev_close": 0.8},  # 盘前回退昨收
             "hk00700": {"current_price": 320.0, "prev_close": 330.0},
             "gb_aapl": {"current_price": 220.0, "prev_close": 210.0},
+            "fxusdcny": {"current_price": 7.0},
+            "fxhkdcny": {"current_price": 0.9},
         }
         rows, summaries = compute_watchlist_holdings(normalized, quotes)
 
-        # 人民币持仓：茅台 160,000 + 基金 40,000 = 200,000 -> 占比 80% / 20%
+        total = 200000 + 64000 * 0.9 + 2750 * 7
         self.assertAlmostEqual(rows["sh600519"].market_value, 160000.0)
         self.assertAlmostEqual(rows["sh600519"].total_pnl, 10000.0)
         self.assertAlmostEqual(rows["sh600519"].daily_pnl, 5000.0)
-        self.assertAlmostEqual(rows["sh600519"].weight_pct, 80.0)
+        self.assertAlmostEqual(rows["sh600519"].weight_pct, 160000 / total * 100)
         self.assertAlmostEqual(rows["sh501001"].market_value, 40000.0)
         self.assertAlmostEqual(rows["sh501001"].total_pnl, -10000.0)
         self.assertAlmostEqual(rows["sh501001"].daily_pnl, 0.0)
-        self.assertAlmostEqual(rows["sh501001"].weight_pct, 20.0)
+        self.assertAlmostEqual(rows["sh501001"].weight_pct, 40000 / total * 100)
 
-        # 非人民币市场不计入持仓占比，仍计算自身市值与盈亏
-        self.assertIsNone(rows["hk00700"].weight_pct)
+        # 原币市值和盈亏保留，占比按折合人民币的市值计算。
+        self.assertAlmostEqual(rows["hk00700"].weight_pct, 64000 * 0.9 / total * 100)
         self.assertAlmostEqual(rows["hk00700"].market_value, 64000.0)
         self.assertAlmostEqual(rows["hk00700"].total_pnl, 4000.0)
         self.assertAlmostEqual(rows["hk00700"].daily_pnl, -2000.0)
-        self.assertIsNone(rows["gb_aapl"].weight_pct)
+        self.assertAlmostEqual(rows["gb_aapl"].weight_pct, 2750 * 7 / total * 100)
         self.assertAlmostEqual(rows["gb_aapl"].market_value, 2750.0)
         self.assertAlmostEqual(rows["gb_aapl"].total_pnl, 250.0)
         self.assertAlmostEqual(rows["gb_aapl"].daily_pnl, 125.0)
         self.assertFalse(rows["sh000001"].has_holding)
 
         # 底部按币种分组（人民币 / 港币 / 美元）
-        self.assertEqual([s.currency for s in summaries], ["CNY", "HKD", "USD"])
-        cny, hkd, usd = summaries
+        self.assertEqual([s.currency for s in summaries], ["CNY", "HKD", "USD", "TOTAL"])
+        cny, hkd, usd, combined = summaries
+        self.assertAlmostEqual(combined.market_value, total)
+        self.assertAlmostEqual(combined.total_pnl, 4000 * 0.9 + 250 * 7)
+        self.assertAlmostEqual(combined.daily_pnl, 5000 - 2000 * 0.9 + 125 * 7)
+        self.assertAlmostEqual(sum(row.weight_pct or 0 for row in rows.values()), 100)
         self.assertEqual(cny.holding_count, 2)
         self.assertAlmostEqual(cny.market_value, 200000.0)
         self.assertAlmostEqual(cny.total_pnl, 0.0)

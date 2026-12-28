@@ -19,6 +19,7 @@ from stockwidget.core.view_options import (
     ViewOptions, bounded_int, menubar_font_point_limit, normalize_metric_rows,
     split_metric_ids, taskbar_font_point_limit,
 )
+from stockwidget.core.exchange_rates import rate_instruments
 from stockwidget.core.watchlist import normalize_watchlist
 from stockwidget.core.window_rules import normalize_hide_times
 from stockwidget.diagnostics import log_error
@@ -557,19 +558,15 @@ class FloatLabel(DragBehaviorMixin, QWidget):
 
     @property
     def watchlist_tracked_codes(self) -> dict:
-        return {
-            c: dict(e)
-            for c, e in self.watchlist.items()
-            if (e.get("shares") or 0) > 0 or (e.get("cost") or 0) > 0
-        }
+        tracked = {c: dict(e) for c, e in self.watchlist.items()
+                   if (e.get("shares") or 0) > 0 or (e.get("cost") or 0) > 0}
+        tracked.update(rate_instruments(self.held_codes))
+        return tracked
 
     @property
     def watchlist_unchecked_tracked_codes(self) -> dict:
-        return {
-            c: dict(e)
-            for c, e in self.watchlist.items()
-            if not e.get("checked") and ((e.get("shares") or 0) > 0 or (e.get("cost") or 0) > 0)
-        }
+        return {key: entry for key, entry in self.watchlist_tracked_codes.items()
+                if not self.watchlist.get(key, {}).get("checked")}
 
     @property
     def watchlist_page_visible(self) -> bool:
