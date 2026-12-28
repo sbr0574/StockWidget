@@ -1,5 +1,5 @@
 {
-  "last_update": "2026-12-25",
+  "last_update": "2026-12-28",
   "codes": {
     "sh501001": {
       "code": "501001",
@@ -2944,6 +2944,15 @@
       "py": "bandaotietfguolianan",
       "abbr": "bdtetfgla"
     },
+    "sh512490": {
+      "code": "512490",
+      "market": "sh",
+      "type": "基",
+      "name": "红利低波100ETF华安",
+      "name_en": "",
+      "py": "honglidibo100etfhuaan",
+      "abbr": "hldb100etfha"
+    },
     "sh512500": {
       "code": "512500",
       "market": "sh",
@@ -3807,6 +3816,15 @@
       "name_en": "",
       "py": "gangguchuangxinyaoetfjingshun",
       "abbr": "ggcxyetfjs"
+    },
+    "sh513790": {
+      "code": "513790",
+      "market": "sh",
+      "type": "基",
+      "name": "港股红利低波ETF博时",
+      "name_en": "",
+      "py": "gangguhonglidiboetfboshi",
+      "abbr": "gghldbetfbs"
     },
     "sh513800": {
       "code": "513800",
@@ -10944,6 +10962,15 @@
       "name_en": "",
       "py": "honglidiboetfguangfa",
       "abbr": "hldbetfgf"
+    },
+    "sz158077": {
+      "code": "158077",
+      "market": "sz",
+      "type": "基",
+      "name": "港股通金融ETF广发",
+      "name_en": "",
+      "py": "ganggutongjinrongetfguangfa",
+      "abbr": "ggtjretfgf"
     },
     "sz158078": {
       "code": "158078",

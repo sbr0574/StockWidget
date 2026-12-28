@@ -1,5 +1,5 @@
 {
-  "last_update": "2026-12-25",
+  "last_update": "2026-12-28",
   "codes": {
     "sh600000": {
       "code": "600000",
@@ -1715,10 +1715,10 @@
       "code": "600256",
       "market": "sh",
       "type": "沪",
-      "name": "XD广汇能",
+      "name": "广汇能源",
       "name_en": "",
-      "py": "xdguanghuineng",
-      "abbr": "xdghn"
+      "py": "guanghuinengyuan",
+      "abbr": "ghny"
     },
     "sh600257": {
       "code": "600257",
@@ -1850,10 +1850,10 @@
       "code": "600278",
       "market": "sh",
       "type": "沪",
-      "name": "东方创业",
+      "name": "XD东方创",
       "name_en": "",
-      "py": "dongfangchuangye",
-      "abbr": "dfcy"
+      "py": "xddongfangchuang",
+      "abbr": "xddfc"
     },
     "sh600279": {
       "code": "600279",
@@ -7610,10 +7610,10 @@
       "code": "601339",
       "market": "sh",
       "type": "沪",
-      "name": "XD百隆东",
+      "name": "百隆东方",
       "name_en": "",
-      "py": "xdbailongdong",
-      "abbr": "xdbld"
+      "py": "bailongdongfang",
+      "abbr": "bldf"
     },
     "sh601360": {
       "code": "601360",
@@ -8222,10 +8222,10 @@
       "code": "601800",
       "market": "sh",
       "type": "沪",
-      "name": "XD中国交",
+      "name": "中国交建",
       "name_en": "",
-      "py": "xdzhongguojiao",
-      "abbr": "xdzgj"
+      "py": "zhongguojiaojian",
+      "abbr": "zgjj"
     },
     "sh601801": {
       "code": "601801",
@@ -11696,10 +11696,10 @@
       "code": "603408",
       "market": "sh",
       "type": "沪",
-      "name": "XD建霖家",
+      "name": "建霖家居",
       "name_en": "",
-      "py": "xdjianlinjia",
-      "abbr": "xdjlj"
+      "py": "jianlinjiaju",
+      "abbr": "jljj"
     },
     "sh603409": {
       "code": "603409",
@@ -11750,10 +11750,10 @@
       "code": "603435",
       "market": "sh",
       "type": "沪",
-      "name": "XD嘉德利",
+      "name": "嘉德利",
       "name_en": "",
-      "py": "xdjiadeli",
-      "abbr": "xdjdl"
+      "py": "jiadeli",
+      "abbr": "jdl"
     },
     "sh603439": {
       "code": "603439",
@@ -14369,10 +14369,10 @@
       "code": "605016",
       "market": "sh",
       "type": "沪",
-      "name": "XD百龙创",
+      "name": "百龙创园",
       "name_en": "",
-      "py": "xdbailongchuang",
-      "abbr": "xdblc"
+      "py": "bailongchuangyuan",
+      "abbr": "blcy"
     },
     "sh605018": {
       "code": "605018",
@@ -16232,10 +16232,10 @@
       "code": "688117",
       "market": "sh",
       "type": "科",
-      "name": "圣诺生物",
+      "name": "XD圣诺生",
       "name_en": "",
-      "py": "shengnuoshengwu",
-      "abbr": "snsw"
+      "py": "xdshengnuosheng",
+      "abbr": "xdsns"
     },
     "sh688118": {
       "code": "688118",
@@ -20741,10 +20741,10 @@
       "code": "688815",
       "market": "sh",
       "type": "科",
-      "name": "N羲禾",
+      "name": "C羲禾",
       "name_en": "",
-      "py": "nxihe",
-      "abbr": "nxh"
+      "py": "cxihe",
+      "abbr": "cxh"
     },
     "sh688816": {
       "code": "688816",
