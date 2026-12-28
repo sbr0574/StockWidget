@@ -559,7 +559,8 @@ class FloatLabel(DragBehaviorMixin, QWidget):
     @property
     def watchlist_tracked_codes(self) -> dict:
         tracked = {c: dict(e) for c, e in self.watchlist.items()
-                   if (e.get("shares") or 0) > 0 or (e.get("cost") or 0) > 0}
+                   if (e.get("shares") or 0) > 0 or (e.get("cost") or 0) > 0
+                   or (e.get("market") == "fx" and e.get("checked"))}
         tracked.update(rate_instruments(self.held_codes))
         return tracked
 

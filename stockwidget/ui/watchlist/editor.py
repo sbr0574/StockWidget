@@ -867,7 +867,8 @@ class WatchlistEditor(QObject):
 
                 cost_text = "—" if holding.cost is None else f"{holding.cost:g}"
                 cost_role = "" if holding.cost is not None else "muted"
-                if holding.has_position_info:
+                is_fx = watchlist[key].get("market") == "fx"
+                if holding.has_position_info or is_fx:
                     price_text = (
                         f"{holding.current_price:.{holding.precision}f}"
                         if holding.current_price is not None
@@ -939,11 +940,14 @@ class WatchlistEditor(QObject):
                 else:
                     weight_item.setData(_TwoLineMetricDelegate.DISPLAY_ROLE, ("—", "", "muted", ""))
                     weight_item.setToolTip("缺少持仓报价或汇率，暂不计算整体占比" if holding.has_holding else "")
-                if holding.has_position_info:
+                if holding.has_position_info or is_fx:
                     quote = self._quotes.get(key, {})
                     stamp = f"{quote.get('date', '')} {quote.get('time', '')}".strip()
                     note = f"上次报价 {stamp}，本轮未更新" if quote.get("stale") else stamp
-                    cost_item.setToolTip(f"成本与现价（{holding.currency}）  {note}\n双击修改成本价")
+                    if is_fx:
+                        cost_item.setToolTip(f"汇率  {note}\n汇率不支持设置成本")
+                    else:
+                        cost_item.setToolTip(f"成本与现价（{holding.currency}）  {note}\n双击修改成本价")
 
         self._update_summary_label(summaries)
         self._viewport.update()

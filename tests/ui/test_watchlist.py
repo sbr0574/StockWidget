@@ -428,6 +428,27 @@ class WatchlistDialogTests(SettingsTestCase):
         for col in (COL_HOLDING, COL_COST_PRICE):
             self.assertFalse(editor.list_codes.item(0, col).flags() & Qt.ItemIsEditable)
 
+    def test_watched_pair_shows_quote_and_time_with_floating_view_hidden(self):
+        from stockwidget.core.exchange_rates import FX_CODES
+        dialog, win = self._make_dialog({"fxusdcny": {"checked": True}, "fxeurusd": {"checked": False}},
+                                        codes=FX_CODES)
+        win.hide_widget()
+        dialog.show()
+        self.qt_app.processEvents()
+        self.assertEqual(set(win.watchlist_tracked_codes), {"fxusdcny"})
+        self.assertTrue(win.timer.isActive())
+        quote = {"current_price": 7.123456, "date": "2026-11-12", "time": "14:00:00"}
+        win.quotes.accept_result((True, {"fxusdcny": quote}, None))
+        price = dialog.ui.list_codes.item(0, COL_COST_PRICE)
+        self.assertEqual(price.data(_TwoLineMetricDelegate.DISPLAY_ROLE)[:2], ("—", "7.123456"))
+        self.assertIn("14:00:00", price.toolTip())
+        self.assertIn("暂无持仓", dialog.ui.watchlist_summary_label.text())
+        win.quotes.accept_result((True, {}, None))
+        self.assertEqual(price.data(_TwoLineMetricDelegate.DISPLAY_ROLE)[:2], ("—", "—"))
+        self.assertIn("未更新", price.toolTip())
+        dialog.close()
+        self.assertFalse(win.timer.isActive())
+
     def test_close_and_unrelated_edit_preserve_unknown_symbols_precision_and_pages(self):
         from stockwidget.data.quotes import _sina_code
         saved = {
