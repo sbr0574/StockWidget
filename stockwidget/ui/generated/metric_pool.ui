@@ -671,6 +671,9 @@
                 </item>
                 <item>
                  <widget class="ToggleSwitch" name="bar_sync_switch">
+                  <property name="toolTip">
+                   <string>开启后跟随浮窗显示指标，关闭后恢复原有指标、顺序和行数。</string>
+                  </property>
                   <property name="text">
                    <string>同步浮窗</string>
                   </property>

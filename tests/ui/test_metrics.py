@@ -310,13 +310,14 @@ class MetricPoolWidgetTests(QtTestCase):
         self.pool.move_metric("available", "displayed_top", "amount", 2)
         self.assertEqual(self.pool.bar_metric_rows, (["name", "price", "amount"], ["change_pct", "volume"]))
         self.assertTrue(bool(self.pool.bar_displayed_pool.item(2).data(_OVERFLOW_ROLE)))
-        # 关闭同步后恢复独立编辑，并保留同步期间的指标与双列状态
+        # 关闭同步后恢复先前的单列状态及名称指标，溢出提示同步消失。
         self.pool.set_bar_synced(False)
         self.qt_app.processEvents()
         self.assertTrue(self.pool.bar_displayed_container.isEnabled())
         self.assertTrue(self.pool.bar_two_line_switch.isEnabled())
-        self.assertTrue(self.pool.bar_two_line_switch.isChecked())
-        self.assertEqual(self.pool.bar_metric_rows, (["name", "price", "amount"], ["change_pct", "volume"]))
+        self.assertFalse(self.pool.bar_two_line_switch.isChecked())
+        self.assertEqual(self.pool.bar_visible_metrics, ["name"])
+        self.assertFalse(self.pool.bar_limit_badge.isVisible())
 
     def test_two_row_badges_unified_description_and_uniform_margins(self):
         self.pool.resize(520, 260)
@@ -649,19 +650,44 @@ class MetricSettingsTests(SettingsTestCase):
         window.set_visible_metrics(["price", "change"])
         self.assertEqual(pool.visible_metrics, ["price", "change"])
         self.assertEqual(pool.bar_visible_metrics, ["price", "change"])
-        self.assertEqual(window.view_options.taskbar_metrics, ["price", "change"])
-        # 关闭同步浮窗后保留同步期间对浮窗的指标修改，并可再次独立编辑
+        self.assertEqual(window.view_options.taskbar_metrics, independent)
+        # 关闭同步浮窗后恢复此前的独立顺序，并可再次独立编辑
         pool.bar_sync_switch.setChecked(False)
-        self.assertEqual(pool.bar_visible_metrics, ["price", "change"])
-        self.assertEqual(window.view_options.taskbar_metrics, ["price", "change"])
-        pool.move_metric("available", "bar_displayed", "volume", 2)
-        self.assertEqual(window.view_options.taskbar_metrics, ["price", "change", "volume"])
+        self.assertEqual(pool.bar_visible_metrics, independent)
+        self.assertEqual(window.view_options.taskbar_metrics, independent)
+        pool.move_metric("bar_displayed", "available", "volume", 0)
+        self.assertEqual(window.view_options.taskbar_metrics, [metric for metric in independent if metric != "volume"])
         self.assertEqual(window.visible_metrics, ["price", "change"])
         dialog.bar_mode_settings.enabled.setChecked(False)
         self.assertEqual(window.display_mode, "float")
         # 系统栏指标池始终可见，关闭任务栏行情后仍可编辑独立指标。
         self.assertTrue(pool.split_mode)
         self.assertTrue(pool.isEnabled())
+
+    def test_synced_system_bars_preserve_independent_rows_and_order_across_restart(self):
+        for surface in ("taskbar", "menubar"):
+            with self.subTest(surface=surface):
+                _, window = self._make_dialog(visible_metrics=["name", "change"], **{
+                    f"{surface}_lines": 2,
+                    f"{surface}_metrics": ["price", "volume", "name"],
+                    f"{surface}_top_metrics": ["price", "volume"],
+                    f"{surface}_bottom_metrics": ["name"],
+                })
+                before = window.current_config()
+                window.set_view_options(**{f"{surface}_sync_metrics": True})
+                window.set_visible_metrics(["name", "amount"])
+                self.assertEqual(window.get_surface_metrics(surface), ["name", "amount"])
+                window.set_view_options(float_lines=2, float_top_metrics=["change"], float_bottom_metrics=["amount"])
+                window.set_surface_metric_visible(surface, "price", True)
+                self.assertEqual(window.quotes.effective_metric_rows(surface), (["change"], ["amount", "price"]))
+                config = window.current_config()
+                for suffix in ("metrics", "top_metrics", "bottom_metrics", "lines"):
+                    key = f"{surface}_{suffix}"
+                    self.assertEqual(config[key], before[key])
+                _, restarted = self._make_dialog(**config)
+                self.assertEqual(restarted.quotes.effective_metric_rows(surface), (["change"], ["amount", "price"]))
+                restarted.set_view_options(**{f"{surface}_sync_metrics": False})
+                self.assertEqual(restarted.quotes.effective_metric_rows(surface), (["price", "volume"], ["name"]))
 
     def test_split_metric_pool_catalog_duplicate_reorder_cross_side_and_double_click(self):
         self.enable_windows_taskbar()

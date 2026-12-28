@@ -961,23 +961,11 @@ class FloatLabel(DragBehaviorMixin, QWidget):
             merged["float_top_metrics"] = top
             merged["float_bottom_metrics"] = bottom
             self.visible_metrics = top + bottom
-        float_metrics_or_lines_changed = any(
-            key in changes for key in ("float_lines", "float_top_metrics", "float_bottom_metrics")
-        )
+        # 同步只决定渲染来源，系统栏独立的指标、顺序和行数仍由各自配置持有。
         for prefix in ("taskbar", "menubar"):
-            sync_key = f"{prefix}_sync_metrics"
-            top_key, bot_key, single_key, lines_key = (
-                f"{prefix}_top_metrics",
-                f"{prefix}_bottom_metrics",
-                f"{prefix}_metrics",
-                f"{prefix}_lines",
-            )
-            if merged.get(sync_key) and (not old.get(sync_key) or float_metrics_or_lines_changed):
-                merged[lines_key] = merged["float_lines"]
-                merged[single_key] = list(self.visible_metrics)
-                merged[top_key] = list(merged["float_top_metrics"])
-                merged[bot_key] = list(merged["float_bottom_metrics"])
-                continue
+            top_key = f"{prefix}_top_metrics"
+            bot_key = f"{prefix}_bottom_metrics"
+            single_key = f"{prefix}_metrics"
             if top_key in changes or bot_key in changes:
                 top, bottom = normalize_metric_rows(merged.get(top_key, []), merged.get(bot_key, []))
                 merged[top_key] = top
@@ -1127,16 +1115,6 @@ class FloatLabel(DragBehaviorMixin, QWidget):
         )
         self.view_options.float_top_metrics = top
         self.view_options.float_bottom_metrics = bottom
-        if self.view_options.taskbar_sync_metrics:
-            self.view_options.taskbar_lines = self.view_options.float_lines
-            self.view_options.taskbar_metrics = list(normalized)
-            self.view_options.taskbar_top_metrics = list(top)
-            self.view_options.taskbar_bottom_metrics = list(bottom)
-        if self.view_options.menubar_sync_metrics:
-            self.view_options.menubar_lines = self.view_options.float_lines
-            self.view_options.menubar_metrics = list(normalized)
-            self.view_options.menubar_top_metrics = list(top)
-            self.view_options.menubar_bottom_metrics = list(bottom)
         self.quotes.metrics_changed()
         self._notify_change()
         self.quotes.refresh()

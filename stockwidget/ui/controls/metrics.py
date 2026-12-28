@@ -757,12 +757,6 @@ class MetricPoolWidget(QWidget):
         self._apply_container_theme()
         self._rebuild_pools()
 
-    def _mirror_float_to_bar(self):
-        self._bar_two_row_mode = self._two_row_mode
-        self._bar_visible_metrics = list(self._visible_metrics)
-        self._bar_top_metrics = list(self._top_metrics)
-        self._bar_bottom_metrics = list(self._bottom_metrics)
-
     def set_bar_synced(self, synced: bool):
         synced = bool(synced)
         with QSignalBlocker(self.bar_sync_switch):
@@ -770,8 +764,6 @@ class MetricPoolWidget(QWidget):
         if self._bar_synced == synced:
             return
         self._bar_synced = synced
-        if synced:
-            self._mirror_float_to_bar()
         self._apply_bar_visibility_and_sync()
         self._apply_side_row_layout("bar")
         self._apply_container_theme()
@@ -825,7 +817,6 @@ class MetricPoolWidget(QWidget):
         changed = self._two_row_mode != enabled
         self._two_row_mode = enabled
         if self._bar_synced:
-            self._mirror_float_to_bar()
             with QSignalBlocker(self.bar_two_line_switch):
                 self.bar_two_line_switch.setChecked(enabled)
         if not changed:
@@ -1187,8 +1178,6 @@ class MetricPoolWidget(QWidget):
         if normalized == self._visible_metrics:
             return
         self._visible_metrics = normalized
-        if self._bar_synced:
-            self._mirror_float_to_bar()
         if not self._two_row_mode:
             self._rebuild_pools()
 
@@ -1201,8 +1190,6 @@ class MetricPoolWidget(QWidget):
         self._top_metrics = top
         self._bottom_metrics = bottom
         self._visible_metrics = top + bottom
-        if self._bar_synced:
-            self._mirror_float_to_bar()
         if self._two_row_mode:
             self._rebuild_pools()
 
@@ -1327,8 +1314,6 @@ class MetricPoolWidget(QWidget):
                 self._top_metrics = new_top
                 self._bottom_metrics = new_bottom
                 self._visible_metrics = new_top + new_bottom
-                if self._bar_synced:
-                    self._mirror_float_to_bar()
             self._rebuild_pools()
             self.clear_selections()
             if side == "bar":
@@ -1360,8 +1345,6 @@ class MetricPoolWidget(QWidget):
             self._bar_visible_metrics = updated
         else:
             self._visible_metrics = updated
-            if self._bar_synced:
-                self._mirror_float_to_bar()
         self._rebuild_pools()
         self.clear_selections()
         if side == "bar":

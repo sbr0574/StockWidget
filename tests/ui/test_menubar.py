@@ -798,7 +798,7 @@ class MenuBarSettingsTests(SettingsTestCase):
             self.assertEqual(window.view_options.menubar_top_metrics, ["name", "price"])
             self.assertEqual(window.view_options.menubar_bottom_metrics, ["change_pct"])
 
-            # 开启同步浮窗时，右侧池保持可见但变灰禁用，同步浮窗单行配置并在关闭同步后保留
+            # 同步时右侧池展示浮窗单行配置，保留菜单栏独立的双行配置。
             pool.bar_sync_switch.click()
             self.qt_app.processEvents()
             self.assertTrue(window.view_options.menubar_sync_metrics)
@@ -807,8 +807,15 @@ class MenuBarSettingsTests(SettingsTestCase):
             self.assertFalse(pool.bar_displayed_container.isEnabled())
             self.assertFalse(pool.bar_two_line_switch.isEnabled())
             self.assertEqual(dialog.ui.menubar_font_size.maximum(), 15)
-            self.assertEqual(window.view_options.menubar_lines, 1)
-            self.assertEqual(window.view_options.menubar_metrics, window.visible_metrics)
+            self.assertEqual(window.view_options.effective_menubar_lines, 1)
+            self.assertEqual(window.get_surface_metrics("menubar"), window.visible_metrics)
+            self.assertEqual(window.view_options.menubar_lines, 2)
+            self.assertFalse(pool.bar_two_line_switch.isChecked())
+            pool.bar_sync_switch.click()
+            self.assertTrue(pool.bar_two_line_switch.isChecked())
+            self.assertEqual(pool.bar_metric_rows, (["name", "price"], ["change_pct"]))
+            self.assertEqual(dialog.ui.menubar_font_size.maximum(), 10)
+            pool.bar_sync_switch.click()
 
             dialog.ui.menubar_max_items.setValue(2)
             self.assertEqual(window.view_options.menubar_max_items, 2)

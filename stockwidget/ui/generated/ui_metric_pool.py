@@ -3,7 +3,7 @@
 ################################################################################
 ## Form generated from reading UI file 'metric_pool.ui'
 ##
-## Created by: Qt User Interface Compiler version 6.11.1
+## Created by: Qt User Interface Compiler version 6.9.3
 ##
 ## WARNING! All changes made in this file will be lost when recompiling UI file!
 ################################################################################
@@ -452,6 +452,9 @@ class Ui_MetricPool(object):
         self.metric_displayed_bottom_pool.setProperty(u"emptyText", QCoreApplication.translate("MetricPool", u"\u62d6\u5165\u6307\u6807", None))
         self.bar_displayed_label.setText(QCoreApplication.translate("MetricPool", u"\u83dc\u5355\u680f", None))
         self.bar_sync_label.setText(QCoreApplication.translate("MetricPool", u"\u540c\u6b65\u6d6e\u7a97", None))
+#if QT_CONFIG(tooltip)
+        self.bar_sync_switch.setToolTip(QCoreApplication.translate("MetricPool", u"\u5f00\u542f\u540e\u8ddf\u968f\u6d6e\u7a97\u663e\u793a\u6307\u6807\uff0c\u5173\u95ed\u540e\u6062\u590d\u539f\u6709\u6307\u6807\u3001\u987a\u5e8f\u548c\u884c\u6570\u3002", None))
+#endif // QT_CONFIG(tooltip)
         self.bar_sync_switch.setText(QCoreApplication.translate("MetricPool", u"\u540c\u6b65\u6d6e\u7a97", None))
 #if QT_CONFIG(accessibility)
         self.bar_sync_switch.setAccessibleName(QCoreApplication.translate("MetricPool", u"\u540c\u6b65\u6d6e\u7a97", None))
