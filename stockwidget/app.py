@@ -115,6 +115,8 @@ class App(QApplication):
             with capture_startup_errors(config_paths):
                 sync_macos_dock_icon()
                 cfg = _read_startup_config()
+                # 以迁移或回退完成后的配置为准，必须早于浮窗及代码表触发的自动保存。
+                self._open_initial_watchlist = not cfg and not os.path.lexists(os.path.join(config_paths(), CONFIG_FILE))
         except OSError:
             log_error("程序数据目录初始化失败")
             QMessageBox.critical(None, "程序数据目录错误", "无法完成程序数据迁移或旧目录清理，请检查目录权限与可用性。迁移失败时不会删除旧目录。")
@@ -299,10 +301,14 @@ class App(QApplication):
     def _on_codes_loaded(self, codes: dict):
         self._codes_local_ready = True
         self.win.set_codes_list(codes)
+        first_run = getattr(self, "_open_initial_watchlist", False)
+        self._open_initial_watchlist = False
         self.save_now()
         if self.settings_dlg is not None and self.settings_dlg.isVisible():
             self.settings_dlg.refresh_data_state()
             self.settings_dlg.refresh_code_search()
+        elif first_run and self.settings_dlg is None:
+            self.open_settings(page="watchlist")
         self._start_codes_refresh()
 
     def _start_codes_refresh(self):

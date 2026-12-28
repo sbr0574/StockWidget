@@ -294,6 +294,17 @@ class AppCodeRefreshTests(unittest.TestCase):
         settings.refresh_code_search.assert_called_once_with()
         app._start_codes_refresh.assert_called_once_with()
 
+    def test_first_run_shows_watchlist_once_even_if_local_codes_missing(self):
+        for missing, existing_dialog, expected in ((True, None, 1), (False, None, 0), (True, Mock(), 0)):
+            with self.subTest(missing=missing, existing=existing_dialog is not None):
+                app = SimpleNamespace(_open_initial_watchlist=missing, win=Mock(), settings_dlg=existing_dialog,
+                                      save_now=Mock(), open_settings=Mock(), _start_codes_refresh=Mock())
+                App._on_codes_loaded(app, {})
+                App._on_codes_loaded(app, {"usaapl": {}})
+                self.assertEqual(app.open_settings.call_count, expected)
+                if expected:
+                    app.open_settings.assert_called_once_with(page="watchlist")
+
     def test_refresh_marks_cached_before_starting_worker(self):
         settings = Mock()
         settings.isVisible.return_value = True
