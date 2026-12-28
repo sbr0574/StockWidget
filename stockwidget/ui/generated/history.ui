@@ -70,9 +70,6 @@
            <property name="text">
             <string />
            </property>
-           <property name="toolTip">
-            <string>上一只自选</string>
-           </property>
            <property name="accessibleName">
             <string>上一只自选</string>
            </property>
@@ -97,9 +94,6 @@
           <widget class="QPushButton" name="btn_next">
            <property name="text">
             <string />
-           </property>
-           <property name="toolTip">
-            <string>下一只自选</string>
            </property>
            <property name="accessibleName">
             <string>下一只自选</string>
@@ -293,9 +287,6 @@
        <widget class="QPushButton" name="close_button">
         <property name="text">
          <string>×</string>
-        </property>
-        <property name="toolTip">
-         <string>关闭图表</string>
         </property>
         <property name="accessibleName">
          <string>关闭图表</string>

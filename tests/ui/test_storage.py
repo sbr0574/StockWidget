@@ -6,8 +6,8 @@ import platform
 import threading
 from unittest.mock import ANY, Mock, patch
 
-from PySide6.QtCore import QObject, QPoint, Qt, Signal, QTimer
-from PySide6.QtGui import QPalette
+from PySide6.QtCore import QEvent, QObject, QPoint, Qt, Signal, QTimer
+from PySide6.QtGui import QHelpEvent, QPalette
 from PySide6.QtWidgets import QApplication, QLabel, QMessageBox
 from shiboken6 import delete
 
@@ -44,6 +44,17 @@ class StorageApp(QObject):
 
 
 class StorageSettingsTests(SettingsTestCase):
+    def test_directory_tooltips_only_show_text_that_does_not_fit(self):
+        dialog, _ = self._make_dialog()
+        for field in (dialog.ui.data_directory, dialog.ui.cache_directory):
+            field.resize(240, 28)
+            pos = field.rect().center()
+            with patch("stockwidget.ui.settings.groups.QToolTip.showText") as tip:
+                for text in ("/data", "/history" * 50):
+                    field.setText(text)
+                    self.qt_app.sendEvent(field, QHelpEvent(QEvent.ToolTip, pos, field.mapToGlobal(pos)))
+                tip.assert_called_once_with(field.mapToGlobal(pos), field.text(), field)
+
     def test_batch_clear_decline_and_backup_failure_preserve_config_and_holdings(self):
         owner = StorageApp()
         self.addCleanup(delete, owner)

@@ -4,7 +4,7 @@ from contextlib import ExitStack
 import os
 import sys
 
-from PySide6.QtCore import QEventLoop, QObject, QSignalBlocker, QThread, Qt, QUrl
+from PySide6.QtCore import QEvent, QEventLoop, QObject, QSignalBlocker, QThread, Qt, QUrl
 from PySide6.QtGui import QColor, QDesktopServices
 from PySide6.QtWidgets import (
     QButtonGroup,
@@ -19,6 +19,8 @@ from PySide6.QtWidgets import (
     QRadioButton,
     QSlider,
     QSpinBox,
+    QStyle,
+    QStyleOptionFrame,
     QToolTip,
     QWidget,
 )
@@ -666,9 +668,21 @@ class DataDirectorySettings(_SettingsGroup):
         self.follow.clicked.connect(lambda: self._choose_directory(cache=True, follow=True))
         self.open.clicked.connect(self._open_directory)
         self.clear.clicked.connect(self._clear_cache)
+        for field in (self.path, self.cache_path):
+            field.installEventFilter(self)
         if app is not None:
             app.save_state_changed.connect(self.sync)
         self.sync()
+
+    def eventFilter(self, field, event):
+        if event.type() == QEvent.ToolTip:
+            option = QStyleOptionFrame()
+            field.initStyleOption(option)
+            rect = field.style().subElementRect(QStyle.SE_LineEditContents, option, field)
+            if field.fontMetrics().horizontalAdvance(field.text()) > rect.marginsRemoved(field.textMargins()).width() - 4:
+                QToolTip.showText(event.globalPos(), field.text(), field)
+            return True
+        return super().eventFilter(field, event)
 
     def _refresh_cache_size(self):
         size = self.source.history.cache.size_bytes() + log_size_bytes(config_paths())
@@ -682,8 +696,6 @@ class DataDirectorySettings(_SettingsGroup):
         custom = getattr(self.app, "custom_cache_root", None)
         self.cache_path.setText(custom or self.path.text())
         self.follow.setEnabled(bool(custom))
-        for field in (self.path, self.cache_path):
-            field.setToolTip(field.text())
         pending = pending or os.path.realpath(self.cache_path.text()) != os.path.realpath(cache_root())
         error = self.app.save_error if self.app is not None else ""
         self.status.setText(error or ("目录已复制，重启后使用新位置。重启前的缓存和日志仍保存在原目录。" if pending else ""))

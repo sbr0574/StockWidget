@@ -579,13 +579,13 @@ class MarketOverviewTests(HistoryTestCase):
         self.wait_ready(window)
         popup = history.dialog
 
-        # Title keeps security name only; nav buttons sit left of title and 6 buttons sit in top-right with tooltips.
+        # Title keeps security name only; nav buttons sit left of title and 6 buttons sit in the top right.
         self.assertEqual(popup.windowTitle(), "浦发银行")
         self.assertEqual(popup.title.text(), "浦发银行")
         self.assertIs(popup.ui.title_layout.itemAt(0).widget(), popup.ui.quote_navigation)
         self.assertIs(popup.ui.title_layout.itemAt(1).widget(), popup.title)
-        self.assertEqual(popup.ui.btn_previous.toolTip(), "上一只自选")
-        self.assertEqual(popup.ui.btn_next.toolTip(), "下一只自选")
+        self.assertEqual(popup.ui.btn_previous.accessibleName(), "上一只自选")
+        self.assertEqual(popup.ui.btn_next.accessibleName(), "下一只自选")
         buttons = [
             popup.ui.title_layout.itemAt(i).widget()
             for i in range(2, popup.ui.title_layout.count())
@@ -596,7 +596,7 @@ class MarketOverviewTests(HistoryTestCase):
         ])
         self.assertEqual(
             [btn.toolTip() for btn in buttons],
-            ["成交量", "五档", "显示数据", "大盘总览", "固定图表", "关闭图表"],
+            ["成交量", "五档", "显示数据", "大盘总览", "固定图表", ""],
         )
         self.assertFalse(popup.overview_mode)
         self.assertTrue(popup.market_overview.isHidden())

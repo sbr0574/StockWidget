@@ -508,8 +508,14 @@ class HistoryDetailsTests(HistoryTestCase):
         popup.set_view("daily")
         self.wait_ready(window)
         geometry = popup.geometry()
-        self.assertEqual(popup.ui.btn_previous.toolTip(), "上一只自选")
-        self.assertEqual(popup.ui.btn_next.toolTip(), "下一只自选")
+        self.assertEqual(popup.ui.btn_previous.accessibleName(), "上一只自选")
+        self.assertEqual(popup.ui.btn_next.accessibleName(), "下一只自选")
+        self.assertEqual(popup.close_button.accessibleName(), "关闭图表")
+        self.assertEqual(popup.title.toolTip(), "")
+        popup.set_title("同名标的" * 20)
+        self.assertEqual(popup.title.toolTip(), popup.windowTitle())
+        popup.set_title("同名标的")
+        self.assertEqual(popup.title.toolTip(), "")
         self.assertLess(popup.ui.btn_next.mapTo(popup, popup.ui.btn_next.rect().topRight()).x(),
                         popup.title.mapTo(popup, QPoint()).x())
         for button, code in ((popup.ui.btn_next, "600000"), (popup.ui.btn_previous, "600006"),
@@ -1156,14 +1162,14 @@ class HistoryDetailsTests(HistoryTestCase):
             self.assertTrue(popup.rect().contains(point))
             self.assertEqual(control.toolTip(), "")
         for button, tip in (
-            (popup.ui.btn_previous, "上一只自选"),
-            (popup.ui.btn_next, "下一只自选"),
+            (popup.ui.btn_previous, ""),
+            (popup.ui.btn_next, ""),
             (popup.volume_button, "成交量"),
             (popup.order_book_button, "五档"),
             (popup.details_button, "显示数据"),
             (popup.overview_button, "大盘总览"),
             (popup.pin_button, "固定图表"),
-            (popup.close_button, "关闭图表"),
+            (popup.close_button, ""),
         ):
             self.assertTrue(button.isVisible())
             self.assertEqual(button.toolTip(), tip)

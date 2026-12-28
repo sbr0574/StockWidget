@@ -32,6 +32,7 @@ from PySide6.QtWidgets import (
     QCompleter,
     QHeaderView,
     QLabel,
+    QToolTip,
     QWidget,
 )
 from shiboken6 import isValid
@@ -130,7 +131,6 @@ class CodeSearchEditor(QLineEdit):
         super().__init__(parent)
         self.setAttribute(Qt.WidgetAttribute.WA_MacShowFocusRect, False)
         self.setPlaceholderText(SEARCH_PLACEHOLDER)
-        self.setToolTip(SEARCH_PLACEHOLDER)
 
 
 class _CompleterPopup(QObject):
@@ -377,6 +377,25 @@ class CodeCompleterDelegate(_WatchlistDelegate):
         super().__init__(owner)
         self.owner = owner
 
+    @staticmethod
+    def _line_font(option, detail=False):
+        font = QFont(option.font)
+        font.setPixelSize(11 if detail else 13)
+        font.setWeight(QFont.Normal if detail else QFont.Medium)
+        return font
+
+    def helpEvent(self, event, view, option, index):
+        if event.type() != QEvent.ToolTip:
+            return super().helpEvent(event, view, option, index)
+        name, details = index.data(self.DETAILS_ROLE) or ("", "")
+        lines = (name, details) if name else (details,)
+        for i, text in enumerate(lines):
+            metrics = QFontMetrics(self._line_font(option, detail=i > 0))
+            if metrics.elidedText(text, Qt.ElideRight, option.rect.width() - 12) != text:
+                QToolTip.showText(event.globalPos(), index.data(), view.viewport(), option.rect)
+                return True
+        return False
+
     def paint(self, painter, option, index):
         self._draw_row(painter, option, index)
         if self._is_editing_index(option, index):
@@ -384,17 +403,14 @@ class CodeCompleterDelegate(_WatchlistDelegate):
         name, details = index.data(self.DETAILS_ROLE) or ("", "")
         rect = option.rect.adjusted(6, 0, -6, 0)
         painter.save()
-        font = QFont(option.font)
-        font.setPixelSize(13)
-        font.setWeight(QFont.Medium)
+        font = self._line_font(option)
         painter.setFont(font)
         painter.setPen(option.palette.text().color())
         title = QFontMetrics(font).elidedText(name or details, Qt.ElideRight, rect.width())
         painter.drawText(rect.adjusted(0, 0, 0, -16 if name and details else 0),
                          Qt.AlignLeft | Qt.AlignVCenter, title)
         if name and details:
-            font.setPixelSize(11)
-            font.setWeight(QFont.Normal)
+            font = self._line_font(option, detail=True)
             painter.setFont(font)
             color = option.palette.text().color()
             color.setAlpha(165)
@@ -524,7 +540,6 @@ class WatchlistEditor(QObject):
         self.btn_add.clicked.connect(self._show_add_code_panel)
         self.btn_del.clicked.connect(self._del_code)
         self.btn_top.clicked.connect(self._top_code)
-        self.btn_top.setToolTip("选中条目移动到列表顶部")
         self.list_codes.itemSelectionChanged.connect(self._update_watchlist_action_buttons)
         self.list_codes.itemSelectionChanged.connect(self._viewport.update)
         self.list_codes.currentCellChanged.connect(self._update_watchlist_action_buttons)
@@ -779,7 +794,6 @@ class WatchlistEditor(QObject):
             code_item.setData(Qt.UserRole, value_key)
             details = "  ·  ".join(str(part) for part in (entry.get("type"), display_code) if part)
             code_item.setData(CodeCompleterDelegate.DETAILS_ROLE, (entry["name"], details))
-            code_item.setToolTip(code_item.text())
 
             readonly_flags = Qt.ItemIsSelectable | Qt.ItemIsEnabled | Qt.ItemIsDragEnabled
             editable_flags = readonly_flags | Qt.ItemIsEditable

@@ -7,7 +7,7 @@ import sys
 import textwrap
 
 from PySide6.QtCore import QCoreApplication, QEvent, QMimeData, QPointF, QSignalBlocker, Qt, QPoint
-from PySide6.QtGui import QDrag, QDropEvent, QImage, QInputMethodEvent, QPalette
+from PySide6.QtGui import QDrag, QDropEvent, QHelpEvent, QImage, QInputMethodEvent, QPalette
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QAbstractItemView, QLineEdit, QPushButton, QWidget
 from shiboken6 import delete, isValid
@@ -382,6 +382,25 @@ class AddCodePanelInputTests(QtTestCase):
 
 
 class WatchlistDialogTests(SettingsTestCase):
+    def test_watchlist_only_gives_full_text_for_clipped_security_names(self):
+        codes = {"sh600519": {**CODES["sh600519"], "name": "贵州茅台"},
+                 "sh600520": {"market": "sh", "type": "沪", "code": "600520", "name": "长证券名称" * 30}}
+        dialog, _ = self._make_dialog({key: {"checked": True} for key in codes}, codes=codes)
+        dialog.resize(840, 500)
+        dialog.show()
+        self.qt_app.processEvents()
+        editor = dialog.watchlist_editor
+        table = editor.list_codes
+        self.assertEqual(editor.btn_top.toolTip(), "")
+        with patch("stockwidget.ui.watchlist.editor.QToolTip.showText") as tooltip:
+            for row in (0, 1):
+                item = table.item(row, COL_SECURITY)
+                pos = table.visualItemRect(item).center()
+                self.qt_app.sendEvent(table.viewport(), QHelpEvent(
+                    QEvent.ToolTip, pos, table.viewport().mapToGlobal(pos)))
+                self.assertEqual(tooltip.call_count, row)
+            self.assertEqual(tooltip.call_args.args[1], table.item(1, COL_SECURITY).text())
+
     def test_conversion_uses_only_required_rates_without_adding_them_to_the_float(self):
         from stockwidget.core.exchange_rates import FX_CODES
         codes = {**FX_CODES, "usa": {"market": "us", "code": "a", "name": "美股", "type": "美"},
@@ -598,6 +617,7 @@ class WatchlistDialogTests(SettingsTestCase):
         editor = self._start_code_editor(dialog)
 
         self.assertEqual(editor.placeholderText(), SEARCH_PLACEHOLDER)
+        self.assertEqual(editor.toolTip(), "")
         expected = {
             "茅台": "sh600519",
             "财通": "sh501001",
@@ -642,6 +662,7 @@ class WatchlistDialogTests(SettingsTestCase):
         self.assertEqual(dialog.watchlist_editor.list_codes.rowCount(), 0)
         self.assertTrue(panel.isVisible())
         self.assertEqual(panel.search_input.placeholderText(), SEARCH_PLACEHOLDER)
+        self.assertEqual(panel.search_input.toolTip(), "")
         self.assertEqual(
             [box.text() for box in panel.category_filters.option_checkboxes.values()],
             ["股票", "基金", "指数", "期货", "汇率"],

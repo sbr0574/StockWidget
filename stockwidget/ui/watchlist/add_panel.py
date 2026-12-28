@@ -410,7 +410,6 @@ class AddCodePanel(QFrame):
         self.ui.addCodeLayout.setSpacing(8)
         self.search_input = self.ui.add_code_search_input
         self.search_input.setPlaceholderText(placeholder)
-        self.search_input.setToolTip(placeholder)
         self.category_filters = self.ui.category_filters
         self.region_filters = self.ui.region_filters
         self.category_filters.bind("category", CATEGORY_FILTER_ITEMS)
