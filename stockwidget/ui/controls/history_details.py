@@ -34,6 +34,7 @@ BASIC_RIGHT_COLUMN = (
 )
 
 BASIC_QUOTE_METRICS = BASIC_LEFT_COLUMN + BASIC_RIGHT_COLUMN
+FX_RIGHT_COLUMN = (("昨收", "昨收"), ("振幅", "振幅"), ("时间", "时间"))
 
 CORE_EXTENDED_METRICS = (
     ("昨收", "昨收"),
@@ -83,6 +84,9 @@ def compute_quote_header_data(instrument, quote, unit_mode, volume_ratio=None, d
     instrument = instrument or {}
     code_text = f"{instrument.get('market', '').upper()}{instrument.get('code', '').upper()}"
     items = {key: ("—", "") for key in _ALL_METRIC_KEYS}
+    if instrument.get("market") == "fx":
+        clock = quote.get("time") if quote and not quote.get("stale") else None
+        items["时间"] = (clock or "—", "")
     if not quote or quote.get("stale"):
         return code_text, items
     market, kind = instrument.get("market", ""), instrument.get("type")
@@ -146,6 +150,7 @@ class HistoryQuoteHeader(QWidget):
         self.neutral_color = None
         self.up_color, self.down_color = QColor(DEFAULT_UP_COLOR), QColor(DEFAULT_DOWN_COLOR)
         self.code_text = ""
+        self._fx_mode = False
         self.metric_data = {key: ("—", "") for key in _ALL_METRIC_KEYS}
         self.expanded = False
         self._hovered = False
@@ -215,10 +220,12 @@ class HistoryQuoteHeader(QWidget):
 
     def shows_ohl_column(self, width: int | None = None) -> bool:
         target_w = self.width() if width is None else width
-        return target_w >= self._column_specs()["threshold_3col"]
+        return self._fx_mode or target_w >= self._column_specs()["threshold_3col"]
 
     def visible_columns(self, width: int | None = None):
         specs = self._column_specs()
+        if self._fx_mode:
+            return ((BASIC_EXTRA_COLUMN, specs["col_left_w"]), (FX_RIGHT_COLUMN, specs["col_right_w"]))
         cols = [
             (BASIC_LEFT_COLUMN, specs["col_left_w"]),
             (BASIC_RIGHT_COLUMN, specs["col_right_w"]),
@@ -231,12 +238,12 @@ class HistoryQuoteHeader(QWidget):
         w = float(self.width() if width is None else width)
         h = float(self.height() if height is None else height)
         specs = self._column_specs()
-        tile_w = specs["tile_3col_w"] if self.shows_ohl_column(int(w)) else specs["tile_2col_w"]
+        tile_w = specs["tile_3col_w"] if not self._fx_mode and self.shows_ohl_column(int(w)) else specs["tile_2col_w"]
         tile_w = min(tile_w, max(0.0, w))
         return QRectF(max(0.0, w - tile_w), 0.0, tile_w, h)
 
     def is_interactive_pos(self, local_pos) -> bool:
-        return self.metrics_rect().contains(QPointF(local_pos))
+        return not self._fx_mode and self.metrics_rect().contains(QPointF(local_pos))
 
     def _sync_hover_state(self, local_pos=None):
         in_metrics = local_pos is not None and self.is_interactive_pos(local_pos)
@@ -255,6 +262,10 @@ class HistoryQuoteHeader(QWidget):
 
     def set_quote(self, instrument, quote, unit_mode, up, down, volume_ratio=None, details=None):
         self.up_color, self.down_color = QColor(up), QColor(down)
+        fx = (instrument or {}).get("market") == "fx"
+        if self._fx_mode != fx:
+            self._fx_mode = fx
+            self._sync_hover_state()
         self.code_text, self.metric_data = compute_quote_header_data(
             instrument, quote, unit_mode, volume_ratio=volume_ratio, details=details,
         )

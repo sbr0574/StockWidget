@@ -225,7 +225,8 @@ class HistoryDialog(QDialog):
         return self.extended_details.isVisible()
 
     def set_extended_details_visible(self, visible: bool):
-        show = bool(visible) and self._details_enabled and not self._overview_mode and not self.quote_header.isHidden()
+        show = (bool(visible) and self._details_enabled and not self._overview_mode
+                and not self._fx_mode and not self.quote_header.isHidden())
         self.quote_header.set_expanded(show)
         if show:
             self._position_extended_details()
@@ -437,7 +438,7 @@ class HistoryDialog(QDialog):
         self.order_book.setVisible(self._book_enabled if self._overview_mode
                                    else (self._book_enabled and self.view == "intraday"))
         self.quote_header.setVisible(self._details_enabled and not self._overview_mode)
-        if not self._details_enabled or self._overview_mode:
+        if not self._details_enabled or self._overview_mode or fx:
             self.set_extended_details_visible(False)
         self._sync_top_buttons()
         self.update_size_limits()

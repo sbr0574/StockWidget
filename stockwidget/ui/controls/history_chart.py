@@ -19,7 +19,6 @@ from stockwidget.data.bars import (
 
 
 MA_COLORS = ("#e3ac28", "#ba6ee0", "#2a9fd6", "#d97839", "#6fa84c")
-EMPTY_MINUTE_READOUT = "价格 — (—)  均 —  量 —"
 VOLUME_GAP = 10
 VOLUME_HEIGHT_RATIO = 0.26
 CARD_RADIUS = 10.0
@@ -926,13 +925,16 @@ class HistoryChart(QWidget):
                 self.neutral_color if self.neutral_color is not None else self.palette().text().color())
 
     def readout_text(self, i=None, *, rich=False):
-        if not self.bars:
-            return "开 —  高 —  低 —  收 —  量 —" if self.view in CANDLE_VIEWS else EMPTY_MINUTE_READOUT
+        has_volume = self.instrument.get("market") != "fx"
+        if not self.bars or (i is None and self._cursor_pos is not None
+                             and self._hover is None and self._hover_slot is not None):
+            empty = "开 —  高 —  低 —  收 —" if self.view in CANDLE_VIEWS else "价格 — (—)  均 —"
+            return empty + ("  量 —" if has_volume else "")
         if i is None:
-            if self._cursor_pos is not None and self._hover is None and self._hover_slot is not None:
-                return EMPTY_MINUTE_READOUT
             i = self._hover if self._hover is not None else len(self.bars) - 1
         bar = self.bars[i]
+        gap = "&nbsp; " if rich and self.view not in CANDLE_VIEWS else "  "
+        volume = f"{gap}量 {self._volume(bar.volume)}" if has_volume else ""
         if self.view not in CANDLE_VIEWS:
             average = self.minute_averages[i]
             change = f"{(bar.close / self.reference_price - 1) * 100:+.2f}%" if self.reference_price else "—"
@@ -942,11 +944,10 @@ class HistoryChart(QWidget):
                     color = self._direction_color(value - self.reference_price if self.reference_price else 0)
                     return f'<span style="color:{color.name()}">{text}</span>'
                 return ("价格 " + colored(price, bar.close) +
-                        "&nbsp; 均 " + colored(self._price(average), average) +
-                        f"&nbsp; 量 {self._volume(bar.volume)}")
-            return f"价格 {price}  均 {self._price(average)}  量 {self._volume(bar.volume)}"
+                        "&nbsp; 均 " + colored(self._price(average), average) + volume)
+            return f"价格 {price}  均 {self._price(average)}{volume}"
         return (f"开 {self._price(bar.open)}  高 {self._price(bar.high)}  "
-                f"低 {self._price(bar.low)}  收 {self._price(bar.close)}  量 {self._volume(bar.volume)}")
+                f"低 {self._price(bar.low)}  收 {self._price(bar.close)}{volume}")
 
     def ma_values(self, i=None):
         if self.view not in CANDLE_VIEWS or not self.bars:
@@ -969,11 +970,13 @@ class HistoryChart(QWidget):
         prices = [bar.high for bar in self.bars]
         prices.extend(value for values in self.averages.values() for value in values if value is not None)
         price = self._price(max(prices))
-        volume = max((self._volume(bar.volume) for bar in self.bars), key=len)
+        volume = ""
+        if self.instrument.get("market") != "fx":
+            volume = "  量 " + max((self._volume(bar.volume) for bar in self.bars), key=len)
         if self.view not in CANDLE_VIEWS:
             change = max((f"{(bar.close / self.reference_price - 1) * 100:+.2f}%" for bar in self.bars), key=len) if self.reference_price else "—"
-            return f"价格 {price} ({change})  均 {price}  量 {volume}"
-        return f"开 {price}  高 {price}  低 {price}  收 {price}  量 {volume}"
+            return f"价格 {price} ({change})  均 {price}{volume}"
+        return f"开 {price}  高 {price}  低 {price}  收 {price}{volume}"
 
     def _draw_crosshair(self, painter, low, high, max_volume, left, right, label_height):
         if self._cursor_pos is None or self._hover_slot is None:
