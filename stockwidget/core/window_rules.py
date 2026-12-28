@@ -3,6 +3,8 @@
 from datetime import datetime, timedelta, timezone
 import math
 
+from stockwidget.diagnostics import log_error
+
 
 def screen_containing(x, y, rects):
     """返回包含点 (x, y) 的第一个屏幕矩形；找不到返回 None。"""
@@ -144,7 +146,7 @@ def quote_timestamp(entry):
                 datetime.fromtimestamp(value, QUOTE_TIMEZONE)
                 return value
         except (TypeError, ValueError, OverflowError, OSError):
-            pass
+            log_error("行情时间戳无效")
         return None
     date = str(entry.get("date", "") or "").strip().replace("/", "-")
     time = str(entry.get("time", "") or "").strip()
@@ -156,6 +158,7 @@ def quote_timestamp(entry):
             value = value.replace(tzinfo=QUOTE_TIMEZONE)
         return value.timestamp()
     except (ValueError, OverflowError, OSError):
+        log_error("行情日期或时间无效")
         return None
 
 

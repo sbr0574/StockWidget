@@ -22,7 +22,7 @@ from stockwidget.core.window_rules import best_screen
 from stockwidget.data.bar_cache import BarCache
 from stockwidget.data.code_lists import CODES_RETRY_SECONDS, CodeListManager
 from stockwidget.ui.updates import UpdateController
-from stockwidget.diagnostics import enable_windows_diagnostics
+from stockwidget.diagnostics import capture_startup_errors, log_error
 from stockwidget.platform.autostart import set_start_on_boot
 from stockwidget.platform.capabilities import hide_tray_icon_supported, menubar_supported
 from stockwidget.platform.window import install_macos_dock_reopen_handler, sync_macos_dock_icon
@@ -92,19 +92,20 @@ class App(QApplication):
             # Keep small strokes grid-fitted with grayscale antialiasing in the Windows Qt backend.
             os.environ.setdefault("QT_QPA_PLATFORM", "windows:fontengine=freetype")
         super().__init__(argv)
-        sync_macos_dock_icon()
         self.app_version = APP_VERSION
         self.pending_data_directory = None
         self.save_error = ""
         self._save_error_reported = False
         try:
-            cfg = activate_data_directory()
-            if cfg is None:
-                cfg = initialize_data_directory()
+            with capture_startup_errors(config_paths):
+                sync_macos_dock_icon()
+                cfg = activate_data_directory()
+                if cfg is None:
+                    cfg = initialize_data_directory()
         except OSError:
+            log_error("程序数据目录初始化失败")
             QMessageBox.critical(None, "程序数据目录错误", "无法完成程序数据迁移或旧目录清理，请检查目录权限与可用性。迁移失败时不会删除旧目录。")
             raise SystemExit(1)
-        enable_windows_diagnostics(config_paths())
         self.code_manager = CodeListManager()
 
         self.setQuitOnLastWindowClosed(False)
@@ -216,6 +217,7 @@ class App(QApplication):
             try:
                 self.settings_dlg = SettingsDialog(self.win, app=self, initial_page=target_page)
             except Exception as exc:
+                log_error("设置窗口初始化失败")
                 QMessageBox.critical(None, "设置窗口错误", f"无法打开设置窗口：\n{exc}")
                 return
         elif page is not None:
@@ -254,7 +256,7 @@ class App(QApplication):
             try:
                 self.settings_dlg.refresh_about()
             except Exception:
-                pass
+                log_error("关于页刷新失败")
 
     def _restart_for_update(self, work):
         self.win.history.flush_popup_state()
@@ -272,6 +274,7 @@ class App(QApplication):
             try:
                 codes = self.code_manager.load_local()
             except Exception:
+                log_error("本地代码列表加载失败")
                 codes = {}
             self.codes_loaded.emit(codes)
 
@@ -300,12 +303,13 @@ class App(QApplication):
             try:
                 self.settings_dlg.refresh_data_state()
             except Exception:
-                pass
+                log_error("证券数据状态刷新失败")
 
         def _worker():
             try:
                 result = self.code_manager.sync_remote()
             except Exception:
+                log_error("代码列表更新失败")
                 state, state_date = self.code_manager.state()
                 result = {
                     "state": state,
@@ -325,7 +329,7 @@ class App(QApplication):
             try:
                 self.settings_dlg.refresh_about()
             except Exception:
-                pass
+                log_error("关于页刷新失败")
 
     def _on_codes_refresh_finished(self, result: dict):
         self._codes_refresh_running = False
@@ -335,7 +339,7 @@ class App(QApplication):
                 self.settings_dlg.refresh_data_state()
                 self.settings_dlg.refresh_code_search()
             except Exception:
-                pass
+                log_error("证券数据刷新失败")
         retry_seconds = result.get("retry_seconds")
         if retry_seconds:
             self._schedule_codes_refresh(retry_seconds)
@@ -373,6 +377,7 @@ class App(QApplication):
         try:
             save_file(self.current_config(), CONFIG_FILE, directory=self.pending_data_directory)
         except OSError:
+            log_error("配置保存失败")
             message = "无法保存设置，请检查数据目录的写入权限或可用空间。当前更改尚未保存。"
             if self.save_error != message:
                 self.save_error = message

@@ -9,10 +9,10 @@
 import ctypes
 import ctypes.util
 from functools import lru_cache
-import logging
 import sys
 import weakref
 
+from stockwidget.diagnostics import log_error
 from stockwidget.platform.capabilities import is_cocoa
 
 _NS_BACKING_STORE_BUFFERED = 2
@@ -51,7 +51,7 @@ def _dispatch_menu_item_action(self_ptr, _cmd_ptr, sender_ptr):
         if session is not None and sender_ptr:
             session._handle_native_item(int(sender_ptr))
     except Exception:
-        logging.getLogger(__name__).exception("macOS 原生菜单项回调处理失败")
+        log_error("macOS 原生菜单项回调处理失败")
 
 
 _MENU_ACTION_IMP_TYPE = ctypes.CFUNCTYPE(None, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p)
@@ -204,7 +204,7 @@ def _macos_menu_bridge():
             )(("objc_msgSend", objc)),
         }
     except Exception:
-        logging.getLogger(__name__).debug("macOS 原生菜单桥接初始化失败", exc_info=True)
+        log_error("macOS 原生菜单桥接初始化失败")
         return None
 
 
@@ -686,7 +686,7 @@ def popup_native_menu(qmenu, global_pos, *, color_mode: str = "system", on_sessi
     try:
         session = NativeMacMenu(qmenu, color_mode=color_mode)
     except Exception:
-        logging.getLogger(__name__).debug("构建 macOS 原生菜单失败，回退至 Qt 菜单", exc_info=True)
+        log_error("构建 macOS 原生菜单失败，回退至 Qt 菜单")
         return False, None
     if callable(on_session):
         on_session(session)

@@ -13,7 +13,8 @@ from stockwidget.constants import UPDATE_PUBLIC_KEY
 from stockwidget.core.updates import (
     REPOSITORY, Package, Release, UpdateError, verify_manifest, version_key,
 )
-from stockwidget.data.network_errors import request_error_message
+from stockwidget.data.network_errors import report_request_error
+from stockwidget.diagnostics import log_error
 
 
 SLOW_BYTES_PER_SECOND = 50 * 1024
@@ -102,8 +103,10 @@ def _get_package(release, name, sources, cancel):
             signature = _metadata(source, release.tag, "update.json.sig", cancel)
             return verify_manifest(body, signature, UPDATE_PUBLIC_KEY, release, name)
         except requests.RequestException as exc:
-            errors.append(f"{source}：{request_error_message(exc)}")
+            reason = report_request_error(f"{source} 更新清单", exc)
+            errors.append(f"{source}：{reason}")
         except _SourceError as exc:
+            log_error(f"{source} 更新清单响应异常")
             errors.append(f"{source}：{exc}")
     raise UpdateError("无法获取更新清单，请稍后重试或手动下载。\n" + "\n".join(errors))
 
@@ -162,8 +165,10 @@ def download(release: Release, name: str, directory: Path, cancel, progress) -> 
         try:
             _transfer(release, asset, partial, source, cancel, progress, switch_on_slow=index == 0 and source == "GitHub")
         except requests.RequestException as exc:
-            errors.append(f"{source}：{request_error_message(exc)}")
+            reason = report_request_error(f"{source} 更新包", exc)
+            errors.append(f"{source}：{reason}")
         except _SourceError as exc:
+            log_error(f"{source} 更新包传输异常")
             errors.append(f"{source}：{exc}")
         else:
             _check_cancel(cancel)

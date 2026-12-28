@@ -5,6 +5,8 @@ from pathlib import Path
 import os
 import sys
 
+from stockwidget.diagnostics import log_error
+
 
 def packaged_executable() -> str | None:
     """返回打包后（PyInstaller 或 Nuitka standalone/onefile）的真实可执行文件路径；源码环境返回 None。"""
@@ -48,8 +50,11 @@ def _start_on_boot_windows(enabled: bool, app_name: str) -> None:
                 winreg.SetValueEx(key, app_name, 0, winreg.REG_SZ, _launch_command())
             else:
                 winreg.DeleteValue(key, app_name)
+    except FileNotFoundError:
+        if enabled:  # 未启用时注册表中本就可以没有对应项。
+            log_error("Windows 自启动配置失败")
     except Exception:
-        pass
+        log_error("Windows 自启动配置失败")
 
 
 def _start_on_boot_linux(enabled: bool, app_name: str) -> None:
@@ -74,7 +79,7 @@ def _start_on_boot_linux(enabled: bool, app_name: str) -> None:
         with open(desktop_file, "w", encoding="utf-8") as f:
             f.write(content)
     except Exception:
-        pass
+        log_error("Linux 自启动配置失败")
 
 
 def _start_on_boot_macos(enabled: bool, app_name: str) -> None:
@@ -109,4 +114,4 @@ def _start_on_boot_macos(enabled: bool, app_name: str) -> None:
         subprocess.run(["launchctl", "bootstrap", f"gui/{uid}", plist_path],
                        capture_output=True, timeout=10)
     except Exception:
-        pass
+        log_error("macOS 自启动配置失败")

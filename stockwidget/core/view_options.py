@@ -5,6 +5,7 @@ import math
 import re
 
 from stockwidget.core.quote_presentation import DEFAULT_VISIBLE_METRICS, normalize_visible_metrics
+from stockwidget.diagnostics import log_error
 
 
 PAGE_MODES = (("first", "不翻页"), ("manual", "手动翻页"), ("auto", "自动翻页"))
@@ -44,8 +45,7 @@ TASKBAR_STYLE_KEYS = (
     "taskbar_opacity_pct", "taskbar_font_size",
 )
 MENUBAR_STYLE_KEYS = (
-    "menubar_color", "menubar_auto_color",
-    "menubar_opacity_pct", "menubar_font_size",
+    "menubar_color", "menubar_auto_color", "menubar_font_size",
 )
 APPEARANCE_OPTION_KEYS = (
     "color_mode", "accent_follow_system", "accent_color",
@@ -88,9 +88,12 @@ CHART_SHORTCUT_DEFAULTS = {
 
 
 def bounded_int(value, default, low, high):
+    if value is None:
+        return default
     try:
         return max(low, min(high, int(value)))
     except (ValueError, TypeError, OverflowError):
+        log_error("显示配置数值无效")
         return default
 
 
@@ -251,7 +254,6 @@ class ViewOptions:
     menubar_sync_metrics: bool = False
     menubar_color: str = "#FFFFFF"
     menubar_auto_color: bool = True
-    menubar_opacity_pct: int = 100
     menubar_font_size: int = 9
     menubar_item_spacing: int = DEFAULT_MENUBAR_ITEM_SPACING
 
@@ -279,7 +281,6 @@ class ViewOptions:
             ("menubar_lines", 1, 2),
             ("menubar_page_interval", 1, 60),
             ("menubar_font_size", MIN_FONT_PT, MAX_FONT_PT),
-            ("menubar_opacity_pct", MIN_OPACITY_PCT, 100),
             ("menubar_item_spacing", MIN_MENUBAR_ITEM_SPACING, MAX_MENUBAR_ITEM_SPACING),
         ):
             setattr(result, key, bounded_int(getattr(result, key), getattr(defaults, key), low, high))

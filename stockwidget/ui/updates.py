@@ -8,12 +8,14 @@ import tempfile
 import threading
 
 from PySide6.QtCore import QObject, QTimer, Signal, Slot
+from shiboken6 import isValid
 
 from stockwidget.constants import APP_VERSION
 from stockwidget.core.config_store import staged_update_dir
 from stockwidget.core.updates import Package, Release, STABLE, UpdateError
 from stockwidget.data.update_check import find_release
 from stockwidget.data.update_download import Cancelled, download
+from stockwidget.diagnostics import log_error
 from stockwidget.platform import updater
 
 
@@ -30,6 +32,7 @@ def _clear_staged(directory: Path) -> None:
             else:
                 entry.unlink(missing_ok=True)
         except OSError:
+            log_error("更新暂存目录清理失败")
             continue
 
 
@@ -40,6 +43,7 @@ def _clear_partial_downloads(directory: Path) -> None:
         try:
             entry.unlink(missing_ok=True)
         except OSError:
+            log_error("未完成的更新文件清理失败")
             continue
 
 
@@ -70,7 +74,7 @@ def _save_staged(directory: Path, channel: str, release: Release, package: Packa
             try:
                 os.remove(temporary)
             except OSError:
-                pass
+                log_error("临时更新清单清理失败")
     keep = {_STAGED_MANIFEST, package.name}
     for entry in list(directory.iterdir()):
         if entry.name in keep:
@@ -81,6 +85,7 @@ def _save_staged(directory: Path, channel: str, release: Release, package: Packa
             else:
                 entry.unlink(missing_ok=True)
         except OSError:
+            log_error("旧更新文件清理失败")
             continue
 
 
@@ -132,6 +137,7 @@ def _load_staged(
         package.check_file(archive)
         return release, archive, package
     except (OSError, ValueError, TypeError, UpdateError):
+        log_error("暂存更新校验失败")
         _clear_staged(directory)
         return None
 
@@ -211,6 +217,7 @@ class UpdateController(QObject):
         """启动时优先检查上次已下载好的更新包；运行时不自动安装。"""
         args = tuple(argv or ())
         if updater.RESTORED in args:
+            log_error("程序更新失败，已恢复旧版本")
             _clear_staged(self._staging_root())
             self.check()
             return
@@ -219,6 +226,7 @@ class UpdateController(QObject):
                 expected = updater.native_package()
                 staged = _load_staged(self._staging_root(), self.channel, APP_VERSION, expected)
             except (UpdateError, OSError):
+                log_error("暂存更新读取失败")
                 staged = None
             if staged is not None:
                 release, path, package = staged
@@ -268,7 +276,8 @@ class UpdateController(QObject):
                     self._event.emit(serial, kind, result)
                     return
                 except RuntimeError:
-                    pass
+                    if isValid(self):
+                        log_error("更新状态发送失败")
             if kind == "preparing":
                 updater.abort(result)
 
@@ -278,10 +287,14 @@ class UpdateController(QObject):
             except Cancelled:
                 return
             except UpdateError as exc:
+                if not cancel.is_set():
+                    log_error("程序更新失败")
                 publish("error", str(exc))
             except PermissionError:
+                log_error("更新目录不可写")
                 publish("error", "目录不可写，请检查权限或手动更新。")
             except Exception:
+                log_error("更新任务异常")
                 publish("error", {
                     "checking": "检查更新失败，请稍后重试。",
                     "downloading": "下载失败，请检查网络和磁盘空间。",
@@ -391,7 +404,7 @@ class UpdateController(QObject):
             try:
                 _save_staged(self._staging_root(), self.channel, self.release, package)
             except OSError:
-                pass
+                log_error("更新暂存失败")
             self._downloaded = (path, package)
             self.state = "ready"
             self.changed.emit()
@@ -405,6 +418,7 @@ class UpdateController(QObject):
                     return
                 self.error = "无法保存当前设置，已取消重启。"
             except OSError:
+                log_error("安装目录写入失败")
                 self.error = "无法写入安装目录，已取消重启。"
             updater.abort(result)
             self.state = "ready"

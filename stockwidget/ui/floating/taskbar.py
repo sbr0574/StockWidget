@@ -1,13 +1,12 @@
 """任务栏行情绘制及显示位置协调；复用行情展示和浮窗交互入口。"""
 
-import logging
-
 from PySide6.QtCore import QObject, QPoint, QRect, QRectF, Qt, QTimer
 from PySide6.QtGui import QColor, QCursor, QFont, QFontMetrics, QImage, QPainter
 from PySide6.QtWidgets import QApplication
 
 from stockwidget.core.quote_presentation import BidAskCell, MiniChartCell, metric_headers
 from stockwidget.core.view_options import matrix_slot, taskbar_content_height, taskbar_font_pixels
+from stockwidget.diagnostics import log_error
 from stockwidget.platform.taskbar import NativeTaskbarWindow, find_taskbar, taskbar_pointer
 from stockwidget.ui.controls.quote_view import bid_ask_width, paint_bid_ask, paint_pager, paint_quote_grid, pager_hit, pager_size
 from stockwidget.ui.controls.mini_chart import mini_chart_width, paint_amplitude_axis
@@ -640,6 +639,7 @@ class TaskbarController(QObject):
             except (OSError, ValueError):
                 if previous is None or previous == target:
                     raise
+                log_error("目标任务栏嵌入失败")
                 area = self._present_taskbar(previous)
             if area.device_name and not self._dragging:
                 self.source.taskbar_screen = area.device_name
@@ -661,7 +661,7 @@ class TaskbarController(QObject):
             self._set_inactive()
             status = f"{error}；暂用浮窗，将自动重试"
             if self.source.taskbar_status != status:
-                logging.getLogger(__name__).warning("%s", status)
+                log_error("任务栏行情显示失败")
             self._status(status)
             if self.source.display_mode == "taskbar" or self._dragging:
                 self.source.show()
@@ -771,6 +771,7 @@ class TaskbarController(QObject):
         try:
             self.native.move(x, y)
         except OSError:
+            log_error("任务栏定位失败")
             self.refresh()
         else:
             frame.moveLeft(x)

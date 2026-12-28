@@ -1,7 +1,8 @@
 import requests
 
 from stockwidget.core.updates import DEVELOPMENT, REPOSITORY, STABLE, Release, select_release
-from stockwidget.data.network_errors import request_error_message
+from stockwidget.data.network_errors import report_request_error
+from stockwidget.diagnostics import log_error
 
 
 def project_links(use_gitee: bool = False) -> dict[str, str]:
@@ -32,8 +33,14 @@ def github_available(timeout=5) -> bool:
             timeout=timeout,
             headers={"User-Agent": "Mozilla/5.0"},
         )
-        return response.ok and "GitHub" in response.text
-    except requests.RequestException:
+        if not response.ok:
+            raise requests.HTTPError(response=response)
+        if "GitHub" not in response.text:
+            log_error("GitHub 可用性检查响应异常")
+            return False
+        return True
+    except requests.RequestException as exc:
+        report_request_error("GitHub 可用性检查", exc)
         return False
 
 
@@ -58,10 +65,12 @@ def find_release(channel=STABLE, *, errors: list[str] | None = None) -> Release 
                 message = "未找到符合检查范围的版本"
             else:
                 message = "响应内容不是版本信息"
+                log_error(f"{source} 更新检查 · {message}")
         except requests.RequestException as exc:
-            message = request_error_message(exc)
+            message = report_request_error(f"{source} 更新检查", exc)
         except ValueError:
             message = "响应不是有效 JSON"
+            log_error(f"{source} 更新检查 · {message}")
         if errors is not None:
             errors.append(f"{source}：{message}")
     return None

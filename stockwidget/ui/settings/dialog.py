@@ -40,6 +40,7 @@ from stockwidget.core.updates import platform_arch_label
 from stockwidget.core.view_options import CHART_SHORTCUT_DEFAULTS
 from stockwidget.core.window_rules import MAX_HIDE_TIMES
 from stockwidget.data.update_check import get_update_info, github_available, project_links
+from stockwidget.diagnostics import log_error
 from stockwidget.platform.capabilities import (
     bar_mode_supported,
     hotkeys_supported,
@@ -285,7 +286,8 @@ class SettingsDialog(QDialog):
             try:
                 self.github_check_finished.emit(use_gitee)
             except RuntimeError:
-                pass
+                if isValid(self):
+                    log_error("GitHub 可用性检查结果发送失败")
 
         threading.Thread(target=_worker, daemon=True).start()
 
@@ -1663,13 +1665,15 @@ class SettingsDialog(QDialog):
                     errors=errors, channel=channel,
                 )
             except Exception:
+                log_error("更新检查发生异常")
                 has_update, latest_version = False, None
                 errors.append("更新检查发生异常")
             result = (has_update, latest_version, "\n".join(errors))
             try:
                 self.update_check_finished.emit(result)
             except RuntimeError:
-                pass
+                if isValid(self):
+                    log_error("更新检查结果发送失败")
 
         threading.Thread(target=_worker, daemon=True).start()
 

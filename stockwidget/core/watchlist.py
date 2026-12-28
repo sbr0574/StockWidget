@@ -5,6 +5,8 @@ from math import isfinite
 import re
 import unicodedata
 
+from stockwidget.diagnostics import log_error
+
 
 _DIRECT_REGIONS = frozenset(("sh", "sz", "bj", "hk", "us"))
 _SPECIAL_CATEGORIES = {
@@ -284,10 +286,12 @@ def effective_quote_prices(quote: dict | None) -> tuple[float | None, float | No
     try:
         current = float(quote.get("current_price") or 0)
     except (TypeError, ValueError):
+        log_error("现价格式异常")
         current = 0.0
     try:
         prev_close = float(quote.get("prev_close") or 0)
     except (TypeError, ValueError):
+        log_error("昨收价格式异常")
         prev_close = 0.0
     purchaser = quote.get("purchaser_price") or ()
     seller = quote.get("seller_price") or ()
@@ -297,7 +301,7 @@ def effective_quote_prices(quote: dict | None) -> tuple[float | None, float | No
             if isfinite(pur_1) and isfinite(sell_1) and pur_1 == sell_1 > 0:
                 current = sell_1
         except (TypeError, ValueError):
-            pass
+            log_error("买卖价格式异常")
     if (not isfinite(current) or current <= 0) and isfinite(prev_close) and prev_close > 0:
         current = prev_close
     eff_current = current if isfinite(current) and current > 0 else None

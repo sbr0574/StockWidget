@@ -121,7 +121,7 @@ class SettingsDialogTests(SettingsTestCase):
                 self.assertEqual(dialog.ui.taskbar_font_size_row.isHidden(), platform != "win32")
                 self.assertEqual(dialog.ui.taskbar_opacity_row.isHidden(), platform != "win32")
                 self.assertEqual(dialog.ui.menubar_font_size_row.isHidden(), platform != "darwin")
-                self.assertEqual(dialog.ui.menubar_opacity_row.isHidden(), platform != "darwin")
+                self.assertFalse(hasattr(dialog.ui, "menubar_opacity_row"))
                 # 默认浮窗模式：隐藏任务栏布局子组、任务栏翻页与菜单栏数量/翻页设置项
                 self.assertFalse(dialog.ui.float_layout_subgroup.isHidden())
                 self.assertTrue(dialog.ui.taskbar_layout_subgroup.isHidden())

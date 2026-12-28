@@ -26,6 +26,8 @@ import os
 import platform
 import sys
 
+from stockwidget.diagnostics import log_error
+
 
 def session_type() -> str | None:
     """返回当前 Linux 图形会话类型：'wayland' / 'x11' / None（非 Linux 或无法判断）。
@@ -47,7 +49,7 @@ def session_type() -> str | None:
             # Headless plugins and other platforms expose no X11 capability.
             return None
     except Exception:
-        pass
+        log_error("Qt 会话类型检测失败")
     # 兜底：按环境变量判断
     if os.environ.get("WAYLAND_DISPLAY"):
         return "wayland"
@@ -83,6 +85,7 @@ def macos_major_version() -> int:
         version = platform.mac_ver()[0]
         return int(version.split(".", 1)[0]) if version else 0
     except (ValueError, IndexError):
+        log_error("macOS 版本检测失败")
         return 0
 
 
@@ -98,6 +101,7 @@ def _has_ns_glass_effect_view() -> bool:
         objc.objc_getClass.restype = ctypes.c_void_p
         return bool(objc.objc_getClass(b"NSGlassEffectView"))
     except Exception:
+        log_error("macOS 材质检测失败")
         return False
 
 
@@ -125,6 +129,7 @@ def is_windows_11() -> bool:
     try:
         return sys.getwindowsversion().build >= 22000
     except AttributeError:
+        log_error("Windows 版本检测失败")
         return False
 
 
@@ -182,6 +187,7 @@ def _x11_kwin_blur_supported() -> bool | None:
         finally:
             x11.XCloseDisplay(dpy)
     except Exception:
+        log_error("X11 模糊能力检测失败")
         return None
 
 

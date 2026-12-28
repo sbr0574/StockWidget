@@ -517,7 +517,6 @@ class PageMathTests(unittest.TestCase):
         self.assertEqual(defaults.menubar_top_metrics, ["name"])
         self.assertEqual(defaults.menubar_bottom_metrics, ["price", "change_pct"])
         self.assertTrue(defaults.menubar_auto_color)
-        self.assertEqual(defaults.menubar_opacity_pct, 100)
         self.assertEqual(defaults.menubar_font_size, 9)
         self.assertEqual(defaults.menubar_item_spacing, 4)
         self.assertEqual(defaults.page_settings("menubar"), ("first", 5))
@@ -546,7 +545,7 @@ class PageMathTests(unittest.TestCase):
         self.assertEqual(clamped.menubar_page_mode, "manual")
         self.assertEqual(clamped.menubar_page_interval, 1)
         self.assertEqual(clamped.menubar_font_size, 15)
-        self.assertEqual(clamped.menubar_opacity_pct, 10)
+        self.assertNotIn("menubar_opacity_pct", clamped.to_config())
         self.assertEqual(clamped.menubar_item_spacing, 20)
         self.assertEqual(clamped.menubar_metrics, ["price", "change_pct"])
         # 旧配置不含上下行字段时自动迁移拆分

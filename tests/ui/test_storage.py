@@ -12,7 +12,7 @@ from shiboken6 import delete
 
 from stockwidget.app import App
 from stockwidget.constants import APP_VERSION, CONFIG_FILE, CODE_LIST_FILES
-from stockwidget.core.config_store import data_cache_dir, load_file, save_file, staged_update_dir
+from stockwidget.core.config_store import data_cache_dir, format_byte_size, load_file, save_file, staged_update_dir
 from stockwidget.data.bars import BarResult
 from stockwidget.ui.history import HistoryDialog
 from tests.data.test_bars import A_SHARE, sample_bars
@@ -206,6 +206,17 @@ class StorageSettingsTests(SettingsTestCase):
             self.assertEqual(positions[0].y(), positions[1].y())
             self.assertGreaterEqual(positions[0].y(), 25)
             self.assertGreaterEqual(positions[0].x(), 10)
+            label = dialog.ui.cache_size_label
+            button = dialog.ui.btn_clear_cache
+            self.assertTrue(label.isVisible())
+            self.assertGreater(label.geometry().left(), button.geometry().right())
+            self.assertLessEqual(abs(label.geometry().center().y() - button.geometry().center().y()), 1)
+            self.assertEqual(label.font().pixelSize(), 11)
+            # QSS 半透明说明文字的最终颜色由背景合成，控件调色板仍可能是普通正文色。
+            image = label.grab().toImage()
+            levels = [image.pixelColor(x, y).lightness()
+                      for x in range(image.width()) for y in range(image.height())]
+            self.assertTrue(40 < max(levels) - min(levels) < 170)
             self.assertEqual(dialog.ui.general_scroll.horizontalScrollBar().maximum(), 0)
             for page, button in ((dialog.ui.watchlist, dialog.ui.btn_clear_watchlist),
                                  (dialog.ui.watchlist, dialog.ui.btn_clear_holdings),
@@ -313,28 +324,49 @@ class StorageSettingsTests(SettingsTestCase):
         self.assertEqual(observed_err["icon"], QMessageBox.Icon.NoIcon)
         self.assertEqual(observed_err["buttons"], ["好"])
 
-    def test_clear_cache_button_displays_size_and_keeps_staged_updates(self):
+    def test_cache_size_next_to_button_includes_logs_and_excludes_staged_updates(self):
         dialog, window = self._make_dialog(watchlist={"sh600519": {"checked": True}})
         dialog.ui.settings_pages.setCurrentWidget(dialog.ui.general)
         dialog.show()
         self.qt_app.processEvents()
-        self.assertEqual(dialog.ui.btn_clear_cache.text(), "清理缓存（0 B）")
+        label = dialog.ui.cache_size_label
+        self.assertEqual(dialog.ui.btn_clear_cache.text(), "清理缓存")
+        self.assertEqual(label.text(), "0 B")
 
         history = window.history.cache
+        logs = history.directory.parent / "logs"
+        logs.mkdir(parents=True)
+        (logs / "stockwidget.log").write_bytes(b"e" * 1024)
+        (logs / "crash.log.1").write_bytes(b"c" * 1024)
+        dialog.data_directory_settings.sync()
+        self.assertEqual(label.text(), "2.0 KB")
         history.clock = lambda: datetime(2026, 9, 30, 2, tzinfo=timezone.utc)
         history.fetcher = Mock(return_value=BarResult(sample_bars(), "sina"))
         history.get(A_SHARE, "daily")
         staged = Path(staged_update_dir())
         staged.mkdir(parents=True, exist_ok=True)
         staged_pkg = staged / "StockWidget-macOS-arm64.dmg"
-        staged_pkg.write_bytes(b"update-data")
+        staged_pkg.write_bytes(b"update-data" * 1024)
 
         dialog.data_directory_settings.sync()
-        self.assertNotEqual(dialog.ui.btn_clear_cache.text(), "清理缓存（0 B）")
-        self.assertRegex(dialog.ui.btn_clear_cache.text(), r"^清理缓存（\d+(\.\d+)? (B|KB|MB|GB)）$")
+        self.assertEqual(label.text(), format_byte_size(history.database.stat().st_size + 2048))
+        self.assertEqual(dialog.ui.btn_clear_cache.text(), "清理缓存")
         dialog.ui.btn_clear_cache.click()
-        self.assertEqual(dialog.ui.btn_clear_cache.text(), "清理缓存（0 B）")
+        self.assertEqual(label.text(), "0 B")
+        self.assertFalse(list(logs.iterdir()))
         self.assertTrue(staged_pkg.is_file())
+
+    def test_log_cleanup_failure_still_clears_history_and_reports_partial_failure(self):
+        owner = StorageApp()
+        self.addCleanup(delete, owner)
+        dialog, window = self._make_dialog(app=owner)
+        owner.win = window
+        with patch("stockwidget.ui.settings.groups.clear_logs", return_value=False), \
+                patch.object(window.history, "clear_cache", return_value=True) as clear, \
+                patch("stockwidget.ui.settings.groups.QToolTip.showText") as tooltip:
+            dialog.ui.btn_clear_cache.click()
+        clear.assert_called_once()
+        self.assertIn("错误日志未能清理", tooltip.call_args.args[1])
 
     def test_open_data_directory_targets_configuration_parent_and_reset_keeps_cache_location(self):
         dialog, window = self._make_dialog()

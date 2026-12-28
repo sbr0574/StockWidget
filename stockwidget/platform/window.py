@@ -4,12 +4,12 @@ from ctypes import wintypes
 from functools import lru_cache
 import ctypes
 import ctypes.util
-import logging
 import sys
 import weakref
 
 from PySide6.QtCore import QEvent, QObject, QTimer, Qt
 
+from stockwidget.diagnostics import log_error
 from stockwidget.platform.capabilities import (
     is_cocoa,
     is_kde_x11,
@@ -88,7 +88,7 @@ def install_macos_dock_reopen_handler(callback):
                 if callable(cb) and cb():
                     return False
             except Exception:
-                logging.getLogger(__name__).debug("程序坞点击回调失败", exc_info=True)
+                log_error("程序坞点击回调失败")
             if original is not None:
                 return bool(original(self_obj, cmd, app_obj, has_visible))
             return True
@@ -102,7 +102,7 @@ def install_macos_dock_reopen_handler(callback):
         _MACOS_DOCK_REOPEN_INSTALLED.add(delegate_cls)
         return True
     except Exception:
-        logging.getLogger(__name__).debug("安装程序坞点击监听失败", exc_info=True)
+        log_error("安装程序坞点击监听失败")
         return False
 
 
@@ -121,7 +121,7 @@ def _set_macos_activation_policy(policy):
         setter = ctypes.CFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_long)(("objc_msgSend", objc))
         setter(ns_app, objc.sel_registerName(b"setActivationPolicy:"), policy)
     except Exception:
-        logging.getLogger(__name__).debug("程序坞图标更新失败", exc_info=True)
+        log_error("程序坞图标更新失败")
 
 
 @lru_cache(maxsize=1)
@@ -165,7 +165,7 @@ def ensure_topmost(widget) -> bool:
         ):
             raise ctypes.WinError(ctypes.get_last_error())
     except OSError:
-        logging.getLogger(__name__).debug("原生置顶失败", exc_info=True)
+        log_error("原生置顶失败")
         return False
     return True
 
@@ -233,7 +233,7 @@ def _macos_cursor_bridge():
                     cursors[shape] = cursor
         return cursors, lambda cursor: send_void(cursor, set_cursor), appkit
     except Exception:
-        logging.getLogger(__name__).debug("macOS 原生光标初始化失败", exc_info=True)
+        log_error("macOS 原生光标初始化失败")
         return None
 
 
@@ -248,7 +248,7 @@ def set_macos_cursor(shape) -> bool:
     try:
         bridge[1](cursor)
     except Exception:
-        logging.getLogger(__name__).debug("macOS 原生光标设置失败", exc_info=True)
+        log_error("macOS 原生光标设置失败")
         return False
     return True
 
@@ -291,7 +291,7 @@ def _click_through_windows(widget, enable: bool) -> None:
                             SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER
                             | SWP_NOACTIVATE | SWP_FRAMECHANGED)
     except Exception:
-        pass
+        log_error("Windows 鼠标穿透设置失败")
 
 
 class _ACCENT_POLICY(ctypes.Structure):
@@ -351,7 +351,7 @@ def _apply_blur_windows(widget, enable: bool, corner_radius: int) -> bool:
         )
         return bool(set_wca(hwnd, ctypes.byref(data)))
     except Exception:
-        logging.getLogger(__name__).debug("Windows 背景模糊设置失败", exc_info=True)
+        log_error("Windows 背景模糊设置失败")
         return False
 
 
@@ -458,7 +458,7 @@ def _macos_blur_bridge():
             )(("objc_msgSend", objc)),
         }
     except Exception:
-        logging.getLogger(__name__).debug("macOS 背景模糊桥接初始化失败", exc_info=True)
+        log_error("macOS 背景模糊桥接初始化失败")
         return None
 
 
@@ -932,7 +932,7 @@ def _apply_blur_macos(
         bridge["void"](ns_window, sel(b"invalidateShadow"))
         return True
     except Exception:
-        logging.getLogger(__name__).debug("macOS 背景模糊设置失败", exc_info=True)
+        log_error("macOS 背景模糊设置失败")
         return False
 
 
@@ -974,7 +974,7 @@ def _apply_blur_kde_x11(widget, enable: bool) -> bool:
         finally:
             x11.XCloseDisplay(dpy)
     except Exception:
-        logging.getLogger(__name__).debug("Linux KDE X11 背景模糊设置失败", exc_info=True)
+        log_error("Linux KDE X11 背景模糊设置失败")
         return False
 
 
@@ -1000,7 +1000,7 @@ def set_macos_window_resizable(widget, resizable: bool) -> bool:
             bridge["void_ulong"](ns_window, sel(b"setStyleMask:"), new_mask)
         return True
     except Exception:
-        logging.getLogger(__name__).debug("macOS 窗口可缩放标志更新失败", exc_info=True)
+        log_error("macOS 窗口可缩放标志更新失败")
         return False
 
 

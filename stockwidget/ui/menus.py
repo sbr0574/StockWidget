@@ -563,11 +563,7 @@ def build_quote_menu(source, surface="float"):
         auto_color.setChecked(source.view_options.menubar_auto_color)
         auto_color.toggled.connect(lambda enabled: source.set_view_options(menubar_auto_color=enabled))
         menu.addAction(auto_color)
-    act_color.setChecked(
-        source.get_menubar_appearance()[3] if surface == "menubar"
-        else source.get_taskbar_appearance()[3] if surface == "taskbar"
-        else source.unicolor
-    )
+    act_color.setChecked(source.unicolor)
     act_color.toggled.connect(source.set_unicolor)
     menu.addAction(act_color)
 
@@ -587,25 +583,20 @@ def build_quote_menu(source, surface="float"):
         _add_opacity_menu(menu, source.view_options.taskbar_opacity_pct,
                           lambda percent: source.set_view_options(taskbar_opacity_pct=percent))
         _view_toggles(menu, source, surface)
-    elif surface == "menubar":
-        _add_opacity_menu(menu, source.view_options.menubar_opacity_pct,
-                          lambda percent: source.set_view_options(menubar_opacity_pct=percent))
-        if source.quotes.get_page("menubar").controls:
-            menu.addSeparator()
-            prev_act = QAction("上一页", menu)
-            prev_act.triggered.connect(lambda: source.quotes.change_page("menubar", -1))
-            menu.addAction(prev_act)
-            next_act = QAction("下一页", menu)
-            next_act.triggered.connect(lambda: source.quotes.change_page("menubar", 1))
-            menu.addAction(next_act)
+    elif surface == "menubar" and source.quotes.get_page("menubar").controls:
         menu.addSeparator()
-        dual_action = QAction("保留浮窗", menu, checkable=True)
-        dual_action.setChecked(source.view_options.menubar_dual_open)
-        dual_action.toggled.connect(lambda enabled: source.set_view_options(menubar_dual_open=enabled))
-        menu.addAction(dual_action)
-        exit_menubar = QAction("关闭菜单栏", menu)
-        exit_menubar.triggered.connect(lambda: source.set_view_options(menubar_enabled=False))
-        menu.addAction(exit_menubar)
+        menu.addAction("上一页", lambda: source.quotes.change_page("menubar", -1))
+        menu.addAction("下一页", lambda: source.quotes.change_page("menubar", 1))
+
+    if surface in ("menubar", "taskbar"):
+        menu.addSeparator()
+        dual_key = f"{surface}_dual_open"
+        dual_action = menu.addAction("同时显示浮窗")
+        dual_action.setCheckable(True)
+        dual_action.setChecked(getattr(source.view_options, dual_key))
+        dual_action.toggled.connect(lambda enabled: source.set_view_options(**{dual_key: enabled}))
+        close_label = "关闭菜单栏行情" if surface == "menubar" else "关闭任务栏行情"
+        menu.addAction(close_label, lambda: source.set_view_options(**{f"{surface}_enabled": False}))
 
     menu.addSeparator()
     _add_settings_action(menu, source)

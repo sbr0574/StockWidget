@@ -17,7 +17,8 @@ from stockwidget.constants import (
     CODE_LIST_LABELS,
 )
 from stockwidget.core.config_store import data_cache_dir, load_file, save_file
-from stockwidget.data.network_errors import request_error_message
+from stockwidget.data.network_errors import report_request_error
+from stockwidget.diagnostics import log_error
 
 
 CODES_CHECK_HOUR = 9
@@ -31,11 +32,13 @@ def load_json_from_resource(path: str) -> dict:
     """读取内置代码表；缺失或损坏时让调用方回退到本地缓存。"""
     file = QFile(path)
     if not file.open(QIODevice.ReadOnly | QIODevice.Text):
+        log_error("内置代码表读取失败")
         return {}
     try:
         data = json.loads(bytes(file.readAll()).decode("utf-8"))
         return data if isinstance(data, dict) else {}
     except ValueError:
+        log_error("内置代码表解析失败")
         return {}
     finally:
         file.close()
@@ -103,9 +106,13 @@ def fetch_json_from_url(url: str, timeout=CODES_HTTP_TIMEOUT):
                 raise CodeDownloadError("返回内容不是代码数据")
             return data
     except requests.RequestException as exc:
-        raise CodeDownloadError(request_error_message(exc)) from exc
+        raise CodeDownloadError(report_request_error("代码列表下载", exc)) from exc
     except ValueError as exc:
+        log_error("代码列表响应解析失败")
         raise CodeDownloadError("返回内容不是有效 JSON") from exc
+    except CodeDownloadError:
+        log_error("代码列表下载超时或响应无效")
+        raise
 
 
 def _valid_codes(data) -> bool:
@@ -252,6 +259,7 @@ class CodeListManager:
                 # 状态文件最后保存：它代表九个列表均已完整落盘。
                 save_file(status, CODES_STATUS_FILE, directory=data_cache_dir())
             except OSError as exc:
+                log_error("代码列表缓存保存失败")
                 with self._lock:
                     self._last_error = f"代码缓存保存失败：{exc}"
                 return self._sync_result(CODES_RETRY_SECONDS)
@@ -297,14 +305,16 @@ class CodeListManager:
             url = template.format(name=filename)
             try:
                 data = self._fetcher(url)
-                error = "内容缺失或格式不正确"
             except requests.RequestException as exc:
-                data, error = None, request_error_message(exc)
+                error = report_request_error("代码列表下载", exc)
             except (CodeDownloadError, ValueError) as exc:
-                data, error = None, str(exc)
-            if isinstance(data, dict) and (validator is None or validator(data)):
-                self._preferred_source = template
-                return data
+                error = str(exc)
+            else:
+                if isinstance(data, dict) and (validator is None or validator(data)):
+                    self._preferred_source = template
+                    return data
+                error = "内容缺失或格式不正确"
+                log_error("代码列表内容缺失或格式不正确")
             source_name = (
                 "GitHub" if "githubusercontent" in template
                 else "Gitee API" if "/api/" in template else "Gitee"
