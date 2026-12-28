@@ -549,9 +549,6 @@ class BarAppearanceSettings(QObject):
         self.menubar_auto_color = ui.menubar_auto_color
         self.btn_menubar_color_row = ui.btn_menubar_color_row
         self.btn_menubar_color = ui.btn_menubar_color
-        self.menubar_opacity_row = ui.menubar_opacity_row
-        self.menubar_opacity_pct = ui.menubar_opacity_pct
-        self.menubar_opacity_pct_label = ui.menubar_opacity_pct_label
 
         self.taskbar_font_size_row = ui.taskbar_font_size_row
         self.taskbar_font_size = ui.taskbar_font_size
@@ -567,8 +564,6 @@ class BarAppearanceSettings(QObject):
         self.menubar_font_size.sliderMoved.connect(lambda v: self.menubar_font_size_label.setText(f"{v} pt"))
         self.menubar_auto_color.toggled.connect(lambda v: source.set_view_options(menubar_auto_color=v))
         self.btn_menubar_color.clicked.connect(self._pick_menubar_color)
-        self.menubar_opacity_pct.valueChanged.connect(lambda v: source.set_view_options(menubar_opacity_pct=v))
-        self.menubar_opacity_pct.sliderMoved.connect(lambda v: self.menubar_opacity_pct_label.setText(f"{v}%"))
 
         self.taskbar_font_size.valueChanged.connect(lambda v: source.set_view_options(taskbar_font_size=v))
         self.taskbar_font_size.sliderMoved.connect(lambda v: self.taskbar_font_size_label.setText(f"{v} pt"))
@@ -598,7 +593,6 @@ class BarAppearanceSettings(QObject):
         for row in (
             self.menubar_font_size_row,
             self.btn_menubar_color_row,
-            self.menubar_opacity_row,
         ):
             row.setVisible(show_mb)
         for row in (
@@ -612,20 +606,17 @@ class BarAppearanceSettings(QObject):
             for control in (
                 self.menubar_font_size,
                 self.menubar_auto_color,
-                self.menubar_opacity_pct,
                 self.taskbar_font_size,
                 self.taskbar_auto_color,
                 self.taskbar_opacity_pct,
             ):
                 stack.enter_context(QSignalBlocker(control))
             if show_mb:
-                _font, color, opacity, _unicolor = self.source.get_menubar_appearance()
+                _font, color = self.source.get_menubar_appearance()
                 self.menubar_font_size.setMaximum(self.source.menubar_font_size_limit())
                 self.menubar_font_size.setValue(options.menubar_font_size)
                 self.menubar_font_size_label.setText(f"{self.menubar_font_size.value()} pt")
                 set_color_button(self.btn_menubar_color, color, "菜单栏文字颜色")
-                self.menubar_opacity_pct.setValue(opacity)
-                self.menubar_opacity_pct_label.setText(f"{opacity}%")
                 self.menubar_auto_color.setChecked(options.menubar_auto_color)
                 self.btn_menubar_color.setEnabled(not options.menubar_auto_color)
             if show_tb:

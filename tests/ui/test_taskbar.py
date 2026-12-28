@@ -886,6 +886,29 @@ class DockingInteractionTests(PagingTestCase):
         self.assertEqual(self.win.display_mode, "taskbar")
         self.assertFalse(self.win.isVisible())
 
+    def test_taskbar_menu_toggles_float_and_closes_only_taskbar_quotes(self):
+        controller = self.make_controller()
+        self.win.set_view_options(taskbar_enabled=True, taskbar_dual_open=False)
+        menu = self.win.build_context_menu("taskbar")
+        try:
+            actions = {action.text(): action for action in menu.actions()}
+            self.assertIn("不透明度", actions)
+            self.assertNotIn("关闭菜单栏行情", actions)
+            dual = actions["同时显示浮窗"]
+            self.assertFalse(dual.isChecked())
+            dual.trigger()
+            self.assertTrue(self.win.isVisible())
+            self.assertTrue(controller._active)
+            self.assertTrue(self.win.current_config()["taskbar_dual_open"])
+            dual.trigger()
+            self.assertFalse(self.win.isVisible())
+            actions["关闭任务栏行情"].trigger()
+            self.assertTrue(self.win.isVisible())
+            self.assertFalse(controller._active)
+            self.assertFalse(self.win.current_config()["taskbar_enabled"])
+        finally:
+            delete(menu)
+
     def test_shared_menu_has_independent_metrics_and_common_sort_and_hide(self):
         self.make_controller()
         self.win.set_view_options(taskbar_enabled=True)

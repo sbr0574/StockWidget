@@ -75,7 +75,7 @@ class SettingsLayoutTests(SettingsTestCase):
             self.assertEqual(window.view_options.color_mode, mode)
 
     def test_settings_sliders_jump_accurately_when_clicking_track_and_support_drag(self):
-        dialog, window = self._make_dialog(font_size=5, bg_alpha_pct=20, opacity_pct=40, menubar_opacity_pct=50)
+        dialog, window = self._make_dialog(font_size=5, bg_alpha_pct=20, opacity_pct=40)
         dialog.show()
         ui = dialog.ui
         ui.settings_pages.setCurrentWidget(ui.floating)
@@ -279,7 +279,7 @@ class SettingsLayoutTests(SettingsTestCase):
                                        dialog.ui.cb_chart_sync_opacity, dialog.ui.rb_chart_bg_transparent,
                                        dialog.ui.rb_chart_bg_blur, dialog.ui.rb_chart_bg_glass,
                                        dialog.ui.slider_chart_bg_alpha, dialog.ui.slider_chart_all_alpha,
-                                       dialog.ui.menubar_opacity_pct, dialog.ui.taskbar_opacity_pct)),
+                                       dialog.ui.taskbar_opacity_pct)),
         ):
             for control in controls:
                 self.assertTrue(group.isAncestorOf(control), (group.objectName(), control.objectName()))

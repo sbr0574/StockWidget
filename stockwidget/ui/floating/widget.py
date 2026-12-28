@@ -629,8 +629,8 @@ class FloatLabel(DragBehaviorMixin, QWidget):
         taskbar_colors = (unicolor, color, self.up_color, self.down_color, self.neutral_color)
         self.taskbar_model.set_colors(*taskbar_colors)
         self.taskbar_k_delegate.set_colors(*taskbar_colors)
-        _mb_font, mb_color, _mb_opacity, mb_unicolor = self.get_menubar_appearance()
-        menubar_colors = (mb_unicolor, mb_color, self.up_color, self.down_color, self.neutral_color)
+        _mb_font, mb_color = self.get_menubar_appearance()
+        menubar_colors = (self.unicolor, mb_color, self.up_color, self.down_color, self.neutral_color)
         self.menubar_model.set_colors(*menubar_colors)
         self.menubar_k_delegate.set_colors(*menubar_colors)
         if hasattr(self, "pager"):
@@ -875,7 +875,7 @@ class FloatLabel(DragBehaviorMixin, QWidget):
             color = _config_color(options.menubar_color, self.fg)
         font = QFont(self.font)
         font.setPointSize(options.menubar_font_size)
-        return font, color, options.menubar_opacity_pct, self.unicolor
+        return font, color
 
     def set_menubar_geometry(self, height, dpr):
         geometry = (int(height), round(float(dpr), 2))

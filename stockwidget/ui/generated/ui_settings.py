@@ -2479,45 +2479,6 @@ class Ui_SettingDialog(object):
 
         self.gb_backgroundLayout.addLayout(self.chart_opacity_grid)
 
-        self.menubar_opacity_row = QWidget(self.gb_background)
-        self.menubar_opacity_row.setObjectName(u"menubar_opacity_row")
-        sizePolicy2.setHeightForWidth(self.menubar_opacity_row.sizePolicy().hasHeightForWidth())
-        self.menubar_opacity_row.setSizePolicy(sizePolicy2)
-        self.menubar_opacity_row_layout = QGridLayout(self.menubar_opacity_row)
-        self.menubar_opacity_row_layout.setSpacing(10)
-        self.menubar_opacity_row_layout.setObjectName(u"menubar_opacity_row_layout")
-        self.menubar_opacity_row_layout.setContentsMargins(0, 0, 0, 0)
-        self.menubar_opacity_title = QLabel(self.menubar_opacity_row)
-        self.menubar_opacity_title.setObjectName(u"menubar_opacity_title")
-        self.menubar_opacity_title.setMinimumSize(QSize(150, 28))
-        self.menubar_opacity_title.setMaximumSize(QSize(150, 28))
-        self.menubar_opacity_title.setProperty(u"settingTitle", True)
-
-        self.menubar_opacity_row_layout.addWidget(self.menubar_opacity_title, 0, 0, 1, 1)
-
-        self.menubar_opacity_pct = QSlider(self.menubar_opacity_row)
-        self.menubar_opacity_pct.setObjectName(u"menubar_opacity_pct")
-        self.menubar_opacity_pct.setOrientation(Qt.Orientation.Horizontal)
-        self.menubar_opacity_pct.setMinimum(10)
-        self.menubar_opacity_pct.setMaximum(100)
-        self.menubar_opacity_pct.setValue(100)
-        self.menubar_opacity_pct.setMinimumSize(QSize(0, 28))
-        self.menubar_opacity_pct.setMaximumSize(QSize(16777215, 28))
-        self.menubar_opacity_pct.setTracking(False)
-
-        self.menubar_opacity_row_layout.addWidget(self.menubar_opacity_pct, 0, 1, 1, 1)
-
-        self.menubar_opacity_pct_label = QLabel(self.menubar_opacity_row)
-        self.menubar_opacity_pct_label.setObjectName(u"menubar_opacity_pct_label")
-        self.menubar_opacity_pct_label.setMinimumSize(QSize(60, 28))
-        self.menubar_opacity_pct_label.setMaximumSize(QSize(60, 28))
-        self.menubar_opacity_pct_label.setAlignment(Qt.AlignmentFlag.AlignRight|Qt.AlignmentFlag.AlignVCenter)
-
-        self.menubar_opacity_row_layout.addWidget(self.menubar_opacity_pct_label, 0, 2, 1, 1)
-
-
-        self.gb_backgroundLayout.addWidget(self.menubar_opacity_row)
-
         self.taskbar_opacity_row = QWidget(self.gb_background)
         self.taskbar_opacity_row.setObjectName(u"taskbar_opacity_row")
         sizePolicy2.setHeightForWidth(self.taskbar_opacity_row.sizePolicy().hasHeightForWidth())
@@ -4581,8 +4542,6 @@ class Ui_SettingDialog(object):
         self.label_chart_bg_alpha.setText(QCoreApplication.translate("SettingDialog", u"100%", None))
         self.label_chart_all.setText(QCoreApplication.translate("SettingDialog", u"\u56fe\u8868\u6d6e\u7a97\u6574\u4f53\u4e0d\u900f\u660e\u5ea6", None))
         self.label_chart_all_alpha.setText(QCoreApplication.translate("SettingDialog", u"100%", None))
-        self.menubar_opacity_title.setText(QCoreApplication.translate("SettingDialog", u"\u83dc\u5355\u680f\u884c\u60c5\u4e0d\u900f\u660e\u5ea6", None))
-        self.menubar_opacity_pct_label.setText(QCoreApplication.translate("SettingDialog", u"100%", None))
         self.taskbar_style_settings_layout_label_3.setText(QCoreApplication.translate("SettingDialog", u"\u4efb\u52a1\u680f\u884c\u60c5\u4e0d\u900f\u660e\u5ea6", None))
         self.taskbar_opacity_pct_label.setText(QCoreApplication.translate("SettingDialog", u"50%", None))
         self.gb_icon.setTitle(QCoreApplication.translate("SettingDialog", u"\u56fe\u6807", None))

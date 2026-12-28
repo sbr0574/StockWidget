@@ -130,7 +130,6 @@ class MacOSSettingsTests(SettingsTestCase):
                 dialog.ui.label_all_alpha,
                 dialog.ui.label_chart_bg_alpha,
                 dialog.ui.label_chart_all_alpha,
-                dialog.ui.menubar_opacity_pct_label,
             ):
                 self.assertTrue(bool(label.alignment() & Qt.AlignmentFlag.AlignRight))
                 label_right = label.mapTo(floating_content, QPoint(label.width(), 0)).x()

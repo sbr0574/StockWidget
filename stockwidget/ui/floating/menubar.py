@@ -128,16 +128,15 @@ def _menubar_gap_parts(spacing_pt: int, show_separator: bool) -> tuple[int, int,
     return left_half, right_half, (1 if show_separator else 0)
 
 
-def _paint_separator(painter: QPainter, height_px: int, dpr: float, color: QColor, opacity: int) -> None:
+def _paint_separator(painter: QPainter, height_px: int, dpr: float, color: QColor) -> None:
     sep_w = max(1, round(1.0 * dpr))
     sep_strip_px = max(sep_w, round(1.0 * dpr))
     sep_x = (sep_strip_px - sep_w) // 2
     margin_y = max(2, round(height_px * 0.11))
     sep_h = max(4, height_px - margin_y * 2)
     sep_color = QColor(color)
-    sep_color.setAlpha(max(24, round(255 * 0.92 * (opacity / 100))))
+    sep_color.setAlpha(round(255 * 0.92))
     painter.save()
-    painter.setOpacity(1.0)
     painter.setRenderHint(QPainter.Antialiasing, False)
     painter.fillRect(sep_x, margin_y, sep_w, sep_h, sep_color)
     painter.restore()
@@ -157,7 +156,7 @@ def render_menubar_slots(source, height_pt: float = 22.0, dpr: float = 2.0, *,
     left_half_pt, right_half_pt, sep_pt = _menubar_gap_parts(
         options.menubar_item_spacing, show_separator
     )
-    appearance_font, color, opacity, _unicolor = source.get_menubar_appearance()
+    appearance_font, color = source.get_menubar_appearance()
 
     message = menubar_message(source)
     if message:
@@ -175,8 +174,7 @@ def render_menubar_slots(source, height_pt: float = 22.0, dpr: float = 2.0, *,
         painter = QPainter(image)
         try:
             if draw_sep:
-                _paint_separator(painter, height_px, dpr, color, opacity)
-            painter.setOpacity(opacity / 100)
+                _paint_separator(painter, height_px, dpr, color)
             painter.setFont(font)
             painter.setRenderHint(QPainter.TextAntialiasing)
             painter.setPen(QColor("#ff6666") if source.message_label.text() and source._message_kind is None else color)
@@ -242,8 +240,7 @@ def render_menubar_slots(source, height_pt: float = 22.0, dpr: float = 2.0, *,
         painter = QPainter(image)
         try:
             if draw_sep:
-                _paint_separator(painter, height_px, dpr, color, opacity)
-            painter.setOpacity(opacity / 100)
+                _paint_separator(painter, height_px, dpr, color)
             painter.setFont(font)
             painter.setRenderHint(QPainter.TextAntialiasing)
             painter.setRenderHint(QPainter.Antialiasing)
@@ -296,7 +293,6 @@ def render_menubar_pager_arrow(
     height_pt: float,
     dpr: float,
     color: QColor,
-    opacity: int,
     *,
     draw_separator: bool = False,
     leading_pad_pt: int = 4,
@@ -317,8 +313,7 @@ def render_menubar_pager_arrow(
     painter = QPainter(image)
     try:
         if draw_separator:
-            _paint_separator(painter, height_px, dpr, color, opacity)
-        painter.setOpacity(max(0.0, min(1.0, opacity / 100)))
+            _paint_separator(painter, height_px, dpr, color)
         painter.setRenderHint(QPainter.Antialiasing, True)
         painter.setPen(Qt.NoPen)
         painter.setBrush(QBrush(color))
@@ -475,16 +470,16 @@ class MenuBarController(QObject):
             options.menubar_item_spacing, show_separator
         )
         if show_pager and slots:
-            _font, color, opacity, _unicolor = self.source.get_menubar_appearance()
+            _font, color = self.source.get_menubar_appearance()
             page_label = f"第 {page.index + 1}/{page.count} 页"
             prev_img = render_menubar_pager_arrow(
-                "prev", height_pt, dpr, color, opacity,
+                "prev", height_pt, dpr, color,
                 draw_separator=(show_separator and has_icon),
                 leading_pad_pt=(right_half_pt if has_icon else 4),
                 trailing_pad_pt=4,
             )
             next_img = render_menubar_pager_arrow(
-                "next", height_pt, dpr, color, opacity,
+                "next", height_pt, dpr, color,
                 draw_separator=False,
                 leading_pad_pt=4,
                 trailing_pad_pt=4,

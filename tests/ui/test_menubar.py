@@ -232,7 +232,7 @@ class MenuBarRenderAndControllerTests(QtTestCase):
         dark_state = [True]
         self.window.set_menubar_dark_provider(lambda: dark_state[0])
         self.window.set_unicolor(True)
-        self.window.set_view_options(menubar_auto_color=True, menubar_color="#2266aa", menubar_opacity_pct=85)
+        self.window.set_view_options(menubar_auto_color=True, menubar_color="#2266aa")
         self._populate_quotes(2)
         dark_slots = render_menubar_slots(self.window, height_pt=22.0, dpr=2.0)
         self.assertEqual(self.window.get_menubar_appearance()[1].name(), "#ffffff")
@@ -506,26 +506,25 @@ class MenuBarRenderAndControllerTests(QtTestCase):
         menu = build_quote_menu(self.window, "menubar")
         try:
             items = _menu_actions(menu)
-            for label in ("显示指标", "排序", "显示分隔线", "自动配色", "统一颜色", "不透明度",
-                          "上一页", "下一页", "保留浮窗", "关闭菜单栏", "设置…", "隐藏", "退出"):
+            for label in ("显示指标", "排序", "显示分隔线", "自动配色", "统一颜色",
+                          "上一页", "下一页", "同时显示浮窗", "关闭菜单栏行情", "设置…", "隐藏", "退出"):
                 self.assertIn(label, items)
             for absent in ("显示表头", "显示网格", "双行显示", "双列显示", "分栏", "鼠标穿透",
-                           "开启菜单栏行情时保留浮窗", "关闭菜单栏模式"):
+                           "不透明度", "保留浮窗", "关闭菜单栏", "关闭任务栏行情"):
                 self.assertNotIn(absent, items)
 
             items["显示分隔线"].trigger()
             self.assertTrue(self.window.grid_visible)
             items["自动配色"].trigger()
             self.assertFalse(self.window.view_options.menubar_auto_color)
-            _menu_actions(items["不透明度"].menu())["60%"].trigger()
-            self.assertEqual(self.window.view_options.menubar_opacity_pct, 60)
             items["上一页"].trigger()
             self.assertEqual(self.window.quotes.menubar_page, 0)
             items["下一页"].trigger()
             self.assertEqual(self.window.quotes.menubar_page, 1)
-            items["保留浮窗"].trigger()
+            self.assertFalse(items["同时显示浮窗"].isChecked())
+            items["同时显示浮窗"].trigger()
             self.assertTrue(self.window.view_options.menubar_dual_open)
-            items["关闭菜单栏"].trigger()
+            items["关闭菜单栏行情"].trigger()
             self.assertFalse(self.window.view_options.menubar_enabled)
         finally:
             delete(menu)
@@ -649,7 +648,7 @@ class MenuBarSettingsTests(SettingsTestCase):
             dialog.ui.settings_pages.setCurrentWidget(dialog.ui.floating)
             self.qt_app.processEvents()
             self.assertFalse(dialog.ui.menubar_font_size_row.isHidden())
-            self.assertFalse(dialog.ui.menubar_opacity_row.isHidden())
+            self.assertFalse(hasattr(dialog.ui, "menubar_opacity_row"))
             dialog.ui.settings_pages.setCurrentWidget(dialog.ui.data)
             self.qt_app.processEvents()
             self.assertTrue(dialog.ui.gb_layout.isAncestorOf(dialog.ui.menubar_paging_settings))
@@ -756,9 +755,8 @@ class MenuBarSettingsTests(SettingsTestCase):
             self.assertEqual(dialog.ui.menubar_item_spacing_label.text(), "14 px")
 
             # 恢复默认外观重置菜单栏外观项（保留数据与显示页的分隔线/间距/数量），恢复默认显示重置数据与显示页，清空所有设置重置全部项
-            window.set_view_options(menubar_opacity_pct=40, menubar_auto_color=False, menubar_color="#123456")
+            window.set_view_options(menubar_auto_color=False, menubar_color="#123456")
             dialog.ui.btn_reset_appearance.click()
-            self.assertEqual(window.view_options.menubar_opacity_pct, 100)
             self.assertEqual(window.view_options.menubar_font_size, 9)
             self.assertTrue(window.view_options.menubar_auto_color)
             self.assertTrue(window.grid_visible)
