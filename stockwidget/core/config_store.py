@@ -389,21 +389,36 @@ def _install_migration(stage, root, backups, *, finalize=None):
 
 
 def initialize_data_directory() -> dict:
-    """仅迁移 macOS 的 ~/StockWidget；完整保存后删除旧目录。"""
+    """只迁移能识别为旧版应用数据的 macOS 目录，保留同名项目和外部链接。"""
     root = Path(config_paths())
     if sys.platform != "darwin":
         return _read_configuration(root)
     legacy = Path(os.path.expanduser("~")) / APP_NAME
     if legacy == root or not os.path.lexists(legacy):
         return _read_configuration(root)
-    if legacy.is_symlink() and legacy.resolve() == root.resolve():
+    if legacy.is_symlink():
         config = _read_configuration(root)
-        legacy.unlink()
+        if config and legacy.resolve() == root.resolve():
+            legacy.unlink()
         return config
+    marker = legacy / CONFIG_FILE
+    project_markers = (".git", ".hg", ".svn", "main.py", "pyproject.toml", "package.json", "stockwidget/__init__.py")
+    if (not legacy.is_dir() or marker.is_symlink() or not marker.is_file()
+            or any(os.path.lexists(legacy / name) for name in project_markers)):
+        return _read_configuration(root)
+    try:
+        old_config = _read_configuration(legacy)
+    except ConfigurationReadError:
+        if os.path.lexists(root / CONFIG_FILE):
+            log_error("旧目录配置不可读，已保留原目录")
+            return _read_configuration(root)
+        raise
+    if not ({"watchlist", "custom_icon_path", "visible_metrics", "refresh_seconds", "app_icon"} & old_config.keys()):
+        return _read_configuration(root)
     if legacy.resolve() in root.resolve().parents or root.resolve() in legacy.resolve().parents:
         raise OSError("旧目录与默认目录互相包含")
-    source = root if (root / CONFIG_FILE).is_file() else legacy
-    config = _read_configuration(source)
+    source = root if os.path.lexists(root / CONFIG_FILE) else legacy
+    config = _read_configuration(root) if source == root else old_config
     root.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix=".stockwidget-migrate-", dir=root) as temporary:
         stage = Path(temporary) / "files"
@@ -427,8 +442,5 @@ def initialize_data_directory() -> dict:
         _install_migration(stage, root, Path(temporary) / "backups")
         if _read_configuration(root) != config:
             raise OSError("迁移配置校验失败")
-    if legacy.is_symlink():
-        legacy.unlink()
-    else:
-        shutil.rmtree(legacy)
+    shutil.rmtree(legacy)
     return config

@@ -32,6 +32,42 @@ class MacOSMigrationTests(unittest.TestCase):
         with closing(sqlite3.connect(directory / "history.sqlite3")) as db:
             return db.execute("SELECT value FROM sample").fetchone()[0]
 
+    def test_same_name_project_or_unrecognized_directory_is_never_relocated(self):
+        current = {"watchlist": {"current": {}}}
+        store.save_file(current, CONFIG_FILE)
+        self.legacy.mkdir()
+        note = self.legacy / "notes.txt"
+        note.write_text("keep here")
+        for old in (None, {"user": "personal"}, {"watchlist": {"old": {}}}):
+            with self.subTest(old=old):
+                if old:
+                    store.save_file(old, CONFIG_FILE, directory=str(self.legacy))
+                if old and "watchlist" in old:
+                    (self.legacy / ".git").mkdir()
+                    (self.legacy / "main.py").write_text("# code")
+                self.assertEqual(store.initialize_data_directory(), current)
+                self.assertEqual(note.read_text(), "keep here")
+                self.assertFalse((self.current / "legacy_backup").exists())
+        self.assertTrue((self.legacy / ".git").is_dir())
+
+    def test_project_without_configuration_and_links_to_external_data_stay_in_place(self):
+        external = self.home / "external"
+        store.save_file({"watchlist": {}}, CONFIG_FILE, directory=str(external))
+        self.legacy.symlink_to(external, target_is_directory=True)
+        self.assertEqual(store.initialize_data_directory(), {})
+        self.assertTrue(self.legacy.is_symlink())
+        self.legacy.unlink()
+        self.legacy.mkdir()
+        (self.legacy / CONFIG_FILE).symlink_to(external / CONFIG_FILE)
+        self.assertEqual(store.initialize_data_directory(), {})
+        self.assertTrue((self.legacy / CONFIG_FILE).is_symlink())
+        (self.legacy / CONFIG_FILE).unlink()
+        (self.legacy / ".git").mkdir()
+        (self.legacy / "main.py").touch()
+        self.assertEqual(store.initialize_data_directory(), {})
+        self.assertTrue((self.legacy / "main.py").exists())
+        self.assertFalse(self.current.exists())
+
     def test_home_configuration_codes_cache_and_extra_files_migrate_before_old_directory_is_deleted(self):
         config = {"watchlist": {"sh600519": {"checked": True, "cost": 123}}, "app_icon": "dark"}
         store.save_file(config, CONFIG_FILE, directory=str(self.legacy))
