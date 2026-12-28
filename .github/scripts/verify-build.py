@@ -62,6 +62,28 @@ def macos_minimum(text):
     return max(versions)
 
 
+def verify_macos_direct_links(bundle, binary, commands):
+    """Check mandatory direct links, including modules the updater never imports."""
+    roots = {"@executable_path": bundle / "Contents/MacOS", "@loader_path": binary.parent}
+    for command in re.split(r"Load command \d+", commands):
+        if not re.search(r"^\s*cmd LC_(?:LOAD|REEXPORT|LOAD_UPWARD)_DYLIB\s*$", command, re.MULTILINE):
+            continue
+        match = re.search(r"^\s*name (.+?) \(offset \d+\)", command, re.MULTILINE)
+        if not match:
+            raise ValueError(f"{binary.relative_to(bundle)}: unreadable library reference")
+        name = match[1]
+        # System libraries may live only in the dyld cache. @rpath is resolved
+        # through a stack of loading images, not a direct path in this file.
+        if name.startswith(("/System/", "/usr/lib/", "@rpath/")):
+            continue
+        prefix, _, suffix = name.partition("/")
+        if prefix in roots:
+            target = (roots[prefix] / suffix).resolve()
+            if target.is_relative_to(bundle.resolve()) and target.is_file():
+                continue
+        raise ValueError(f"{binary.relative_to(bundle)}: missing or external library {name}")
+
+
 def verify_macos_minimum(bundle, version):
     target = tuple(int(part) for part in version.split("."))
     target += (0,) * (3 - len(target))
@@ -75,6 +97,7 @@ def verify_macos_minimum(bundle, version):
             if binary.read(4) not in magic:
                 continue
         commands = subprocess.check_output(["otool", "-l", str(path)], text=True)
+        verify_macos_direct_links(bundle, path, commands)
         required = macos_minimum(commands)
         if required > target:
             minimum = ".".join(str(part) for part in required)

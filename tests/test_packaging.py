@@ -182,6 +182,29 @@ Load command 3
                         BUILD_CHECK["verify_macos_minimum"](self.directory, "13.0")
                 inspect.assert_called_once()
 
+    def test_macos_build_rejects_missing_or_local_dylibs_even_when_updater_can_start(self):
+        bundle = self.directory / "StockWidget.app"
+        binary = bundle / "Contents/MacOS/modules/_ssl.so"
+        binary.parent.mkdir(parents=True)
+        binary.write_bytes(b"\xcf\xfa\xed\xfe")
+        (bundle / "Contents/MacOS/libssl.3.dylib").touch()
+        outside = self.directory / "libcrypto.3.dylib"
+        outside.touch()
+
+        def command(name, kind="LC_LOAD_DYLIB"):
+            return f"Load command 1\n          cmd {kind}\n      cmdsize 80\n         name {name} (offset 24)\n"
+
+        valid = (command("@loader_path/../libssl.3.dylib") + command("@executable_path/libssl.3.dylib")
+                 + command("/usr/lib/libSystem.B.dylib") + command("/System/Library/Frameworks/AppKit.framework/AppKit")
+                 + command("/build/optional.dylib", "LC_LOAD_WEAK_DYLIB") + command("/build/_ssl.so", "LC_ID_DYLIB"))
+        with patch("subprocess.check_output", return_value=valid):
+            BUILD_CHECK["verify_macos_minimum"](bundle, "13.0")
+        for name in ("@loader_path/../../libcrypto.3.dylib", "@executable_path/libcrypto.3.dylib",
+                     "@loader_path/../../../../libcrypto.3.dylib", str(outside)):
+            with self.subTest(link=name), patch("subprocess.check_output", return_value=valid + command(name)):
+                with self.assertRaisesRegex(ValueError, r"_ssl\.so: missing or external library"):
+                    BUILD_CHECK["verify_macos_minimum"](bundle, "13.0")
+
     def test_macos_bundle_docs_are_copied_into_app_resources(self):
         bundle = self.directory / "StockWidget.app"
         package.copy_macos_bundle_docs(bundle, root=ROOT)
