@@ -4,7 +4,8 @@ import re
 import requests
 
 from stockwidget.core.window_rules import quote_timestamp
-from stockwidget.data.network_errors import request_error_message
+from stockwidget.data.network_errors import report_request_error
+from stockwidget.diagnostics import log_error
 
 
 # 新浪行情统一为价格、成交量额、买卖盘和北京时间字段。
@@ -15,10 +16,13 @@ MARKET_BREADTH_KEY = "_market_breadth"
 
 
 def _optional_number(value):
+    if value in (None, "", "-", "--"):
+        return None
     try:
         result = float(value)
         return result if math.isfinite(result) else None
     except (TypeError, ValueError):
+        log_error("行情详情数值格式异常")
         return None
 
 
@@ -125,8 +129,10 @@ def request_quote_details(instrument, fundamentals=None):
             try:
                 label = _sina_code(instrument).removeprefix("rt_") + "_i"
                 fundamentals = parse_sina_fundamentals(_quote_text("https://hq.sinajs.cn/list=" + label), instrument)
-            except (requests.RequestException, ValueError, IndexError):
-                pass
+            except requests.RequestException as exc:
+                report_request_error("新浪财务资料", exc)
+            except (ValueError, IndexError):
+                log_error("新浪财务资料解析失败")
     activity = {}
     if market in {"sh", "sz", "bj"}:
         try:
@@ -134,8 +140,10 @@ def request_quote_details(instrument, fundamentals=None):
                 "https://qt.gtimg.cn/q=" + _sina_code(instrument),
                 headers={"Referer": "https://gu.qq.com", "User-Agent": "Mozilla/5.0"},
             ), instrument)
-        except (requests.RequestException, ValueError):
-            pass
+        except requests.RequestException as exc:
+            report_request_error("腾讯内外盘", exc)
+        except ValueError:
+            log_error("腾讯内外盘解析失败")
     return fundamentals, activity
 
 
@@ -144,6 +152,7 @@ def _as_float(value) -> float:
     try:
         return float(value) if value not in (None, "", "-", "--") else 0.0
     except (TypeError, ValueError):
+        log_error("行情数值格式异常")
         return 0.0
 
 
@@ -151,6 +160,7 @@ def _as_int(value) -> int:
     try:
         return int(_as_float(value))
     except (OverflowError, ValueError):
+        log_error("行情整数格式异常")
         return 0
 
 def _new_entry(name, opening, prev_close, current, high, low,
@@ -444,9 +454,11 @@ def fetch_quote_result(codes: dict, *, include_breadth: bool = False):
     try:
         data = request_quote(codes, include_breadth=True) if include_breadth else request_quote(codes)
         if codes and not any(key != MARKET_BREADTH_KEY for key in data):
+            log_error("新浪未返回有效行情")
             return False, None, "新浪：未返回有效行情"
         return True, data, None
     except requests.exceptions.RequestException as exc:
-        return False, None, f"新浪：{request_error_message(exc)}"
+        return False, None, "新浪：" + report_request_error("新浪行情", exc)
     except Exception as exc:
+        log_error("新浪行情处理失败")
         return False, None, f"新浪：行情处理失败（{type(exc).__name__}）"

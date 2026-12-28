@@ -3,11 +3,11 @@
 import ctypes
 import ctypes.util
 from functools import lru_cache
-import logging
 import platform
 import sys
 import weakref
 
+from stockwidget.diagnostics import log_error
 from stockwidget.platform.capabilities import is_cocoa
 
 
@@ -48,7 +48,7 @@ def _mouse_event(view, selector, event):
         if host is not None:
             host._handle_mouse(view, selector, event)
     except Exception:
-        logging.getLogger(__name__).exception("macOS 菜单栏鼠标事件处理失败")
+        log_error("macOS 菜单栏鼠标事件处理失败")
 
 
 @ctypes.CFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p)
@@ -64,7 +64,7 @@ def _button_action(target, selector, sender):
         if host is not None:
             host._handle_button_action(sender)
     except Exception:
-        logging.getLogger(__name__).exception("macOS 菜单栏按钮事件处理失败")
+        log_error("macOS 菜单栏按钮事件处理失败")
 
 
 @lru_cache(maxsize=1)
@@ -186,7 +186,7 @@ def _macos_menubar_bridge():
             )(("objc_msgSend", objc)),
         }
     except Exception:
-        logging.getLogger(__name__).debug("macOS 菜单栏桥接初始化失败", exc_info=True)
+        log_error("macOS 菜单栏桥接初始化失败")
         return None
 
 

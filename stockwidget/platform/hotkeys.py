@@ -34,6 +34,7 @@ else:
     wintypes = None
 
 from PySide6.QtCore import QAbstractNativeEventFilter, QCoreApplication, QObject, QSocketNotifier
+from stockwidget.diagnostics import log_error
 from stockwidget.platform.capabilities import session_type
 
 # ---------------------------------------------------------------------------
@@ -180,6 +181,7 @@ def _load_carbon():
         ]
         return carbon
     except Exception:
+        log_error("macOS 快捷键组件初始化失败")
         return None
 
 
@@ -201,7 +203,7 @@ if sys.platform == "darwin":
             if mgr is not None:
                 mgr._dispatch(int(hid.id))
         except Exception:
-            pass
+            log_error("macOS 快捷键回调异常")
         return _NO_ERR
 else:
     _mac_hotkey_handler = None
@@ -524,11 +526,13 @@ class GlobalHotkeyManager(QObject):
             if not ok:
                 if ctypes.get_last_error() == ERROR_HOTKEY_ALREADY_REGISTERED:
                     return HotkeyResult(False, "conflict")
+                log_error("Windows 快捷键注册失败")
                 return HotkeyResult(False, "failed")
             self._callbacks[hotkey_id] = callback
             self._next_id += 1
             return HotkeyResult(True)
         except Exception:
+            log_error("Windows 快捷键注册失败")
             return HotkeyResult(False, "failed")
 
     def _unregister_all_windows(self):
@@ -537,7 +541,7 @@ class GlobalHotkeyManager(QObject):
             for hotkey_id in self._callbacks:
                 user32.UnregisterHotKey(None, hotkey_id)
         except Exception:
-            pass
+            log_error("Windows 快捷键注销失败")
 
     # ----- Linux/X11 实现 -----
     def _ensure_x11(self):
@@ -584,6 +588,7 @@ class GlobalHotkeyManager(QObject):
             self._x11_root = root
             return lib
         except Exception:
+            log_error("X11 快捷键组件初始化失败")
             return None
 
     def _register_x11(self, hotkey: str, callback) -> HotkeyResult:
@@ -643,6 +648,8 @@ class GlobalHotkeyManager(QObject):
                     for m in combos:
                         lib.XUngrabKey(self._x11_display, keycode, m, self._x11_root)
                     lib.XSync(self._x11_display, False)
+                    if BadAccess not in errors:
+                        log_error("X11 快捷键注册失败")
                     return HotkeyResult(False, "conflict" if BadAccess in errors else "failed")
             finally:
                 lib.XSetErrorHandler(previous)
@@ -653,6 +660,7 @@ class GlobalHotkeyManager(QObject):
             self._read_x11_events()
             return HotkeyResult(True)
         except Exception:
+            log_error("X11 快捷键注册失败")
             return HotkeyResult(False, "failed")
 
     def _read_x11_events(self, *_args):
@@ -675,7 +683,7 @@ class GlobalHotkeyManager(QObject):
             self._x11_notifier.setEnabled(False)
             self._read_x11_events()
         except Exception:
-            pass
+            log_error("X11 快捷键注销失败")
 
     def _dispatch_x11(self, keycode: int, state: int) -> bool:
         """X11 按键分发:命中已抓取组合时调用回调。返回是否已处理。"""
@@ -697,6 +705,7 @@ class GlobalHotkeyManager(QObject):
             return HotkeyResult(False, "invalid")
         modmask, keycode = parsed
         if _carbon is None:
+            log_error("macOS 快捷键组件不可用")
             return HotkeyResult(False, "failed")
         try:
             if not self._mac_handler_installed and not self._install_mac_handler():
@@ -717,8 +726,10 @@ class GlobalHotkeyManager(QObject):
                     return HotkeyResult(False, "conflict")
                 if status == _EVENT_HOTKEY_INVALID_ERR:
                     return HotkeyResult(False, "invalid")
+                log_error("macOS 快捷键注册失败")
                 return HotkeyResult(False, "failed")
             if not ref.value:
+                log_error("macOS 快捷键句柄无效")
                 return HotkeyResult(False, "failed")
 
             self._mac_refs[hotkey_id] = ref.value
@@ -726,6 +737,7 @@ class GlobalHotkeyManager(QObject):
             self._next_id += 1
             return HotkeyResult(True)
         except Exception:
+            log_error("macOS 快捷键注册失败")
             return HotkeyResult(False, "failed")
 
     def _install_mac_handler(self) -> bool:
@@ -744,11 +756,13 @@ class GlobalHotkeyManager(QObject):
                 ctypes.byref(handler_ref),
             )
             if status != _NO_ERR or not handler_ref.value:
+                log_error("macOS 快捷键监听初始化失败")
                 return False
             self._mac_handler_ref = handler_ref.value
             self._mac_handler_installed = True
             return True
         except Exception:
+            log_error("macOS 快捷键监听初始化失败")
             return False
 
     def _unregister_all_macos(self):
@@ -759,7 +773,7 @@ class GlobalHotkeyManager(QObject):
             try:
                 _carbon.UnregisterEventHotKey(ref)
             except Exception:
-                pass
+                log_error("macOS 快捷键注销失败")
         self._mac_refs.clear()
 
     # ----- 分发 -----

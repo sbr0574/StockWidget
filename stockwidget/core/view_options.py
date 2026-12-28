@@ -5,6 +5,7 @@ import math
 import re
 
 from stockwidget.core.quote_presentation import DEFAULT_VISIBLE_METRICS, normalize_visible_metrics
+from stockwidget.diagnostics import log_error
 
 
 PAGE_MODES = (("first", "不翻页"), ("manual", "手动翻页"), ("auto", "自动翻页"))
@@ -87,9 +88,12 @@ CHART_SHORTCUT_DEFAULTS = {
 
 
 def bounded_int(value, default, low, high):
+    if value is None:
+        return default
     try:
         return max(low, min(high, int(value)))
     except (ValueError, TypeError, OverflowError):
+        log_error("显示配置数值无效")
         return default
 
 

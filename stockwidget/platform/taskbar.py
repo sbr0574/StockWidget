@@ -9,8 +9,9 @@ import ctypes
 from ctypes import wintypes as w
 from dataclasses import dataclass
 from functools import lru_cache
-import logging
 import sys
+
+from stockwidget.diagnostics import log_error
 
 
 @dataclass(frozen=True)
@@ -267,7 +268,7 @@ class NativeTaskbarWindow:
                 self.hwnd = None
                 self._last_frame = None
         except Exception:
-            logging.getLogger(__name__).exception("任务栏窗口事件处理失败")
+            log_error("任务栏窗口事件处理失败")
         return self.user.DefWindowProcW(hwnd, message, wp, lp)
 
     def _attach(self, area):

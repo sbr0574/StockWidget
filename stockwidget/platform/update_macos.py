@@ -8,6 +8,7 @@ import subprocess
 import tempfile
 
 from stockwidget.core.updates import UpdateError
+from stockwidget.diagnostics import log_error
 
 
 BUNDLE = "StockWidget.app"
@@ -57,7 +58,7 @@ def prepare(archive: Path, work: Path, current: str, version: str):
         try:
             mount.rmdir()
         except OSError:
-            pass
+            log_error("更新挂载目录清理失败")
     _check_bundle(staged, version)
     if architecture(installed / BINARY) != architecture(staged / BINARY):
         raise UpdateError("更新包架构与当前程序不符。")

@@ -1,6 +1,5 @@
 """macOS 菜单栏行情绘制与控制器；复用行情展示与图表/菜单交互入口。"""
 
-import logging
 import time
 
 from PySide6.QtCore import QObject, QPoint, QPointF, QRect, QSize, Qt, QTimer
@@ -12,6 +11,7 @@ from stockwidget.core.view_options import (
     MAX_MENUBAR_ITEMS,
     menubar_font_pixels,
 )
+from stockwidget.diagnostics import log_error
 from stockwidget.platform.capabilities import is_cocoa, menubar_supported
 from stockwidget.platform.menubar import NativeMenuBarHost
 from stockwidget.ui.controls.mini_chart import mini_chart_width
@@ -404,6 +404,7 @@ class MenuBarController(QObject):
         try:
             return self.native.is_dark_menubar()
         except Exception:
+            log_error("菜单栏外观获取失败")
             return None
 
     def screen(self):
@@ -554,7 +555,7 @@ class MenuBarController(QObject):
             self._active = False
             status = f"{error}；暂用浮窗，将自动重试"
             if self.source.menubar_status != status:
-                logging.getLogger(__name__).warning("%s", status)
+                log_error("菜单栏行情显示失败")
             self._status(status)
             if self.source.display_mode == "menubar":
                 self.source.show()

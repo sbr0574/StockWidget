@@ -7,12 +7,12 @@
 import ctypes
 import ctypes.util
 from functools import lru_cache
-import logging
 import sys
 
 from PySide6.QtCore import QEvent, QObject, QRectF
 from PySide6.QtGui import QImage
 
+from stockwidget.diagnostics import log_error
 from stockwidget.platform.capabilities import is_cocoa, macos_liquid_glass_supported
 from stockwidget.platform.window import (
     _NSPoint,
@@ -55,7 +55,7 @@ def _overlay_graphics_bridge():
         cg.CGImageRelease.restype = None
         return {"cg": cg, "qc": qc}
     except Exception:
-        logging.getLogger(__name__).debug("macOS 叠层图形桥接初始化失败", exc_info=True)
+        log_error("macOS 叠层图形桥接初始化失败")
         return None
 
 

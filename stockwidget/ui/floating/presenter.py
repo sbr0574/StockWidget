@@ -9,6 +9,7 @@ from dataclasses import replace
 import threading
 
 from PySide6.QtCore import QObject, Qt, QTimer, Signal
+from shiboken6 import isValid
 
 from stockwidget.core.quote_presentation import (
     MARKET_OVERVIEW_QUOTES,
@@ -25,6 +26,7 @@ from stockwidget.core.quote_presentation import (
 from stockwidget.core.view_options import matrix_slot, page_slice
 from stockwidget.core.window_rules import quote_timestamp
 from stockwidget.data.quotes import MARKET_BREADTH_KEY, fetch_quote_result, request_quote_details
+from stockwidget.diagnostics import log_error
 
 
 def _is_newer_breadth(previous, candidate) -> bool:
@@ -362,13 +364,15 @@ class QuotePresenter(QObject):
             downloaded = fundamentals is None
             fundamental, activity = request_quote_details(instrument, fundamentals)
         except Exception:
+            log_error("行情详情处理失败")
             fundamental, activity, downloaded = fundamentals or {}, {}, fundamentals is None
         if downloaded:
             saved_at = cache.clock().timestamp()
         try:
             self.details_ready.emit((generation, instrument, date, fundamental, activity, saved_at, cache_generation, downloaded))
         except RuntimeError:
-            pass
+            if isValid(self):
+                log_error("行情详情结果发送失败")
 
     def _accept_details(self, payload):
         self._detail_busy = False
@@ -682,8 +686,8 @@ class QuotePresenter(QObject):
         try:
             self.data_ready.emit((*payload, generation))
         except RuntimeError:
-            # The owning window may have been destroyed while the request was running.
-            pass
+            if isValid(self):
+                log_error("行情结果发送失败")
 
     def _format_rows(self, data):
         full_rows = []

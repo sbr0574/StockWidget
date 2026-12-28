@@ -14,6 +14,7 @@ from PySide6.QtGui import (
 from PySide6.QtWidgets import (
     QApplication, QAbstractButton, QButtonGroup, QDialog, QMenu, QToolTip, QWidget,
 )
+from shiboken6 import isValid
 
 from stockwidget.core.quote_presentation import MARKET_OVERVIEW_QUOTES, MARKET_TURNOVER_INDICES, is_cn_index
 from stockwidget.core.view_options import CHART_SHORTCUT_DEFAULTS
@@ -21,6 +22,7 @@ from stockwidget.core.window_rules import adjacent_popup_position, best_screen
 from stockwidget.core.config_store import history_cache_dir
 from stockwidget.data.bar_cache import BarCache
 from stockwidget.data.bars import MA_PERIODS, BarResult, HistorySeries, history_day, merge_quote, mini_trend_points, quote_moving_average, quote_volume_ratio, select_bars, trading_date
+from stockwidget.diagnostics import log_error
 from stockwidget.platform.capabilities import (
     effective_blur_bg_alpha,
     is_cocoa,
@@ -1905,11 +1907,13 @@ class HistoryController(QObject):
             result = self.cache.get(instrument, "daily" if view == "daily" else "five_day",
                                     repair=repair, generation=cache_generation)
         except Exception:
+            log_error("历史数据处理失败")
             result = BarResult(message="暂无可用历史数据 · 历史数据处理失败")
         try:
             self.result_ready.emit((*request, result))
         except RuntimeError:
-            pass  # Parent was destroyed while the network request was running.
+            if isValid(self):
+                log_error("历史行情结果发送失败")
 
     def _table_needs_history_view(self, view: str) -> bool:
         options = self.window.view_options

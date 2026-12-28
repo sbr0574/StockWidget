@@ -3,13 +3,13 @@
 from ctypes import wintypes
 from functools import lru_cache
 import ctypes
-import logging
 import sys
 import weakref
 
 from PySide6.QtCore import QPoint
 from PySide6.QtWidgets import QApplication
 
+from stockwidget.diagnostics import log_error
 from stockwidget.platform.capabilities import is_cocoa, is_windows_11
 from stockwidget.platform.window import _macos_appearance, _macos_blur_bridge, get_user32
 
@@ -131,7 +131,7 @@ def _apply_macos_titlebar(widget, dark: bool) -> bool:
             bridge["void_ptr"](ns_window, sel(b"setAppearance:"), appearance)
         return True
     except Exception:
-        logging.getLogger(__name__).debug("macOS 一体化标题栏设置失败", exc_info=True)
+        log_error("macOS 一体化标题栏设置失败")
         return False
 
 
@@ -167,7 +167,7 @@ def _apply_windows_titlebar(widget, dark: bool) -> bool:
             )
         return True
     except Exception:
-        logging.getLogger(__name__).debug("Windows 一体化标题栏设置失败", exc_info=True)
+        log_error("Windows 一体化标题栏设置失败")
         return False
 
 
@@ -205,6 +205,7 @@ def handle_windows_titlebar_event(widget, event_type, message, *, is_drag_pos):
     try:
         msg = wintypes.MSG.from_address(int(message))
     except (TypeError, ValueError):
+        log_error("Windows 原生窗口消息解析失败")
         return None
 
     if msg.message == WM_NCCALCSIZE:
@@ -219,7 +220,7 @@ def handle_windows_titlebar_event(widget, event_type, message, *, is_drag_pos):
                     params.rgrc[0].right -= inset_x
                     params.rgrc[0].bottom -= inset_y
             except Exception:
-                logging.getLogger(__name__).debug("Windows 最大化客户区修正失败", exc_info=True)
+                log_error("Windows 最大化客户区修正失败")
         return True, 0
 
     if msg.message == WM_NCHITTEST:
@@ -258,5 +259,5 @@ def handle_windows_titlebar_event(widget, event_type, message, *, is_drag_pos):
             if is_drag_pos(local):
                 return True, HTCAPTION
         except Exception:
-            logging.getLogger(__name__).debug("Windows 命中测试处理失败", exc_info=True)
+            log_error("Windows 命中测试处理失败")
     return None

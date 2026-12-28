@@ -14,9 +14,10 @@ from zoneinfo import ZoneInfo
 
 import requests
 
-from stockwidget.data.network_errors import request_error_message
+from stockwidget.data.network_errors import report_request_error
 from stockwidget.data.quotes import _sina_code, _SINA_HEADERS, request_quote
 from stockwidget.core.window_rules import quote_timestamp
+from stockwidget.diagnostics import log_error
 
 
 MA_PERIODS = (5, 10, 20, 30, 60)
@@ -661,10 +662,13 @@ class HistorySeries:
 
 
 def _number(value, default=None):
+    if value in (None, "", "-", "--"):
+        return default
     try:
         value = float(value)
         return value if math.isfinite(value) else default
     except (TypeError, ValueError, OverflowError):
+        log_error("历史行情数值格式异常")
         return default
 
 
@@ -714,6 +718,7 @@ def parse_sina(text, *, daily=False):
                 bar = replace(bar, time=bar.time[:10])
             bars.append(bar)
         except (ValueError, TypeError, IndexError, AttributeError):
+            log_error("新浪历史行情记录解析失败")
             continue
     return _ordered(bars)
 
@@ -1119,6 +1124,7 @@ def decode_sina_daily(text):
         except (ValueError, TypeError):
             # Old source records can have missing opens or inconsistent OHLC.
             # Keep decoding subsequent deltas; never repair prices by guessing.
+            log_error("新浪日线记录解析失败")
             continue
     raise ValueError("Sina daily history exceeds limit")
 
@@ -1229,7 +1235,8 @@ def fetch_bars(instrument, view):
             message = f"接口仅返回 {len(dates)} 个交易日" if view == "five_day" and len(dates) < 5 else ""
             return BarResult(tuple(bars), "sina", message)
     except requests.RequestException as error:
-        return BarResult(message="暂无可用历史数据 · 新浪：" + request_error_message(error))
+        return BarResult(message="暂无可用历史数据 · 新浪：" + report_request_error("新浪历史行情", error))
     except (ValueError, TypeError, KeyError, AttributeError, IndexError, OverflowError):
+        log_error("新浪历史行情解析失败")
         return BarResult(message="暂无可用历史数据 · 新浪：历史数据格式不可用")
     return BarResult(message="暂无可用历史数据")

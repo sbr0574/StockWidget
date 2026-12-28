@@ -6,6 +6,15 @@ import ssl
 
 import requests
 
+from stockwidget.diagnostics import log_error
+
+
+def report_request_error(service: str, error: requests.RequestException) -> str:
+    """每个请求失败时记录一次，即使后续切换来源成功也保留原因。"""
+    reason = request_error_message(error)
+    log_error(f"{service} · {reason}")
+    return reason
+
 
 def _exception_chain(error):
     """Requests / urllib3 常将底层异常放在 reason 或 args 中。"""
@@ -53,7 +62,7 @@ def request_error_message(error: requests.RequestException) -> str:
         return "请求超时"
     if isinstance(error, requests.HTTPError):
         response = error.response
-        if response is None or response.status_code is None:
+        if response is None or not isinstance(response.status_code, int):
             return "HTTP 请求失败"
         status = response.status_code
         reason = {

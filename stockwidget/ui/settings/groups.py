@@ -31,6 +31,7 @@ from stockwidget.core.view_options import (
     MAX_TASKBAR_ROWS,
     MAX_TASKBAR_TWO_LINE_ROWS,
 )
+from stockwidget.diagnostics import log_error
 from stockwidget.platform.capabilities import bar_mode_supported, menubar_supported, taskbar_supported
 from stockwidget.ui.controls.style import set_color_button
 
@@ -669,6 +670,7 @@ class DataDirectorySettings(_SettingsGroup):
         try:
             self.app.change_data_directory(path)
         except OSError:
+            log_error("数据目录迁移失败")
             QMessageBox.warning(
                 self.group,
                 "目录切换失败",
@@ -685,6 +687,7 @@ class DataDirectorySettings(_SettingsGroup):
             os.makedirs(path, exist_ok=True)
             opened = QDesktopServices.openUrl(QUrl.fromLocalFile(path))
         except OSError:
+            log_error("数据目录打开失败")
             opened = False
         if not opened:
             self._tooltip(self.open, "无法打开程序数据目录，请检查目录权限。")

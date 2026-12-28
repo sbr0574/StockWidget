@@ -18,6 +18,7 @@ import threading
 
 from stockwidget.core.config_store import history_cache_dir
 from stockwidget.data.bars import BarResult, fetch_bars, history_day, make_bar, market_now, select_bars, trading_date
+from stockwidget.diagnostics import log_error
 
 
 def cache_state(instrument, now):
@@ -98,6 +99,7 @@ class BarCache:
                     raise
                 # Only a confirmed corrupt cache is recreated; locked/read-only
                 # databases and newer schemas must not be deleted.
+                log_error("历史数据库损坏，尝试重建")
                 self._remove_database()
 
     def _remove_database(self):
@@ -132,7 +134,7 @@ class BarCache:
                                 and self.fundamentals_fresh(instrument, values, row[0])):
                             return values, row[0]
                 except (OSError, sqlite3.Error, ValueError, TypeError, OverflowError):
-                    pass
+                    log_error("财务缓存读取失败")
         return None
 
     def write_fundamentals(self, instrument, values, saved_at, *, generation):
@@ -146,6 +148,7 @@ class BarCache:
                                (self._fundamentals_key(instrument), saved_at, payload))
                 return True
             except (OSError, sqlite3.Error, ValueError, TypeError):
+                log_error("财务缓存写入失败")
                 return False
 
     def _read(self, key):
@@ -163,11 +166,12 @@ class BarCache:
                             raise ValueError("Invalid cache timestamp")
                         return payload, BarResult(bars, payload["source"], payload["message"], cached=True)
             except (OSError, sqlite3.Error, ValueError, TypeError) as error:
+                log_error("历史缓存读取失败")
                 if getattr(error, "sqlite_errorcode", None) in {sqlite3.SQLITE_CORRUPT, sqlite3.SQLITE_NOTADB}:
                     try:
                         self._remove_database()
                     except OSError:
-                        pass
+                        log_error("损坏的历史缓存移除失败")
         return None, None
 
     def _write(self, key, payload, bars):
@@ -176,6 +180,7 @@ class BarCache:
                     for bar in bars]
             if not math.isfinite(payload["saved_at"]) or any(
                     value is not None and not math.isfinite(value) for row in rows for value in row[1:]):
+                log_error("历史缓存含无效数值")
                 return False
             with closing(self._connect()) as db, db:
                 db.execute("DELETE FROM entries WHERE cache_key = ?", (key,))
@@ -187,6 +192,7 @@ class BarCache:
                                ((entry.lastrowid, *row) for row in rows))
             return True
         except (OSError, sqlite3.Error, ValueError, TypeError, KeyError):
+            log_error("历史缓存写入失败")
             return False  # Failed transactions retain the previous cache.
 
     def clear(self):
@@ -202,6 +208,7 @@ class BarCache:
                             path.unlink()
                 return True
             except OSError:
+                log_error("历史缓存清理失败")
                 return False
 
     def get(self, instrument, view, *, repair=False, generation=None):

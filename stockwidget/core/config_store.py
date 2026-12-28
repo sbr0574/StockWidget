@@ -12,6 +12,7 @@ import tempfile
 import time
 
 from stockwidget.constants import APP_NAME, CONFIG_FILE, CODE_LIST_FILES, CODES_STATUS_FILE
+from stockwidget.diagnostics import log_error
 
 _active_directory = None
 _LOCATION_FILE = "stockwidget_data_location.json"
@@ -57,6 +58,7 @@ def directory_size_bytes(directory: str | Path) -> int:
             return 0
         entries = list(root.rglob("*"))
     except OSError:
+        log_error("无法读取缓存目录")
         return 0
     total = 0
     for entry in entries:
@@ -64,6 +66,7 @@ def directory_size_bytes(directory: str | Path) -> int:
             if not entry.is_symlink() and entry.is_file():
                 total += entry.stat().st_size
         except OSError:
+            log_error("无法读取缓存文件大小")
             continue
     return total
 
@@ -85,8 +88,14 @@ def load_file(file_name: str, fallback: dict | None = None, *, directory: str | 
     try:
         with open(os.path.join(directory or config_paths(), file_name), encoding="utf-8") as file:
             data = json.load(file)
-            return data if isinstance(data, dict) else fallback
+            if not isinstance(data, dict):
+                log_error("本地数据格式无效")
+                return fallback
+            return data
+    except FileNotFoundError:
+        return fallback  # 首次运行时配置和缓存可以不存在。
     except (OSError, ValueError):
+        log_error("本地数据读取失败")
         return fallback
 
 
@@ -132,6 +141,7 @@ def _save_location(directory: Path):
             save_file(data, _LOCATION_FILE, directory=str(root))
             return
         except OSError:
+            log_error("数据目录位置保存失败")
             continue
     locations_label = "默认目录或程序目录" if sys.platform == "win32" else "默认数据目录"
     raise OSError(f"无法保存数据目录选择，请检查{locations_label}的写入权限")
@@ -155,17 +165,19 @@ def activate_data_directory() -> dict | None:
             target = target.resolve()
             locations.append((path.stat().st_mtime_ns, target))
         except (OSError, ValueError):
+            log_error("数据目录位置读取失败")
             continue
     selected = max(locations, key=lambda item: item[0])[1] if locations else default
     if sys.platform == "win32" and selected == default:
         try:
             _probe_directory(default)
         except OSError:
+            log_error("默认数据目录不可写")
             fallback = program_directory()
             try:
                 _probe_directory(fallback)
             except OSError:
-                pass
+                log_error("备用数据目录不可写")
             else:
                 _active_directory = str(fallback)
                 config = None
@@ -175,7 +187,7 @@ def activate_data_directory() -> dict | None:
                         save_file(config, CONFIG_FILE, directory=str(fallback))
                     _save_location(fallback)
                 except OSError:
-                    pass
+                    log_error("备用配置保存失败")
                 return config
     _active_directory = str(selected)
     return None
@@ -267,6 +279,7 @@ def _stage_history(source: Path, target: Path):
                         closing(sqlite3.connect(destination)) as copy:
                     db.backup(copy, pages=128, progress=progress, sleep=.01)
             except sqlite3.Error as error:
+                log_error("历史数据库快照失败")
                 if getattr(error, "sqlite_errorcode", None) not in {sqlite3.SQLITE_CORRUPT, sqlite3.SQLITE_NOTADB}:
                     raise OSError("无法复制历史缓存") from error
                 shutil.copy2(path, destination)

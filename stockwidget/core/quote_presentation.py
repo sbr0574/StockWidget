@@ -4,6 +4,8 @@ from dataclasses import dataclass
 import math
 from typing import Mapping, Sequence
 
+from stockwidget.diagnostics import log_error
+
 
 @dataclass(frozen=True)
 class MetricSpec:
@@ -257,6 +259,7 @@ def format_overview_index(instrument: Mapping, quote: Mapping | None) -> dict:
         current = float(quote.get("current_price") or 0)
         prev_close = float(quote.get("prev_close") or 0)
     except (TypeError, ValueError):
+        log_error("指数价格格式异常")
         return {"name": name, "price": "—", "change": "—", "change_pct": "—", "role": COLOR_ROLE_TEXT}
     if not (math.isfinite(current) and math.isfinite(prev_close)):
         return {"name": name, "price": "—", "change": "—", "change_pct": "—", "role": COLOR_ROLE_TEXT}
@@ -290,6 +293,7 @@ def _parse_quote_date_clock(quote: Mapping | None):
         if not (1900 <= year <= 2200 and 1 <= month <= 12 and 1 <= day <= 31):
             return None, None
     except ValueError:
+        log_error("行情日期格式异常")
         return None, None
     clock = None
     if len(raw_time) >= 8 and raw_time[2] == ":" and raw_time[5] == ":":
@@ -298,6 +302,7 @@ def _parse_quote_date_clock(quote: Mapping | None):
             if 0 <= hh <= 23 and 0 <= mm <= 59 and 0 <= ss <= 59:
                 clock = (hh, mm, ss)
         except ValueError:
+            log_error("行情时间格式异常")
             clock = None
     return raw_date, clock
 
@@ -311,6 +316,7 @@ def _bar_minute(bar) -> int | None:
         if 0 <= hh <= 23 and 0 <= mm <= 59:
             return hh * 60 + mm
     except ValueError:
+        log_error("历史行情时间格式异常")
         return None
     return None
 
@@ -386,11 +392,12 @@ def compute_market_turnover(
     for key in keys:
         quote = quotes.get(key)
         date_str, clock = _parse_quote_date_clock(quote)
-        if date_str is None:
+        if date_str is None or quote.get("deals_amt") is None:
             continue
         try:
             amt = float(quote.get("deals_amt"))
         except (TypeError, ValueError):
+            log_error("成交额格式异常")
             continue
         if not math.isfinite(amt) or amt < 0:
             continue

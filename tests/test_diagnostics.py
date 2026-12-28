@@ -1,4 +1,4 @@
-"""隔离进程级异常钩子，验证本地诊断不影响应用运行。"""
+"""隔离进程级异常钩子，验证本地错误日志的内容和故障恢复。"""
 
 import logging
 from pathlib import Path
@@ -7,49 +7,130 @@ import tempfile
 import threading
 from types import SimpleNamespace
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
+
+import requests
 
 from stockwidget import diagnostics
+from stockwidget.core.config_store import load_file
+from stockwidget.core.updates import Release, UpdateError
+from stockwidget.data.bar_cache import BarCache
+from stockwidget.data.bars import fetch_bars
+from stockwidget.data.code_lists import CodeDownloadError, fetch_json_from_url
+from stockwidget.data.quotes import fetch_quote_result, request_quote_details
+from stockwidget.data.update_check import find_release, github_available
+from stockwidget.data.update_download import download
 
 
 class DiagnosticsTests(unittest.TestCase):
     def setUp(self):
         self.folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.logs = self.folder / "logs"
+        self.path = self.logs / "stockwidget.log"
         self.log = logging.Logger("test")
         self.enterContext(patch.object(diagnostics, "events", self.log))
-        self.enterContext(patch.object(sys, "platform", "win32"))
-        self.enterContext(patch.object(sys, "getwindowsversion", return_value=SimpleNamespace(build=22631), create=True))
         self.original = self.enterContext(patch.object(sys, "excepthook"))
         self.thread_hook = self.enterContext(patch.object(threading, "excepthook"))
+        self.unraisable = self.enterContext(patch.object(sys, "unraisablehook"))
         self.fault = self.enterContext(patch.object(diagnostics, "faulthandler"))
         self.fault.is_enabled.return_value = False
 
     def tearDown(self):
         for handler in self.log.handlers:
             handler.close()
-        if self.fault.enable.called:
-            self.fault.enable.call_args.kwargs["file"].close()
+
+    def test_all_platforms_log_only_errors_and_leave_debugger_alone(self):
+        self.fault.is_enabled.return_value = True
+        for platform in ("win32", "darwin", "linux"):
+            with self.subTest(platform=platform), patch.object(sys, "platform", platform), \
+                    patch.object(diagnostics, "events", logging.Logger(platform)) as logger, \
+                    patch.object(diagnostics, "_install_hooks"):
+                diagnostics.enable_diagnostics(self.folder / platform)
+                self.addCleanup(logger.handlers[0].close)
+                path = self.folder / platform / "logs" / "stockwidget.log"
+                logger.info("context popup")
+                logger.warning("context hide")
+                self.assertEqual(path.read_bytes(), b"")
+                diagnostics.log_error("测试错误")
+                self.assertIn("测试错误", path.read_text(encoding="utf-8"))
+        self.fault.enable.assert_not_called()
+        self.fault.disable.assert_not_called()
 
     def test_logs_locations_and_chains_hooks_without_recording_exception_text(self):
-        diagnostics.enable_windows_diagnostics(self.folder)
-        diagnostics.enable_windows_diagnostics(self.folder)
+        diagnostics.enable_diagnostics(self.folder)
+        diagnostics.enable_diagnostics(self.folder)
         self.fault.enable.assert_called_once()
         self.assertFalse(self.fault.enable.call_args.kwargs["file"].closed)
         try:
             raise ValueError("sensitive URL")
         except ValueError as exc:
             sys.excepthook(*sys.exc_info())
-            threading.excepthook(SimpleNamespace(exc_type=ValueError, exc_traceback=exc.__traceback__))
+            args = SimpleNamespace(exc_type=ValueError, exc_traceback=exc.__traceback__)
+            threading.excepthook(args)
+            sys.unraisablehook(args)
         self.original.assert_called_once()
         self.thread_hook.assert_called_once()
-        text = (self.folder / "logs" / "stockwidget.log").read_text(encoding="utf-8")
-        self.assertIn("PySide6", text)
+        self.unraisable.assert_called_once()
+        text = self.path.read_text(encoding="utf-8")
         self.assertIn("test_diagnostics.py", text)
-        self.assertEqual(text.count("ValueError"), 2)
+        self.assertEqual(text.count("ValueError"), 3)
         self.assertNotIn("sensitive URL", text)
+        self.assertNotIn(str(Path(__file__).parent), text)
+
+    def test_startup_logs_bad_data_in_selected_directory_but_not_missing_defaults(self):
+        with diagnostics.capture_startup_errors(lambda: self.folder):
+            self.assertEqual(load_file("missing.json", directory=self.folder), {})
+            (self.folder / "private.json").write_text("{broken", encoding="utf-8")
+            self.assertEqual(load_file("private.json", directory=self.folder), {})
+            self.assertFalse(self.logs.exists())
+        text = self.path.read_text(encoding="utf-8")
+        self.assertIn("JSONDecodeError", text)
+        self.assertNotIn("private", text)
+        self.assertNotIn("FileNotFoundError", text)
+
+    def test_request_errors_include_safe_reasons_even_if_a_fallback_succeeds(self):
+        diagnostics.enable_diagnostics(self.folder)
+        secret = "https://user:secret@example.invalid/?token=sh600519"
+        instrument = {"market": "sh", "code": "600519"}
+        good = Mock(status_code=200)
+        good.json.return_value = {"tag_name": "v3.0"}
+        with patch("requests.get", side_effect=[
+            requests.exceptions.ProxyError(secret), requests.ReadTimeout(secret),
+            requests.ConnectTimeout(secret), requests.exceptions.SSLError(secret),
+            requests.ConnectionError(secret), Mock(ok=False, status_code=503),
+            requests.ReadTimeout(secret), good, requests.Timeout(secret), requests.Timeout(secret),
+        ]):
+            self.assertFalse(fetch_quote_result({"sh600519": instrument})[0])
+            self.assertFalse(fetch_bars(instrument, "daily").bars)
+            self.assertEqual(request_quote_details(instrument), ({}, {}))
+            with self.assertRaises(CodeDownloadError):
+                fetch_json_from_url(secret)
+            self.assertFalse(github_available())
+            self.assertEqual(find_release().source, "Gitee")
+            with self.assertRaises(UpdateError):
+                download(Release("v3.0", "GitHub"), "test.zip", self.folder, threading.Event(), Mock())
+        text = self.path.read_text(encoding="utf-8")
+        for reason in ("新浪行情 · 代理请求失败", "新浪历史行情 · 读取超时", "新浪财务资料 · 连接超时",
+                       "腾讯内外盘 · 安全连接失败", "代码列表下载 · 连接失败", "HTTP 503",
+                       "GitHub 更新检查 · 读取超时", "GitHub 更新清单 · 请求超时", "Gitee 更新清单 · 请求超时"):
+            self.assertIn(reason, text)
+        for sensitive in ("https://", "example.invalid", "secret", "token", "600519"):
+            self.assertNotIn(sensitive, text)
+
+    def test_caught_cache_errors_do_not_leak_paths_or_break_recovery(self):
+        diagnostics.enable_diagnostics(self.folder)
+        cache = BarCache(self.folder / "private")
+        with patch.object(cache, "_remove_database", side_effect=PermissionError(str(cache.directory))):
+            self.assertFalse(cache.clear())
+        self.assertTrue(cache.clear())
+        text = self.path.read_text(encoding="utf-8")
+        self.assertIn("PermissionError", text)
+        self.assertIn("bar_cache.py", text)
+        self.assertNotIn("private", text)
 
     def test_unwritable_directory_leaves_default_hooks_untouched(self):
-        (self.folder / "logs").touch()
-        diagnostics.enable_windows_diagnostics(self.folder)
+        self.logs.touch()
+        diagnostics.enable_diagnostics(self.folder)
+        diagnostics.log_error("测试错误")
         self.assertIs(sys.excepthook, self.original)
         self.fault.enable.assert_not_called()

@@ -21,7 +21,7 @@ from stockwidget.core.view_options import (
 )
 from stockwidget.core.watchlist import normalize_watchlist
 from stockwidget.core.window_rules import normalize_hide_times
-from stockwidget.diagnostics import events
+from stockwidget.diagnostics import log_error
 from stockwidget.platform.capabilities import (
     bar_mode_supported,
     is_wayland,
@@ -1137,6 +1137,7 @@ class FloatLabel(DragBehaviorMixin, QWidget):
         try:
             seconds = max(1, int(seconds))
         except Exception:
+            log_error("刷新间隔无效")
             return
         self.refresh_seconds = seconds
         if self.timer is not None:
@@ -1520,7 +1521,6 @@ class FloatLabel(DragBehaviorMixin, QWidget):
         event.accept()
         if sys.platform == "win32":
             # 先退出 Windows 右键消息分发，再创建弹窗，避免嵌套事件循环。
-            events.info("float context requested")
             QTimer.singleShot(0, self, lambda: self.show_context_menu(pos) if self.isVisible() else None)
         else:
             self.show_context_menu(pos)
@@ -1592,21 +1592,17 @@ class FloatLabel(DragBehaviorMixin, QWidget):
         active = getattr(self, "_context_menu", None)
         if active is not None:
             active.close()
-        events.info("%s context build", surface)
         menu = self.build_context_menu(surface)
         self._context_menu = menu
 
         def cleanup():
             if self._context_menu is menu:
                 self._context_menu = None
-            events.info("%s context hide", surface)
             menu.deleteLater()
 
         menu.aboutToHide.connect(cleanup)
         try:
-            events.info("%s context popup", surface)
             menu.popup(global_pos)
-            events.info("%s context popup returned", surface)
         except Exception:
             cleanup()
             raise
@@ -1668,7 +1664,7 @@ class FloatLabel(DragBehaviorMixin, QWidget):
             if popup is not None and popup is not self and not self.isAncestorOf(popup):
                 return
         except Exception:
-            pass
+            log_error("窗口置顶状态检查失败")
         ensure_topmost(self)
 
     def _toggle_bar_mode(self):
