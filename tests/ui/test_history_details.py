@@ -790,6 +790,38 @@ class HistoryDetailsTests(HistoryTestCase):
         self.assertEqual(captured[-1], ())
         chart.set_native_crosshair_badges(False, captured.append)
 
+    def test_crosshair_replaces_intersecting_axis_text_until_pointer_leaves(self):
+        _, window = self.make_window(chart_enabled=True, chart_bg_blur=False)
+        window.history.open_row("float", 0)
+        self.wait_ready(window)
+        chart = window.history.dialog.chart
+        chart.set_native_crosshair_badges(True, lambda badges: None)
+        draw_text = QPainter.drawText
+
+        def ticks():
+            rendered = []
+
+            def record(painter, *args):
+                if args and isinstance(args[0], QRectF):
+                    rendered.append((QRectF(args[0]), args[-1]))
+                return draw_text(painter, *args)
+
+            with patch.object(QPainter, "drawText", record):
+                chart.grab()
+            return rendered
+
+        chart.set_pointer(None)
+        original = ticks()
+        chart.set_pointer(chart._plot.topLeft() + QPointF(1, 3))
+        remaining = ticks()
+        reserved = [item[1] for item in chart._last_crosshair_badges]
+        self.assertEqual(len(reserved), 3)
+        self.assertGreaterEqual(len(original) - len(remaining), 3)
+        self.assertTrue(remaining)
+        self.assertFalse(any(rect.intersects(badge) for rect, _ in remaining for badge in reserved))
+        QApplication.sendEvent(chart, QEvent(QEvent.Leave))
+        self.assertEqual(ticks(), original)
+
     def test_feature_toggles_anchor_top_right_and_clamp_only_at_screen_edges(self):
         _, window = self.make_window(chart_enabled=True, chart_order_book_enabled=False, chart_details_enabled=False)
         history = window.history

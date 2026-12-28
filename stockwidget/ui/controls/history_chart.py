@@ -580,7 +580,15 @@ class HistoryChart(QWidget):
             self._candle_layer = None
             geometry = self._paint_series(painter)
         if geometry:
-            self._draw_crosshair(painter, *geometry)
+            scales, ticks = geometry
+            self._draw_crosshair(painter, *scales)
+            # 坐标标签可能由 macOS 原生层绘制。两种绘制方式都为十字线留出整块文字空间。
+            reserved = [badge[1].adjusted(-1, -1, 1, 1) for badge in self._last_crosshair_badges]
+            painter.setFont(self._axis_font())
+            painter.setPen(self.palette().text().color())
+            for rect, alignment, text in ticks:
+                if not any(rect.intersects(area) for area in reserved):
+                    painter.drawText(rect, alignment, text)
 
     def _paint_series(self, painter):
         palette = self.palette()
@@ -641,20 +649,22 @@ class HistoryChart(QWidget):
         frame_color = QColor(text_color)
         frame_color.setAlpha(95 if self.flat else 82)
         reference_y = self._reference_y = y_at(reference) if reference else None
+        ticks = []
 
         def axis_label(price, y):
-            painter.setPen(text_color)
-            painter.drawText(QRectF(card_pad, y - label_height / 2, left - card_pad - 8, label_height),
-                             Qt.AlignRight | Qt.AlignVCenter, self._price(price))
+            ticks.append((QRectF(card_pad, y - label_height / 2, left - card_pad - 8, label_height),
+                          Qt.AlignRight | Qt.AlignVCenter, self._price(price)))
             if reference:
-                painter.drawText(QRectF(plot.right() + 4, y - label_height / 2, right - card_pad - 4, label_height),
-                                 Qt.AlignLeft | Qt.AlignVCenter, self._percent(price))
+                ticks.append((QRectF(plot.right() + 4, y - label_height / 2, right - card_pad - 4, label_height),
+                              Qt.AlignLeft | Qt.AlignVCenter, self._percent(price)))
 
         for i in range(5):
             fraction = i / 4
             y = plot.top() + plot.height() * fraction
             painter.setPen(QPen(frame_color if i in {0, 4} else grid_color, 1))
             painter.drawLine(QPointF(plot.left(), y), QPointF(plot.right(), y))
+            if i == 2 and reference:
+                continue  # 昨收线单独标注。
             if plot.height() >= 4 * label_height or i in {0, 2, 4}:
                 axis_label(high - (high - low) * fraction, y)
         boundaries = ([plot.left() + plot.width() * i / 4 for i in range(5)] if self.view == "intraday" else
@@ -758,17 +768,14 @@ class HistoryChart(QWidget):
                         rect = QRectF((left_px + gap) / ratio, (bottom - height) / ratio,
                                       (right_px - left_px - gap) / ratio, height / ratio)
                         painter.fillRect(rect, color)
-            painter.setPen(text_color)
-            painter.drawText(QRectF(card_pad, volume_rect.top(), left - card_pad - 8, label_height),
-                             Qt.AlignRight, self._volume(max_volume))
+            ticks.append((QRectF(card_pad, volume_rect.top(), left - card_pad - 8, label_height),
+                          Qt.AlignRight, self._volume(max_volume)))
             if volume_rect.height() >= label_height * 2 + 4:
-                painter.drawText(QRectF(card_pad, volume_rect.bottom() - label_height, left - card_pad - 8, label_height),
-                                 Qt.AlignRight | Qt.AlignBottom, "0")
+                ticks.append((QRectF(card_pad, volume_rect.bottom() - label_height, left - card_pad - 8, label_height),
+                              Qt.AlignRight | Qt.AlignBottom, "0"))
             painter.setRenderHint(QPainter.Antialiasing, True)
-        painter.setPen(text_color)
-        for rect, label in self._time_labels():
-            painter.drawText(rect, Qt.AlignCenter, label)
-        return low, high, max_volume, left, right, label_height
+        ticks.extend((rect, Qt.AlignCenter, label) for rect, label in self._time_labels())
+        return (low, high, max_volume, left, right, label_height), ticks
 
     def _time_labels(self):
         """Keep both endpoints and omit intermediate ticks that would overlap."""
