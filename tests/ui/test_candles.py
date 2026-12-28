@@ -3,10 +3,10 @@
 from dataclasses import replace
 from unittest.mock import Mock, patch
 
-from PySide6.QtCore import QPoint, QPointF, Qt
-from PySide6.QtGui import QColor, QWheelEvent
+from PySide6.QtCore import QEvent, QPoint, QPointF, Qt
+from PySide6.QtGui import QColor, QHelpEvent, QWheelEvent
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QToolTip
 
 from stockwidget.core.candles import CandleViewport, aggregate_candles
 from stockwidget.data.bar_cache import BarCache
@@ -275,15 +275,60 @@ class CandleViewTests(HistoryTestCase):
         history = window.history
         series = history._series_for(history.instrument, "daily")
         result = series.result
+        self.app.processEvents()
+        geometry = dialog.geometry(), dialog.chart.geometry()
         series.result = replace(result, stale=True, cached=True, message="新浪历史行情请求超时")
         history._render(series, "daily")
         self.wheel(dialog.chart, -5)
-        self.assertIn("缓存（更新失败）", dialog.status.text())
-        self.assertEqual(dialog.status.toolTip(), "新浪历史行情请求超时")
+        self.assertEqual((dialog.geometry(), dialog.chart.geometry()), geometry)
+        status = dialog.status
+        self.assertTrue(status.isVisible())
+        self.assertEqual(status.text(), "")
+        self.assertIn("缓存", status.toolTip())
+        self.assertIn("新浪历史行情请求超时", status.toolTip())
+        self.assertEqual(status.accessibleDescription(), status.toolTip())
+        self.assertFalse(dialog.ui.chart_readout.geometry().intersects(status.geometry()))
+        self.assertEqual(status.geometry().bottomRight(), dialog.rect().bottomRight() - QPoint(8, 8))
+        image = status.grab().toImage()
+        yellow = sum(1 for x in range(image.width()) for y in range(image.height())
+                     if (color := image.pixelColor(x, y)).red() > 230 and color.green() > 170 and color.blue() < 100)
+        self.assertGreater(yellow, 35 * image.devicePixelRatio() ** 2)
+        pos = status.rect().center()
+        self.app.sendEvent(status, QHelpEvent(QEvent.ToolTip, pos, status.mapToGlobal(pos)))
+        self.assertEqual(QToolTip.text(), status.toolTip())
+        QToolTip.hideText()
+        with patch.object(QToolTip, "showText") as show:
+            QTest.mouseClick(status, Qt.LeftButton)
+            show.assert_called_once_with(status.mapToGlobal(pos), status.toolTip(), status)
+        self.assertTrue(dialog.isVisible())
         series.result = result
         history._render(series, "daily")
-        self.assertNotIn("更新失败", dialog.status.text())
-        self.assertNotIn("请求超时", dialog.status.toolTip())
+        self.assertTrue(status.isHidden())
+        self.assertEqual((status.accessibleDescription(), status.toolTip()), ("", ""))
+
+    def test_warning_stays_in_corner_with_order_book_and_hides_in_overview(self):
+        _, window = self.make_window(chart_enabled=True, chart_order_book_enabled=True)
+        history = window.history
+        history.open_row("float", 0)
+        self.wait_ready(window)
+        dialog = history.dialog
+        dialog.resize(dialog.minimumSize())
+        self.app.processEvents()
+        size = dialog.size()
+        dialog.set_status("历史更新失败", stale=True)
+        self.app.processEvents()
+        corner = dialog.status.geometry()
+        self.assertEqual(dialog.size(), size)
+        self.assertEqual(corner.bottomRight(), dialog.rect().bottomRight() - QPoint(8, 8))
+        self.assertGreater(corner.top(), dialog.order_book.geometry().bottom())
+        self.assertGreaterEqual(dialog.order_book.height(), dialog.order_book.minimumHeight())
+        dialog.set_overview_mode(True)
+        self.assertTrue(dialog.status.isHidden())
+        dialog.set_overview_mode(False)
+        self.assertTrue(dialog.status.isVisible())
+        dialog.set_order_book(False)
+        self.app.processEvents()
+        self.assertFalse(dialog.status.geometry().intersects(dialog.ui.chart_readout.geometry()))
 
     def test_all_periods_are_navigable_at_minimum_size_and_minutes_never_move_window(self):
         window, dialog = self.open_candles()

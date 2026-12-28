@@ -832,7 +832,8 @@ class HistoryUITests(HistoryTestCase):
         window.history.cache.get.side_effect = None
         window.history.open_row("float", 0)
         QTest.qWait(50)
-        self.assertIn("暂无可用历史数据", window.history.dialog.status.text())
+        self.assertIn("暂无可用历史数据", window.history.dialog.status.toolTip())
+        self.assertTrue(window.history.dialog.status.isVisible())
         self.assertFalse(window.history.dialog.chart.grab().isNull())
 
     def test_native_data_release_opens_chart_only_below_drag_threshold(self):

@@ -187,6 +187,25 @@ def _line_icon(path, size, device_pixel_ratio, palette):
     return icon
 
 
+def history_warning_icon(device_pixel_ratio: float) -> QIcon:
+    size = max(16, round(16 * device_pixel_ratio))
+    pixmap = QPixmap(size, size)
+    pixmap.setDevicePixelRatio(size / 16)
+    pixmap.fill(Qt.transparent)
+    with QPainter(pixmap) as painter:
+        painter.setRenderHint(QPainter.Antialiasing)
+        painter.setPen(QPen(QColor("#c58a08"), .7))
+        painter.setBrush(QColor("#ffce36"))
+        painter.drawEllipse(QRectF(1, 1, 14, 14))
+        ink = QColor("#382800")
+        painter.setPen(QPen(ink, 1.8, Qt.SolidLine, Qt.RoundCap))
+        painter.drawLine(QPointF(8, 4.3), QPointF(8, 8.6))
+        painter.setPen(Qt.NoPen)
+        painter.setBrush(ink)
+        painter.drawEllipse(QPointF(8, 11.5), 1.05, 1.05)
+    return QIcon(pixmap)
+
+
 def color_swatch_icon(color: QColor, device_pixel_ratio: float = 1.0) -> QIcon:
     """按屏幕像素比绘制无描边圆形色标，避免高 DPI 缩放发糊。"""
     ratio = max(1.0, float(device_pixel_ratio))
@@ -1036,9 +1055,8 @@ def apply_history_theme(widget, dark, palette, foreground=None, background=None)
                             (QPalette.Button, button), (QPalette.Mid, mid),
                             (QPalette.PlaceholderText, placeholder)):
             palette.setColor(role, QColor(color))
-    extra = ""
+    extra = "QToolButton#status { padding: 0; border: none; background: transparent; }"
     if floating:
         # Floating foreground and background are independent of the settings theme.
-        extra = ("QPushButton:disabled { color: palette(button-text); }"
-                 f"QLabel#status {{ color: rgba({foreground.red()}, {foreground.green()}, {foreground.blue()}, 0.8); }}")
+        extra += "QPushButton:disabled { color: palette(button-text); }"
     apply_settings_theme(widget, dark, palette, extra_stylesheet=extra)

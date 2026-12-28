@@ -1028,7 +1028,8 @@ class HistoryDetailsTests(HistoryTestCase):
         self.assertIn("量 ", readout[0])
         self.assertNotIn("均", "".join(readout))
         self.assertNotIn("MA5", readout[0])
-        self.assertEqual(popup.ui.chart_readout.height(), QFontMetrics(chart.axis_font(popup.font())).height() + 2)
+        self.assertEqual(popup.ui.chart_readout.height(),
+                         max(popup.status.height(), QFontMetrics(chart.axis_font(popup.font())).height() + 2))
         expected_latest_ma = chart.ma_values()
         for period in (5, 10, 20, 30, 60):
             self.assertEqual(getattr(popup.ui, f"cb_ma{period}").subtext(), expected_latest_ma[period])

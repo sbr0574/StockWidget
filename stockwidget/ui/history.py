@@ -49,7 +49,7 @@ from stockwidget.ui.controls.history_chart import (
 from stockwidget.ui.controls.history_details import QuoteExtendedOverlay
 from stockwidget.ui.generated.ui_history import Ui_HistoryDialog
 from stockwidget.ui.controls.style import (
-    apply_history_theme, details_icon, is_dark_theme, market_overview_icon,
+    apply_history_theme, details_icon, history_warning_icon, is_dark_theme, market_overview_icon,
     navigation_arrow_icon, order_book_icon, pin_icon, theme_palette, volume_icon,
 )
 from stockwidget.ui.menus import build_history_menu
@@ -181,7 +181,7 @@ class HistoryDialog(QDialog):
         self.chart.flat = self.order_book.flat = self.market_overview.flat = self.quote_header.flat = True
         self.chart.readout_changed.connect(self._update_readout)
         self.chart.readout_layout_changed.connect(self._sync_readout_height)
-        self._title_text = self._status_text = self._status_detail = ""
+        self._title_text = self._status_text = ""
         for period in MA_PERIODS:
             getattr(self.ui, f"cb_ma{period}").set_subtext("—")
         self._sync_fixed_row_heights()
@@ -190,6 +190,8 @@ class HistoryDialog(QDialog):
         self.order_book.hide()
         self.ui.ma_row.hide()
         self.status.hide()
+        self.status.setIconSize(QSize(16, 16))
+        self.status.clicked.connect(self._show_status)
         self._sync_readout_height()
         self.view_group = QButtonGroup(self)
         self._view = "intraday"
@@ -582,7 +584,7 @@ class HistoryDialog(QDialog):
 
     def update_size_limits(self, bounds=None):
         self.ensurePolished()
-        self.status.ensurePolished()
+        self._place_status()
         self._sync_fixed_row_heights()
         screen = QApplication.screenAt(self.frameGeometry().center()) or QApplication.primaryScreen()
         bounds = bounds or screen.availableGeometry()
@@ -616,13 +618,12 @@ class HistoryDialog(QDialog):
             chart_min = self.chart.minimumSize()
             overview_min = self.market_overview.minimumSize()
             readout_h = max(self.ui.chart_readout.minimumHeight(), self.ui.chart_readout.sizeHint().height())
-            status_h = max(self.status.minimumHeight(), self.status.sizeHint().height(), self.status.fontMetrics().height())
             book_min_w, book_min_h = self.order_book.unified_minimum_size()
             left_intraday_w = max(toolbar_min.width(), chart_min.width(), overview_min.width())
             left_daily_w = max(left_intraday_w, ma_min.width())
             left_intraday_h = toolbar_min.height() + left_gap + chart_min.height() + left_gap + readout_h
             left_daily_h = max(left_intraday_h + left_gap + ma_min.height(), overview_min.height())
-            overhead_h = vertical + title_min.height() + v_gap + v_gap + status_h
+            overhead_h = vertical + title_min.height() + v_gap
             details_h = (self.quote_header.basic_height() + v_gap) if self._details_enabled else 0
             no_book_w = horizontal + max(title_min.width(), left_daily_w, self.quote_header.minimumWidth())
             no_book_h = overhead_h + left_daily_h
@@ -630,7 +631,7 @@ class HistoryDialog(QDialog):
             if self._book_enabled:
                 book_w = book_min_w + self.ui.content_layout.spacing()
                 with_book_w = max(no_book_w, horizontal + left_intraday_w + book_w)
-                with_book_h = overhead_h + details_h + max(left_daily_h, book_min_h)
+                with_book_h = overhead_h + details_h + max(left_daily_h, book_min_h + self.status.height())
                 content_with_book = QSize(with_book_w, with_book_h).expandedTo(content)
             else:
                 content_with_book = QSize(no_book_w, no_book_h + details_h).expandedTo(content)
@@ -762,7 +763,7 @@ class HistoryDialog(QDialog):
         set_macos_window_resizable(self, False)
         self._has_shown = True
         self.layout().activate()
-        self._elide_labels()
+        self._elide_title()
         self._sync_native_blur()
         if self._bg_blur and is_cocoa():
             QTimer.singleShot(0, self, lambda: self._sync_native_blur() if self.isVisible() else None)
@@ -787,26 +788,44 @@ class HistoryDialog(QDialog):
     def set_title(self, text):
         self._title_text = text
         self.setWindowTitle(text)
-        self._elide_labels()
+        self._elide_title()
 
     def set_status(self, text, *, stale=False):
-        self._status_text = "缓存（更新失败）" if stale else text
-        self._status_detail = text if stale and text != self._status_text else ""
-        self.status.setVisible(bool(self._status_text) and not self._overview_mode)
-        self._elide_labels()
+        if stale and "缓存" not in text:
+            text = "正在显示缓存数据\n" + (text or "历史行情更新失败")
+        if text == self._status_text:
+            return
+        if self._status_text and QToolTip.text() == self._status_text:
+            QToolTip.hideText()
+        self._status_text = text
+        self.status.setToolTip(text)
+        self.status.setAccessibleDescription(text)
+        self._place_status()
+        self.status.setVisible(bool(text) and not self._overview_mode)
+        self.layout().activate()
+        self._sync_readout_height()
 
-    def _elide_labels(self):
-        for label, text, detail in ((self.title, self._title_text, ""),
-                                    (self.status, self._status_text, self._status_detail)):
-            visible = label.fontMetrics().elidedText(text, Qt.ElideRight, max(1, label.width()))
-            label.setText(visible)
-            label.setToolTip(detail or (text if visible != text else ""))
+    def _place_status(self):
+        # 图表读数与盘口各自占满一列，图标放在当前最右侧一列的底部。
+        target = self.ui.readout_layout if self.order_book.isHidden() else self.ui.book_layout
+        if target.indexOf(self.status) == -1:
+            self.ui.readout_layout.removeWidget(self.status)
+            self.ui.book_layout.removeWidget(self.status)
+            target.addWidget(self.status, 0, Qt.AlignRight | Qt.AlignVCenter)
+
+    def _show_status(self):
+        QToolTip.showText(self.status.mapToGlobal(self.status.rect().center()), self._status_text, self.status)
+
+    def _elide_title(self):
+        text = self.title.fontMetrics().elidedText(self._title_text, Qt.ElideRight, max(1, self.title.width()))
+        self.title.setText(text)
+        self.title.setToolTip(self._title_text if text != self._title_text else "")
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
         self.layout().activate()
         self._sync_readout_height()
-        self._elide_labels()
+        self._elide_title()
         self.extended_details.set_exclude_ohl(self.quote_header.shows_ohl_column())
         if self.extended_details.isVisible():
             self._position_extended_details()
@@ -845,7 +864,7 @@ class HistoryDialog(QDialog):
                 font.setPointSizeF(max(1.0, base_font.pointSizeF() * scale))
         if label.font() != font:
             label.setFont(font)
-        height = metrics.height() + 2
+        height = max(self.status.height(), metrics.height() + 2)
         if label.minimumHeight() != height or label.maximumHeight() != height:
             label.setFixedHeight(height)
             self.update_size_limits()
@@ -869,6 +888,7 @@ class HistoryDialog(QDialog):
 
     def _set_navigation_icons(self):
         ratio, palette = self.devicePixelRatioF(), self.palette()
+        self.status.setIcon(history_warning_icon(ratio))
         self.volume_button.setIcon(volume_icon(ratio, palette))
         self.order_book_button.setIcon(order_book_icon(ratio, palette))
         self.details_button.setIcon(details_icon(ratio, palette))

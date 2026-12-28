@@ -10,7 +10,7 @@
     <height>340</height>
    </rect>
   </property>
-  <layout class="QVBoxLayout" name="chart_layout" stretch="0,0,1,0">
+  <layout class="QVBoxLayout" name="chart_layout" stretch="0,0,1">
    <property name="sizeConstraint">
     <enum>QLayout::SizeConstraint::SetNoConstraint</enum>
    </property>
@@ -611,46 +611,69 @@
         <widget class="MarketOverviewWidget" name="market_overview" />
        </item>
        <item>
-        <widget class="QLabel" name="chart_readout">
-         <property name="wordWrap">
-          <bool>false</bool>
+        <layout class="QHBoxLayout" name="readout_layout" stretch="1,0">
+         <property name="spacing">
+          <number>3</number>
          </property>
-         <property name="text">
-          <string>价格 — (—)  均 —  量 —</string>
-         </property>
-         <property name="textInteractionFlags">
-          <set>Qt::TextInteractionFlag::TextSelectableByMouse</set>
-         </property>
-         <property name="sizePolicy">
-          <sizepolicy hsizetype="Ignored" vsizetype="Preferred">
-           <horstretch>0</horstretch>
-           <verstretch>0</verstretch>
-          </sizepolicy>
-         </property>
-        </widget>
+         <item>
+          <widget class="QLabel" name="chart_readout">
+           <property name="wordWrap">
+            <bool>false</bool>
+           </property>
+           <property name="text">
+            <string>价格 — (—)  均 —  量 —</string>
+           </property>
+           <property name="textInteractionFlags">
+            <set>Qt::TextInteractionFlag::TextSelectableByMouse</set>
+           </property>
+           <property name="sizePolicy">
+            <sizepolicy hsizetype="Ignored" vsizetype="Preferred">
+             <horstretch>0</horstretch>
+             <verstretch>0</verstretch>
+            </sizepolicy>
+           </property>
+          </widget>
+         </item>
+         <item>
+          <widget class="QToolButton" name="status">
+           <property name="minimumSize">
+            <size>
+             <width>18</width>
+             <height>16</height>
+            </size>
+           </property>
+           <property name="maximumSize">
+            <size>
+             <width>18</width>
+             <height>16</height>
+            </size>
+           </property>
+           <property name="cursor">
+            <cursorShape>PointingHandCursor</cursorShape>
+           </property>
+           <property name="accessibleName">
+            <string>查看图表提示</string>
+           </property>
+           <property name="autoRaise">
+            <bool>true</bool>
+           </property>
+          </widget>
+         </item>
+        </layout>
        </item>
       </layout>
      </item>
      <item>
-      <widget class="OrderBookWidget" name="order_book" />
+      <layout class="QVBoxLayout" name="book_layout">
+       <property name="spacing">
+        <number>0</number>
+       </property>
+       <item>
+        <widget class="OrderBookWidget" name="order_book" />
+       </item>
+      </layout>
      </item>
     </layout>
-   </item>
-   <item>
-    <widget class="QLabel" name="status">
-     <property name="sizePolicy">
-      <sizepolicy hsizetype="Ignored" vsizetype="Fixed">
-       <horstretch>0</horstretch>
-       <verstretch>0</verstretch>
-      </sizepolicy>
-     </property>
-     <property name="settingDescription" stdset="0">
-      <bool>true</bool>
-     </property>
-     <property name="textInteractionFlags">
-      <set>Qt::TextInteractionFlag::TextSelectableByMouse</set>
-     </property>
-    </widget>
    </item>
   </layout>
  </widget>

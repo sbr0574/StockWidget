@@ -17,7 +17,7 @@ from PySide6.QtGui import (QBrush, QColor, QConicalGradient, QCursor,
     QPalette, QPixmap, QRadialGradient, QTransform)
 from PySide6.QtWidgets import (QApplication, QDialog, QHBoxLayout, QLabel,
     QLayout, QPushButton, QSizePolicy, QSpacerItem,
-    QVBoxLayout, QWidget)
+    QToolButton, QVBoxLayout, QWidget)
 
 from stockwidget.ui.controls.history_chart import HistoryChart
 from stockwidget.ui.controls.history_details import (HistoryQuoteHeader, MarketOverviewWidget, OrderBookWidget)
@@ -260,6 +260,9 @@ class Ui_HistoryDialog(object):
 
         self.left_layout.addWidget(self.market_overview)
 
+        self.readout_layout = QHBoxLayout()
+        self.readout_layout.setSpacing(3)
+        self.readout_layout.setObjectName(u"readout_layout")
         self.chart_readout = QLabel(HistoryDialog)
         self.chart_readout.setObjectName(u"chart_readout")
         self.chart_readout.setWordWrap(False)
@@ -270,33 +273,40 @@ class Ui_HistoryDialog(object):
         sizePolicy1.setHeightForWidth(self.chart_readout.sizePolicy().hasHeightForWidth())
         self.chart_readout.setSizePolicy(sizePolicy1)
 
-        self.left_layout.addWidget(self.chart_readout)
+        self.readout_layout.addWidget(self.chart_readout)
+
+        self.status = QToolButton(HistoryDialog)
+        self.status.setObjectName(u"status")
+        self.status.setMinimumSize(QSize(18, 16))
+        self.status.setMaximumSize(QSize(18, 16))
+        self.status.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
+        self.status.setAutoRaise(True)
+
+        self.readout_layout.addWidget(self.status)
+
+        self.readout_layout.setStretch(0, 1)
+
+        self.left_layout.addLayout(self.readout_layout)
 
         self.left_layout.setStretch(2, 1)
         self.left_layout.setStretch(3, 1)
 
         self.content_layout.addLayout(self.left_layout)
 
+        self.book_layout = QVBoxLayout()
+        self.book_layout.setSpacing(0)
+        self.book_layout.setObjectName(u"book_layout")
         self.order_book = OrderBookWidget(HistoryDialog)
         self.order_book.setObjectName(u"order_book")
 
-        self.content_layout.addWidget(self.order_book)
+        self.book_layout.addWidget(self.order_book)
+
+
+        self.content_layout.addLayout(self.book_layout)
 
         self.content_layout.setStretch(0, 1)
 
         self.chart_layout.addLayout(self.content_layout)
-
-        self.status = QLabel(HistoryDialog)
-        self.status.setObjectName(u"status")
-        sizePolicy2 = QSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
-        sizePolicy2.setHorizontalStretch(0)
-        sizePolicy2.setVerticalStretch(0)
-        sizePolicy2.setHeightForWidth(self.status.sizePolicy().hasHeightForWidth())
-        self.status.setSizePolicy(sizePolicy2)
-        self.status.setProperty(u"settingDescription", True)
-        self.status.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-
-        self.chart_layout.addWidget(self.status)
 
         self.chart_layout.setStretch(2, 1)
 
@@ -373,5 +383,8 @@ class Ui_HistoryDialog(object):
         self.cb_ma30.setText(QCoreApplication.translate("HistoryDialog", u"MA30", None))
         self.cb_ma60.setText(QCoreApplication.translate("HistoryDialog", u"MA60", None))
         self.chart_readout.setText(QCoreApplication.translate("HistoryDialog", u"\u4ef7\u683c \u2014 (\u2014)  \u5747 \u2014  \u91cf \u2014", None))
+#if QT_CONFIG(accessibility)
+        self.status.setAccessibleName(QCoreApplication.translate("HistoryDialog", u"\u67e5\u770b\u56fe\u8868\u63d0\u793a", None))
+#endif // QT_CONFIG(accessibility)
         pass
     # retranslateUi
