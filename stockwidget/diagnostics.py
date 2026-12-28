@@ -1,10 +1,11 @@
 """仅在本地记录错误。日志不包含异常原文、源码、局部变量或请求参数。"""
 
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 import faulthandler
 import logging
 from logging.handlers import MemoryHandler, RotatingFileHandler
 from pathlib import Path
+import re
 import sys
 import threading
 import traceback
@@ -138,3 +139,51 @@ def capture_startup_errors(data_directory):
         if events.handlers:
             early.setTarget(events.handlers[0])
         early.close()
+
+
+def _log_files(directory):
+    """统计和清理使用同一范围，不跟随链接，也不删除目录中的其他文件。"""
+    folder = Path(directory).absolute() / "logs"
+    if folder.is_symlink() or folder.is_junction():
+        raise OSError("日志目录不能是链接")
+    try:
+        return [
+            path for path in folder.iterdir()
+            if re.fullmatch(r".+\.log(?:\.\d+)?", path.name) and not path.is_symlink() and path.is_file()
+        ]
+    except FileNotFoundError:
+        return []
+
+
+def log_size_bytes(directory) -> int:
+    try:
+        return sum(path.stat().st_size for path in _log_files(directory))
+    except OSError:
+        return 0
+
+
+def clear_logs(directory) -> bool:
+    handler = next((h for h in events.handlers if isinstance(h, _ErrorLog)), None)
+    # 与写入和轮换互斥。Windows 不能删除已打开的文件，原地截断也能保留崩溃钩子的描述符。
+    with handler.lock if handler else nullcontext():
+        streams = {}
+        if handler:
+            for stream in (handler.stream, handler.crash_stream):
+                if stream is not None:
+                    streams[Path(stream.name).absolute()] = stream
+        try:
+            files = _log_files(directory)
+        except OSError:
+            return False
+        cleared = True
+        for path in files:
+            try:
+                if path in streams:
+                    stream = streams[path]
+                    stream.seek(0)
+                    stream.truncate()
+                else:
+                    path.unlink(missing_ok=True)
+            except OSError:
+                cleared = False
+        return cleared

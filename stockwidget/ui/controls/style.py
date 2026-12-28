@@ -432,6 +432,9 @@ QLabel[settingDescription="true"] {{
     font-size: 12px;
     font-weight: normal;
 }}
+QLabel#cache_size_label {{
+    font-size: 11px;
+}}
 QLabel[quoteCaption="true"] {{
     color: {description};
 }}

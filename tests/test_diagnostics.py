@@ -134,3 +134,44 @@ class DiagnosticsTests(unittest.TestCase):
         diagnostics.log_error("测试错误")
         self.assertIs(sys.excepthook, self.original)
         self.fault.enable.assert_not_called()
+
+    def test_clear_truncates_open_logs_removes_backups_and_keeps_logging(self):
+        diagnostics.enable_diagnostics(self.folder)
+        diagnostics.log_error("清理前错误")
+        self.log.handlers[0].doRollover()
+        diagnostics.log_error("另一个错误")
+        crash = self.fault.enable.call_args.kwargs["file"]
+        crash.write("old crash")
+        crash.flush()
+        (self.logs / "crash.log.1").write_bytes(b"previous crash")
+        expected = sum(path.stat().st_size for path in self.logs.iterdir())
+        (self.logs / "notes.txt").write_bytes(b"keep")
+        self.assertEqual(diagnostics.log_size_bytes(self.folder), expected)
+        self.assertTrue(diagnostics.clear_logs(self.folder))
+        self.assertEqual(diagnostics.log_size_bytes(self.folder), 0)
+        self.assertFalse((self.logs / "stockwidget.log.1").exists())
+        self.assertFalse((self.logs / "crash.log.1").exists())
+        self.assertTrue((self.logs / "notes.txt").exists())
+        self.fault.disable.assert_not_called()
+        crash.write("new crash")
+        crash.flush()
+        self.assertEqual((self.logs / "crash.log").read_bytes(), b"new crash")
+        diagnostics.log_error("清理后错误")
+        text = self.path.read_text(encoding="utf-8")
+        self.assertIn("清理后错误", text)
+        self.assertNotIn("另一个错误", text)
+
+    def test_clear_does_not_follow_a_link_to_another_directory(self):
+        other = self.folder / "other"
+        other.mkdir()
+        file = other / "stockwidget.log"
+        file.write_bytes(b"unrelated")
+        try:
+            self.logs.symlink_to(other, target_is_directory=True)
+        except OSError:
+            self.skipTest("当前系统不允许创建目录链接")
+        diagnostics.enable_diagnostics(self.folder)
+        self.assertFalse(self.log.handlers)
+        self.assertEqual(diagnostics.log_size_bytes(self.folder), 0)
+        self.assertFalse(diagnostics.clear_logs(self.folder))
+        self.assertEqual(file.read_bytes(), b"unrelated")

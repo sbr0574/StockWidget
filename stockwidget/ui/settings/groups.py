@@ -31,7 +31,7 @@ from stockwidget.core.view_options import (
     MAX_TASKBAR_ROWS,
     MAX_TASKBAR_TWO_LINE_ROWS,
 )
-from stockwidget.diagnostics import log_error
+from stockwidget.diagnostics import clear_logs, log_error, log_size_bytes
 from stockwidget.platform.capabilities import bar_mode_supported, menubar_supported, taskbar_supported
 from stockwidget.ui.controls.style import set_color_button
 
@@ -642,6 +642,7 @@ class DataDirectorySettings(_SettingsGroup):
             choose=self._control(QPushButton, "btn_data_directory"),
             open=self._control(QPushButton, "btn_open_cache_dir"),
             clear=self._control(QPushButton, "btn_clear_cache"),
+            size_label=self._control(QLabel, "cache_size_label"),
         )
         self.choose.setEnabled(app is not None)
         self.choose.clicked.connect(self._choose_directory)
@@ -652,14 +653,14 @@ class DataDirectorySettings(_SettingsGroup):
         self.sync()
 
     def _refresh_cache_size(self):
-        size = directory_size_bytes(history_cache_dir())
-        self.clear.setText(f"清理缓存（{format_byte_size(size)}）")
+        size = directory_size_bytes(history_cache_dir()) + log_size_bytes(config_paths())
+        self.size_label.setText(format_byte_size(size))
 
     def _sync(self):
         pending = self.app.pending_data_directory if self.app is not None else None
         self.path.setText(pending or config_paths())
         error = self.app.save_error if self.app is not None else ""
-        self.status.setText(error or ("目录已复制，重启后使用新位置。重启前的缓存仍保存在原目录。" if pending else ""))
+        self.status.setText(error or ("目录已复制，重启后使用新位置。重启前的缓存和日志仍保存在原目录。" if pending else ""))
         self.status.setVisible(bool(self.status.text()))
         self._refresh_cache_size()
 
@@ -693,7 +694,12 @@ class DataDirectorySettings(_SettingsGroup):
             self._tooltip(self.open, "无法打开程序数据目录，请检查目录权限。")
 
     def _clear_cache(self):
-        cleared = self.app.clear_history_cache() if self.app is not None else self.source.history.clear_cache()
+        failed = []
+        if not clear_logs(config_paths()):
+            failed.append("错误日志")
+        history_cleared = self.app.clear_history_cache() if self.app is not None else self.source.history.clear_cache()
+        if not history_cleared:
+            failed.append("图表缓存")
         self._refresh_cache_size()
-        message = "已清理图表缓存。" if cleared else "部分图表缓存未能清理，请稍后重试。"
+        message = f"部分{'和'.join(failed)}未能清理，请稍后重试。" if failed else "已清理图表缓存和错误日志。"
         self._tooltip(self.clear, message)
