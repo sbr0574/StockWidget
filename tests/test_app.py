@@ -436,8 +436,7 @@ class AppShutdownTests(SettingsTestCase):
 
             App.open_settings(owner)
             second_dlg = owner.settings_dlg
-            self.assertIsNot(second_dlg, first_dlg)
-            self.addCleanup(lambda: delete(second_dlg) if second_dlg is not None else None)
+            self.assertIs(second_dlg, first_dlg)
             self.assertEqual(second_dlg.ui.settings_pages.currentIndex(), 3)
 
             # Explicit page="about" switches an already-open dialog to About (5).
@@ -451,9 +450,27 @@ class AppShutdownTests(SettingsTestCase):
             # Closing after About remembers About (5) on next normal open.
             App.open_settings(owner)
             third_dlg = owner.settings_dlg
-            self.addCleanup(lambda: delete(third_dlg) if third_dlg is not None else None)
+            self.assertIs(third_dlg, first_dlg)
             self.assertEqual(third_dlg.ui.settings_pages.currentIndex(), 5)
             third_dlg.close()
+
+            editor = first_dlg.watchlist_editor
+            with patch.object(editor, "set_quotes", wraps=editor.set_quotes) as render:
+                for _ in range(20):
+                    App.open_settings(owner, page="watchlist")
+                    self.assertIs(owner.settings_dlg, first_dlg)
+                    first_dlg.close()
+                    self.qt_app.processEvents()
+                self.assertEqual(render.call_count, 20)
+                render.reset_mock()
+                window.quotes.quotes_updated.emit()
+                render.assert_not_called()
+                App.open_settings(owner, page="about")
+                window.quotes.quotes_updated.emit()
+                render.assert_not_called()
+                first_dlg.show_page("watchlist")
+                render.assert_called_once()
+                first_dlg.close()
 
             # A fresh app session starts back on page 0 (watchlist).
             fresh_owner = SimpleNamespace(**{**owner.__dict__, "settings_dlg": None, "_last_settings_page": 0})

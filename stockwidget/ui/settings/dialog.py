@@ -151,6 +151,7 @@ class SettingsDialog(QDialog):
         self.win = win
         self.app = app
         self._use_gitee_links = False
+        self._hidden_sources = None
         self._manual_version_status = None
         self._manual_version_error = ""
         self._applied_dark = False
@@ -203,7 +204,6 @@ class SettingsDialog(QDialog):
         self.show_page(start_page)
         install_settings_controls(self)
         self._apply_theme_stylesheet()
-        self._sync_watchlist_quotes()
         win = self.win
         self.destroyed.connect(
             lambda *_args, target=win: target.set_watchlist_page_visible(False) if isValid(target) else None
@@ -212,7 +212,9 @@ class SettingsDialog(QDialog):
         QApplication.instance().paletteChanged.connect(self._apply_theme_stylesheet)
         self.github_check_finished.connect(self._on_github_check_finished)
         self.update_check_finished.connect(self._on_update_check_finished)
-        self._start_github_check()
+        # Normal desktop sessions already check releases and know which mirror worked.
+        if self.app is not None and self._updates is None:
+            self._start_github_check()
         # 全局监听鼠标按下：点击设置页空白/其他区域时清除自选列表与指标池的选中
         QApplication.instance().installEventFilter(self)
 
@@ -418,8 +420,13 @@ class SettingsDialog(QDialog):
         if self.ui.settings_pages.currentWidget() is self.ui.general:
             self.data_directory_settings.sync()
 
+    def _watchlist_visible(self):
+        return (isValid(self) and isValid(self.win) and self.isVisible()
+                and self.ui.settings_pages.currentWidget() is self.ui.watchlist
+                and self.watchlist_editor.is_active())
+
     def _sync_watchlist_quotes(self):
-        if not isValid(self) or not isValid(self.win) or not self.watchlist_editor.is_active():
+        if not self._watchlist_visible():
             return
         self.watchlist_editor.set_quotes(
             self.win.quotes.watchlist_quotes(),
@@ -428,7 +435,7 @@ class SettingsDialog(QDialog):
         )
 
     def _sync_watchlist_colors(self):
-        if not isValid(self) or not isValid(self.win) or not self.watchlist_editor.is_active():
+        if not self._watchlist_visible():
             return
         self.watchlist_editor.set_colors(
             up_color=self.win.up_color,
@@ -1154,6 +1161,8 @@ class SettingsDialog(QDialog):
         return None
 
     def eventFilter(self, obj, ev):
+        if not self.isVisible():
+            return False
         if ev.type() == QEvent.Wheel and isinstance(obj, QWidget) and self._widget_in_dialog(obj):
             spin = self._spinbox_for_widget(obj)
             if spin is not None:
@@ -1579,6 +1588,8 @@ class SettingsDialog(QDialog):
         return "close"
 
     def _setup_about(self):
+        if self._updates and self._updates.release:
+            self._use_gitee_links = self._updates.release.source == "Gitee"
         label = self.ui.label_about_info
         label.setWordWrap(True)
         app_version = self.app.app_version if self.app is not None else APP_VERSION
@@ -1739,12 +1750,22 @@ class SettingsDialog(QDialog):
         if self._caption_bar is not None:
             self._caption_bar.sync_window_state()
         sync_macos_dock_icon()
+        if self._hidden_sources is not None:
+            watchlist, codes = self._hidden_sources
+            self._hidden_sources = None
+            if watchlist is not self.win.watchlist:
+                self.watchlist_editor.sync_from_watchlist(self.win.watchlist)
+            if codes is not self.win.codes_list:
+                self.refresh_code_search()
+            self.refresh_data_state()
+            self.refresh_about()
         self.data_directory_settings.sync()
         self._sync_watchlist_page_visibility(self.ui.settings_pages.currentWidget() is self.ui.watchlist)
 
     def hideEvent(self, event):
         super().hideEvent(event)
         sync_macos_dock_icon()
+        self._hidden_sources = self.win.watchlist, self.win.codes_list
         self._sync_watchlist_page_visibility(False)
 
     def closeEvent(self, event):

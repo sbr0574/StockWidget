@@ -232,14 +232,15 @@ class App(QApplication):
             if page is not None
             else getattr(self, "_last_settings_page", 0)
         )
-        if not self.settings_dlg or not self.settings_dlg.isVisible():
+        first_open = self.settings_dlg is None
+        if first_open:
             try:
                 self.settings_dlg = SettingsDialog(self.win, app=self, initial_page=target_page)
             except Exception as exc:
                 log_error("设置窗口初始化失败")
                 QMessageBox.critical(None, "设置窗口错误", f"无法打开设置窗口：\n{exc}")
                 return
-        elif page is not None:
+        elif page is not None or not self.settings_dlg.isVisible():
             self.settings_dlg.show_page(target_page)
         screens = QApplication.screens()
         target = None
@@ -254,7 +255,8 @@ class App(QApplication):
         self.settings_dlg.winId()
         self.settings_dlg.windowHandle().setScreen(target)
         screen = target.availableGeometry()
-        self.settings_dlg.adjustSize()
+        if first_open:
+            self.settings_dlg.adjustSize()
         cx = screen.left() + (screen.width() - self.settings_dlg.width()) // 2
         cy = screen.top() + (screen.height() - self.settings_dlg.height()) // 2
         self.settings_dlg.move(QPoint(cx, cy))
