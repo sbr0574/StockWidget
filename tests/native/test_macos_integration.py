@@ -725,8 +725,10 @@ class CocoaBackgroundBlurTests(QtTestCase):
     def test_real_right_click_native_nsmenu_keeps_chart_drag_close_and_float_click_responsive(self):
         import ctypes
         import time
+        from datetime import datetime, timezone
         from PySide6.QtCore import QEventLoop, QPoint, Qt, QTimer
         from PySide6.QtWidgets import QApplication
+        from stockwidget.data.bars import Bar, BarResult
         from stockwidget.platform.window import _NSPoint, _macos_blur_bridge
         from tests.support import CODES
 
@@ -804,6 +806,11 @@ class CocoaBackgroundBlurTests(QtTestCase):
             window.show()
             wait_ms(80)
 
+            bar = Bar("2026-09-30 09:31:00", 1500, 1510, 1490, 1500, 100)
+            window.history.cache.clock = lambda: datetime(2026, 9, 30, 1, 31, tzinfo=timezone.utc)
+            window.history.cache.get = Mock(
+                side_effect=lambda instrument, view, **kwargs: BarResult((bar,)) if view == "five_day" else BarResult()
+            )
             window.history._open(CODES["sh600519"])
             wait_ms(120)
             dialog = window.history.dialog
@@ -820,9 +827,21 @@ class CocoaBackgroundBlurTests(QtTestCase):
             self.assertEqual(QApplication.mouseButtons(), Qt.MouseButton.NoButton)
 
             before_pos = dialog.pos()
-            send_ns_mouse(dialog, 1, QPoint(140, 140))
-            send_ns_mouse(dialog, 6, QPoint(175, 165))
-            send_ns_mouse(dialog, 2, QPoint(175, 165))
+            plot = dialog.chart.mapTo(dialog, dialog.chart._plot.center().toPoint())
+            send_ns_mouse(dialog, 1, plot)
+            send_ns_mouse(dialog, 6, plot + QPoint(35, 25))
+            self.app.processEvents()
+            self.assertTrue(dialog.chart._tracking_price)
+            self.assertIn("最新 1500.00", dialog.ui.chart_readout.text())
+            send_ns_mouse(dialog, 2, plot + QPoint(35, 25))
+            self.app.processEvents()
+            self.assertFalse(dialog.chart._tracking_price)
+            self.assertEqual(dialog.pos(), before_pos)
+
+            title = dialog.title.mapTo(dialog, dialog.title.rect().center())
+            send_ns_mouse(dialog, 1, title)
+            send_ns_mouse(dialog, 6, title + QPoint(35, 25))
+            send_ns_mouse(dialog, 2, title + QPoint(35, 25))
             wait_ms(60)
             self.assertNotEqual(dialog.pos(), before_pos)
 
