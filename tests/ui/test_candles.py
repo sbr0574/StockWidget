@@ -60,6 +60,7 @@ class CandleViewTests(HistoryTestCase):
         self.wait_ready(window)
         self.assertTrue(history._series_for(instrument, "daily").result.cached)
         self.assertEqual(dialog.chart.viewport.source, expected)
+        self.assertEqual(dialog.chart.bars, expected[-30:])
         self.assertEqual(fetch.call_count, 2)
 
     def test_scrolling_through_instruments_bounds_memory_and_restores_older_history_from_disk(self):
@@ -394,6 +395,53 @@ class CandleViewTests(HistoryTestCase):
             dialog.set_view(view)
             self.wait_ready(window)
             self.assertTrue(chart.reset_button.isHidden())
+
+    def test_closing_resets_each_candle_view_without_losing_period_or_cached_history(self):
+        window, dialog = self.open_candles()
+        chart = dialog.chart
+        history = window.history
+        for view, close in (("daily", lambda: QTest.mouseClick(dialog.close_button, Qt.LeftButton)),
+                            ("weekly", lambda: QTest.keyClick(dialog, Qt.Key_Escape)),
+                            ("monthly", history.close_popup)):
+            with self.subTest(view=view):
+                dialog.set_view(view)
+                self.wait_ready(window)
+                calls = history.cache.get.call_count
+                source = chart.viewport.source
+                self.wheel(chart, -3)
+                self.drag(chart, 55)
+                self.wheel(chart, 0, pixels=20)
+                self.assertTrue(chart.reset_button.isVisible())
+                self.assertLess(chart.bars[-1].time, source[-1].time)
+                close()
+                self.assertFalse(dialog.isVisible())
+                self.assertEqual(chart.bars, source[-30:])
+                self.assertFalse(chart.browsing_history)
+                history.open_row("float", 0)
+                self.wait_ready(window)
+                self.assertEqual(dialog.view, view)
+                self.assertEqual(chart.viewport.source, source)
+                self.assertTrue(chart.reset_button.isHidden())
+                self.wheel(chart, 0, pixels=20)
+                self.assertEqual(chart.bars, source[-30:])
+                self.assertEqual(history.cache.get.call_count, calls)
+
+    def test_overview_hides_chart_temporarily_but_closing_it_resets_candles(self):
+        window, dialog = self.open_candles()
+        chart = dialog.chart
+        self.wheel(chart, -3)
+        before = chart.bars
+        dialog.overview_button.click()
+        self.assertTrue(chart.isHidden())
+        dialog.overview_button.click()
+        self.wait_ready(window)
+        self.assertEqual(chart.bars, before)
+        dialog.overview_button.click()
+        dialog.close()
+        window.history.open_row("float", 0)
+        self.wait_ready(window)
+        self.assertEqual(chart.bars, before[-30:])
+        self.assertTrue(chart.reset_button.isHidden())
 
     def test_offline_warning_visible_at_minimum_width_and_clears_on_success(self):
         window, dialog = self.open_candles()

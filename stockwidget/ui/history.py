@@ -709,6 +709,9 @@ class HistoryDialog(QDialog):
         self.save_position()
         had_gesture = self._gesture is not None
         self.chart.end_pan()
+        # 仅在浮窗关闭时复位，临时切到大盘总览仍保留当前范围。
+        if self.chart.navigable:
+            self.chart.reset_viewport()
         self._gesture = None
         self._drag_started = False
         self._pressed_on_quote_header = False

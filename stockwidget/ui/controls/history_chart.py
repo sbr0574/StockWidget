@@ -903,6 +903,7 @@ class HistoryChart(QWidget):
 
     def reset_viewport(self):
         self.viewport.reset()
+        self.browsing_history = False
         self._wheel_remainder = 0.0
         self._update_viewport()
 
