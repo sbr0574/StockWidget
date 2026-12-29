@@ -896,7 +896,6 @@ class SettingsDialogTests(SettingsTestCase):
         app._has_update = False
         app._latest_version = None
         app.pending_data_directory = None
-        app.custom_cache_root = None
         app.save_error = ""
         app.code_data_state.return_value = ("cached", "")
         app.code_data_error.return_value = ""

@@ -89,7 +89,7 @@ def _read_startup_config():
             return load_startup_configuration()
         except ConfigurationReadError as error:
             log_error("启动配置读取失败")
-            hint = ("请检查安装目录的读取权限及配置、缓存位置记录，然后重试。"
+            hint = ("请检查安装目录的读取权限及数据目录记录，然后重试。"
                     if os.path.basename(str(error)) == INSTALL_LOCATION else
                     f"请检查权限或文件内容。如需恢复，可先另存原件，再用同目录下的 {CONFIG_BACKUP}（如有）替换原件，然后重试。")
             answer = QMessageBox.critical(
@@ -124,7 +124,6 @@ class App(QApplication):
             log_error("程序数据目录初始化失败")
             QMessageBox.critical(None, "程序数据目录错误", "无法完成程序数据迁移或旧目录清理，请检查目录权限与可用性。迁移失败时不会删除旧目录。")
             raise SystemExit(1)
-        self.custom_cache_root = cache_root() if cache_root() != config_paths() else None
         self.code_manager = CodeListManager()
 
         self.setQuitOnLastWindowClosed(False)
@@ -424,15 +423,13 @@ class App(QApplication):
         """独立保留最近一次批量清空前的配置，启动备份不会覆盖它。"""
         save_file(self.current_config(), CLEAR_BACKUP, directory=self.pending_data_directory)
 
-    def change_data_directory(self, directory: str, *, cache_directory: str | None = None, run_copy=None):
-        """缓存选择留空表示沿用当前选择，传空字符串则恢复跟随配置目录。"""
-        cache = getattr(self, "custom_cache_root", None) if cache_directory is None else cache_directory
+    def change_data_directory(self, directory: str, *, run_copy=None):
+        """统一迁移配置和缓存，重选当前目录也可合并旧版分开的缓存。"""
         directory = os.path.realpath(os.path.expanduser(directory))
-        cache = os.path.realpath(os.path.expanduser(cache)) if cache else None
-        cfg = prepare_data_directory(directory, self.current_config, cache_directory=cache, run_copy=run_copy)
-        self.custom_cache_root = cache if cache and os.path.normcase(cache) != os.path.normcase(directory) else None
-        self.pending_data_directory = directory if os.path.normcase(os.path.realpath(directory)) != os.path.normcase(
-            os.path.realpath(config_paths())) else None
+        cfg = prepare_data_directory(directory, self.current_config, run_copy=run_copy)
+        changed = any(os.path.normcase(directory) != os.path.normcase(os.path.realpath(root))
+                      for root in (config_paths(), cache_root()))
+        self.pending_data_directory = directory if changed else None
         self._custom_icon_path = cfg.get("custom_icon_path", "")
         self.save_error = ""
         self._save_error_reported = False
@@ -440,10 +437,10 @@ class App(QApplication):
 
     def clear_history_cache(self) -> bool:
         cleared = self.win.history.clear_cache()
-        selected = getattr(self, "custom_cache_root", None) or self.pending_data_directory or config_paths()
-        pending = os.path.join(selected, "cache")
-        if os.path.realpath(pending) != os.path.realpath(history_cache_dir()):
-            cleared = BarCache(pending).clear() and cleared
+        if self.pending_data_directory:
+            pending = os.path.join(self.pending_data_directory, "cache")
+            if os.path.normcase(os.path.realpath(pending)) != os.path.normcase(os.path.realpath(history_cache_dir())):
+                cleared = BarCache(pending).clear() and cleared
         return cleared
 
     def set_app_icon(self, choice):

@@ -405,7 +405,7 @@ class FloatLabel(DragBehaviorMixin, QWidget):
         self.display_flags_changed.emit()
 
     def reset_general(self):
-        """恢复“常规”页的所有设置为默认值，保留数据与缓存目录。"""
+        """恢复“常规”页的所有设置为默认值，保留数据目录。"""
         self.position_controller.set_locating(False)
         if self._drag_pos is not None:
             self.finish_drag(False)

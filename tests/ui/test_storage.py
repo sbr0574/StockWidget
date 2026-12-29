@@ -8,7 +8,7 @@ from unittest.mock import ANY, Mock, patch
 
 from PySide6.QtCore import QEvent, QObject, QPoint, Qt, Signal, QTimer
 from PySide6.QtGui import QHelpEvent, QPalette
-from PySide6.QtWidgets import QApplication, QLabel, QMessageBox
+from PySide6.QtWidgets import QApplication, QLabel, QLineEdit, QMessageBox
 from shiboken6 import delete
 
 from stockwidget.app import App
@@ -46,14 +46,14 @@ class StorageApp(QObject):
 class StorageSettingsTests(SettingsTestCase):
     def test_directory_tooltips_only_show_text_that_does_not_fit(self):
         dialog, _ = self._make_dialog()
-        for field in (dialog.ui.data_directory, dialog.ui.cache_directory):
-            field.resize(240, 28)
-            pos = field.rect().center()
-            with patch("stockwidget.ui.settings.groups.QToolTip.showText") as tip:
-                for text in ("/data", "/history" * 50):
-                    field.setText(text)
-                    self.qt_app.sendEvent(field, QHelpEvent(QEvent.ToolTip, pos, field.mapToGlobal(pos)))
-                tip.assert_called_once_with(field.mapToGlobal(pos), field.text(), field)
+        field = dialog.ui.data_directory
+        field.resize(240, 28)
+        pos = field.rect().center()
+        with patch("stockwidget.ui.settings.groups.QToolTip.showText") as tip:
+            for text in ("/data", "/history" * 50):
+                field.setText(text)
+                self.qt_app.sendEvent(field, QHelpEvent(QEvent.ToolTip, pos, field.mapToGlobal(pos)))
+            tip.assert_called_once_with(field.mapToGlobal(pos), field.text(), field)
 
     def test_batch_clear_decline_and_backup_failure_preserve_config_and_holdings(self):
         owner = StorageApp()
@@ -202,23 +202,62 @@ class StorageSettingsTests(SettingsTestCase):
             owner.quit.assert_called_once()
             critical.assert_not_called()
 
-    def test_choose_independent_cache_then_follow_config(self):
+    def test_single_data_directory_chooser_copies_settings_codes_and_history(self):
         owner = StorageApp()
         self.addCleanup(delete, owner)
         dialog, owner.win = self._make_dialog(app=owner)
-        original = owner.win.history.cache.directory
-        chosen = str(original.parent.parent / "缓存")
-        self.assertFalse(dialog.ui.btn_follow_data_directory.isEnabled())
-        with patch("stockwidget.core.config_store._save_location"), \
-                patch("stockwidget.ui.settings.groups.QFileDialog.getExistingDirectory", return_value=chosen):
-            dialog.ui.btn_cache_directory.click()
-            self.assertTrue(dialog.ui.btn_follow_data_directory.isEnabled())
-            self.assertEqual(Path(dialog.ui.cache_directory.text()), Path(chosen).resolve())
-            self.assertIn("重启", dialog.ui.data_directory_status.text())
-            self.assertEqual(owner.win.history.cache.directory, original)
-            dialog.ui.btn_follow_data_directory.click()
-            self.assertEqual(dialog.ui.cache_directory.text(), dialog.ui.data_directory.text())
-            self.assertFalse(dialog.ui.btn_follow_data_directory.isEnabled())
+        group = dialog.ui.data_directory_settings
+        self.assertEqual(group.title(), "数据目录")
+        self.assertEqual(group.findChildren(QLineEdit), [dialog.ui.data_directory])
+        self.assertIn("缓存", dialog.ui.data_directory_choice_description.text())
+        history = owner.win.history.cache
+        original = history.directory
+        target = (original.parent.parent / "新数据目录").resolve()
+        save_file({"codes": {"sh600519": {}}}, "stock_sh.json", directory=data_cache_dir())
+        history.fetcher = Mock(return_value=BarResult(sample_bars()))
+        history.get(A_SHARE, "daily")
+        with (patch("stockwidget.core.config_store._save_location") as save,
+              patch("stockwidget.ui.settings.groups.QFileDialog.getExistingDirectory", return_value=str(target)),
+              patch.object(QMessageBox, "warning") as warning):
+            dialog.ui.btn_data_directory.click()
+            warning.assert_not_called()
+            save.assert_called_once_with(target)
+        self.assertEqual(Path(dialog.ui.data_directory.text()), target)
+        self.assertIn("重启", dialog.ui.data_directory_status.text())
+        self.assertEqual(history.directory, original)
+        self.assertTrue((target / CONFIG_FILE).is_file())
+        self.assertTrue((target / "data" / "stock_sh.json").is_file())
+        self.assertTrue((target / "cache" / "history.sqlite3").is_file())
+        self.assertTrue(history.database.is_file())
+
+    def test_reselect_current_directory_consolidates_old_cache_and_allows_clear_before_restart(self):
+        from stockwidget.core import config_store
+
+        target = Path(config_store.config_paths()).resolve()
+        legacy = target.parent / "旧缓存"
+        self.enterContext(patch.object(config_store, "_active_cache_root", str(legacy)))
+        self.enterContext(patch("stockwidget.app.config_paths", return_value=str(target)))
+        owner = StorageApp()
+        self.addCleanup(delete, owner)
+        dialog, owner.win = self._make_dialog(app=owner)
+        history = owner.win.history.cache
+        self.assertEqual(history.directory, legacy / "cache")
+        self.assertIn("旧版", dialog.ui.data_directory_status.text())
+        history.fetcher = Mock(return_value=BarResult(sample_bars()))
+        history.get(A_SHARE, "daily")
+        with (patch.object(config_store, "_save_location") as save,
+              patch("stockwidget.ui.settings.groups.QFileDialog.getExistingDirectory", return_value=str(target)),
+              patch.object(QMessageBox, "warning") as warning):
+            dialog.ui.btn_data_directory.click()
+            warning.assert_not_called()
+            save.assert_called_once_with(target)
+        self.assertIn("重启", dialog.ui.data_directory_status.text())
+        self.assertEqual(owner.pending_data_directory, str(target))
+        self.assertTrue((target / "cache" / "history.sqlite3").is_file())
+        self.assertTrue(history.database.is_file())
+        dialog.ui.btn_clear_cache.click()
+        self.assertFalse((target / "cache" / "history.sqlite3").exists())
+        self.assertFalse(history.database.exists())
 
     def test_migration_runs_off_gui_and_commits_latest_preferences_after_copy(self):
         from stockwidget.core import config_store

@@ -3266,67 +3266,6 @@ class Ui_SettingDialog(object):
 
         self.data_directory_settings_layout.addLayout(self.data_directory_path_row)
 
-        self.cache_directory_choice_row = QWidget(self.data_directory_settings_body)
-        self.cache_directory_choice_row.setObjectName(u"cache_directory_choice_row")
-        sizePolicy2.setHeightForWidth(self.cache_directory_choice_row.sizePolicy().hasHeightForWidth())
-        self.cache_directory_choice_row.setSizePolicy(sizePolicy2)
-        self.cache_directory_choice_row_layout = QGridLayout(self.cache_directory_choice_row)
-        self.cache_directory_choice_row_layout.setSpacing(5)
-        self.cache_directory_choice_row_layout.setObjectName(u"cache_directory_choice_row_layout")
-        self.cache_directory_choice_row_layout.setHorizontalSpacing(12)
-        self.cache_directory_choice_row_layout.setContentsMargins(0, 0, 0, 0)
-        self.cache_directory_choice_title = QLabel(self.cache_directory_choice_row)
-        self.cache_directory_choice_title.setObjectName(u"cache_directory_choice_title")
-        self.cache_directory_choice_title.setMinimumSize(QSize(0, 28))
-        self.cache_directory_choice_title.setMaximumSize(QSize(16777215, 28))
-        self.cache_directory_choice_title.setProperty(u"settingTitle", True)
-
-        self.cache_directory_choice_row_layout.addWidget(self.cache_directory_choice_title, 0, 0, 1, 1)
-
-        self.cache_directory_choice_description = QLabel(self.cache_directory_choice_row)
-        self.cache_directory_choice_description.setObjectName(u"cache_directory_choice_description")
-        self.cache_directory_choice_description.setWordWrap(True)
-        self.cache_directory_choice_description.setProperty(u"settingDescription", True)
-        self.cache_directory_choice_description.setAlignment(Qt.AlignmentFlag.AlignLeft|Qt.AlignmentFlag.AlignTop)
-
-        self.cache_directory_choice_row_layout.addWidget(self.cache_directory_choice_description, 1, 0, 1, 1)
-
-
-        self.data_directory_settings_layout.addWidget(self.cache_directory_choice_row)
-
-        self.cache_directory_path_row = QHBoxLayout()
-        self.cache_directory_path_row.setSpacing(8)
-        self.cache_directory_path_row.setObjectName(u"cache_directory_path_row")
-        self.cache_directory_path_row.setContentsMargins(0, 0, 0, 0)
-        self.cache_directory = QLineEdit(self.data_directory_settings_body)
-        self.cache_directory.setObjectName(u"cache_directory")
-        self.cache_directory.setReadOnly(True)
-        self.cache_directory.setMinimumSize(QSize(0, 28))
-        self.cache_directory.setMaximumSize(QSize(16777215, 28))
-
-        self.cache_directory_path_row.addWidget(self.cache_directory)
-
-        self.btn_follow_data_directory = QPushButton(self.data_directory_settings_body)
-        self.btn_follow_data_directory.setObjectName(u"btn_follow_data_directory")
-        self.btn_follow_data_directory.setAutoDefault(False)
-        self.btn_follow_data_directory.setFlat(True)
-        self.btn_follow_data_directory.setMinimumSize(QSize(90, 28))
-        self.btn_follow_data_directory.setMaximumSize(QSize(90, 28))
-
-        self.cache_directory_path_row.addWidget(self.btn_follow_data_directory)
-
-        self.btn_cache_directory = QPushButton(self.data_directory_settings_body)
-        self.btn_cache_directory.setObjectName(u"btn_cache_directory")
-        self.btn_cache_directory.setAutoDefault(False)
-        self.btn_cache_directory.setFlat(True)
-        self.btn_cache_directory.setMinimumSize(QSize(110, 28))
-        self.btn_cache_directory.setMaximumSize(QSize(110, 28))
-
-        self.cache_directory_path_row.addWidget(self.btn_cache_directory)
-
-
-        self.data_directory_settings_layout.addLayout(self.cache_directory_path_row)
-
         self.data_directory_status = QLabel(self.data_directory_settings_body)
         self.data_directory_status.setObjectName(u"data_directory_status")
         self.data_directory_status.setWordWrap(True)
@@ -4790,14 +4729,10 @@ class Ui_SettingDialog(object):
         self.label_scheduled_description.setText(QCoreApplication.translate("SettingDialog", u"\u6bcf\u5929\u5728\u6307\u5b9a\u65f6\u95f4\u9690\u85cf\u884c\u60c5\uff0c\u6700\u591a\u8bbe\u7f6e\u4e09\u4e2a\u65f6\u95f4\u3002", None))
         self.hide_time_edit.setDisplayFormat(QCoreApplication.translate("SettingDialog", u"HH:mm", None))
         self.btn_add_hide_time.setText(QCoreApplication.translate("SettingDialog", u"\u6dfb\u52a0", None))
-        self.data_directory_settings.setTitle(QCoreApplication.translate("SettingDialog", u"\u6570\u636e\u4e0e\u7f13\u5b58\u76ee\u5f55", None))
-        self.data_directory_choice_title.setText(QCoreApplication.translate("SettingDialog", u"\u914d\u7f6e\u4e0e\u81ea\u9009\u5217\u8868", None))
-        self.data_directory_choice_description.setText(QCoreApplication.translate("SettingDialog", u"\u4fdd\u5b58\u8bbe\u7f6e\u3001\u81ea\u9009\u3001\u56fe\u6807\u3001\u9519\u8bef\u65e5\u5fd7\u548c\u66f4\u65b0\u5305\u3002\u66f4\u6539\u76ee\u5f55\u540e\u91cd\u542f\u751f\u6548\u3002", None))
+        self.data_directory_settings.setTitle(QCoreApplication.translate("SettingDialog", u"\u6570\u636e\u76ee\u5f55", None))
+        self.data_directory_choice_title.setText(QCoreApplication.translate("SettingDialog", u"\u4fdd\u5b58\u4f4d\u7f6e", None))
+        self.data_directory_choice_description.setText(QCoreApplication.translate("SettingDialog", u"\u66f4\u6539\u65f6\u4e00\u5e76\u590d\u5236\u8bbe\u7f6e\u3001\u81ea\u9009\u5217\u8868\u548c\u884c\u60c5\u7f13\u5b58\uff0c\u91cd\u542f\u540e\u751f\u6548\u3002", None))
         self.btn_data_directory.setText(QCoreApplication.translate("SettingDialog", u"\u66f4\u6539\u76ee\u5f55\u2026", None))
-        self.cache_directory_choice_title.setText(QCoreApplication.translate("SettingDialog", u"\u884c\u60c5\u7f13\u5b58", None))
-        self.cache_directory_choice_description.setText(QCoreApplication.translate("SettingDialog", u"\u4ee3\u7801\u5217\u8868\u548c\u5386\u53f2\u884c\u60c5\u9ed8\u8ba4\u8ddf\u968f\u914d\u7f6e\u76ee\u5f55\uff0c\u4e5f\u53ef\u72ec\u7acb\u5b58\u653e\u3002", None))
-        self.btn_follow_data_directory.setText(QCoreApplication.translate("SettingDialog", u"\u8ddf\u968f\u914d\u7f6e", None))
-        self.btn_cache_directory.setText(QCoreApplication.translate("SettingDialog", u"\u66f4\u6539\u7f13\u5b58\u2026", None))
         self.data_directory_status.setText("")
         self.btn_open_cache_dir.setText(QCoreApplication.translate("SettingDialog", u"\u6253\u5f00\u6570\u636e\u76ee\u5f55", None))
         self.btn_clear_cache.setText(QCoreApplication.translate("SettingDialog", u"\u6e05\u7406\u7f13\u5b58", None))

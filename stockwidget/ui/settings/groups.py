@@ -654,22 +654,15 @@ class DataDirectorySettings(_SettingsGroup):
             path=self._control(QLineEdit, "data_directory"),
             status=self._control(QLabel, "data_directory_status"),
             choose=self._control(QPushButton, "btn_data_directory"),
-            cache_path=self._control(QLineEdit, "cache_directory"),
-            choose_cache=self._control(QPushButton, "btn_cache_directory"),
-            follow=self._control(QPushButton, "btn_follow_data_directory"),
             open=self._control(QPushButton, "btn_open_cache_dir"),
             clear=self._control(QPushButton, "btn_clear_cache"),
             size_label=self._control(QLabel, "cache_size_label"),
         )
         self.choose.setEnabled(app is not None)
         self.choose.clicked.connect(self._choose_directory)
-        self.choose_cache.setEnabled(app is not None)
-        self.choose_cache.clicked.connect(lambda: self._choose_directory(cache=True))
-        self.follow.clicked.connect(lambda: self._choose_directory(cache=True, follow=True))
         self.open.clicked.connect(self._open_directory)
         self.clear.clicked.connect(self._clear_cache)
-        for field in (self.path, self.cache_path):
-            field.installEventFilter(self)
+        self.path.installEventFilter(self)
         if app is not None:
             app.save_state_changed.connect(self.sync)
         self.sync()
@@ -693,32 +686,27 @@ class DataDirectorySettings(_SettingsGroup):
             return
         pending = self.app.pending_data_directory if self.app is not None else None
         self.path.setText(pending or config_paths())
-        custom = getattr(self.app, "custom_cache_root", None)
-        self.cache_path.setText(custom or self.path.text())
-        self.follow.setEnabled(bool(custom))
-        pending = pending or os.path.realpath(self.cache_path.text()) != os.path.realpath(cache_root())
-        error = self.app.save_error if self.app is not None else ""
-        self.status.setText(error or ("目录已复制，重启后使用新位置。重启前的缓存和日志仍保存在原目录。" if pending else ""))
+        message = self.app.save_error if self.app is not None else ""
+        if not message and pending:
+            message = "目录已复制，重启后使用新位置。重启前的缓存和日志仍保存在原目录。"
+        elif not message and cache_root() != config_paths():
+            message = "正在使用旧版的独立缓存。重新选择数据目录即可合并，原文件会保留。"
+        self.status.setText(message)
         self.status.setVisible(bool(self.status.text()))
         self._refresh_cache_size()
 
-    def _choose_directory(self, *, cache=False, follow=False):
+    def _choose_directory(self):
         if self._moving:
             return
-        field = self.cache_path if cache else self.path
-        title = "选择行情缓存目录" if cache else "选择配置与自选目录"
-        path = "" if follow else QFileDialog.getExistingDirectory(self.group, title, field.text())
-        if not follow and not path:
+        path = QFileDialog.getExistingDirectory(self.group, "选择数据目录", self.path.text())
+        if not path:
             return
         self._moving = True
         self.group.setEnabled(False)
         self.status.setText("正在复制并备份数据，请稍候…")
         self.status.show()
         try:
-            if cache:
-                self.app.change_data_directory(self.path.text(), cache_directory=path, run_copy=self._run_copy)
-            else:
-                self.app.change_data_directory(path, run_copy=self._run_copy)
+            self.app.change_data_directory(path, run_copy=self._run_copy)
         except OSError:
             log_error("数据目录迁移失败")
             QMessageBox.warning(
