@@ -870,7 +870,7 @@ class MarketOverviewTests(HistoryTestCase):
         self.wait_ready(window)
         self.assertTrue(bounds.contains(popup.geometry()))
 
-        # Dragging on market_overview moves popup; dragging/double-clicking overview_button does not move/hide.
+        # Both the overview and its button can move the popup without toggling the view.
         popup.move(bounds.topLeft())
         start = popup.market_overview.mapTo(popup, popup.market_overview.rect().center())
         original = popup.geometry()
@@ -888,16 +888,18 @@ class MarketOverviewTests(HistoryTestCase):
                 self.app.processEvents()
                 original = popup.geometry()
                 start = popup.overview_button.mapTo(popup, popup.overview_button.rect().center())
-                finish = popup.chart.mapTo(popup, popup.chart.rect().center())
+                finish = popup.mapToGlobal(start + offset)
                 QTest.mousePress(handle, Qt.LeftButton, pos=start)
-                QTest.mouseMove(handle, finish)
-                QTest.mouseRelease(handle, Qt.LeftButton, pos=finish)
-                self.assertEqual(popup.geometry(), original)
+                QTest.mouseMove(handle, start + offset)
+                QTest.mouseRelease(handle, Qt.LeftButton, pos=popup.mapFromGlobal(finish))
+                self.assertEqual(popup.geometry(), original.translated(offset))
+                self.assertFalse(popup.overview_mode)
+                self.assertFalse(popup.overview_button.isChecked())
                 QTest.mouseDClick(handle, Qt.LeftButton, pos=start)
                 self.app.processEvents()
                 self.assertTrue(popup.isVisible())
                 self.assertTrue(window.widget_visible)
-                self.assertEqual(popup.pos(), original.topLeft())
+                self.assertEqual(popup.pos(), original.topLeft() + offset)
         popup.set_overview_mode(True)
         self.app.processEvents()
 
