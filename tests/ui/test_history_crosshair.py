@@ -193,12 +193,22 @@ class HistoryCrosshairTests(HistoryTestCase):
                             drawn_lines.append((args[0], args[1]))
                     return orig_draw_line(painter, *args)
 
-                def capture(expected_y, expected_key):
+                def capture(expected_y, expected_key, tracked_slot=None):
                     drawn_lines.clear()
                     with patch.object(QPainter, "drawLine", record_line):
                         image = chart.grab().toImage()
                     badges = {key: (rect, text) for key, rect, text, *_ in chart._last_crosshair_badges}
-                    self.assertTrue(any(abs(p1.x() - p2.x()) < .1 for p1, p2 in drawn_lines))
+                    slot = chart._hover_slot if tracked_slot is None else tracked_slot
+                    expected_x = (chart._cursor_pos.x() if expected_key == "cursor"
+                                  else chart._plot.left() + step * (slot + .5))
+                    vertical = [p1.x() for p1, p2 in drawn_lines if abs(p1.x() - p2.x()) < .1]
+                    self.assertEqual(len(vertical), 2)  # 价格图与成交量图共用同一时刻。
+                    for line_x in vertical:
+                        self.assertAlmostEqual(line_x, expected_x, delta=.1)
+                    time_rect, stamp = badges["time_bottom"]
+                    start = 11 if view == "intraday" else 5
+                    self.assertEqual(stamp, chart._time_axis[slot][start:16])
+                    self.assertAlmostEqual(time_rect.center().x(), expected_x, delta=.6)
                     horizontal = [p1.y() for p1, p2 in drawn_lines if abs(p1.y() - p2.y()) < .1]
                     self.assertEqual(len(horizontal), 1)
                     self.assertAlmostEqual(horizontal[0], expected_y, delta=.6)
@@ -222,14 +232,13 @@ class HistoryCrosshairTests(HistoryTestCase):
                 self.assertIsNone(chart._hover)
                 latest = chart.bars[-1].close
                 latest_y = chart._plot.bottom() - (latest - low) / (high - low) * chart._plot.height()
-                self.assertEqual(capture(latest_y, "tracked"), chart._price(latest))
+                self.assertEqual(capture(latest_y, "tracked", chart._positions[-1]), chart._price(latest))
                 self.assertIn(f"最新 {chart._price(latest)}", popup.ui.chart_readout.text())
-                self.assertIn(chart._time_axis[chart._hover_slot][11:16], chart._last_crosshair_badges[-1][2])
                 QTest.mouseRelease(chart, Qt.LeftButton, pos=missing)
                 capture(missing.y(), "cursor")
                 self.assertNotIn("最新", popup.ui.chart_readout.text())
                 QTest.mousePress(chart, Qt.LeftButton, pos=missing)
-                self.assertEqual(capture(latest_y, "tracked"), chart._price(latest))
+                self.assertEqual(capture(latest_y, "tracked", chart._positions[-1]), chart._price(latest))
                 QTest.mouseMove(chart, point.toPoint())
                 self.assertEqual(capture(tracked_y, "tracked"), "11.00")
                 QTest.mouseRelease(chart, Qt.LeftButton, pos=point.toPoint())
@@ -241,6 +250,34 @@ class HistoryCrosshairTests(HistoryTestCase):
                 self.assertTrue(popup.isVisible())
                 self.assertFalse(chart._tracking_price)
                 self.assertIsNone(popup._gesture)
+
+    def test_five_day_gap_on_an_earlier_day_tracks_the_latest_date_and_time(self):
+        _, window = self.make_window(chart_enabled=True, chart_bg_blur=False)
+        history = window.history
+        history.open_row("float", 0)
+        self.wait_ready(window)
+        chart = history.dialog.chart
+        bars = [replace(chart.bars[-1], time=stamp, close=price) for stamp, price in (
+            ("2026-09-29 09:35:00", 9.75), ("2026-09-29 14:55:00", 9.85), ("2026-09-30 09:59:00", 10.25),
+        )]
+        chart.set_data(bars, "five_day", history.instrument, reference_price=10, now=history.cache.clock())
+        chart.grab()
+        gap = chart._time_axis.index("2026-09-29 11:00:00")
+        step = chart._plot.width() / len(chart._time_axis)
+        point = QPointF(chart._plot.left() + step * (gap + .5), chart._volume_plot.center().y()).toPoint()
+        QTest.mousePress(chart, Qt.LeftButton, pos=point)
+        try:
+            chart.grab()
+            badges = {key: (rect, text) for key, rect, text, *_ in chart._last_crosshair_badges}
+            self.assertEqual(badges["tracked_left"][1], "10.25")
+            rect, stamp = badges["time_bottom"]
+            self.assertEqual(stamp, "09-30 10:00")
+            self.assertAlmostEqual(rect.center().x(), chart._plot.left() + step * (chart._positions[-1] + .5))
+        finally:
+            QTest.mouseRelease(chart, Qt.LeftButton, pos=point)
+        chart.grab()
+        released = {key: text for key, _, text, *_ in chart._last_crosshair_badges}
+        self.assertEqual(released["time_bottom"], "09-29 11:00")
 
     def test_daily_crosshair_snaps_vertical_line_to_nearest_candle_center(self):
         _, window = self.make_window(chart_enabled=True)
@@ -312,7 +349,8 @@ class HistoryCrosshairTests(HistoryTestCase):
                         chart.grab()
                         badges = {key: text for key, _, text, *_ in chart._last_crosshair_badges}
                         self.assertEqual(badges["tracked_left"], f"{price:.2f}")
-                        self.assertIn(chart._time_axis[slot][11:16], badges["time_bottom"])
+                        self.assertEqual(chart._hover_slot, slot)
+                        self.assertIn(chart.bars[-1].time[11:16], badges["time_bottom"])
                         self.assertNotIn("cursor_left", badges)
                         self.assertEqual("最新" in popup.ui.chart_readout.text(), clock != arrival)
                     self.assertEqual(history.cache.get.call_count, requests)

@@ -1023,27 +1023,26 @@ class HistoryChart(QWidget):
             self._emit_crosshair_badges(())
             return
         step = plot.width() / len(self._time_axis)
-        if self.view in CANDLE_VIEWS:
-            crosshair_x = (self._daily_centers[self._hover_slot]
-                           if 0 <= self._hover_slot < len(self._daily_centers)
-                           else plot.left() + step * (self._hover_slot + .5))
-        elif self._tracking_price:
-            crosshair_x = plot.left() + step * (self._hover_slot + .5)
+        slot = self._hover_slot
+        y = point.y()
+        if self._tracking_price:
+            # 缺行情时两轴一起跟踪最新数据，保留鼠标所在时刻以便行情补齐或松开后恢复。
+            index = self._hover if self._hover is not None else -1
+            slot = self._positions[index]
+            crosshair_x = plot.left() + step * (slot + .5)
+            price = self.bars[index].close
+            y = max(plot.top(), min(plot.bottom(), plot.bottom() - (price - low) / (high - low) * plot.height()))
         else:
             crosshair_x = point.x()
+            if self.view in CANDLE_VIEWS:
+                crosshair_x = (self._daily_centers[slot] if 0 <= slot < len(self._daily_centers)
+                               else plot.left() + step * (slot + .5))
+            price = low + (plot.bottom() - y) / plot.height() * (high - low) if plot.contains(point) else None
         color = self.palette().text().color() if self.flat else self.palette().highlight().color()
         painter.setPen(QPen(color, 1, Qt.DashLine))
         painter.drawLine(QPointF(crosshair_x, plot.top()), QPointF(crosshair_x, plot.bottom()))
         if self.show_volume:
             painter.drawLine(QPointF(crosshair_x, volume.top()), QPointF(crosshair_x, volume.bottom()))
-        # 按住时横线跟踪该时刻的价格。缺失时保留所指时间，读数明确标为“最新”。
-        price = None
-        y = point.y()
-        if self._tracking_price:
-            price = self.bars[self._hover if self._hover is not None else -1].close
-            y = max(plot.top(), min(plot.bottom(), plot.bottom() - (price - low) / (high - low) * plot.height()))
-        elif plot.contains(point):
-            price = low + (plot.bottom() - y) / plot.height() * (high - low)
         painter.drawLine(QPointF(plot.left(), y), QPointF(plot.right(), y))
 
         card_pad = 4 if not self.flat else 0
@@ -1095,7 +1094,7 @@ class HistoryChart(QWidget):
             badge("cursor_left", cursor_left, self._volume(value))
         axis_metrics = QFontMetrics(axis_font)
         time_height = axis_metrics.height() + 4
-        stamp = self._time_axis[self._hover_slot]
+        stamp = self._time_axis[slot]
         if self.view == "intraday":
             label = stamp[11:16]
         elif self.view == "five_day":

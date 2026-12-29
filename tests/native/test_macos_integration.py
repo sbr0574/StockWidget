@@ -836,6 +836,9 @@ class CocoaBackgroundBlurTests(QtTestCase):
             self.app.processEvents()
             self.assertTrue(dialog.chart._tracking_price)
             self.assertIn("最新 1500.00", dialog.ui.chart_readout.text())
+            dialog.chart.grab()
+            badges = {key: text for key, _, text, *_ in dialog.chart._last_crosshair_badges}
+            self.assertEqual(badges["time_bottom"], "09:31")
             send_ns_mouse(dialog, 2, plot + QPoint(35, 25))
             self.app.processEvents()
             self.assertFalse(dialog.chart._tracking_price)
