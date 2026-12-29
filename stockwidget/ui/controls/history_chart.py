@@ -891,9 +891,18 @@ class HistoryChart(QWidget):
     def panning(self):
         return self._pan is not None
 
+    def in_plot(self, pos):
+        """价格和成交量共用横轴，刻度、边框和两图之间的留白用于移动浮窗。"""
+        return bool(self.bars) and pos is not None and self._plot.left() < pos.x() < self._plot.right() and (
+            self._plot.top() < pos.y() < self._plot.bottom()
+            or self.show_volume and self._volume_plot.top() < pos.y() < self._volume_plot.bottom()
+        )
+
     def _sync_navigation_cursor(self):
-        if self.navigable:
-            self.setCursor(Qt.ClosedHandCursor if self.panning else Qt.OpenHandCursor)
+        if self.navigable and (self.panning or self._cursor_pos is not None):
+            shape = Qt.ClosedHandCursor if self.panning else Qt.OpenHandCursor
+            if self.cursor().shape() != shape:
+                self.setCursor(shape)
         elif self.testAttribute(Qt.WA_SetCursor):
             self.unsetCursor()
 
@@ -936,7 +945,7 @@ class HistoryChart(QWidget):
             self._sync_navigation_cursor()
 
     def wheelEvent(self, event):
-        if not self.navigable or not self.bars or self.panning:
+        if not self.navigable or self.panning or not self.in_plot(event.position()):
             event.ignore()
             return
         # Pixel deltas are continuous on trackpads, angle deltas are 120 units per notch.
@@ -961,9 +970,10 @@ class HistoryChart(QWidget):
         self.set_pointer(event.position())
 
     def set_pointer(self, pos, *, track_price=False):
-        self._tracking_price = track_price and not self.navigable
-        inside = pos is not None and (self._plot.contains(pos) or self.show_volume and self._volume_plot.contains(pos))
+        inside = self.in_plot(pos)
+        self._tracking_price = inside and track_price and not self.navigable
         self._cursor_pos = QPointF(pos) if inside else None
+        self._sync_navigation_cursor()
         self._locate_cursor()
         self._emit_readout()
         self.update()

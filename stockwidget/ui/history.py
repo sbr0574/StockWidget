@@ -1018,7 +1018,7 @@ class HistoryDialog(QDialog):
     def mouseReleaseEvent(self, event):
         if self._gesture and event.button() == Qt.LeftButton:
             was_edge = bool(self._gesture.edges)
-            if self._gesture.inspect:
+            if self._gesture.inspect or self.chart.panning:
                 self.chart.set_pointer(self.chart.mapFromGlobal(event.globalPosition()))
             moved = not was_edge and self._drag_started and not self.chart.panning
             self.chart.end_pan()
@@ -1156,7 +1156,8 @@ class HistoryDialog(QDialog):
                 )
                 over_extended = (child is self.extended_details
                                  or (child is not None and self.extended_details.isAncestorOf(child)))
-                on_plot = child is self.chart and not self._edges(point)
+                chart_pos = self.chart.mapFromGlobal(event.globalPosition()) if child is self.chart else None
+                on_plot = self.chart.in_plot(chart_pos) and not self._edges(point)
                 navigate = on_plot and self.chart.navigable
                 if kind == QEvent.MouseButtonPress:
                     self._last_press_on_button = over_button or over_header_metrics or over_extended
@@ -1168,9 +1169,14 @@ class HistoryDialog(QDialog):
                         if navigate:
                             self.chart.begin_pan()
                         elif on_plot:
-                            self.chart.set_pointer(self.chart.mapFromGlobal(event.globalPosition()), track_price=True)
+                            self.chart.set_pointer(chart_pos, track_price=True)
+                        elif child is self.chart:
+                            self.chart.set_pointer(None)
                         self._start_gesture(position, inspect=on_plot and not navigate)
                         return True
+                elif child is self.chart and not on_plot:
+                    # 双击坐标轴既不复位 K 线，也不触发浮窗的双击隐藏。
+                    return True
                 elif navigate:
                     self._cancel_gesture()
                     self.chart.reset_viewport()
