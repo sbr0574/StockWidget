@@ -1,5 +1,6 @@
 """Release architecture, deployment baseline and Qt bundle collection checks."""
 
+from contextlib import nullcontext
 from pathlib import Path
 import plistlib
 import runpy
@@ -25,6 +26,23 @@ WINDOWS_PACKAGER = runpy.run_path(str(ROOT / ".github/scripts/package-windows.py
 class BuildVerificationTests(unittest.TestCase):
     def setUp(self):
         self.directory = Path(self.enterContext(tempfile.TemporaryDirectory()))
+
+    def test_installer_verification_normalizes_the_runner_temp_directory(self):
+        verify = runpy.run_path(str(ROOT / ".github/scripts/verify-windows-installer.py"))["verify"]
+        # 用同一目录的另一种写法模拟 Windows 短路径，无需创建特权符号链接。
+        alias = self.directory / "runner"
+        alias.mkdir()
+        temp = alias / ".."
+        root = self.directory.resolve()
+        paths = []
+        with (patch.object(sys, "platform", "win32"),
+              patch.dict("os.environ", {"GITHUB_ACTIONS": "true"}),
+              patch.object(tempfile, "TemporaryDirectory", return_value=nullcontext(str(temp))),
+              patch.object(subprocess, "run", return_value=subprocess.CompletedProcess([], 1)),
+              patch.dict(verify.__globals__, verify_paths=lambda _, arch, install, data: paths.append((install, data)))):
+            verify("x64")
+        self.assertEqual(paths, [(root / "安装 程序", root / "用户 数据"),
+                                 (root / "嵌套目录", root / "嵌套目录" / "用户 数据")])
 
     def test_installer_uninstalls_only_build_inventory_and_empty_directories(self):
         generate = WINDOWS_PACKAGER["uninstall_commands"]

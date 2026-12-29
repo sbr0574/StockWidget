@@ -21,7 +21,8 @@ def verify(arch):
         raise RuntimeError("仅在临时 Windows CI 运行器上执行安装测试")
     setup = ROOT / f"StockWidget-Windows-{arch}-Setup.exe"
     with tempfile.TemporaryDirectory() as tmp:
-        root = Path(tmp)
+        # Windows 运行器的 TEMP 可能使用 RUNNER~1 等短名，应用读取安装记录时会展开为长路径。
+        root = Path(tmp).resolve(strict=True)
         occupied = root / "已有文件"
         occupied.mkdir()
         (occupied / EXECUTABLE).write_bytes(b"private")
@@ -40,8 +41,11 @@ def verify_paths(setup, arch, install, data):
     for options in (f'/DATA="{data}"', ""):
         subprocess.run(f'"{setup}" /S {options} /D={install}', check=True, timeout=180)
         with patch.object(config_store, "program_directory", return_value=install):
-            if config_store._installed_data_directory() != data or not data.is_dir():
-                raise RuntimeError("安装路径未被正确保存")
+            if not data.is_dir():
+                raise RuntimeError(f"安装程序未创建所选数据目录 {data}")
+            saved = config_store._installed_data_directory()
+            if saved != data:
+                raise RuntimeError(f"安装记录中的数据目录不一致，预期 {data}，实际 {saved}")
             config_store.activate_data_directory()
             if (Path(config_store.config_paths()) != data or Path(config_store.data_cache_dir()) != data / "data"
                     or Path(config_store.history_cache_dir()) != data / "cache"):
