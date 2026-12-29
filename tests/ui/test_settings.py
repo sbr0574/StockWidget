@@ -920,33 +920,46 @@ class SettingsDialogTests(SettingsTestCase):
         app.clear_custom_icon.side_effect = clear_custom_icon
         return app
 
-    @patch.object(QuotePresenter, "refresh")
-    def test_data_state_tooltip_explains_failed_download_and_clears_on_success(self, refresh):
+    def test_code_status_only_colours_completed_checks_and_client_downloads(self):
         app = self._make_icon_app()
-        app.code_data_error.return_value = "stock_hk.json 更新失败；Gitee：HTTP 451"
-        dialog, _window = self._make_dialog(app=app)
-        self.assertIn("stock_hk.json", dialog.ui.label_data_state.toolTip())
-        self.assertIn("30 分钟", dialog.ui.label_data_state.toolTip())
-        self.assertEqual(dialog.ui.data_status_dot.status, "red")
         app.code_data_state.return_value = ("cached", "2026-09-08")
-        app.code_data_error.return_value = ""
+        dialog, _window = self._make_dialog(app=app)
+        label, dot = dialog.ui.label_data_state, dialog.ui.data_status_dot
+        self.assertTrue(dot.isHidden())
+        self.assertIn("正在检查", label.text())
+        self.assertNotIn("2026-09-08", label.text())
+        app.code_data_error.return_value = "GitHub：连接超时"
         dialog.refresh_data_state()
-        self.assertEqual(dialog.ui.data_status_dot.status, "yellow")
+        self.assertFalse(dot.isHidden())
+        self.assertEqual(dot.status, "red")
+        self.assertIn("无法检查", label.text())
+        self.assertIn("连接超时", label.toolTip())
+        self.assertIn("30 分钟", label.toolTip())
+        app.code_data_state.return_value = ("storage_error", "2026-09-08")
+        app.code_data_error.return_value = "代码缓存保存失败，请检查目录权限和剩余空间。"
+        dialog.refresh_data_state()
+        self.assertTrue(dot.isHidden())
+        self.assertIn("保存失败", label.text())
         app.code_data_state.return_value = ("partial", "2026-09-09")
-        app.code_data_error.return_value = "上期所期货未更新，数据源返回的内容无法解析为 JSON。"
+        app.code_data_error.return_value = "上期所期货下载失败。GitHub：读取超时"
+        app.code_data_stats.return_value = [{"label": "上期所期货", "count": 273, "error": True}]
         dialog.refresh_data_state()
-        self.assertEqual(dialog.ui.data_status_dot.status, "yellow")
-        self.assertEqual(dialog.ui.label_data_state.text(), "部分更新  ·  2026-09-09")
-        self.assertEqual(dialog.ui.label_data_state.toolTip(), dialog.ui.data_status_dot.toolTip())
-        self.assertIn("上期所期货", dialog.ui.data_status_dot.toolTip())
-        self.assertIn("30 分钟", dialog.ui.data_status_dot.toolTip())
+        self.assertFalse(dot.isHidden())
+        self.assertEqual(dot.status, "yellow")
+        self.assertEqual(label.text(), "部分下载失败  ·  2026-09-09")
+        self.assertEqual(label.toolTip(), dot.toolTip())
+        self.assertIn("上期所期货", dot.toolTip())
+        self.assertIn("30 分钟", dot.toolTip())
+        self.assertEqual(dialog.ui.table_code_lists.item(0, 0).text(), "上期所期货（下载失败）")
         app.code_data_state.return_value = ("current", "2026-09-09")
         app.code_data_error.return_value = ""
+        app.code_data_stats.return_value[0]["error"] = False
         dialog.refresh_data_state()
-        self.assertEqual(dialog.ui.label_data_state.toolTip(), "")
-        self.assertNotIn("上期所期货", dialog.ui.data_status_dot.toolTip())
-        self.assertIn("最新", dialog.ui.label_data_state.text())
-        self.assertEqual(dialog.ui.data_status_dot.status, "green")
+        self.assertEqual(label.toolTip(), "")
+        self.assertNotIn("上期所期货", dot.toolTip())
+        self.assertIn("最新", label.text())
+        self.assertEqual(dot.status, "green")
+        self.assertEqual(dialog.ui.table_code_lists.item(0, 0).text(), "上期所期货")
 
     def test_about_page_displays_code_list_category_stats_and_refreshes(self):
         from stockwidget.constants import CODE_LIST_FILES, CODE_LIST_LABELS

@@ -1064,6 +1064,10 @@ class SettingsDialog(QDialog):
 
 
     def _init_code_lists_table(self):
+        dot = self.ui.data_status_dot
+        policy = dot.sizePolicy()
+        policy.setRetainSizeWhenHidden(True)
+        dot.setSizePolicy(policy)
         table = self.ui.table_code_lists
         table.verticalHeader().setVisible(False)
         table.setRowCount(len(CODE_LIST_FILES) + 1)
@@ -1113,7 +1117,7 @@ class SettingsDialog(QDialog):
         for row, entry in enumerate(rows):
             label = str(entry.get("label") or entry.get("filename") or "")
             if entry.get("error"):
-                label += "（未更新）"
+                label += "（下载失败）"
             count = int(entry.get("count") or 0)
             date_text = str(entry.get("last_update") or "").strip()
             total_count += count
@@ -1145,7 +1149,7 @@ class SettingsDialog(QDialog):
         table.setFixedHeight(header_height + row_height * table.rowCount() + 2)
 
     def refresh_data_state(self):
-        """更新市场代码状态；qrc 与本地文件都属于缓存。"""
+        """只展示本机与已发布代码列表的同步结果。"""
         if self.app is not None and hasattr(self.app, "code_data_state"):
             state, date = self.app.code_data_state()
         else:
@@ -1153,17 +1157,25 @@ class SettingsDialog(QDialog):
         date = str(date or "").strip()
         error = self.app.code_data_error() if self.app is not None else ""
         error = error if isinstance(error, str) else ""
-        if state == "partial":
-            text, color = "部分更新", "yellow"
-            hint = f"{error}\n其余类别已同步，30 分钟后自动重试。"
-        elif state == "current":
+        if state == "current":
             text, color, hint = "已同步最新市场代码", "green", ""
+        elif state == "partial":
+            text, color = "部分下载失败", "yellow"
+            hint = f"{error}\n已保留原有数据，30 分钟后自动重试。"
+        elif state == "storage_error":
+            text, color, hint = "代码缓存保存失败", None, f"{error}\n30 分钟后自动重试。"
+        elif error:
+            text, color = "无法检查市场代码", "red"
+            hint = f"{error}\n继续使用本地数据，30 分钟后自动重试。"
         else:
-            text, color = "正在使用本地缓存", "red" if error else "yellow"
-            hint = f"{error}\n继续使用本地缓存，30 分钟后自动重试。" if error else ""
-        self.ui.label_data_state.setText(f"{text}  ·  {date}" if date else text)
+            text, color, hint = "正在检查市场代码…", None, ""
+        if date and state in ("partial", "current"):
+            text += f"  ·  {date}"
+        self.ui.label_data_state.setText(text)
         self.ui.label_data_state.setToolTip(hint)
-        self.ui.data_status_dot.set_status(color, hint or ("已是最新" if state == "current" else "待更新"))
+        self.ui.data_status_dot.setVisible(color is not None)
+        if color:
+            self.ui.data_status_dot.set_status(color, hint or "已是最新")
         self._refresh_code_lists_table()
 
     def refresh_code_search(self):
