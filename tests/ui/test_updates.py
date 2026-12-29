@@ -40,6 +40,11 @@ def _make_archive(folder: Path, name: str, payload: bytes = b"pkg-bytes", *, tag
     return archive, verify_manifest(body, _TEST_KEY.sign(body).hex().encode(), _TEST_PUBLIC, Release(tag, "GitHub"), name)
 
 
+class _StartupApp(SimpleNamespace):
+    _on_update_changed = App._on_update_changed
+    _on_network_finished = App._on_network_finished
+
+
 class UpdateSettingsTests(SettingsTestCase):
     def test_clean_only_managed_files_even_when_updates_directory_is_shared(self):
         _, _, task = self.build()
@@ -384,8 +389,8 @@ class UpdateSettingsTests(SettingsTestCase):
         dialog.close()
         win.show()
         self.qt_app.processEvents()
-        app = SimpleNamespace(win=win, updates=task, settings_dlg=None, _has_update=True, _latest_version="99.0")
-        task.changed.connect(lambda: App._on_update_changed(app))
+        app = _StartupApp(win=win, updates=task, settings_dlg=None, _has_update=True, _latest_version="99.0")
+        task.changed.connect(app._on_update_changed)
         _, package = _make_archive(task._staging_root(), "test.zip")
         _save_staged(task._staging_root(), STABLE, Release("v99.0", "GitHub"), package)
         notice = "安装更新中，请等待程序重启..."
@@ -407,6 +412,8 @@ class UpdateSettingsTests(SettingsTestCase):
             task.startup(argv=[])
             self.wait(task, "preparing")
             self.assertTrue(task.installing_on_startup)
+            self.assertTrue(win.has_update)
+            self.assertEqual(app._latest_version, "99.0")
             win.quotes.accept_result((False, {}, "网络错误"))
             win.quotes.accept_result((True, {}, None))
             win.quotes.reproject()
@@ -435,8 +442,8 @@ class UpdateSettingsTests(SettingsTestCase):
     def test_failed_startup_preparation_restores_quotes_without_showing_hidden_float(self):
         _, win, task = self.build()
         self.assertFalse(win.isVisible())
-        app = SimpleNamespace(win=win, updates=task, settings_dlg=None, _has_update=True, _latest_version="99")
-        task.changed.connect(lambda: App._on_update_changed(app))
+        app = _StartupApp(win=win, updates=task, settings_dlg=None, _has_update=True, _latest_version="99")
+        task.changed.connect(app._on_update_changed)
         _, package = _make_archive(task._staging_root(), "test.zip", tag="v99")
         _save_staged(task._staging_root(), STABLE, Release("v99", "GitHub"), package)
         notices = []
@@ -449,6 +456,8 @@ class UpdateSettingsTests(SettingsTestCase):
             self.assertFalse(win.isVisible())
             self.wait(task, "error")
         self.assertIn(True, notices)
+        self.assertTrue(win.has_update)
+        self.assertEqual(app._latest_version, "99")
         self.assertFalse(win.installing_update)
         self.assertFalse(win.isVisible())
         self.assertNotIn("安装更新中", win.message_label.text())
