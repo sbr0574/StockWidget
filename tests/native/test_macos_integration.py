@@ -829,6 +829,23 @@ class CocoaBackgroundBlurTests(QtTestCase):
             wait_ms(260)
             self.assertEqual(QApplication.mouseButtons(), Qt.MouseButton.NoButton)
 
+            # After a drag, the release is still over the original control in the moved window.
+            close_pt = dialog.close_button.mapTo(dialog, dialog.close_button.rect().center())
+            axis = dialog.chart.mapTo(dialog, QPoint(10, round(dialog.chart._plot.center().y())))
+            for start in (close_pt, axis):
+                before_pos = dialog.pos()
+                delta = QPoint(30, 15)
+                finish = dialog.mapToGlobal(start + delta)
+                send_ns_mouse(dialog, 1, start)
+                send_ns_mouse(dialog, 6, start + delta)
+                self.app.processEvents()
+                send_ns_mouse(dialog, 2, dialog.mapFromGlobal(finish))
+                wait_ms(60)
+                self.assertTrue(dialog.isVisible())
+                self.assertEqual(dialog.pos(), before_pos + delta)
+                self.assertFalse(dialog.close_button.isDown())
+                self.assertIsNone(dialog._gesture)
+
             before_pos = dialog.pos()
             plot = dialog.chart.mapTo(dialog, dialog.chart._plot.center().toPoint())
             send_ns_mouse(dialog, 1, plot)
@@ -851,7 +868,6 @@ class CocoaBackgroundBlurTests(QtTestCase):
             wait_ms(60)
             self.assertNotEqual(dialog.pos(), before_pos)
 
-            close_pt = dialog.close_button.mapTo(dialog, dialog.close_button.rect().center())
             send_ns_mouse(dialog, 1, close_pt)
             send_ns_mouse(dialog, 2, close_pt)
             wait_ms(80)

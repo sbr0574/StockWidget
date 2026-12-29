@@ -1,9 +1,9 @@
 """图表浮窗按鼠标按下的位置区分查价、平移、缩放和移动窗口。"""
 
-from PySide6.QtCore import QPoint, QPointF, Qt
+from PySide6.QtCore import QEvent, QPoint, QPointF, Qt
 from PySide6.QtGui import QWheelEvent
-from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication
+from PySide6.QtTest import QSignalSpy, QTest
+from PySide6.QtWidgets import QAbstractButton, QApplication
 
 from stockwidget.data.bars import BarResult
 from tests.data.test_bars import sample_bars
@@ -136,3 +136,88 @@ class HistoryGestureTests(HistoryTestCase):
                 chart.set_loading(loading)
                 chart.grab()
                 self.drag_window(popup, chart.mapTo(popup, chart.rect().center()))
+
+    def test_drag_from_any_button_never_invokes_it_even_when_released_over_it(self):
+        window, popup = self.open_popup()
+        for pinned in (False, True):
+            popup.pin_button.setChecked(pinned)
+            for view in ("intraday", "daily"):
+                popup.set_view(view)
+                self.wait_ready(window)
+                chart = popup.chart
+                chart.grab()
+                if view == "daily":
+                    self.assertTrue(self.wheel(chart, chart._plot.center()))
+                    self.assertTrue(chart.reset_button.isVisible())
+                popup.set_status("历史行情更新失败")
+                self.app.processEvents()
+                bars = chart.bars
+                for button in popup.findChildren(QAbstractButton):
+                    if not button.isVisible():
+                        continue
+                    with self.subTest(pinned=pinned, view=view, button=button.objectName()):
+                        clicked = QSignalSpy(button.clicked)
+                        start = button.mapTo(popup, button.rect().center())
+                        self.assertIs(popup.childAt(start), button)
+                        self.drag_window(popup, start)
+                        self.assertEqual(clicked.count(), 0)
+                        self.assertFalse(button.isDown())
+                        self.assertTrue(window.widget_visible)
+                        self.assertEqual(chart.bars, bars)
+
+    def test_button_click_with_small_motion_and_double_click_stay_local(self):
+        window, popup = self.open_popup()
+        handle, button = popup.windowHandle(), popup.pin_button
+        start = button.mapTo(popup, button.rect().center())
+        geometry = popup.geometry()
+        pinned = button.isChecked()
+        clicked = QSignalSpy(button.clicked)
+        QTest.mousePress(handle, Qt.LeftButton, pos=start)
+        self.assertTrue(button.isDown())
+        finish = start + QPoint(min(2, QApplication.startDragDistance() - 1), 0)
+        QTest.mouseMove(handle, finish)
+        QTest.mouseRelease(handle, Qt.LeftButton, pos=finish)
+        self.assertEqual(clicked.count(), 1)
+        self.assertEqual(button.isChecked(), not pinned)
+        self.assertFalse(button.isDown())
+        QTest.mouseDClick(handle, Qt.LeftButton, pos=start)
+        self.assertTrue(popup.isVisible())
+        self.assertTrue(window.widget_visible)
+        self.assertEqual(popup.geometry(), geometry)
+        self.assertFalse(button.isDown())
+        self.assertIsNone(popup._gesture)
+
+    def test_escape_cancels_close_button_drag_and_next_click_works(self):
+        _, popup = self.open_popup()
+        handle, button = popup.windowHandle(), popup.close_button
+        start = button.mapTo(popup, button.rect().center())
+        geometry = popup.geometry()
+        QTest.mousePress(handle, Qt.LeftButton, pos=start)
+        QTest.mouseMove(handle, start + QPoint(35, 25))
+        self.assertFalse(button.isDown())
+        self.assertEqual(popup.geometry(), geometry.translated(35, 25))
+        QTest.keyClick(button, Qt.Key_Escape)
+        QTest.mouseRelease(handle, Qt.LeftButton, pos=start)
+        self.assertTrue(popup.isVisible())
+        self.assertEqual(popup.geometry(), geometry)
+        self.assertIsNone(popup._gesture)
+        QTest.mouseClick(handle, Qt.LeftButton, pos=start)
+        self.assertFalse(popup.isVisible())
+
+    def test_button_release_outside_or_after_focus_loss_is_not_a_click(self):
+        _, popup = self.open_popup()
+        handle, button = popup.windowHandle(), popup.volume_button
+        start = button.mapTo(popup, QPoint(1, button.height() // 2))
+        clicked = QSignalSpy(button.clicked)
+        QTest.mousePress(handle, Qt.LeftButton, pos=start)
+        QTest.mouseRelease(handle, Qt.LeftButton, pos=start - QPoint(2, 0))
+        self.assertEqual(clicked.count(), 0)
+        QTest.mousePress(handle, Qt.LeftButton, pos=start)
+        self.assertTrue(button.isDown())
+        self.app.sendEvent(popup, QEvent(QEvent.WindowDeactivate))
+        self.assertFalse(button.isDown())
+        QTest.mouseRelease(handle, Qt.LeftButton, pos=start)
+        self.assertEqual(clicked.count(), 0)
+        self.assertIsNone(popup._gesture)
+        QTest.mouseClick(handle, Qt.LeftButton, pos=button.mapTo(popup, button.rect().center()))
+        self.assertEqual(clicked.count(), 1)

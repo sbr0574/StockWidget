@@ -1,10 +1,9 @@
 """Floating chart popup and bounded asynchronous history request lifecycle."""
 
-from dataclasses import replace
+from dataclasses import dataclass, replace
 import sys
 import threading
 import time
-from typing import NamedTuple
 
 from PySide6.QtCore import (
     QEvent, QKeyCombination, QObject, QPoint, QRect, QRectF, QSize, Qt, QTimer, QSignalBlocker, Signal,
@@ -108,11 +107,16 @@ def resolve_chart_shortcuts(shortcuts: dict[str, str], enabled_map: dict[str, bo
     return active, results
 
 
-class _ChartGesture(NamedTuple):
+@dataclass(slots=True)
+class _ChartGesture:
     edges: Qt.Edges
     start: QPoint
     original: QRect
-    inspect: bool
+    inspect: bool = False
+    button: QAbstractButton | None = None
+    header: bool = False
+    outside_details: bool = False
+    dragging: bool = False
 
 
 class HistoryDialog(QDialog):
@@ -134,10 +138,7 @@ class HistoryDialog(QDialog):
         self._saved_size = None
         self._preferred_size = None
         self._gesture = None
-        self._drag_started = False
         self._last_press_on_button = False
-        self._pressed_on_quote_header = False
-        self._pressed_outside_details = False
         self._outside_grab = False
         self._context_menu = None
         self._native_resize_cursor = False
@@ -712,11 +713,7 @@ class HistoryDialog(QDialog):
         # 仅在浮窗关闭时复位，临时切到大盘总览仍保留当前范围。
         if self.chart.navigable:
             self.chart.reset_viewport()
-        self._gesture = None
-        self._drag_started = False
-        self._pressed_on_quote_header = False
-        self._pressed_outside_details = False
-        self._sync_shortcut_enabled()
+        self._clear_gesture()
         self._apply_cursor(Qt.ArrowCursor)
         self.save_size()
         super().hideEvent(event)
@@ -956,32 +953,77 @@ class HistoryDialog(QDialog):
     def _sync_cursor(self):
         self._apply_cursor(self._edge_cursor(self._edges(self.mapFromGlobal(QCursor.pos()))))
 
-    def _start_gesture(self, position, *, inspect=False):
-        edges = self._edges(self.mapFromGlobal(position))
+    def _left_press(self, event, point):
+        child = self.childAt(point)
+        edges = self._edges(point)
+        over_button = isinstance(child, QAbstractButton)
+        over_header = child is self.quote_header or (child is not None and self.quote_header.isAncestorOf(child))
+        header = over_header and self.quote_header.is_interactive_pos(self.quote_header.mapFrom(self, point))
+        over_extended = (child is self.extended_details
+                         or (child is not None and self.extended_details.isAncestorOf(child)))
+        chart_pos = self.chart.mapFromGlobal(event.globalPosition()) if child is self.chart else None
+        on_plot = not edges and self.chart.in_plot(chart_pos)
+        navigate = on_plot and self.chart.navigable
+        if event.type() == QEvent.MouseButtonDblClick and not (over_button or header):
+            if child is self.chart and not on_plot:
+                # 双击坐标轴既不复位 K 线，也不触发浮窗的双击隐藏。
+                return True
+            if navigate:
+                self._cancel_gesture()
+                self.chart.reset_viewport()
+                return True
+            if over_extended or self._last_press_on_button:
+                return False
+            self.hide_quotes_requested.emit()
+            self.close()
+            return True
+
+        self._last_press_on_button = over_button or header or over_extended
+        button = child if over_button and child.isEnabled() and not edges else None
         if edges:
             self._apply_cursor(self._edge_cursor(edges))
+        elif button is not None:
+            # 先给按下反馈，松开时确认没有拖动再触发点击。
+            button.setDown(True)
+        elif navigate:
+            self.chart.begin_pan()
+        elif child is self.chart:
+            self.chart.set_pointer(chart_pos if on_plot else None, track_price=on_plot)
         self.save_size()
-        self._gesture = _ChartGesture(edges, position, self.geometry(), inspect)
-        self._drag_started = False
+        self._gesture = _ChartGesture(
+            edges, event.globalPosition().toPoint(), self.geometry(),
+            inspect=on_plot and not navigate, button=button, header=header,
+            outside_details=not (over_button or over_header or over_extended),
+        )
+        self._sync_shortcut_enabled()
+        return True
+
+    def _clear_gesture(self):
+        if self._gesture and self._gesture.button is not None:
+            self._gesture.button.setDown(False)
+        self._gesture = None
         self._sync_shortcut_enabled()
 
     def mouseMoveEvent(self, event):
-        if self._gesture:
-            edges, start, original, inspect = self._gesture
-            if inspect:
+        if gesture := self._gesture:
+            if gesture.inspect:
                 self.chart.set_pointer(self.chart.mapFromGlobal(event.globalPosition()), track_price=True)
                 event.accept()
                 return
-            delta = event.globalPosition().toPoint() - start
+            edges, original = gesture.edges, gesture.original
+            delta = event.globalPosition().toPoint() - gesture.start
             if not edges:
-                if not self._drag_started:
+                if not gesture.dragging:
                     if delta.manhattanLength() < QApplication.startDragDistance():
                         event.accept()
                         return
-                    self._drag_started = True
+                    gesture.dragging = True
+                    if gesture.button is not None:
+                        gesture.button.setDown(False)
+                        QToolTip.hideText()
                     if not self.chart.panning and is_wayland() and self.windowHandle().startSystemMove():
-                        self._gesture = None
-                        self._sync_shortcut_enabled()
+                        self._clear_gesture()
+                        self.gesture_finished.emit()
                         event.accept()
                         return
                 if self.chart.panning:
@@ -1017,18 +1059,12 @@ class HistoryDialog(QDialog):
 
     def mouseReleaseEvent(self, event):
         if self._gesture and event.button() == Qt.LeftButton:
-            was_edge = bool(self._gesture.edges)
-            if self._gesture.inspect or self.chart.panning:
+            gesture = self._gesture
+            if gesture.inspect or self.chart.panning:
                 self.chart.set_pointer(self.chart.mapFromGlobal(event.globalPosition()))
-            moved = not was_edge and self._drag_started and not self.chart.panning
+            moved = gesture.dragging and not self.chart.panning
             self.chart.end_pan()
-            pressed_header = self._pressed_on_quote_header
-            pressed_outside_details = self._pressed_outside_details
-            self._gesture = None
-            self._drag_started = False
-            self._pressed_on_quote_header = False
-            self._pressed_outside_details = False
-            self._sync_shortcut_enabled()
+            self._clear_gesture()
             if moved:
                 bounds = best_screen(*self.geometry().getRect(),
                                      [screen.availableGeometry().getRect() for screen in QApplication.screens()])
@@ -1036,17 +1072,22 @@ class HistoryDialog(QDialog):
                     area = QRect(*bounds)
                     self.move(max(area.left(), min(area.right() - self.width() + 1, self.x())),
                               max(area.top(), min(area.bottom() - self.height() + 1, self.y())))
-            elif not was_edge:
-                local_pos = self.mapFromGlobal(event.globalPosition().toPoint())
-                if (pressed_header and self.quote_header.isVisible()
+            elif not gesture.edges and not gesture.dragging:
+                release = event.globalPosition().toPoint()
+                local_pos = self.mapFromGlobal(release)
+                if gesture.button is not None:
+                    distance = (release - gesture.start).manhattanLength()
+                    if distance < QApplication.startDragDistance() and self.childAt(local_pos) is gesture.button:
+                        gesture.button.click()
+                elif (gesture.header and self.quote_header.isVisible()
                         and self.quote_header.geometry().contains(local_pos)
                         and self.quote_header.is_interactive_pos(self.quote_header.mapFrom(self, local_pos))):
                     self.toggle_extended_details()
-                elif pressed_outside_details and self.extended_details.isVisible():
+                elif gesture.outside_details and self.extended_details.isVisible():
                     self.set_extended_details_visible(False)
             self._sync_cursor()
             self.save_size()
-            if moved or was_edge:
+            if moved or gesture.edges:
                 self.save_position()
             self.gesture_finished.emit()
             event.accept()
@@ -1060,11 +1101,7 @@ class HistoryDialog(QDialog):
         if self._gesture.inspect:
             self.chart.set_pointer(None)
         self.chart.end_pan(restore=restore)
-        self._gesture = None
-        self._drag_started = False
-        self._pressed_on_quote_header = False
-        self._pressed_outside_details = False
-        self._sync_shortcut_enabled()
+        self._clear_gesture()
         if restore:
             self.setGeometry(original)
         self._sync_cursor()
@@ -1147,52 +1184,7 @@ class HistoryDialog(QDialog):
             elif event.button() == Qt.LeftButton and not (
                 sys.platform == "darwin" and bool(event.modifiers() & Qt.MetaModifier)
             ):
-                child = self.childAt(point)
-                over_button = isinstance(child, QAbstractButton)
-                over_header = child is self.quote_header or (child is not None and self.quote_header.isAncestorOf(child))
-                over_header_metrics = (
-                    over_header
-                    and self.quote_header.is_interactive_pos(self.quote_header.mapFrom(self, point))
-                )
-                over_extended = (child is self.extended_details
-                                 or (child is not None and self.extended_details.isAncestorOf(child)))
-                chart_pos = self.chart.mapFromGlobal(event.globalPosition()) if child is self.chart else None
-                on_plot = self.chart.in_plot(chart_pos) and not self._edges(point)
-                navigate = on_plot and self.chart.navigable
-                if kind == QEvent.MouseButtonPress:
-                    self._last_press_on_button = over_button or over_header_metrics or over_extended
-                    self._pressed_on_quote_header = over_header_metrics and not bool(self._edges(point))
-                    self._pressed_outside_details = (
-                        not over_button and not over_header and not over_extended and not bool(self._edges(point))
-                    )
-                    if not over_button:
-                        if navigate:
-                            self.chart.begin_pan()
-                        elif on_plot:
-                            self.chart.set_pointer(chart_pos, track_price=True)
-                        elif child is self.chart:
-                            self.chart.set_pointer(None)
-                        self._start_gesture(position, inspect=on_plot and not navigate)
-                        return True
-                elif child is self.chart and not on_plot:
-                    # 双击坐标轴既不复位 K 线，也不触发浮窗的双击隐藏。
-                    return True
-                elif navigate:
-                    self._cancel_gesture()
-                    self.chart.reset_viewport()
-                    return True
-                elif over_header_metrics:
-                    self._last_press_on_button = True
-                    self._pressed_on_quote_header = not bool(self._edges(point))
-                    self._pressed_outside_details = False
-                    self._start_gesture(position)
-                    return True
-                elif not over_button and not over_extended and not self._last_press_on_button:
-                    self.hide_quotes_requested.emit()
-                    self.close()
-                    return True
-                else:
-                    return False
+                return self._left_press(event, point)
             return False
         if not inside or obj is self:
             return False

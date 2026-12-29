@@ -238,30 +238,6 @@ class HistoryDetailsTests(HistoryTestCase):
                     self.assertFalse(window.widget_visible)
                     self.assertFalse(window.isVisible())
 
-    def test_chart_buttons_keep_their_own_gestures(self):
-        _, window = self.make_window()
-        window.history.open_row("float", 0)
-        self.wait_ready(window)
-        popup = window.history.dialog
-        for pinned in (False, True):
-            for button in (popup.pin_button, popup.volume_button, popup.order_book_button,
-                           popup.details_button, popup.ui.btn_previous, popup.ui.btn_next,
-                           popup.view_buttons["intraday"]):
-                with self.subTest(pinned=pinned, button=button.objectName()):
-                    popup.pin_button.setChecked(pinned)
-                    original = popup.geometry()
-                    start = button.mapTo(popup, button.rect().center())
-                    finish = popup.chart.mapTo(popup, popup.chart.rect().center())
-                    handle = popup.windowHandle()
-                    QTest.mousePress(handle, Qt.LeftButton, pos=start)
-                    QTest.mouseMove(handle, finish)
-                    QTest.mouseRelease(handle, Qt.LeftButton, pos=finish)
-                    self.assertEqual(popup.geometry(), original)
-                    QTest.mouseDClick(handle, Qt.LeftButton, pos=start)
-                    self.assertTrue(popup.isVisible())
-                    self.assertTrue(window.widget_visible)
-                    self.assertEqual(popup.geometry(), original)
-
     def _open_chart_menu(self, popup):
         point = popup.chart.mapTo(popup, popup.chart.rect().bottomRight() - QPoint(8, 8))
         handle = popup.windowHandle()
