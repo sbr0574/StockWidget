@@ -1151,22 +1151,19 @@ class SettingsDialog(QDialog):
         else:
             state, date = "cached", ""
         date = str(date or "").strip()
-        if state == "current":
-            text = f"已同步最新市场代码  ·  {date}" if date else "已同步最新市场代码"
-        else:
-            text = f"正在使用本地缓存  ·  {date}" if date else "正在使用本地缓存"
-        self.ui.label_data_state.setText(text)
         error = self.app.code_data_error() if self.app is not None else ""
-        has_error = isinstance(error, str) and bool(error)
-        self.ui.label_data_state.setToolTip(
-            f"{error}\n继续使用本地缓存，30 分钟后自动重试。" if has_error else ""
-        )
-        if has_error:
-            self.ui.data_status_dot.set_status("red", "检查失败")
+        error = error if isinstance(error, str) else ""
+        if state == "partial":
+            text, color = "部分更新", "yellow"
+            hint = f"{error}\n其余类别已同步，30 分钟后自动重试。"
         elif state == "current":
-            self.ui.data_status_dot.set_status("green", "已是最新")
+            text, color, hint = "已同步最新市场代码", "green", ""
         else:
-            self.ui.data_status_dot.set_status("yellow", "待更新")
+            text, color = "正在使用本地缓存", "red" if error else "yellow"
+            hint = f"{error}\n继续使用本地缓存，30 分钟后自动重试。" if error else ""
+        self.ui.label_data_state.setText(f"{text}  ·  {date}" if date else text)
+        self.ui.label_data_state.setToolTip(hint)
+        self.ui.data_status_dot.set_status(color, hint or ("已是最新" if state == "current" else "待更新"))
         self._refresh_code_lists_table()
 
     def refresh_code_search(self):

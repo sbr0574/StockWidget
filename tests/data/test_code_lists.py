@@ -202,13 +202,72 @@ class CodeListManagerTests(unittest.TestCase):
         manager = _load_manager(self.resources, self.local_status, fetch)
         with patch("stockwidget.data.code_lists.save_file") as save:
             first = manager.sync_remote()
-            self.assertEqual((first["state"], first["updated"]), ("cached", (name,)))
+            self.assertEqual((first["state"], first["updated"]), ("partial", (name,)))
+            self.assertEqual(manager.state(), ("partial", status["run_date"]))
+            self.assertEqual(first["retry_seconds"], CODES_RETRY_SECONDS)
             self.assertIn("沪市股票", manager.last_error())
             self.assertNotIn("private", manager.last_error())
             self.assertTrue(manager.category_stats()[0]["error"])
+            self.assertEqual(manager.category_stats()[0]["last_update"], self.local_date)
             self.assertEqual(manager.sync_remote()["updated"], ())
-            self.assertEqual(save.call_count, 1)
-            self.assertEqual(save.call_args.args[1], name)
+            self.assertEqual([args.args[1] for args in save.call_args_list], [name, CODES_STATUS_FILE])
+
+    def test_partial_manifest_survives_restart_and_recovery_only_downloads_the_repaired_category(self):
+        good, failed = "stock_hk.json", "futures_sh.json"
+        partial = self.manifest(good)
+        partial["files"][failed].update(error=True, error_message="响应不是有效 JSON")
+        partial["has_errors"] = True
+        recovered = self.manifest(failed)
+        recovered["files"][good].update(last_update=partial["run_date"])
+        recovered["started_at"] = "2026-09-01T10:00:00+08:00"
+        fetch = Mock(side_effect=[partial, _payload(good, partial["run_date"]), partial,
+                                  recovered, _payload(failed, recovered["run_date"])])
+        with (tempfile.TemporaryDirectory() as root,
+              patch("stockwidget.data.code_lists.data_cache_dir", return_value=root),
+              patch("stockwidget.data.code_lists.load_json_from_resource", side_effect=lambda p: self.resources[p[2:]])):
+            manager = CodeListManager(fetch)
+            manager.load_local()
+            self.assertEqual(manager.sync_remote()["updated"], (good,))
+            self.assertIn("上期所期货", manager.last_error())
+            self.assertIn("JSON", manager.last_error())
+            self.assertEqual(load_file(CODES_STATUS_FILE, directory=root), partial)
+            restarted = CodeListManager(fetch)
+            restarted.load_local()
+            self.assertTrue(restarted.category_stats()[-1]["error"])
+            self.assertEqual(restarted.sync_remote()["updated"], ())
+            self.assertEqual(restarted.state(), ("partial", partial["run_date"]))
+            self.assertEqual(fetch.call_count, 3)
+            self.assertEqual(restarted.sync_remote()["updated"], (failed,))
+            self.assertEqual(restarted.state(), ("current", recovered["run_date"]))
+            self.assertFalse(restarted.category_stats()[-1]["error"])
+            self.assertEqual(restarted.last_error(), "")
+            self.assertEqual(load_file(CODES_STATUS_FILE, directory=root), recovered)
+
+    def test_server_total_failure_cannot_certify_a_new_check_date(self):
+        status = self.manifest()
+        for entry in status["files"].values():
+            entry["error"] = True
+        manager = _load_manager(self.resources, self.local_status, Mock(return_value=status))
+        with patch("stockwidget.data.code_lists.save_file") as save:
+            self.assertEqual(manager.sync_remote()["state"], "cached")
+            self.assertTrue(manager.last_error())
+            self.assertEqual(manager.state(), ("cached", self.local_date))
+            save.assert_not_called()
+
+    def test_partial_manifest_must_not_be_written_after_a_local_save_failure(self):
+        name = "stock_hk.json"
+        status = self.manifest(name)
+        status["files"]["futures_sh.json"]["error"] = True
+        fetch = Mock(side_effect=[status, _payload(name, status["run_date"]), status])
+        manager = _load_manager(self.resources, self.local_status, fetch)
+        with patch("stockwidget.data.code_lists.save_file", side_effect=PermissionError) as save:
+            self.assertEqual(manager.sync_remote()["state"], "cached")
+            self.assertIn("保存失败", manager.last_error())
+            self.assertEqual(manager.state()[1], self.local_date)
+            save.assert_called_once()
+        with patch("stockwidget.data.code_lists.save_file") as save:
+            self.assertEqual(manager.sync_remote()["state"], "partial")
+            self.assertEqual([args.args[1] for args in save.call_args_list], [name, CODES_STATUS_FILE])
 
     def test_same_day_revision_and_older_download_retry_another_mirror(self):
         name = "stock_sh.json"

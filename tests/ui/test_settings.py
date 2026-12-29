@@ -933,10 +933,19 @@ class SettingsDialogTests(SettingsTestCase):
         app.code_data_error.return_value = ""
         dialog.refresh_data_state()
         self.assertEqual(dialog.ui.data_status_dot.status, "yellow")
+        app.code_data_state.return_value = ("partial", "2026-09-09")
+        app.code_data_error.return_value = "上期所期货未更新，数据源返回的内容无法解析为 JSON。"
+        dialog.refresh_data_state()
+        self.assertEqual(dialog.ui.data_status_dot.status, "yellow")
+        self.assertEqual(dialog.ui.label_data_state.text(), "部分更新  ·  2026-09-09")
+        self.assertEqual(dialog.ui.label_data_state.toolTip(), dialog.ui.data_status_dot.toolTip())
+        self.assertIn("上期所期货", dialog.ui.data_status_dot.toolTip())
+        self.assertIn("30 分钟", dialog.ui.data_status_dot.toolTip())
         app.code_data_state.return_value = ("current", "2026-09-09")
         app.code_data_error.return_value = ""
         dialog.refresh_data_state()
         self.assertEqual(dialog.ui.label_data_state.toolTip(), "")
+        self.assertNotIn("上期所期货", dialog.ui.data_status_dot.toolTip())
         self.assertIn("最新", dialog.ui.label_data_state.text())
         self.assertEqual(dialog.ui.data_status_dot.status, "green")
 

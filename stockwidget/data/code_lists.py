@@ -155,6 +155,20 @@ def _matches_file(payload, expected):
             and all(isinstance(row, dict) for row in payload["codes"].values()))
 
 
+def _failed_categories(status):
+    files = status.get("files", {})
+    return {name for name in CODE_LIST_FILES if isinstance(files.get(name), dict) and files[name].get("error")}
+
+
+def _partial_update_message(status, failed):
+    labels = "、".join(CODE_LIST_LABELS[name] for name in CODE_LIST_FILES if name in failed)
+    # 只映射已知原因，绝不直接显示远端的错误文本、请求地址或凭据。
+    reason = ""
+    if len(failed) == 1 and status["files"][next(iter(failed))].get("error_message") == "响应不是有效 JSON":
+        reason = "，数据源返回的内容无法解析为 JSON"
+    return f"{labels or '辅助数据'}未更新{reason}。"
+
+
 def _current_status(status, local, pending_run, payloads):
     if not _valid_status(status) or _status_run_time(status) < max(_status_run_time(local), pending_run):
         return False
@@ -210,6 +224,7 @@ class CodeListManager:
         with self._lock:
             self._payloads = selected
             self._local_status = local_status if _valid_status(local_status) else {}
+            self._failed_files = _failed_categories(self._local_status)
             self._rebuild_codes_locked()
             self._state = "cached"
             self._state_date = str(self._local_status.get("run_date") or "")
@@ -249,12 +264,12 @@ class CodeListManager:
             return stats
 
     def begin_remote_check(self) -> None:
-        """开始启动/定时检查时立即将界面状态置为缓存。"""
+        """再次检查期间保留上次已确认的未更新类别。"""
         with self._lock:
-            self._state = "cached"
-            self._state_date = str(self._local_status.get("run_date") or "")
-            self._last_error = ""
-            self._failed_files.clear()
+            if self._state != "partial":
+                self._state = "cached"
+                self._last_error = ""
+            self._failed_files = _failed_categories(self._local_status)
         self._failed_sources.clear()
 
     def sync_remote(self, now: datetime | None = None) -> dict:
@@ -276,7 +291,13 @@ class CodeListManager:
             self._pending_run = run
             self._pending_downloads.clear()
         files = status["files"]
-        failed = {name for name in CODE_LIST_FILES if files.get(name, {}).get("error")}
+        failed = _failed_categories(status)
+        if len(failed) == len(CODE_LIST_FILES):
+            with self._lock:
+                self._failed_files = failed
+                self._last_error = "服务器未能更新任何类别。"
+            return self._sync_result(CODES_RETRY_SECONDS)
+        previous_failures = _failed_categories(local)
         legacy_refresh = not files and (run > local_run or not all(name in payloads for name in CODE_LIST_FILES))
         downloaded = {}
         for name in CODE_LIST_FILES:
@@ -286,7 +307,7 @@ class CodeListManager:
             expected = entry.get("last_update")
             cached = payloads.get(name)
             # Multiple runs can change the same file on the same calendar day.
-            revised = entry.get("updated") and run > local_run
+            revised = entry.get("updated") and (run > local_run or name in previous_failures)
             if not legacy_refresh and not revised and _valid_codes(cached) and (
                     not expected or cached["last_update"] == expected):
                 continue
@@ -309,7 +330,8 @@ class CodeListManager:
         try:
             for name, payload in downloaded.items():
                 save_file(payload, name, directory=directory)
-            if not has_errors and (downloaded or status != local):
+            # 清单同时记录检查日期与各类失败标记。成功项落盘后才保存，避免重启重复下载。
+            if downloaded or status != local:
                 save_file(status, CODES_STATUS_FILE, directory=directory)
         except OSError:
             log_error("代码列表缓存保存失败")
@@ -321,19 +343,16 @@ class CodeListManager:
             if downloaded:
                 self._payloads.update(downloaded)
                 self._rebuild_codes_locked()
-            if has_errors:
-                self._failed_files = failed
-                labels = "、".join(CODE_LIST_LABELS[name] for name in CODE_LIST_FILES if name in failed)
-                self._last_error = f"{labels or '辅助数据'}更新失败，已保留可用版本"
-            else:
-                self._local_status = status
-                self._pending_downloads.clear()
+            self._local_status = status
+            self._pending_downloads.clear()
+            self._failed_files = failed
+            self._last_error = _partial_update_message(status, failed) if has_errors else ""
         delay = CODES_RETRY_SECONDS if has_errors else next_code_check_delay(current)
-        return self._sync_result(delay, updated=tuple(downloaded), complete=not has_errors)
+        return self._sync_result(delay, updated=tuple(downloaded), state="partial" if has_errors else "current")
 
-    def _sync_result(self, retry_seconds: int, *, updated=(), complete=False) -> dict:
+    def _sync_result(self, retry_seconds: int, *, updated=(), state="cached") -> dict:
         with self._lock:
-            self._state = "current" if complete else "cached"
+            self._state = state
             self._state_date = str(self._local_status.get("run_date") or "")
             return {
                 "state": self._state,
