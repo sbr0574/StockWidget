@@ -11,6 +11,7 @@ from PySide6.QtWidgets import QApplication, QToolTip
 from stockwidget.core.candles import CandleViewport, aggregate_candles
 from stockwidget.data.bar_cache import BarCache
 from stockwidget.data.bars import DAILY_HISTORY, BarResult, merge_quote
+from stockwidget.ui.controls.history_chart import HistoryChart
 from stockwidget.ui.menus import build_history_menu
 from tests.data.test_bars import sample_bars
 from tests.ui.test_history import HistoryTestCase
@@ -297,13 +298,14 @@ class CandleViewTests(HistoryTestCase):
                 original = chart.bars
                 right = chart._plot.right()
                 self.assertTrue(button.isHidden())
+                self.assertGreater(chart._daily_centers[-1], button.x())
                 self.drag(chart, 55)
                 self.assertTrue(button.isVisible())
                 self.assertLess(chart.bars[-1].time, original[-1].time)
                 chart.grab()
                 # 回看不同价位时左侧刻度宽度会变化，按钮不应挤动绘图区右边界。
                 self.assertEqual(chart._plot.right(), right)
-                self.assertLess(chart._daily_centers[-1], button.x())
+                self.assertGreater(chart._daily_centers[-1], button.x())
                 self.assertTrue(chart._plot.contains(QRectF(button.geometry())))
                 self.assertLess(chart._plot.right() - button.geometry().right(), 10)
                 self.assertLess(button.y() - chart._plot.top(), 10)
@@ -318,8 +320,8 @@ class CandleViewTests(HistoryTestCase):
                         self.assertGreater(len(chart.bars), 30)
                     self.assertTrue(button.isVisible())
                     chart.grab()
-                    _, width, lefts = chart._daily_slot_layout(chart._plot, len(chart.bars), chart.devicePixelRatioF())
-                    self.assertLess(lefts[-1] + width, button.x() * chart.devicePixelRatioF())
+                    self.assertAlmostEqual(chart._daily_centers[0] - chart._plot.left(),
+                                           chart._plot.right() - chart._daily_centers[-1], delta=2)
                     pos = button.mapTo(dialog, button.rect().center())
                     self.assertIs(dialog.childAt(pos), button)
                     QTest.mouseClick(dialog.windowHandle(), Qt.LeftButton, pos=pos)
@@ -331,6 +333,45 @@ class CandleViewTests(HistoryTestCase):
                     self.assertTrue(dialog.isVisible())
                     self.assertEqual((dialog.geometry(), chart.geometry()), geometry)
         self.assertEqual(window.history.cache.get.call_count, calls)
+
+    def test_zoomed_out_candles_distribute_rounding_across_the_plot(self):
+        for width, count, ratio in ((260, 38, 1), (517, 59, 1), (800, 143, 1.25), (309, 92, 2)):
+            with self.subTest(width=width, count=count, ratio=ratio):
+                plot = QRectF(44, 10, width, 70)
+                stroke, bar_width, lefts = HistoryChart._daily_slot_layout(plot, count, ratio)
+                self.assertEqual(lefts[0], round(plot.left() * ratio) + stroke)
+                self.assertEqual(lefts[-1] + bar_width, round(plot.right() * ratio) - stroke)
+                gaps = [b - a - bar_width for a, b in zip(lefts, lefts[1:])]
+                self.assertGreater(min(gaps), 0)
+                self.assertLessEqual(max(gaps) - min(gaps), 1)
+
+    def test_candles_show_through_reset_button_at_minimum_size(self):
+        _, dialog = self.open_candles()
+        dialog.resize(dialog.minimumSize())
+        self.app.processEvents()
+        chart = dialog.chart
+        chart.set_options([], False, True)
+        chart.down_color = QColor("#00cc44")
+        bars = tuple(replace(bar, open=11, high=11, low=9, close=9, volume=10000)
+                     for bar in chart.viewport.source[-60:])
+        chart.set_data(bars, "daily", chart.instrument)
+        self.wheel(chart, -3)
+        chart.set_pointer(None)
+        button = chart.reset_button
+        self.assertTrue(button.isVisible())
+        # 对照相同区域排除柱间空隙和圆角，箭头周围仍应透出大部分 K 线实体。
+        area = button.geometry().adjusted(4, 4, -4, -4)
+
+        def candle_pixels():
+            image = chart.grab(area).toImage()
+            pixels = (image.pixelColor(x, y) for x in range(image.width()) for y in range(image.height()))
+            return sum(color.green() - color.red() > 100 for color in pixels)
+
+        through_button = candle_pixels()
+        button.hide()
+        uncovered = candle_pixels()
+        self.assertGreater(uncovered, 0)
+        self.assertGreater(through_button, uncovered / 2)
 
     def test_reset_icon_only_appears_for_a_changed_visible_range(self):
         window, dialog = self.open_candles()

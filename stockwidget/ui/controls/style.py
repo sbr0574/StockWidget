@@ -1059,18 +1059,7 @@ def apply_history_theme(widget, dark, palette, foreground=None, background=None)
                             (QPalette.Button, button), (QPalette.Mid, mid),
                             (QPalette.PlaceholderText, placeholder)):
             palette.setColor(role, QColor(color))
-    surface = palette.color(QPalette.Base)
-    extra = f"""
-QToolButton#status {{ padding: 0; border: none; background: transparent; }}
-QToolButton#candle_reset {{
-    padding: 0;
-    border: 1px solid rgba(128, 128, 128, 0.40);
-    border-radius: 6px;
-    background-color: rgba({surface.red()}, {surface.green()}, {surface.blue()}, 0.90);
-}}
-QToolButton#candle_reset:hover {{ border-color: palette(highlight); background-color: {surface.name()}; }}
-QToolButton#candle_reset:pressed {{ border-color: palette(window-text); }}
-"""
+    extra = "QToolButton#status { padding: 0; border: none; background: transparent; }"
     if floating:
         # Floating foreground and background are independent of the settings theme.
         extra += "QPushButton:disabled { color: palette(button-text); }"

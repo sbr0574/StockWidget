@@ -7,7 +7,7 @@ from datetime import datetime, timezone
 
 from PySide6.QtCore import QEvent, QPointF, QRectF, QSize, Qt, Signal
 from PySide6.QtGui import QColor, QFont, QFontInfo, QFontMetrics, QImage, QPainter, QPainterPath, QPen
-from PySide6.QtWidgets import QToolButton, QWidget
+from PySide6.QtWidgets import QPushButton, QWidget
 
 from stockwidget.core.candles import CANDLE_VIEWS, CandleViewport
 from stockwidget.core.quote_presentation import format_value, price_precision, should_use_english_units, volume_lot_size
@@ -28,8 +28,6 @@ AXIS_FONT_SCALE = 0.85
 PLOT_INSET = 10
 RESET_SIZE = 22
 RESET_GAP = 4
-# 始终留出相同的右侧间距，按钮显隐时 K 线与成交量不会横跳。
-CANDLE_END_PAD = RESET_SIZE + 2 * RESET_GAP
 
 
 def render_crosshair_badge_image(
@@ -134,9 +132,10 @@ class HistoryChart(QWidget):
         self._native_crosshair_badges = False
         self._crosshair_badge_callback = None
         self._last_crosshair_badges = ()
-        self.reset_button = QToolButton(self)
+        self.reset_button = QPushButton(self)
         self.reset_button.setObjectName("candle_reset")
         self.reset_button.setAccessibleName("重置 K 线视图")
+        self.reset_button.setAutoDefault(False)
         self.reset_button.setFocusPolicy(Qt.NoFocus)
         self.reset_button.setAttribute(Qt.WA_NoMousePropagation)
         self.reset_button.setCursor(Qt.PointingHandCursor)
@@ -555,7 +554,7 @@ class HistoryChart(QWidget):
         if count <= 0:
             return stroke, 1, ()
         inner_left = round(plot.left() * ratio) + stroke
-        inner_right = round((plot.right() - CANDLE_END_PAD) * ratio) - stroke
+        inner_right = round(plot.right() * ratio) - stroke
         inner_w = max(1, inner_right - inner_left)
         if count == 1:
             bar_w = cls._choose_daily_bar_width(inner_w, stroke)
@@ -563,9 +562,9 @@ class HistoryChart(QWidget):
         if inner_w < count:
             step_px = inner_w / count
             return 1, 1, tuple(inner_left + int(step_px * i) for i in range(count))
-        base_pitch = max(1, inner_w // count)
-        if base_pitch < 6:
-            # A single rounded pitch could leave almost half the plot empty.
+        base_pitch, remainder = divmod(inner_w, count)
+        # 缩小后若两端各能空出一根 K 线，将取整余量分摊到柱间，柱宽保持一致。
+        if base_pitch < 6 or (count > CandleViewport.DEFAULT_LENGTH and remainder >= 2 * base_pitch):
             width = cls._choose_daily_bar_width(base_pitch, stroke)
             return min(stroke, width), width, tuple(
                 inner_left + round((inner_w - width) * i / (count - 1)) for i in range(count)
@@ -907,11 +906,8 @@ class HistoryChart(QWidget):
         self._wheel_remainder = 0.0
         self._update_viewport()
 
-    def _series_width(self):
-        return max(1, self._plot.width() - (CANDLE_END_PAD if self.navigable else 0))
-
     def begin_pan(self):
-        pitch = self._series_width() / max(1, self.viewport.count)
+        pitch = self._plot.width() / max(1, self.viewport.count)
         if len(self._daily_centers) > 1:
             pitch = (self._daily_centers[-1] - self._daily_centers[0]) / (len(self._daily_centers) - 1)
         self._pan = self.viewport.start, self.viewport.anchor, max(.001, pitch)
@@ -954,7 +950,7 @@ class HistoryChart(QWidget):
         self._wheel_remainder -= steps
         if steps < 0:
             self._browse_older()
-        fraction = (event.position().x() - self._plot.left()) / self._series_width()
+        fraction = (event.position().x() - self._plot.left()) / max(1, self._plot.width())
         if self.viewport.zoom(steps, fraction):
             self._cursor_pos = event.position()
             self._update_viewport()
@@ -983,7 +979,7 @@ class HistoryChart(QWidget):
             self._hover_slot = slot
         else:
             self._hover_slot = min(len(self._time_axis) - 1, max(0, int(
-                (self._cursor_pos.x() - self._plot.left()) / self._series_width() * len(self._time_axis))))
+                (self._cursor_pos.x() - self._plot.left()) / self._plot.width() * len(self._time_axis))))
         self._hover = self._indices.get(self._hover_slot)
 
     def _emit_readout(self):
