@@ -1,5 +1,5 @@
 {
-  "last_update": "2026-12-28",
+  "last_update": "2026-12-29",
   "codes": {
     "sh600000": {
       "code": "600000",
@@ -1850,10 +1850,10 @@
       "code": "600278",
       "market": "sh",
       "type": "沪",
-      "name": "XD东方创",
+      "name": "东方创业",
       "name_en": "",
-      "py": "xddongfangchuang",
-      "abbr": "xddfc"
+      "py": "dongfangchuangye",
+      "abbr": "dfcy"
     },
     "sh600279": {
       "code": "600279",
@@ -16232,10 +16232,10 @@
       "code": "688117",
       "market": "sh",
       "type": "科",
-      "name": "XD圣诺生",
+      "name": "圣诺生物",
       "name_en": "",
-      "py": "xdshengnuosheng",
-      "abbr": "xdsns"
+      "py": "shengnuoshengwu",
+      "abbr": "snsw"
     },
     "sh688118": {
       "code": "688118",
@@ -20822,10 +20822,10 @@
       "code": "688835",
       "market": "sh",
       "type": "科",
-      "name": "高凯技术",
+      "name": "XD高凯技",
       "name_en": "",
-      "py": "gaokaijishu",
-      "abbr": "gkjs"
+      "py": "xdgaokaiji",
+      "abbr": "xdgkj"
     },
     "sh688836": {
       "code": "688836",

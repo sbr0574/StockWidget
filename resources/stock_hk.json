@@ -1,5 +1,5 @@
 {
-  "last_update": "2026-12-25",
+  "last_update": "2026-12-29",
   "codes": {
     "hk00001": {
       "code": "00001",
@@ -393,7 +393,7 @@
       "market": "hk",
       "type": "港",
       "name": "国浩集团",
-      "name_en": "GUOCO GP-100",
+      "name_en": "GUOCO GROUP",
       "py": "guohaojituan",
       "abbr": "ghjt"
     },
@@ -2364,7 +2364,7 @@
       "market": "hk",
       "type": "港",
       "name": "布鲁可",
-      "name_en": "BLOKS",
+      "name_en": "BLOKS-100",
       "py": "buluke",
       "abbr": "blk"
     },
@@ -9618,7 +9618,7 @@
       "market": "hk",
       "type": "港",
       "name": "应星控股",
-      "name_en": "STAR SHINE-NEW",
+      "name_en": "STAR SHINE HLDG",
       "py": "yingxingkonggu",
       "abbr": "yxkg"
     },
@@ -11373,7 +11373,7 @@
       "market": "hk",
       "type": "港",
       "name": "中国通商集团",
-      "name_en": "CIL GROUP-10K",
+      "name_en": "CIL GROUP",
       "py": "zhongguotongshangjituan",
       "abbr": "zgtsjt"
     },
@@ -18343,6 +18343,15 @@
       "py": "biyoukonggu(erwan)",
       "abbr": "bykg(ew)"
     },
+    "hk02903": {
+      "code": "02903",
+      "market": "hk",
+      "type": "港",
+      "name": "布鲁可(三百)",
+      "name_en": "BLOKS-300",
+      "py": "buluke(sanbai)",
+      "abbr": "blk(sb)"
+    },
     "hk02931": {
       "code": "02931",
       "market": "hk",
@@ -18351,15 +18360,6 @@
       "name_en": "CHINAHEALTHWISE",
       "py": "zhongguozhinengjiankang",
       "abbr": "zgznjk"
-    },
-    "hk02963": {
-      "code": "02963",
-      "market": "hk",
-      "type": "港",
-      "name": "应星控股",
-      "name_en": "STAR SHINE-OLD",
-      "py": "yingxingkonggu",
-      "abbr": "yxkg"
     },
     "hk02966": {
       "code": "02966",
@@ -18378,24 +18378,6 @@
       "name_en": "CH CASTSON-OLD",
       "py": "zhongguozhuchen81",
       "abbr": "zgzc81"
-    },
-    "hk02976": {
-      "code": "02976",
-      "market": "hk",
-      "type": "港",
-      "name": "国浩集团(一千)",
-      "name_en": "GUOCO GP-1000",
-      "py": "guohaojituan(yiqian)",
-      "abbr": "ghjt(yq)"
-    },
-    "hk02977": {
-      "code": "02977",
-      "market": "hk",
-      "type": "港",
-      "name": "中国通商(四千)",
-      "name_en": "CIL GROUP-4K",
-      "py": "zhongguotongshang(siqian)",
-      "abbr": "zgts(sq)"
     },
     "hk02979": {
       "code": "02979",
@@ -21663,6 +21645,15 @@
       "name_en": "KWG LIVING",
       "py": "hejingyouhuo",
       "abbr": "hjyh"
+    },
+    "hk03917": {
+      "code": "03917",
+      "market": "hk",
+      "type": "港",
+      "name": "昆仑新材",
+      "name_en": "KUNLUN MATERIAL",
+      "py": "kunlunxincai",
+      "abbr": "klxc"
     },
     "hk03918": {
       "code": "03918",
@@ -27990,6 +27981,15 @@
       "name_en": "HELENS",
       "py": "hailunsi",
       "abbr": "hls"
+    },
+    "hk09875": {
+      "code": "09875",
+      "market": "hk",
+      "type": "港",
+      "name": "瑶芯微",
+      "name_en": "ALKAIDSEMI",
+      "py": "yaoxinwei",
+      "abbr": "yxw"
     },
     "hk09876": {
       "code": "09876",

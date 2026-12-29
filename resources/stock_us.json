@@ -1,5 +1,5 @@
 {
-  "last_update": "2026-12-25",
+  "last_update": "2026-12-29",
   "codes": {
     "usa": {
       "code": "a",
@@ -9500,8 +9500,8 @@
       "code": "awp",
       "market": "us",
       "type": "美",
-      "name": "abrdn Global Premier Properties Fund Common Shares of Beneficial Interest",
-      "name_en": "abrdn Global Premier Properties Fund Common Shares of Beneficial Interest",
+      "name": "Aberdeen World Property Fund Common Shares of Beneficial Interest",
+      "name_en": "Aberdeen World Property Fund Common Shares of Beneficial Interest",
       "py": "",
       "abbr": ""
     },
@@ -9592,6 +9592,15 @@
       "type": "美",
       "name": "Axiom Intelligence Acquisition Corp 1 - Units",
       "name_en": "Axiom Intelligence Acquisition Corp 1 - Units",
+      "py": "",
+      "abbr": ""
+    },
+    "usaxmvv": {
+      "code": "axmvv",
+      "market": "us",
+      "type": "美",
+      "name": "Axiom Solutions International, Inc. - Common Stock When Issued",
+      "name_en": "Axiom Solutions International, Inc. - Common Stock When Issued",
       "py": "",
       "abbr": ""
     },
@@ -23239,15 +23248,6 @@
       "py": "kepakonggu",
       "abbr": "kpkg"
     },
-    "uscpac": {
-      "code": "cpac",
-      "market": "us",
-      "type": "美",
-      "name": "Cementos Pacasmayo S.A.A. American Depositary Shares (Each representing five Common Shares)",
-      "name_en": "Cementos Pacasmayo S.A.A. American Depositary Shares (Each representing five Common Shares)",
-      "py": "",
-      "abbr": ""
-    },
     "uscpag": {
       "code": "cpag",
       "market": "us",
@@ -27214,15 +27214,6 @@
       "type": "美",
       "name": "Xtrackers FTSE Developed ex US Multifactor ETF",
       "name_en": "Xtrackers FTSE Developed ex US Multifactor ETF",
-      "py": "",
-      "abbr": ""
-    },
-    "usdeep": {
-      "code": "deep",
-      "market": "us",
-      "type": "美",
-      "name": "Acquirers Small and Micro Deep Value ETF",
-      "name_en": "Acquirers Small and Micro Deep Value ETF",
       "py": "",
       "abbr": ""
     },
@@ -39214,6 +39205,15 @@
       "py": "weichuangliguoji",
       "abbr": "wclgj"
     },
+    "usflexv": {
+      "code": "flexv",
+      "market": "us",
+      "type": "美",
+      "name": "Flex Ltd. - Ex Distribution When Issued Ordinary Shares",
+      "name_en": "Flex Ltd. - Ex Distribution When Issued Ordinary Shares",
+      "py": "",
+      "abbr": ""
+    },
     "usflg": {
       "code": "flg",
       "market": "us",
@@ -42154,15 +42154,6 @@
       "type": "美",
       "name": "Future Vision II Acquisition Corporation - Right",
       "name_en": "Future Vision II Acquisition Corporation - Right",
-      "py": "",
-      "abbr": ""
-    },
-    "usfvnnu": {
-      "code": "fvnnu",
-      "market": "us",
-      "type": "美",
-      "name": "Future Vision II Acquisition Corporation - Units",
-      "name_en": "Future Vision II Acquisition Corporation - Units",
       "py": "",
       "abbr": ""
     },
@@ -70246,6 +70237,15 @@
       "py": "",
       "abbr": ""
     },
+    "usmtxl": {
+      "code": "mtxl",
+      "market": "us",
+      "type": "美",
+      "name": "Eos SENOLYTIX, Inc.  - Common Stock",
+      "name_en": "Eos SENOLYTIX, Inc.  - Common Stock",
+      "py": "",
+      "abbr": ""
+    },
     "usmtz": {
       "code": "mtz",
       "market": "us",
@@ -75724,15 +75724,6 @@
       "type": "美",
       "name": "NexGel, Inc - Common Stock",
       "name_en": "NexGel, Inc - Common Stock",
-      "py": "",
-      "abbr": ""
-    },
-    "usnxglw": {
-      "code": "nxglw",
-      "market": "us",
-      "type": "美",
-      "name": "NexGel, Inc - Warrant",
-      "name_en": "NexGel, Inc - Warrant",
       "py": "",
       "abbr": ""
     },
@@ -85129,15 +85120,6 @@
       "type": "美",
       "name": "GraniteShares 2x Long P Daily ETF",
       "name_en": "GraniteShares 2x Long P Daily ETF",
-      "py": "",
-      "abbr": ""
-    },
-    "uspulm": {
-      "code": "pulm",
-      "market": "us",
-      "type": "美",
-      "name": "Pulmatrix, Inc. - Common Stock",
-      "name_en": "Pulmatrix, Inc. - Common Stock",
       "py": "",
       "abbr": ""
     },
@@ -108613,15 +108595,6 @@
       "py": "",
       "abbr": ""
     },
-    "usupld": {
-      "code": "upld",
-      "market": "us",
-      "type": "美",
-      "name": "Upland Software, Inc. - Common Stock",
-      "name_en": "Upland Software, Inc. - Common Stock",
-      "py": "",
-      "abbr": ""
-    },
     "usuplt": {
       "code": "uplt",
       "market": "us",
@@ -117077,8 +117050,8 @@
       "code": "xrpi",
       "market": "us",
       "type": "美",
-      "name": "Volatility Shares Trust XRP ETF",
-      "name_en": "Volatility Shares Trust XRP ETF",
+      "name": "XRP ETF",
+      "name_en": "XRP ETF",
       "py": "",
       "abbr": ""
     },
