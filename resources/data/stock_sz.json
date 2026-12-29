@@ -1,5 +1,5 @@
 {
-  "last_update": "2026-11-26",
+  "last_update": "2026-12-25",
   "codes": {
     "sz000001": {
       "code": "000001",
@@ -1949,10 +1949,10 @@
       "code": "000698",
       "market": "sz",
       "type": "深",
-      "name": "ST沈化",
+      "name": "沈阳化工",
       "name_en": "",
-      "py": "stshenhua",
-      "abbr": "stsh"
+      "py": "shenyanghuagong",
+      "abbr": "syhg"
     },
     "sz000700": {
       "code": "000700",
@@ -2921,10 +2921,10 @@
       "code": "000877",
       "market": "sz",
       "type": "深",
-      "name": "天山股份",
+      "name": "ST天山",
       "name_en": "",
-      "py": "tianshangufen",
-      "abbr": "tsgf"
+      "py": "sttianshan",
+      "abbr": "stts"
     },
     "sz000878": {
       "code": "000878",
@@ -6530,10 +6530,10 @@
       "code": "002203",
       "market": "sz",
       "type": "深",
-      "name": "海亮股份",
+      "name": "海亮材料",
       "name_en": "",
-      "py": "hailianggufen",
-      "abbr": "hlgf"
+      "py": "hailiangcailiao",
+      "abbr": "hlcl"
     },
     "sz002204": {
       "code": "002204",
@@ -7394,10 +7394,10 @@
       "code": "002305",
       "market": "sz",
       "type": "深",
-      "name": "*ST南置",
+      "name": "ST南置",
       "name_en": "",
-      "py": "*stnanzhi",
-      "abbr": "*stnz"
+      "py": "stnanzhi",
+      "abbr": "stnz"
     },
     "sz002306": {
       "code": "002306",
@@ -10589,10 +10589,10 @@
       "code": "002689",
       "market": "sz",
       "type": "深",
-      "name": "ST远智",
+      "name": "远大智能",
       "name_en": "",
-      "py": "styuanzhi",
-      "abbr": "styz"
+      "py": "yuandazhineng",
+      "abbr": "ydzn"
     },
     "sz002690": {
       "code": "002690",
@@ -10800,15 +10800,6 @@
       "name_en": "",
       "py": "hunanbaiyin",
       "abbr": "hnby"
-    },
-    "sz002717": {
-      "code": "002717",
-      "market": "sz",
-      "type": "深",
-      "name": "*ST岭南",
-      "name_en": "",
-      "py": "*stlingnan",
-      "abbr": "*stln"
     },
     "sz002718": {
       "code": "002718",
@@ -16763,10 +16754,10 @@
       "code": "300366",
       "market": "sz",
       "type": "创",
-      "name": "ST创意",
+      "name": "创意信息",
       "name_en": "",
-      "py": "stchuangyi",
-      "abbr": "stcy"
+      "py": "chuangyixinxi",
+      "abbr": "cyxx"
     },
     "sz300368": {
       "code": "300368",
@@ -18365,10 +18356,10 @@
       "code": "300554",
       "market": "sz",
       "type": "创",
-      "name": "三超新材",
+      "name": "博达新能",
       "name_en": "",
-      "py": "sanchaoxincai",
-      "abbr": "scxc"
+      "py": "bodaxinneng",
+      "abbr": "bdxn"
     },
     "sz300555": {
       "code": "300555",
@@ -19319,10 +19310,10 @@
       "code": "300663",
       "market": "sz",
       "type": "创",
-      "name": "科蓝软件",
+      "name": "ST科蓝",
       "name_en": "",
-      "py": "kelanruanjian",
-      "abbr": "klrj"
+      "py": "stkelan",
+      "abbr": "stkl"
     },
     "sz300664": {
       "code": "300664",
@@ -26227,6 +26218,15 @@
       "py": "nanwangshuzi",
       "abbr": "nwsz"
     },
+    "sz301639": {
+      "code": "301639",
+      "market": "sz",
+      "type": "创",
+      "name": "C优邦科技",
+      "name_en": "",
+      "py": "cyoubangkeji",
+      "abbr": "cybkj"
+    },
     "sz301655": {
       "code": "301655",
       "market": "sz",
@@ -26262,6 +26262,15 @@
       "name_en": "",
       "py": "yuexinbandaoti-u",
       "abbr": "yxbdt-u"
+    },
+    "sz301661": {
+      "code": "301661",
+      "market": "sz",
+      "type": "创",
+      "name": "猎奇智能",
+      "name_en": "",
+      "py": "lieqizhineng",
+      "abbr": "lqzn"
     },
     "sz301662": {
       "code": "301662",

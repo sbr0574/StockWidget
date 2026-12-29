@@ -1,5 +1,5 @@
 {
-  "last_update": "2026-11-30",
+  "last_update": "2026-12-29",
   "codes": {
     "hk00001": {
       "code": "00001",
@@ -474,7 +474,7 @@
       "market": "hk",
       "type": "港",
       "name": "弘海高新资源",
-      "name_en": "GRAND OCEAN-5K",
+      "name_en": "GRAND OCEAN AR",
       "py": "honghaigaoxinziyuan",
       "abbr": "hhgxzy"
     },
@@ -491,10 +491,10 @@
       "code": "00068",
       "market": "hk",
       "type": "港",
-      "name": "MANYCORE TECH",
+      "name": "群核科技",
       "name_en": "MANYCORE TECH",
-      "py": "",
-      "abbr": ""
+      "py": "qunhekeji",
+      "abbr": "qhkj"
     },
     "hk00069": {
       "code": "00069",
@@ -1266,7 +1266,7 @@
       "market": "hk",
       "type": "港",
       "name": "IDT INT'L",
-      "name_en": "IDT INT'L-500",
+      "name_en": "IDT INT'L",
       "py": "",
       "abbr": ""
     },
@@ -1779,7 +1779,7 @@
       "market": "hk",
       "type": "港",
       "name": "阿里健康",
-      "name_en": "ALI HEALTH",
+      "name_en": "ALI HEALTH-500",
       "py": "alijiankang",
       "abbr": "aljk"
     },
@@ -2004,7 +2004,7 @@
       "market": "hk",
       "type": "港",
       "name": "亚证地产",
-      "name_en": "ASIASEC PPT",
+      "name_en": "ASIASEC PPT-NEW",
       "py": "yazhengdichan",
       "abbr": "yzdc"
     },
@@ -2364,7 +2364,7 @@
       "market": "hk",
       "type": "港",
       "name": "布鲁可",
-      "name_en": "BLOKS",
+      "name_en": "BLOKS-100",
       "py": "buluke",
       "abbr": "blk"
     },
@@ -2796,7 +2796,7 @@
       "market": "hk",
       "type": "港",
       "name": "权识国际",
-      "name_en": "AOM INT'L-NEW",
+      "name_en": "AOM INT'L",
       "py": "quanshiguoji",
       "abbr": "qsgj"
     },
@@ -3294,15 +3294,6 @@
       "name_en": "UNITEDENERGY GP",
       "py": "lianhenengyuanjituan",
       "abbr": "lhnyjt"
-    },
-    "hk00468": {
-      "code": "00468",
-      "market": "hk",
-      "type": "港",
-      "name": "纷美包装",
-      "name_en": "GAPACK",
-      "py": "fenmeibaozhuang",
-      "abbr": "fmbz"
     },
     "hk00470": {
       "code": "00470",
@@ -4339,15 +4330,6 @@
       "py": "xiyin-w",
       "abbr": "xy-w"
     },
-    "hk00626": {
-      "code": "00626",
-      "market": "hk",
-      "type": "港",
-      "name": "大众金融控股",
-      "name_en": "PUBLIC FIN HOLD",
-      "py": "dazhongjinrongkonggu",
-      "abbr": "dzjrkg"
-    },
     "hk00627": {
       "code": "00627",
       "market": "hk",
@@ -4914,15 +4896,6 @@
       "name_en": "ATV HOLDINGS",
       "py": "yazhoudianshikonggu",
       "abbr": "yzdskg"
-    },
-    "hk00708": {
-      "code": "00708",
-      "market": "hk",
-      "type": "港",
-      "name": "恒大汽车",
-      "name_en": "EVERG VEHICLE",
-      "py": "hengdaqiche",
-      "abbr": "hdqc"
     },
     "hk00709": {
       "code": "00709",
@@ -5532,7 +5505,7 @@
       "market": "hk",
       "type": "港",
       "name": "中国铸晨81",
-      "name_en": "CH CASTSON 81",
+      "name_en": "CH CASTSON-NEW",
       "py": "zhongguozhuchen81",
       "abbr": "zgzc81"
     },
@@ -5883,7 +5856,7 @@
       "market": "hk",
       "type": "港",
       "name": "精优药业",
-      "name_en": "EXTRAWELL PHAR",
+      "name_en": "EXTRAWELL P-NEW",
       "py": "jingyouyaoye",
       "abbr": "jyyy"
     },
@@ -6170,10 +6143,10 @@
       "code": "00899",
       "market": "hk",
       "type": "港",
-      "name": "中加国信",
-      "name_en": "ZHONG JIA GX",
-      "py": "zhongjiaguoxin",
-      "abbr": "zjgx"
+      "name": "友友控股",
+      "name_en": "YOU YOU HLDGS",
+      "py": "youyoukonggu",
+      "abbr": "yykg"
     },
     "hk00900": {
       "code": "00900",
@@ -6306,7 +6279,7 @@
       "market": "hk",
       "type": "港",
       "name": "龙翼航空科技",
-      "name_en": "MAJESTIC DRAGON",
+      "name_en": "MAJESTIC-1000",
       "py": "longyihangkongkeji",
       "abbr": "lyhkkj"
     },
@@ -6624,6 +6597,15 @@
       "name_en": "CHIHO ENV",
       "py": "qihehuanbao",
       "abbr": "qhhb"
+    },
+    "hk00977": {
+      "code": "00977",
+      "market": "hk",
+      "type": "港",
+      "name": "酷芯",
+      "name_en": "KUXIN",
+      "py": "kuxin",
+      "abbr": "kx"
     },
     "hk00978": {
       "code": "00978",
@@ -8385,7 +8367,7 @@
       "market": "hk",
       "type": "港",
       "name": "乐动机器人",
-      "name_en": "LDROBOT-100",
+      "name_en": "LDROBOT",
       "py": "ledongjiqiren",
       "abbr": "ldjqr"
     },
@@ -9123,7 +9105,7 @@
       "market": "hk",
       "type": "港",
       "name": "辉煌明天",
-      "name_en": "BRIGHT FUT-NEW",
+      "name_en": "BRIGHT FUTURE",
       "py": "huihuangmingtian",
       "abbr": "hhmt"
     },
@@ -10995,7 +10977,7 @@
       "market": "hk",
       "type": "港",
       "name": "中国前沿科技集团",
-      "name_en": "CH FRONTIER TEC",
+      "name_en": "CH FRONTIER-2K",
       "py": "zhongguoqianyankejijituan",
       "abbr": "zgqykjjt"
     },
@@ -12273,7 +12255,7 @@
       "market": "hk",
       "type": "港",
       "name": "植华集团",
-      "name_en": "GROWN UP GP-NEW",
+      "name_en": "GROWN UP GROUP",
       "py": "zhihuajituan",
       "abbr": "zhjt"
     },
@@ -15522,7 +15504,7 @@
       "market": "hk",
       "type": "港",
       "name": "酷派集团",
-      "name_en": "COOLPAD GP-5K",
+      "name_en": "COOLPAD GROUP",
       "py": "kupaijituan",
       "abbr": "kpjt"
     },
@@ -15909,7 +15891,7 @@
       "market": "hk",
       "type": "港",
       "name": "越疆",
-      "name_en": "DOBOT",
+      "name_en": "DOBOT-100",
       "py": "yuejiang",
       "abbr": "yj"
     },
@@ -15930,6 +15912,15 @@
       "name_en": "LX TECHNOLOGY",
       "py": "lingxiongkeji",
       "abbr": "lxkj"
+    },
+    "hk02437": {
+      "code": "02437",
+      "market": "hk",
+      "type": "港",
+      "name": "坦博尔",
+      "name_en": "TANBOER",
+      "py": "tanboer",
+      "abbr": "tbe"
     },
     "hk02438": {
       "code": "02438",
@@ -17754,7 +17745,7 @@
       "market": "hk",
       "type": "港",
       "name": "齐云山食品",
-      "name_en": "QIYUNSHAN-100",
+      "name_en": "QIYUNSHAN FOOD",
       "py": "qiyunshanshipin",
       "abbr": "qyssp"
     },
@@ -18321,97 +18312,61 @@
       "market": "hk",
       "type": "港",
       "name": "紫金矿业",
-      "name_en": "ZIJIN MIN-500",
+      "name_en": "ZIJIN MINING",
       "py": "zijinkuangye",
       "abbr": "zjky"
     },
-    "hk02951": {
-      "code": "02951",
+    "hk02900": {
+      "code": "02900",
       "market": "hk",
       "type": "港",
-      "name": "酷派集团(四千)",
-      "name_en": "COOLPAD GP-4K",
-      "py": "kupaijituan(siqian)",
-      "abbr": "kpjt(sq)"
+      "name": "龙翼航空(六千)",
+      "name_en": "MAJESTIC-6000",
+      "py": "longyihangkong(liuqian)",
+      "abbr": "lyhk(lq)"
     },
-    "hk02952": {
-      "code": "02952",
+    "hk02901": {
+      "code": "02901",
       "market": "hk",
       "type": "港",
-      "name": "植华集团",
-      "name_en": "GROWN UP GP-OLD",
-      "py": "zhihuajituan",
-      "abbr": "zhjt"
+      "name": "永丰集团控股",
+      "name_en": "EVER HARVEST GP",
+      "py": "yongfengjituankonggu",
+      "abbr": "yfjtkg"
     },
-    "hk02956": {
-      "code": "02956",
+    "hk02902": {
+      "code": "02902",
       "market": "hk",
       "type": "港",
-      "name": "辉煌明天",
-      "name_en": "BRIGHT FUT-OLD",
-      "py": "huihuangmingtian",
-      "abbr": "hhmt"
+      "name": "比优控股(二万)",
+      "name_en": "PIZU HOLD-20K",
+      "py": "biyoukonggu(erwan)",
+      "abbr": "bykg(ew)"
     },
-    "hk02957": {
-      "code": "02957",
+    "hk02903": {
+      "code": "02903",
       "market": "hk",
       "type": "港",
-      "name": "洛阳钼业(三千)",
-      "name_en": "CMOC-3000",
-      "py": "luoyangmuye(sanqian)",
-      "abbr": "lymy(sq)"
+      "name": "布鲁可(三百)",
+      "name_en": "BLOKS-300",
+      "py": "buluke(sanbai)",
+      "abbr": "blk(sb)"
     },
-    "hk02958": {
-      "code": "02958",
+    "hk02931": {
+      "code": "02931",
       "market": "hk",
       "type": "港",
-      "name": "紫金矿业(二千)",
-      "name_en": "ZIJIN MIN-2K",
-      "py": "zijinkuangye(erqian)",
-      "abbr": "zjky(eq)"
-    },
-    "hk02959": {
-      "code": "02959",
-      "market": "hk",
-      "type": "港",
-      "name": "权识国际",
-      "name_en": "AOM INT'L-OLD",
-      "py": "quanshiguoji",
-      "abbr": "qsgj"
-    },
-    "hk02963": {
-      "code": "02963",
-      "market": "hk",
-      "type": "港",
-      "name": "应星控股",
-      "name_en": "STAR SHINE HLDG",
-      "py": "yingxingkonggu",
-      "abbr": "yxkg"
-    },
-    "hk02964": {
-      "code": "02964",
-      "market": "hk",
-      "type": "港",
-      "name": "IDT INT'L-18K",
-      "name_en": "IDT INT'L-18K",
-      "py": "",
-      "abbr": ""
-    },
-    "hk02965": {
-      "code": "02965",
-      "market": "hk",
-      "type": "港",
-      "name": "乐动机器人-二百",
-      "name_en": "LDROBOT-200",
-      "py": "ledongjiqiren-erbai",
-      "abbr": "ldjqr-eb"
+      "name": "中国智能健康",
+      "name_en": "CHINAHEALTHWISE",
+      "py": "zhongguozhinengjiankang",
+      "abbr": "zgznjk"
     },
     "hk02966": {
       "code": "02966",
       "market": "hk",
       "type": "港",
       "name": "亚证地产",
-      "name_en": "ASIASEC PPT",
+      "name_en": "ASIASEC PPT-OLD",
       "py": "yazhengdichan",
       "abbr": "yzdc"
     },
@@ -18420,45 +18375,90 @@
       "market": "hk",
       "type": "港",
       "name": "中国铸晨81",
-      "name_en": "CH CASTSON 81",
+      "name_en": "CH CASTSON-OLD",
       "py": "zhongguozhuchen81",
       "abbr": "zgzc81"
     },
-    "hk02972": {
-      "code": "02972",
+    "hk02979": {
+      "code": "02979",
       "market": "hk",
       "type": "港",
-      "name": "齐云山食品-五百",
-      "name_en": "QIYUNSHAN-500",
-      "py": "qiyunshanshipin-wubai",
-      "abbr": "qyssp-wb"
+      "name": "精优药业",
+      "name_en": "EXTRAWELL P-OLD",
+      "py": "jingyouyaoye",
+      "abbr": "jyyy"
     },
-    "hk02975": {
-      "code": "02975",
+    "hk02983": {
+      "code": "02983",
       "market": "hk",
       "type": "港",
-      "name": "大洋集团股权",
-      "name_en": "TA YANG GP RTS",
-      "py": "dayangjituanguquan",
-      "abbr": "dyjtgq"
+      "name": "中国前沿(六千)",
+      "name_en": "CH FRONTIER-6K",
+      "py": "zhongguoqianyan(liuqian)",
+      "abbr": "zgqy(lq)"
     },
-    "hk02982": {
-      "code": "02982",
+    "hk02985": {
+      "code": "02985",
       "market": "hk",
       "type": "港",
-      "name": "弘海高新(四千)",
-      "name_en": "GRAND OCEAN-4K",
-      "py": "honghaigaoxin(siqian)",
-      "abbr": "hhgx(sq)"
+      "name": "阿里健康(二千)",
+      "name_en": "ALI HEALTH-2000",
+      "py": "alijiankang(erqian)",
+      "abbr": "aljk(eq)"
     },
-    "hk02984": {
-      "code": "02984",
+    "hk02986": {
+      "code": "02986",
       "market": "hk",
       "type": "港",
-      "name": "新锐医药(八千)",
-      "name_en": "NEW RAY MED-8K",
-      "py": "xinruiyiyao(baqian)",
-      "abbr": "xryy(bq)"
+      "name": "上谕集团股权",
+      "name_en": "SHEUNG YUE RTS",
+      "py": "shangyujituanguquan",
+      "abbr": "syjtgq"
+    },
+    "hk02987": {
+      "code": "02987",
+      "market": "hk",
+      "type": "港",
+      "name": "越疆(二百)",
+      "name_en": "DOBOT-200",
+      "py": "yuejiang(erbai)",
+      "abbr": "yj(eb)"
+    },
+    "hk02988": {
+      "code": "02988",
+      "market": "hk",
+      "type": "港",
+      "name": "米兰站",
+      "name_en": "MILAN STATION",
+      "py": "milanzhan",
+      "abbr": "mlz"
+    },
+    "hk02990": {
+      "code": "02990",
+      "market": "hk",
+      "type": "港",
+      "name": "雅高控股股权",
+      "name_en": "ARTGO HOLD RTS",
+      "py": "yagaokongguguquan",
+      "abbr": "ygkggq"
+    },
+    "hk02994": {
+      "code": "02994",
+      "market": "hk",
+      "type": "港",
+      "name": "澳门励骏",
+      "name_en": "MACAU LEGEND",
+      "py": "aomenlijun",
+      "abbr": "amlj"
+    },
+    "hk02995": {
+      "code": "02995",
+      "market": "hk",
+      "type": "港",
+      "name": "力天影业股权",
+      "name_en": "LITIAN PIC RTS",
+      "py": "litianyingyeguquan",
+      "abbr": "ltyygq"
     },
     "hk03001": {
       "code": "03001",
@@ -18599,10 +18599,10 @@
       "code": "03029",
       "market": "hk",
       "type": "基",
-      "name": "GX恒生ESG",
-      "name_en": "GX HS ESG",
-      "py": "gxhengshengesg",
-      "abbr": "gxhsesg"
+      "name": "GX恒指",
+      "name_en": "GX HSI",
+      "py": "gxhengzhi",
+      "abbr": "gxhz"
     },
     "hk03030": {
       "code": "03030",
@@ -19558,6 +19558,15 @@
       "py": "meigezhineng",
       "abbr": "mgzn"
     },
+    "hk03275": {
+      "code": "03275",
+      "market": "hk",
+      "type": "港",
+      "name": "微亿智造",
+      "name_en": "MICROINTELLIGEN",
+      "py": "weiyizhizao",
+      "abbr": "wyzz"
+    },
     "hk03277": {
       "code": "03277",
       "market": "hk",
@@ -19863,6 +19872,15 @@
       "name_en": "ZHENGYE INT'L",
       "py": "zhengyeguoji",
       "abbr": "zygj"
+    },
+    "hk03364": {
+      "code": "03364",
+      "market": "hk",
+      "type": "港",
+      "name": "袁记食品",
+      "name_en": "YUEN KEE FOOD",
+      "py": "yuanjishipin",
+      "abbr": "yjsp"
     },
     "hk03366": {
       "code": "03366",
@@ -20174,10 +20192,10 @@
       "code": "03423",
       "market": "hk",
       "type": "基",
-      "name": "招商恒生科技",
-      "name_en": "CMS HS TECH",
-      "py": "zhaoshanghengshengkeji",
-      "abbr": "zshskj"
+      "name": "招商惠理恒科美半",
+      "name_en": "CMSVP HSTUSSN",
+      "py": "zhaoshanghuilihengkemeiban",
+      "abbr": "zshlhkmb"
     },
     "hk03425": {
       "code": "03425",
@@ -20579,10 +20597,10 @@
       "code": "03489",
       "market": "hk",
       "type": "基",
-      "name": "易方达AI",
-      "name_en": "EFUND AI",
-      "py": "yifangdaai",
-      "abbr": "yfdai"
+      "name": "易方达港美AI",
+      "name_en": "EFUND HKUS AI",
+      "py": "yifangdagangmeiai",
+      "abbr": "yfdgmai"
     },
     "hk03499": {
       "code": "03499",
@@ -20669,10 +20687,10 @@
       "code": "03535",
       "market": "hk",
       "type": "基",
-      "name": "南方港日现金流",
-      "name_en": "CSOP HKJPCF",
-      "py": "nanfanggangrixianjinliu",
-      "abbr": "nfgrxjl"
+      "name": "南港日现金流股息",
+      "name_en": "CSOP HKJPCF&DIV",
+      "py": "nangangrixianjinliuguxi",
+      "abbr": "ngrxjlgx"
     },
     "hk03536": {
       "code": "03536",
@@ -21141,6 +21159,15 @@
       "name_en": "INKEVERSE",
       "py": "yingyuzhou",
       "abbr": "yyz"
+    },
+    "hk03707": {
+      "code": "03707",
+      "market": "hk",
+      "type": "港",
+      "name": "贝斯特材",
+      "name_en": "SSI NEWMATERIAL",
+      "py": "beisitecai",
+      "abbr": "bstc"
     },
     "hk03708": {
       "code": "03708",
@@ -21619,6 +21646,15 @@
       "py": "hejingyouhuo",
       "abbr": "hjyh"
     },
+    "hk03917": {
+      "code": "03917",
+      "market": "hk",
+      "type": "港",
+      "name": "昆仑新材",
+      "name_en": "KUNLUN MATERIAL",
+      "py": "kunlunxincai",
+      "abbr": "klxc"
+    },
     "hk03918": {
       "code": "03918",
       "market": "hk",
@@ -21795,7 +21831,7 @@
       "market": "hk",
       "type": "港",
       "name": "洛阳钼业",
-      "name_en": "CMOC-500",
+      "name_en": "CMOC",
       "py": "luoyangmuye",
       "abbr": "lymy"
     },
@@ -21983,10 +22019,10 @@
       "code": "06063",
       "market": "hk",
       "type": "港",
-      "name": "智中国际",
-      "name_en": "LOTUS HORIZON",
-      "py": "zhizhongguoji",
-      "abbr": "zzgj"
+      "name": "中国乳业",
+      "name_en": "CHINA DAIRY",
+      "py": "zhongguoruye",
+      "abbr": "zgry"
     },
     "hk06066": {
       "code": "06066",
@@ -22137,7 +22173,7 @@
       "market": "hk",
       "type": "港",
       "name": "新锐医药",
-      "name_en": "NEW RAY MED-10K",
+      "name_en": "NEW RAY MEDIC",
       "py": "xinruiyiyao",
       "abbr": "xryy"
     },
@@ -22491,15 +22527,6 @@
       "name_en": "FLOWING CLOUD",
       "py": "feitianyundong",
       "abbr": "ftyd"
-    },
-    "hk06611": {
-      "code": "06611",
-      "market": "hk",
-      "type": "港",
-      "name": "三巽集团",
-      "name_en": "SANXUN GROUP",
-      "py": "sanxunjituan",
-      "abbr": "sxjt"
     },
     "hk06613": {
       "code": "06613",
@@ -22860,6 +22887,15 @@
       "name_en": "BEFAR GROUP",
       "py": "binhuagufen",
       "abbr": "bhgf"
+    },
+    "hk06800": {
+      "code": "06800",
+      "market": "hk",
+      "type": "港",
+      "name": "晶存科技",
+      "name_en": "RAYSON",
+      "py": "jingcunkeji",
+      "abbr": "jckj"
     },
     "hk06802": {
       "code": "06802",
@@ -23599,6 +23635,15 @@
       "py": "flernanfanghengzhi",
       "abbr": "flenfhz"
     },
+    "hk07225": {
+      "code": "07225",
+      "market": "hk",
+      "type": "基",
+      "name": "XL二易方达港科",
+      "name_en": "XL2EFUND HKTECH",
+      "py": "xleryifangdagangke",
+      "abbr": "xleyfdgk"
+    },
     "hk07226": {
       "code": "07226",
       "market": "hk",
@@ -23625,6 +23670,15 @@
       "name_en": "XL2 BOS CHINEXT",
       "py": "xlerboshizhongchuangye",
       "abbr": "xlebszcy"
+    },
+    "hk07248": {
+      "code": "07248",
+      "market": "hk",
+      "type": "基",
+      "name": "FL二GX韩国",
+      "name_en": "FL2GXKOSPI200",
+      "py": "flergxhanguo",
+      "abbr": "flegxhg"
     },
     "hk07261": {
       "code": "07261",
@@ -23770,6 +23824,24 @@
       "py": "fierhuaxianayibai",
       "abbr": "fiehxnyb"
     },
+    "hk07525": {
+      "code": "07525",
+      "market": "hk",
+      "type": "基",
+      "name": "XI二易方达港科",
+      "name_en": "XI2EFUND HKTECH",
+      "py": "xieryifangdagangke",
+      "abbr": "xieyfdgk"
+    },
+    "hk07548": {
+      "code": "07548",
+      "market": "hk",
+      "type": "基",
+      "name": "FI二GX韩",
+      "name_en": "FI2GXKOSPI200",
+      "py": "fiergxhan",
+      "abbr": "fiegxh"
+    },
     "hk07552": {
       "code": "07552",
       "market": "hk",
@@ -23841,6 +23913,15 @@
       "name_en": "XINDE SEMI",
       "py": "xindebandaoti",
       "abbr": "xdbdt"
+    },
+    "hk07682": {
+      "code": "07682",
+      "market": "hk",
+      "type": "港",
+      "name": "保济元和TCM",
+      "name_en": "JPJ TCM",
+      "py": "baojiyuanhetcm",
+      "abbr": "bjyhtcm"
     },
     "hk07687": {
       "code": "07687",
@@ -24562,15 +24643,6 @@
       "py": "zhonghuajieneng",
       "abbr": "zhjn"
     },
-    "hk08130": {
-      "code": "08130",
-      "market": "hk",
-      "type": "港",
-      "name": "大地国际集团",
-      "name_en": "DADI INTL GROUP",
-      "py": "dadiguojijituan",
-      "abbr": "ddgjjt"
-    },
     "hk08131": {
       "code": "08131",
       "market": "hk",
@@ -24647,10 +24719,10 @@
       "code": "08146",
       "market": "hk",
       "type": "港",
-      "name": "怡园酒业",
-      "name_en": "GRACEWINE",
-      "py": "yiyuanjiuye",
-      "abbr": "yyjy"
+      "name": "壹玖控股",
+      "name_en": "CBF HOLDINGS",
+      "py": "yijiukonggu",
+      "abbr": "yjkg"
     },
     "hk08147": {
       "code": "08147",
@@ -24777,15 +24849,6 @@
       "name_en": "ECO-TEK HLDGS",
       "py": "huankangjituan",
       "abbr": "hkjt"
-    },
-    "hk08172": {
-      "code": "08172",
-      "market": "hk",
-      "type": "港",
-      "name": "拉近网娱",
-      "name_en": "LAJIN ENT",
-      "py": "lajinwangyu",
-      "abbr": "ljwy"
     },
     "hk08173": {
       "code": "08173",
@@ -25368,7 +25431,7 @@
       "market": "hk",
       "type": "港",
       "name": "海纳星空科技",
-      "name_en": "OCEAN STAR-NEW",
+      "name_en": "OCEAN STAR TECH",
       "py": "hainaxingkongkeji",
       "abbr": "hnxkkj"
     },
@@ -25665,7 +25728,7 @@
       "market": "hk",
       "type": "港",
       "name": "浙江联合投资",
-      "name_en": "ZJ UNITED I-NEW",
+      "name_en": "ZJ UNITED INV",
       "py": "zhejianglianhetouzi",
       "abbr": "zjlhtz"
     },
@@ -25800,7 +25863,7 @@
       "market": "hk",
       "type": "港",
       "name": "华夏水务集团",
-      "name_en": "HUA XIA WATER",
+      "name_en": "HUA XIA-NEW",
       "py": "huaxiashuiwujituan",
       "abbr": "hxswjt"
     },
@@ -26461,32 +26524,32 @@
       "py": "jinyeguojijituan",
       "abbr": "jygjjt"
     },
-    "hk08557": {
-      "code": "08557",
-      "market": "hk",
-      "type": "港",
-      "name": "浙江联合投资",
-      "name_en": "ZJ UNITED I-OLD",
-      "py": "zhejianglianhetouzi",
-      "abbr": "zjlhtz"
-    },
-    "hk08561": {
-      "code": "08561",
-      "market": "hk",
-      "type": "港",
-      "name": "海纳星空科技",
-      "name_en": "OCEAN STAR-OLD",
-      "py": "hainaxingkongkeji",
-      "abbr": "hnxkkj"
-    },
     "hk08586": {
       "code": "08586",
       "market": "hk",
       "type": "港",
       "name": "华夏水务集团",
-      "name_en": "HUA XIA WATER",
+      "name_en": "HUA XIA-OLD",
       "py": "huaxiashuiwujituan",
       "abbr": "hxswjt"
+    },
+    "hk08590": {
+      "code": "08590",
+      "market": "hk",
+      "type": "港",
+      "name": "舍图控股",
+      "name_en": "SATU HOLDINGS",
+      "py": "shetukonggu",
+      "abbr": "stkg"
+    },
+    "hk08591": {
+      "code": "08591",
+      "market": "hk",
+      "type": "港",
+      "name": "礼建德集团",
+      "name_en": "LAI GROUP",
+      "py": "lijiandejituan",
+      "abbr": "ljdjt"
     },
     "hk08601": {
       "code": "08601",
@@ -26645,10 +26708,10 @@
       "code": "08645",
       "market": "hk",
       "type": "港",
-      "name": "比特元宇宙",
-      "name_en": "BYTE META",
-      "py": "biteyuanyuzhou",
-      "abbr": "btyyz"
+      "name": "MEKONG SCOMPUTE",
+      "name_en": "MEKONG SCOMPUTE",
+      "py": "",
+      "abbr": ""
     },
     "hk08646": {
       "code": "08646",
@@ -27109,6 +27172,15 @@
       "py": "guotaihaitongziyuan-u",
       "abbr": "gthtzy-u"
     },
+    "hk09248": {
+      "code": "09248",
+      "market": "hk",
+      "type": "基",
+      "name": "FL二GX韩国U",
+      "name_en": "FL2GXKOSPI200-U",
+      "py": "flergxhanguou",
+      "abbr": "flegxhgu"
+    },
     "hk09403": {
       "code": "09403",
       "market": "hk",
@@ -27342,6 +27414,15 @@
       "name_en": "A VP USD MM-U",
       "py": "ahuilimeiyuan-u",
       "abbr": "ahlmy-u"
+    },
+    "hk09548": {
+      "code": "09548",
+      "market": "hk",
+      "type": "基",
+      "name": "FI二GX韩-U",
+      "name_en": "FI2GXKOSPI200-U",
+      "py": "fiergxhan-u",
+      "abbr": "fiegxh-u"
     },
     "hk09600": {
       "code": "09600",
@@ -27901,6 +27982,15 @@
       "py": "hailunsi",
       "abbr": "hls"
     },
+    "hk09875": {
+      "code": "09875",
+      "market": "hk",
+      "type": "港",
+      "name": "瑶芯微",
+      "name_en": "ALKAIDSEMI",
+      "py": "yaoxinwei",
+      "abbr": "yxw"
+    },
     "hk09876": {
       "code": "09876",
       "market": "hk",
@@ -28022,10 +28112,10 @@
       "code": "09893",
       "market": "hk",
       "type": "港",
-      "name": "比优集团",
-      "name_en": "PIZU GROUP",
-      "py": "biyoujituan",
-      "abbr": "byjt"
+      "name": "比优控股",
+      "name_en": "PIZU HOLD-2K",
+      "py": "biyoukonggu",
+      "abbr": "bykg"
     },
     "hk09896": {
       "code": "09896",
@@ -29511,6 +29601,24 @@
       "name_en": "HUI XIAN REIT",
       "py": "huixianchanyexintuo",
       "abbr": "hxcyxt"
+    },
+    "hk87248": {
+      "code": "87248",
+      "market": "hk",
+      "type": "基",
+      "name": "FL二GX韩国R",
+      "name_en": "FL2GXKOSPI200-R",
+      "py": "flergxhanguor",
+      "abbr": "flegxhgr"
+    },
+    "hk87548": {
+      "code": "87548",
+      "market": "hk",
+      "type": "基",
+      "name": "FI二GX韩-R",
+      "name_en": "FI2GXKOSPI200-R",
+      "py": "fiergxhan-r",
+      "abbr": "fiegxh-r"
     },
     "hk89618": {
       "code": "89618",

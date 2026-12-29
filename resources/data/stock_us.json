@@ -1,5 +1,5 @@
 {
-  "last_update": "2026-11-30",
+  "last_update": "2026-12-29",
   "codes": {
     "usa": {
       "code": "a",
@@ -235,6 +235,15 @@
       "py": "",
       "abbr": ""
     },
+    "usaaib": {
+      "code": "aaib",
+      "market": "us",
+      "type": "美",
+      "name": "Direxion AAPL Defined Income Boost ETF",
+      "name_en": "Direxion AAPL Defined Income Boost ETF",
+      "py": "",
+      "abbr": ""
+    },
     "usaal": {
       "code": "aal",
       "market": "us",
@@ -424,12 +433,30 @@
       "py": "",
       "abbr": ""
     },
+    "usaase": {
+      "code": "aase",
+      "market": "us",
+      "type": "美",
+      "name": "Agassi Sports Entertainment Corp. - Common stock",
+      "name_en": "Agassi Sports Entertainment Corp. - Common stock",
+      "py": "",
+      "abbr": ""
+    },
     "usaat": {
       "code": "aat",
       "market": "us",
       "type": "美",
       "name": "American Assets Trust, Inc. Common Stock",
       "name_en": "American Assets Trust, Inc. Common Stock",
+      "py": "",
+      "abbr": ""
+    },
+    "usaatd": {
+      "code": "aatd",
+      "market": "us",
+      "type": "美",
+      "name": "Serapha Bio, Inc. - Common Stock",
+      "name_en": "Serapha Bio, Inc. - Common Stock",
       "py": "",
       "abbr": ""
     },
@@ -1351,6 +1378,15 @@
       "py": "",
       "abbr": ""
     },
+    "usacor": {
+      "code": "acor",
+      "market": "us",
+      "type": "美",
+      "name": "Allspring Large Cap Core Fund",
+      "name_en": "Allspring Large Cap Core Fund",
+      "py": "",
+      "abbr": ""
+    },
     "usacp": {
       "code": "acp",
       "market": "us",
@@ -1972,15 +2008,6 @@
       "py": "",
       "abbr": ""
     },
-    "usadsew": {
-      "code": "adsew",
-      "market": "us",
-      "type": "美",
-      "name": "ADS-TEC ENERGY PLC - Warrant",
-      "name_en": "ADS-TEC ENERGY PLC - Warrant",
-      "py": "",
-      "abbr": ""
-    },
     "usadsk": {
       "code": "adsk",
       "market": "us",
@@ -2115,6 +2142,15 @@
       "name_en": "Anfield Energy Inc. - Common Shares",
       "py": "lianyingzhiyedichangongsi",
       "abbr": "lyzydcgs"
+    },
+    "usaeco": {
+      "code": "aeco",
+      "market": "us",
+      "type": "美",
+      "name": "Wedbush Analog Economy ETF",
+      "name_en": "Wedbush Analog Economy ETF",
+      "py": "",
+      "abbr": ""
     },
     "usaee": {
       "code": "aee",
@@ -2322,15 +2358,6 @@
       "name_en": "Aeries Technology, Inc. - Warrant",
       "py": "",
       "abbr": ""
-    },
-    "usaes": {
-      "code": "aes",
-      "market": "us",
-      "type": "美",
-      "name": "爱依斯",
-      "name_en": "The AES Corporation Common Stock",
-      "py": "aiyisi",
-      "abbr": "ays"
     },
     "usaesb": {
       "code": "aesb",
@@ -2557,33 +2584,6 @@
       "py": "",
       "abbr": ""
     },
-    "usafjk": {
-      "code": "afjk",
-      "market": "us",
-      "type": "美",
-      "name": "Aimei Health Technology Co., Ltd - Ordinary Share",
-      "name_en": "Aimei Health Technology Co., Ltd - Ordinary Share",
-      "py": "",
-      "abbr": ""
-    },
-    "usafjkr": {
-      "code": "afjkr",
-      "market": "us",
-      "type": "美",
-      "name": "Aimei Health Technology Co., Ltd - Right",
-      "name_en": "Aimei Health Technology Co., Ltd - Right",
-      "py": "",
-      "abbr": ""
-    },
-    "usafjku": {
-      "code": "afjku",
-      "market": "us",
-      "type": "美",
-      "name": "Aimei Health Technology Co., Ltd - Unit",
-      "name_en": "Aimei Health Technology Co., Ltd - Unit",
-      "py": "",
-      "abbr": ""
-    },
     "usafk": {
       "code": "afk",
       "market": "us",
@@ -2608,6 +2608,15 @@
       "type": "美",
       "name": "First Trust Active Factor Large Cap ETF",
       "name_en": "First Trust Active Factor Large Cap ETF",
+      "py": "",
+      "abbr": ""
+    },
+    "usaflr": {
+      "code": "aflr",
+      "market": "us",
+      "type": "美",
+      "name": "Aligned Pathway Flourishing ETF",
+      "name_en": "Aligned Pathway Flourishing ETF",
       "py": "",
       "abbr": ""
     },
@@ -2824,6 +2833,15 @@
       "type": "美",
       "name": "Abundia Global Impact Group Inc. Common stock",
       "name_en": "Abundia Global Impact Group Inc. Common stock",
+      "py": "",
+      "abbr": ""
+    },
+    "usagii": {
+      "code": "agii",
+      "market": "us",
+      "type": "美",
+      "name": "REX AI Growth & Income ETF",
+      "name_en": "REX AI Growth & Income ETF",
       "py": "",
       "abbr": ""
     },
@@ -3142,6 +3160,15 @@
       "py": "jianguokonggugongsi",
       "abbr": "jgkggs"
     },
+    "usagxi": {
+      "code": "agxi",
+      "market": "us",
+      "type": "美",
+      "name": "Ace Green Holdings, Inc. - Common stock",
+      "name_en": "Ace Green Holdings, Inc. - Common stock",
+      "py": "",
+      "abbr": ""
+    },
     "usagys": {
       "code": "agys",
       "market": "us",
@@ -3283,60 +3310,6 @@
       "type": "美",
       "name": "AH Realty Trust, Inc. 6.75% Series A Cumulative Redeemable Perpetual Preferred Stock",
       "name_en": "AH Realty Trust, Inc. 6.75% Series A Cumulative Redeemable Perpetual Preferred Stock",
-      "py": "",
-      "abbr": ""
-    },
-    "usaht": {
-      "code": "aht",
-      "market": "us",
-      "type": "美",
-      "name": "阿什福德酒店管理信托公司",
-      "name_en": "Ashford Hospitality Trust Inc Common Stock",
-      "py": "ashenfudejiudianguanlixintuogongsi",
-      "abbr": "asfdjdglxtgs"
-    },
-    "usaht_d": {
-      "code": "aht_d",
-      "market": "us",
-      "type": "美",
-      "name": "Ashford Hospitality Trust Inc 8.45% Series D Cumulative Preferred Stock",
-      "name_en": "Ashford Hospitality Trust Inc 8.45% Series D Cumulative Preferred Stock",
-      "py": "",
-      "abbr": ""
-    },
-    "usaht_f": {
-      "code": "aht_f",
-      "market": "us",
-      "type": "美",
-      "name": "Ashford Hospitality Trust Inc 7.375% Series F Cumulative Preferred Stock",
-      "name_en": "Ashford Hospitality Trust Inc 7.375% Series F Cumulative Preferred Stock",
-      "py": "",
-      "abbr": ""
-    },
-    "usaht_g": {
-      "code": "aht_g",
-      "market": "us",
-      "type": "美",
-      "name": "Ashford Hospitality Trust Inc 7.375% Series G Cumulative Preferred Stock",
-      "name_en": "Ashford Hospitality Trust Inc 7.375% Series G Cumulative Preferred Stock",
-      "py": "",
-      "abbr": ""
-    },
-    "usaht_h": {
-      "code": "aht_h",
-      "market": "us",
-      "type": "美",
-      "name": "Ashford Hospitality Trust Inc 7.50% Series H Cumulative Preferred Stock",
-      "name_en": "Ashford Hospitality Trust Inc 7.50% Series H Cumulative Preferred Stock",
-      "py": "",
-      "abbr": ""
-    },
-    "usaht_i": {
-      "code": "aht_i",
-      "market": "us",
-      "type": "美",
-      "name": "Ashford Hospitality Trust Inc 7.50% Series I Cumulative Preferred Stock",
-      "name_en": "Ashford Hospitality Trust Inc 7.50% Series I Cumulative Preferred Stock",
       "py": "",
       "abbr": ""
     },
@@ -3678,7 +3651,7 @@
       "market": "us",
       "type": "美",
       "name": "奥尔巴尼国际股份有限公司",
-      "name_en": "Albany International Corporation Common Stock",
+      "name_en": "Albany Innovative Materials, Inc. Class A Common Stock",
       "py": "aoerbaniguojigufenyouxiangongsi",
       "abbr": "aebngjgfyxgs"
     },
@@ -4363,33 +4336,6 @@
       "type": "美",
       "name": "Argent Focused Small Cap ETF",
       "name_en": "Argent Focused Small Cap ETF",
-      "py": "",
-      "abbr": ""
-    },
-    "usalis": {
-      "code": "alis",
-      "market": "us",
-      "type": "美",
-      "name": "Calisa Acquisition Corp - Ordinary shares",
-      "name_en": "Calisa Acquisition Corp - Ordinary shares",
-      "py": "",
-      "abbr": ""
-    },
-    "usalisr": {
-      "code": "alisr",
-      "market": "us",
-      "type": "美",
-      "name": "Calisa Acquisition Corp - Right",
-      "name_en": "Calisa Acquisition Corp - Right",
-      "py": "",
-      "abbr": ""
-    },
-    "usalisu": {
-      "code": "alisu",
-      "market": "us",
-      "type": "美",
-      "name": "Calisa Acquisition Corp - Units",
-      "name_en": "Calisa Acquisition Corp - Units",
       "py": "",
       "abbr": ""
     },
@@ -5194,6 +5140,15 @@
       "py": "",
       "abbr": ""
     },
+    "usamib": {
+      "code": "amib",
+      "market": "us",
+      "type": "美",
+      "name": "Direxion AMZN Defined Income Boost ETF",
+      "name_en": "Direxion AMZN Defined Income Boost ETF",
+      "py": "",
+      "abbr": ""
+    },
     "usamid": {
       "code": "amid",
       "market": "us",
@@ -5218,15 +5173,6 @@
       "type": "美",
       "name": "Alerian MLP Index ETN",
       "name_en": "Alerian MLP Index ETN",
-      "py": "",
-      "abbr": ""
-    },
-    "usamkl": {
-      "code": "amkl",
-      "market": "us",
-      "type": "美",
-      "name": "Defiance Daily Target 2X Long AMKR ETF",
-      "name_en": "Defiance Daily Target 2X Long AMKR ETF",
       "py": "",
       "abbr": ""
     },
@@ -5335,15 +5281,6 @@
       "type": "美",
       "name": "Amplitude, Inc. - Class A Common Stock",
       "name_en": "Amplitude, Inc. - Class A Common Stock",
-      "py": "",
-      "abbr": ""
-    },
-    "usampu": {
-      "code": "ampu",
-      "market": "us",
-      "type": "美",
-      "name": "Defiance Daily Target 2X Long AMPX ETF",
-      "name_en": "Defiance Daily Target 2X Long AMPX ETF",
       "py": "",
       "abbr": ""
     },
@@ -5752,6 +5689,15 @@
       "py": "",
       "abbr": ""
     },
+    "usangg": {
+      "code": "angg",
+      "market": "us",
+      "type": "美",
+      "name": "SEI Ang Research Enhanced U.S. Large Cap Growth ETF",
+      "name_en": "SEI Ang Research Enhanced U.S. Large Cap Growth ETF",
+      "py": "",
+      "abbr": ""
+    },
     "usangh": {
       "code": "angh",
       "market": "us",
@@ -5803,6 +5749,15 @@
       "type": "美",
       "name": "SEI Ang Research Enhanced U.S. Large Cap ETF",
       "name_en": "SEI Ang Research Enhanced U.S. Large Cap ETF",
+      "py": "",
+      "abbr": ""
+    },
+    "usangv": {
+      "code": "angv",
+      "market": "us",
+      "type": "美",
+      "name": "SEI Ang Research Enhanced U.S. Large Cap Value ETF",
+      "name_en": "SEI Ang Research Enhanced U.S. Large Cap Value ETF",
       "py": "",
       "abbr": ""
     },
@@ -5909,10 +5864,10 @@
       "code": "anss",
       "market": "us",
       "type": "美",
-      "name": "Leverage Shares 1X Short Anthropic Daily ETF",
+      "name": "安西斯",
       "name_en": "Leverage Shares 1X Short Anthropic Daily ETF",
-      "py": "",
-      "abbr": ""
+      "py": "anxisi",
+      "abbr": "axs"
     },
     "usant": {
       "code": "ant",
@@ -6102,6 +6057,15 @@
       "name_en": "iShares Core 40/60 Moderate Allocation ETF",
       "py": "anshuohexinshidupeizhietfjijin",
       "abbr": "ashxsdpzetfjj"
+    },
+    "usaomc": {
+      "code": "aomc",
+      "market": "us",
+      "type": "美",
+      "name": "American Ocean Minerals Corporation - Common Stock",
+      "name_en": "American Ocean Minerals Corporation - Common Stock",
+      "py": "",
+      "abbr": ""
     },
     "usaomd": {
       "code": "aomd",
@@ -6370,6 +6334,15 @@
       "type": "美",
       "name": "Apple Hospitality REIT, Inc. Common Shares",
       "name_en": "Apple Hospitality REIT, Inc. Common Shares",
+      "py": "",
+      "abbr": ""
+    },
+    "usaplg": {
+      "code": "aplg",
+      "market": "us",
+      "type": "美",
+      "name": "Allspring Premier Large Company Growth Fund",
+      "name_en": "Allspring Premier Large Company Growth Fund",
       "py": "",
       "abbr": ""
     },
@@ -7153,15 +7126,6 @@
       "type": "美",
       "name": "Aris Mining Corporation Common Shares",
       "name_en": "Aris Mining Corporation Common Shares",
-      "py": "",
-      "abbr": ""
-    },
-    "usarkb": {
-      "code": "arkb",
-      "market": "us",
-      "type": "美",
-      "name": "ARK 21Shares Bitcoin ETF",
-      "name_en": "ARK 21Shares Bitcoin ETF",
       "py": "",
       "abbr": ""
     },
@@ -7957,33 +7921,6 @@
       "py": "",
       "abbr": ""
     },
-    "usaspc": {
-      "code": "aspc",
-      "market": "us",
-      "type": "美",
-      "name": "A SPAC III Acquisition Corp. - Class A Ordinary Shares",
-      "name_en": "A SPAC III Acquisition Corp. - Class A Ordinary Shares",
-      "py": "",
-      "abbr": ""
-    },
-    "usaspcr": {
-      "code": "aspcr",
-      "market": "us",
-      "type": "美",
-      "name": "A SPAC III Acquisition Corp. - Right",
-      "name_en": "A SPAC III Acquisition Corp. - Right",
-      "py": "",
-      "abbr": ""
-    },
-    "usaspcu": {
-      "code": "aspcu",
-      "market": "us",
-      "type": "美",
-      "name": "A SPAC III Acquisition Corp. - Unit",
-      "name_en": "A SPAC III Acquisition Corp. - Unit",
-      "py": "",
-      "abbr": ""
-    },
     "usaspe": {
       "code": "aspe",
       "market": "us",
@@ -8161,15 +8098,6 @@
       "type": "美",
       "name": "Tradr 2X Long ASTS Daily ETF",
       "name_en": "Tradr 2X Long ASTS Daily ETF",
-      "py": "",
-      "abbr": ""
-    },
-    "usasty": {
-      "code": "asty",
-      "market": "us",
-      "type": "美",
-      "name": "Defiance Daily Target 2X Long ASTS ETF",
-      "name_en": "Defiance Daily Target 2X Long ASTS ETF",
       "py": "",
       "abbr": ""
     },
@@ -8395,15 +8323,6 @@
       "type": "美",
       "name": "Atlanticus Holdings Corporation - Common Stock",
       "name_en": "Atlanticus Holdings Corporation - Common Stock",
-      "py": "",
-      "abbr": ""
-    },
-    "usatlcl": {
-      "code": "atlcl",
-      "market": "us",
-      "type": "美",
-      "name": "Atlanticus Holdings Corporation - 6.125% Senior Notes due 2026",
-      "name_en": "Atlanticus Holdings Corporation - 6.125% Senior Notes due 2026",
       "py": "",
       "abbr": ""
     },
@@ -9343,6 +9262,15 @@
       "py": "",
       "abbr": ""
     },
+    "usavrx": {
+      "code": "avrx",
+      "market": "us",
+      "type": "美",
+      "name": "Avere Therapeutics, Inc. - Common Stock",
+      "name_en": "Avere Therapeutics, Inc. - Common Stock",
+      "py": "",
+      "abbr": ""
+    },
     "usavry": {
       "code": "avry",
       "market": "us",
@@ -9572,8 +9500,8 @@
       "code": "awp",
       "market": "us",
       "type": "美",
-      "name": "abrdn Global Premier Properties Fund Common Shares of Beneficial Interest",
-      "name_en": "abrdn Global Premier Properties Fund Common Shares of Beneficial Interest",
+      "name": "Aberdeen World Property Fund Common Shares of Beneficial Interest",
+      "name_en": "Aberdeen World Property Fund Common Shares of Beneficial Interest",
       "py": "",
       "abbr": ""
     },
@@ -9664,6 +9592,15 @@
       "type": "美",
       "name": "Axiom Intelligence Acquisition Corp 1 - Units",
       "name_en": "Axiom Intelligence Acquisition Corp 1 - Units",
+      "py": "",
+      "abbr": ""
+    },
+    "usaxmvv": {
+      "code": "axmvv",
+      "market": "us",
+      "type": "美",
+      "name": "Axiom Solutions International, Inc. - Common Stock When Issued",
+      "name_en": "Axiom Solutions International, Inc. - Common Stock When Issued",
       "py": "",
       "abbr": ""
     },
@@ -9808,15 +9745,6 @@
       "type": "美",
       "name": "Acuity Inc. Common Stock",
       "name_en": "Acuity Inc. Common Stock",
-      "py": "",
-      "abbr": ""
-    },
-    "usaytu": {
-      "code": "aytu",
-      "market": "us",
-      "type": "美",
-      "name": "Aytu BioPharma, Inc.  - Common Stock",
-      "name_en": "Aytu BioPharma, Inc.  - Common Stock",
       "py": "",
       "abbr": ""
     },
@@ -9997,15 +9925,6 @@
       "type": "美",
       "name": "Direxion Daily BABA Bull 2X ETF",
       "name_en": "Direxion Daily BABA Bull 2X ETF",
-      "py": "",
-      "abbr": ""
-    },
-    "usbabw": {
-      "code": "babw",
-      "market": "us",
-      "type": "美",
-      "name": "Roundhill BABA WeeklyPay ETF",
-      "name_en": "Roundhill BABA WeeklyPay ETF",
       "py": "",
       "abbr": ""
     },
@@ -10603,15 +10522,6 @@
       "py": "",
       "abbr": ""
     },
-    "usbbai_ws": {
-      "code": "bbai_ws",
-      "market": "us",
-      "type": "美",
-      "name": "BigBear.ai, Inc. Redeemable Warrants, each exercisable for one share of Common Stock at an exercise price of $11.50 per share",
-      "name_en": "BigBear.ai, Inc. Redeemable Warrants, each exercisable for one share of Common Stock at an exercise price of $11.50 per share",
-      "py": "",
-      "abbr": ""
-    },
     "usbbar": {
       "code": "bbar",
       "market": "us",
@@ -11062,15 +10972,6 @@
       "py": "baisimai",
       "abbr": "bsm"
     },
-    "usbbyy": {
-      "code": "bbyy",
-      "market": "us",
-      "type": "美",
-      "name": "GraniteShares YieldBOOST BABA ETF",
-      "name_en": "GraniteShares YieldBOOST BABA ETF",
-      "py": "",
-      "abbr": ""
-    },
     "usbc": {
       "code": "bc",
       "market": "us",
@@ -11140,33 +11041,6 @@
       "type": "美",
       "name": "Global X Bitcoin Covered Call ETF",
       "name_en": "Global X Bitcoin Covered Call ETF",
-      "py": "",
-      "abbr": ""
-    },
-    "usbccq": {
-      "code": "bccq",
-      "market": "us",
-      "type": "美",
-      "name": "Bleichroeder Acquisition Corp. III - Class A Ordinary Shares",
-      "name_en": "Bleichroeder Acquisition Corp. III - Class A Ordinary Shares",
-      "py": "",
-      "abbr": ""
-    },
-    "usbccqu": {
-      "code": "bccqu",
-      "market": "us",
-      "type": "美",
-      "name": "Bleichroeder Acquisition Corp. III - Units",
-      "name_en": "Bleichroeder Acquisition Corp. III - Units",
-      "py": "",
-      "abbr": ""
-    },
-    "usbccqw": {
-      "code": "bccqw",
-      "market": "us",
-      "type": "美",
-      "name": "Bleichroeder Acquisition Corp. III - Warrant",
-      "name_en": "Bleichroeder Acquisition Corp. III - Warrant",
       "py": "",
       "abbr": ""
     },
@@ -11593,24 +11467,6 @@
       "py": "",
       "abbr": ""
     },
-    "usbdcx": {
-      "code": "bdcx",
-      "market": "us",
-      "type": "美",
-      "name": "美国发展1.5倍做多",
-      "name_en": "ETRACS Quarterly Pay 1.5x Leveraged MarketVector BDC Liquid Index ETN due June 10, 2050",
-      "py": "meiguofazhan1.5beizuoduo",
-      "abbr": "mgfz1.5bzd"
-    },
-    "usbdcz": {
-      "code": "bdcz",
-      "market": "us",
-      "type": "美",
-      "name": "ETRACS MarketVector Business Development Companies Liquid Index ETN due April 26, 2041",
-      "name_en": "ETRACS MarketVector Business Development Companies Liquid Index ETN due April 26, 2041",
-      "py": "",
-      "abbr": ""
-    },
     "usbdec": {
       "code": "bdec",
       "market": "us",
@@ -11935,6 +11791,15 @@
       "py": "",
       "abbr": ""
     },
+    "usbelw": {
+      "code": "belw",
+      "market": "us",
+      "type": "美",
+      "name": "Airo Bellwether ETF",
+      "name_en": "Airo Bellwether ETF",
+      "py": "",
+      "abbr": ""
+    },
     "usbemb": {
       "code": "bemb",
       "market": "us",
@@ -11993,26 +11858,17 @@
       "code": "bep",
       "market": "us",
       "type": "美",
-      "name": "Brookfield Renewable Partners L.P. Limited Partnership Units",
-      "name_en": "Brookfield Renewable Partners L.P. Limited Partnership Units",
+      "name": "Brookfield Renewable Partners Inc. Class A Subordinate Voting Shares",
+      "name_en": "Brookfield Renewable Partners Inc. Class A Subordinate Voting Shares",
       "py": "",
       "abbr": ""
     },
-    "usbep_a": {
-      "code": "bep_a",
+    "usbepf_a": {
+      "code": "bepf_a",
       "market": "us",
       "type": "美",
       "name": "Brookfield Renewable Partners L.P. 5.25% Class A Preferred Limited Partnership Units, Series 17",
       "name_en": "Brookfield Renewable Partners L.P. 5.25% Class A Preferred Limited Partnership Units, Series 17",
-      "py": "",
-      "abbr": ""
-    },
-    "usbepc": {
-      "code": "bepc",
-      "market": "us",
-      "type": "美",
-      "name": "Brookfield Renewable Corporation Brookfield Renewable Corporation Class A Subordinate Voting Shares",
-      "name_en": "Brookfield Renewable Corporation Brookfield Renewable Corporation Class A Subordinate Voting Shares",
       "py": "",
       "abbr": ""
     },
@@ -12040,6 +11896,15 @@
       "type": "美",
       "name": "Brookfield BRP Holdings (Canada) Inc. 7.250% Perpetual Subordinated Notes",
       "name_en": "Brookfield BRP Holdings (Canada) Inc. 7.250% Perpetual Subordinated Notes",
+      "py": "",
+      "abbr": ""
+    },
+    "usberk": {
+      "code": "berk",
+      "market": "us",
+      "type": "美",
+      "name": "VistaShares Berkshire Select ETF",
+      "name_en": "VistaShares Berkshire Select ETF",
       "py": "",
       "abbr": ""
     },
@@ -12292,15 +12157,6 @@
       "type": "美",
       "name": "BufferLABS US Equity Dynamic Buffer ETF",
       "name_en": "BufferLABS US Equity Dynamic Buffer ETF",
-      "py": "",
-      "abbr": ""
-    },
-    "usbflr": {
-      "code": "bflr",
-      "market": "us",
-      "type": "美",
-      "name": "BlueFlare, Inc. - Common Stock",
-      "name_en": "BlueFlare, Inc. - Common Stock",
       "py": "",
       "abbr": ""
     },
@@ -12709,6 +12565,24 @@
       "py": "",
       "abbr": ""
     },
+    "usbhai": {
+      "code": "bhai",
+      "market": "us",
+      "type": "美",
+      "name": "BHAV Acquisition Corp II - Class A Ordinary Shares",
+      "name_en": "BHAV Acquisition Corp II - Class A Ordinary Shares",
+      "py": "",
+      "abbr": ""
+    },
+    "usbhair": {
+      "code": "bhair",
+      "market": "us",
+      "type": "美",
+      "name": "BHAV Acquisition Corp II - Rights",
+      "name_en": "BHAV Acquisition Corp II - Rights",
+      "py": "",
+      "abbr": ""
+    },
     "usbhaiu": {
       "code": "bhaiu",
       "market": "us",
@@ -13033,6 +12907,15 @@
       "py": "",
       "abbr": ""
     },
+    "usbieq": {
+      "code": "bieq",
+      "market": "us",
+      "type": "美",
+      "name": "BNY Mellon Active International Equity ETF",
+      "name_en": "BNY Mellon Active International Equity ETF",
+      "py": "",
+      "abbr": ""
+    },
     "usbigy": {
       "code": "bigy",
       "market": "us",
@@ -13345,6 +13228,15 @@
       "type": "美",
       "name": "Bitwise Trendwise Bitcoin and Treasuries Rotation Strategy ETF",
       "name_en": "Bitwise Trendwise Bitcoin and Treasuries Rotation Strategy ETF",
+      "py": "",
+      "abbr": ""
+    },
+    "usbith": {
+      "code": "bith",
+      "market": "us",
+      "type": "美",
+      "name": "3x Bitcoin ETF",
+      "name_en": "3x Bitcoin ETF",
       "py": "",
       "abbr": ""
     },
@@ -14000,8 +13892,8 @@
       "code": "blnk",
       "market": "us",
       "type": "美",
-      "name": "Blink Charging Co. - Common Stock",
-      "name_en": "Blink Charging Co. - Common Stock",
+      "name": "Blink Energy Co. - Common Stock",
+      "name_en": "Blink Energy Co. - Common Stock",
       "py": "",
       "abbr": ""
     },
@@ -14513,8 +14405,8 @@
       "code": "bn",
       "market": "us",
       "type": "美",
-      "name": "Brookfield Corporation Class A Limited Voting Shares",
-      "name_en": "Brookfield Corporation Class A Limited Voting Shares",
+      "name": "Brookfield Corporation Ltd. Class A Limited Voting Shares",
+      "name_en": "Brookfield Corporation Ltd. Class A Limited Voting Shares",
       "py": "",
       "abbr": ""
     },
@@ -14779,15 +14671,6 @@
       "py": "fengyeyinhang",
       "abbr": "fyyh"
     },
-    "usbnt": {
-      "code": "bnt",
-      "market": "us",
-      "type": "美",
-      "name": "Brookfield Wealth Solutions Ltd. Class A Exchangeable Limited Voting Shares",
-      "name_en": "Brookfield Wealth Solutions Ltd. Class A Exchangeable Limited Voting Shares",
-      "py": "",
-      "abbr": ""
-    },
     "usbntc": {
       "code": "bntc",
       "market": "us",
@@ -14958,15 +14841,6 @@
       "name_en": "BOK Financial Corporation - Common Stock",
       "py": "bokejinrong",
       "abbr": "bkjr"
-    },
-    "usbold": {
-      "code": "bold",
-      "market": "us",
-      "type": "美",
-      "name": "Boundless Bio, Inc. - Common Stock",
-      "name_en": "Boundless Bio, Inc. - Common Stock",
-      "py": "",
-      "abbr": ""
     },
     "usbolt": {
       "code": "bolt",
@@ -15274,15 +15148,6 @@
       "py": "buluodeliqi",
       "abbr": "bldlq"
     },
-    "usbrag": {
-      "code": "brag",
-      "market": "us",
-      "type": "美",
-      "name": "Bragg Gaming Group Inc. - Common Shares",
-      "name_en": "Bragg Gaming Group Inc. - Common Shares",
-      "py": "",
-      "abbr": ""
-    },
     "usbrai": {
       "code": "brai",
       "market": "us",
@@ -15580,15 +15445,6 @@
       "py": "",
       "abbr": ""
     },
-    "usbrkw": {
-      "code": "brkw",
-      "market": "us",
-      "type": "美",
-      "name": "Roundhill BRKB WeeklyPay ETF",
-      "name_en": "Roundhill BRKB WeeklyPay ETF",
-      "py": "",
-      "abbr": ""
-    },
     "usbrln": {
       "code": "brln",
       "market": "us",
@@ -15719,8 +15575,8 @@
       "code": "brsl",
       "market": "us",
       "type": "美",
-      "name": "Brightstar Lottery PLC Trading under the Legal Name to begin at the market open on July 21, 2025. Ordinary Shares",
-      "name_en": "Brightstar Lottery PLC Trading under the Legal Name to begin at the market open on July 21, 2025. Ordinary Shares",
+      "name": "Brightstar Lottery PLC",
+      "name_en": "Brightstar Lottery PLC",
       "py": "",
       "abbr": ""
     },
@@ -15949,15 +15805,6 @@
       "py": "",
       "abbr": ""
     },
-    "usbscq": {
-      "code": "bscq",
-      "market": "us",
-      "type": "美",
-      "name": "Invesco BulletShares 2026 Corporate Bond ETF",
-      "name_en": "Invesco BulletShares 2026 Corporate Bond ETF",
-      "py": "",
-      "abbr": ""
-    },
     "usbscr": {
       "code": "bscr",
       "market": "us",
@@ -16093,15 +15940,6 @@
       "py": "",
       "abbr": ""
     },
-    "usbsjq": {
-      "code": "bsjq",
-      "market": "us",
-      "type": "美",
-      "name": "Invesco BulletShares 2026 High Yield Corporate Bond ETF",
-      "name_en": "Invesco BulletShares 2026 High Yield Corporate Bond ETF",
-      "py": "",
-      "abbr": ""
-    },
     "usbsjr": {
       "code": "bsjr",
       "market": "us",
@@ -16210,12 +16048,12 @@
       "py": "",
       "abbr": ""
     },
-    "usbsmq": {
-      "code": "bsmq",
+    "usbsml": {
+      "code": "bsml",
       "market": "us",
       "type": "美",
-      "name": "Invesco BulletShares 2026 Municipal Bond ETF",
-      "name_en": "Invesco BulletShares 2026 Municipal Bond ETF",
+      "name": "BNY Mellon Small Cap ETF",
+      "name_en": "BNY Mellon Small Cap ETF",
       "py": "",
       "abbr": ""
     },
@@ -17038,15 +16876,6 @@
       "py": "",
       "abbr": ""
     },
-    "usburu": {
-      "code": "buru",
-      "market": "us",
-      "type": "美",
-      "name": "Nuburu, Inc. Common Stock",
-      "name_en": "Nuburu, Inc. Common Stock",
-      "py": "",
-      "abbr": ""
-    },
     "usbusa": {
       "code": "busa",
       "market": "us",
@@ -17251,6 +17080,15 @@
       "type": "美",
       "name": "Bridgewater Bancshares, Inc. - Depositary Shares, Each Representing a 1/100th Interest in a Share of 5.875% Non-Cumulative Perpetual Preferred Stock, Series A",
       "name_en": "Bridgewater Bancshares, Inc. - Depositary Shares, Each Representing a 1/100th Interest in a Share of 5.875% Non-Cumulative Perpetual Preferred Stock, Series A",
+      "py": "",
+      "abbr": ""
+    },
+    "usbwem": {
+      "code": "bwem",
+      "market": "us",
+      "type": "美",
+      "name": "Brickworks Extended Market ETF",
+      "name_en": "Brickworks Extended Market ETF",
       "py": "",
       "abbr": ""
     },
@@ -17578,15 +17416,6 @@
       "py": "",
       "abbr": ""
     },
-    "usbzfdw": {
-      "code": "bzfdw",
-      "market": "us",
-      "type": "美",
-      "name": "BuzzFeed, Inc. - Warrant",
-      "name_en": "BuzzFeed, Inc. - Warrant",
-      "py": "",
-      "abbr": ""
-    },
     "usbzq": {
       "code": "bzq",
       "market": "us",
@@ -17677,30 +17506,12 @@
       "py": "",
       "abbr": ""
     },
-    "uscabo": {
-      "code": "cabo",
-      "market": "us",
-      "type": "美",
-      "name": "Cable One, Inc. Common Stock",
-      "name_en": "Cable One, Inc. Common Stock",
-      "py": "",
-      "abbr": ""
-    },
     "uscabr": {
       "code": "cabr",
       "market": "us",
       "type": "美",
       "name": "Caring Brands, Inc. - Common Stock",
       "name_en": "Caring Brands, Inc. - Common Stock",
-      "py": "",
-      "abbr": ""
-    },
-    "uscabz": {
-      "code": "cabz",
-      "market": "us",
-      "type": "美",
-      "name": "Roundhill Robotaxi, Autonomous Vehicles & Technology ETF",
-      "name_en": "Roundhill Robotaxi, Autonomous Vehicles & Technology ETF",
       "py": "",
       "abbr": ""
     },
@@ -17800,6 +17611,15 @@
       "type": "美",
       "name": "Calamos Autocallable Growth ETF",
       "name_en": "Calamos Autocallable Growth ETF",
+      "py": "",
+      "abbr": ""
+    },
+    "uscagq": {
+      "code": "cagq",
+      "market": "us",
+      "type": "美",
+      "name": "Calamos Nasdaq Autocallable Growth ETF",
+      "name_en": "Calamos Nasdaq Autocallable Growth ETF",
       "py": "",
       "abbr": ""
     },
@@ -18424,6 +18244,15 @@
       "py": "",
       "abbr": ""
     },
+    "uscav": {
+      "code": "cav",
+      "market": "us",
+      "type": "美",
+      "name": "VanEck California 0-5 Year Muni Ladder ETF",
+      "name_en": "VanEck California 0-5 Year Muni Ladder ETF",
+      "py": "",
+      "abbr": ""
+    },
     "uscava": {
       "code": "cava",
       "market": "us",
@@ -19009,15 +18838,6 @@
       "py": "chechekeji(quanzheng)&#8203;",
       "abbr": "cckj(qz)&#8203;"
     },
-    "uscchh": {
-      "code": "cchh",
-      "market": "us",
-      "type": "美",
-      "name": "CCH Holdings Ltd - Class A Ordinary Shares",
-      "name_en": "CCH Holdings Ltd - Class A Ordinary Shares",
-      "py": "",
-      "abbr": ""
-    },
     "uscchp": {
       "code": "cchp",
       "market": "us",
@@ -19114,6 +18934,15 @@
       "type": "美",
       "name": "CareCloud, Inc. - Common Stock",
       "name_en": "CareCloud, Inc. - Common Stock",
+      "py": "",
+      "abbr": ""
+    },
+    "uscclo": {
+      "code": "cclo",
+      "market": "us",
+      "type": "美",
+      "name": "Carbon Collective Long Horizon Core Equity ETF",
+      "name_en": "Carbon Collective Long Horizon Core Equity ETF",
       "py": "",
       "abbr": ""
     },
@@ -19450,15 +19279,6 @@
       "py": "",
       "abbr": ""
     },
-    "uscdrow": {
-      "code": "cdrow",
-      "market": "us",
-      "type": "美",
-      "name": "Codere Online Luxembourg, S.A. - Warrants",
-      "name_en": "Codere Online Luxembourg, S.A. - Warrants",
-      "py": "",
-      "abbr": ""
-    },
     "uscdt": {
       "code": "cdt",
       "market": "us",
@@ -19575,15 +19395,6 @@
       "name_en": "Global X S&P Catholic Values Developed ex-U.S. ETF",
       "py": "",
       "abbr": ""
-    },
-    "uscefd": {
-      "code": "cefd",
-      "market": "us",
-      "type": "美",
-      "name": "基金指数1.5倍做多ETN",
-      "name_en": "ETRACS Monthly Pay 1.5X Leveraged Closed-End Fund Index ETN",
-      "py": "jijinzhishu1.5beizuoduoetn",
-      "abbr": "jjzs1.5bzdetn"
     },
     "uscefs": {
       "code": "cefs",
@@ -20233,6 +20044,15 @@
       "py": "",
       "abbr": ""
     },
+    "uscgii": {
+      "code": "cgii",
+      "market": "us",
+      "type": "美",
+      "name": "REX Crypto Growth & Income ETF",
+      "name_en": "REX Crypto Growth & Income ETF",
+      "py": "",
+      "abbr": ""
+    },
     "uscgmi": {
       "code": "cgmi",
       "market": "us",
@@ -20680,33 +20500,6 @@
       "type": "美",
       "name": "Chemung Financial Corp  - Common Stock",
       "name_en": "Chemung Financial Corp  - Common Stock",
-      "py": "",
-      "abbr": ""
-    },
-    "uschmi": {
-      "code": "chmi",
-      "market": "us",
-      "type": "美",
-      "name": "Cherry Hill Mortgage Investment Corporation Common Stock",
-      "name_en": "Cherry Hill Mortgage Investment Corporation Common Stock",
-      "py": "",
-      "abbr": ""
-    },
-    "uschmi_a": {
-      "code": "chmi_a",
-      "market": "us",
-      "type": "美",
-      "name": "Cherry Hill Mortgage Investment Corporation 8.20% Series A Cumulative Redeemable Preferred Stock",
-      "name_en": "Cherry Hill Mortgage Investment Corporation 8.20% Series A Cumulative Redeemable Preferred Stock",
-      "py": "",
-      "abbr": ""
-    },
-    "uschmi_b": {
-      "code": "chmi_b",
-      "market": "us",
-      "type": "美",
-      "name": "Cherry Hill Mortgage Investment Corporation 8.250% Series B Fixed-to-Floating Rate Cumulative Redeemable Preferred Stock",
-      "name_en": "Cherry Hill Mortgage Investment Corporation 8.250% Series B Fixed-to-Floating Rate Cumulative Redeemable Preferred Stock",
       "py": "",
       "abbr": ""
     },
@@ -21277,15 +21070,6 @@
       "py": "",
       "abbr": ""
     },
-    "uscingw": {
-      "code": "cingw",
-      "market": "us",
-      "type": "美",
-      "name": "Cingulate Inc. - Warrants",
-      "name_en": "Cingulate Inc. - Warrants",
-      "py": "",
-      "abbr": ""
-    },
     "uscint": {
       "code": "cint",
       "market": "us",
@@ -21580,15 +21364,6 @@
       "type": "美",
       "name": "Click Holdings Limited - Ordinary Share",
       "name_en": "Click Holdings Limited - Ordinary Share",
-      "py": "",
-      "abbr": ""
-    },
-    "usclim": {
-      "code": "clim",
-      "market": "us",
-      "type": "美",
-      "name": "Climate Global - Climate Resilient REIT Index ETF",
-      "name_en": "Climate Global - Climate Resilient REIT Index ETF",
       "py": "",
       "abbr": ""
     },
@@ -22073,8 +21848,8 @@
       "code": "cmdy",
       "market": "us",
       "type": "美",
-      "name": "iShares Bloomberg Roll Select Commodity Strategy ETF",
-      "name_en": "iShares Bloomberg Roll Select Commodity Strategy ETF",
+      "name": "iShares Bloomberg Enhanced Roll Yield Commodity Strategy ETF",
+      "name_en": "iShares Bloomberg Enhanced Roll Yield Commodity Strategy ETF",
       "py": "",
       "abbr": ""
     },
@@ -23374,15 +23149,6 @@
       "py": "kaishike",
       "abbr": "ksk"
     },
-    "uscosw": {
-      "code": "cosw",
-      "market": "us",
-      "type": "美",
-      "name": "Roundhill COST WeeklyPay ETF",
-      "name_en": "Roundhill COST WeeklyPay ETF",
-      "py": "",
-      "abbr": ""
-    },
     "uscotg": {
       "code": "cotg",
       "market": "us",
@@ -23482,15 +23248,6 @@
       "py": "kepakonggu",
       "abbr": "kpkg"
     },
-    "uscpac": {
-      "code": "cpac",
-      "market": "us",
-      "type": "美",
-      "name": "Cementos Pacasmayo S.A.A. American Depositary Shares (Each representing five Common Shares)",
-      "name_en": "Cementos Pacasmayo S.A.A. American Depositary Shares (Each representing five Common Shares)",
-      "py": "",
-      "abbr": ""
-    },
     "uscpag": {
       "code": "cpag",
       "market": "us",
@@ -23572,15 +23329,6 @@
       "py": "zhongguoyiyaokongguyouxiangongsi",
       "abbr": "zgyykgyxgs"
     },
-    "uscphy": {
-      "code": "cphy",
-      "market": "us",
-      "type": "美",
-      "name": "F/m Compoundr High Yield Bond ETF",
-      "name_en": "F/m Compoundr High Yield Bond ETF",
-      "py": "",
-      "abbr": ""
-    },
     "uscpii": {
       "code": "cpii",
       "market": "us",
@@ -23623,6 +23371,15 @@
       "type": "美",
       "name": "AB Core Plus Bond ETF",
       "name_en": "AB Core Plus Bond ETF",
+      "py": "",
+      "abbr": ""
+    },
+    "uscpmn": {
+      "code": "cpmn",
+      "market": "us",
+      "type": "美",
+      "name": "WisdomTree Efficient Copper Plus Copper Miners Fund",
+      "name_en": "WisdomTree Efficient Copper Plus Copper Miners Fund",
       "py": "",
       "abbr": ""
     },
@@ -23679,6 +23436,24 @@
       "name_en": "Pop Culture Group Co., Ltd - Class A Ordinary Shares",
       "py": "pupuwenhua",
       "abbr": "ppwh"
+    },
+    "uscpqi": {
+      "code": "cpqi",
+      "market": "us",
+      "type": "美",
+      "name": "Counterpoint Quantitative International Equity ETF",
+      "name_en": "Counterpoint Quantitative International Equity ETF",
+      "py": "",
+      "abbr": ""
+    },
+    "uscpql": {
+      "code": "cpql",
+      "market": "us",
+      "type": "美",
+      "name": "Counterpoint Quantitative Large Equity ETF",
+      "name_en": "Counterpoint Quantitative Large Equity ETF",
+      "py": "",
+      "abbr": ""
     },
     "uscpra": {
       "code": "cpra",
@@ -24364,15 +24139,6 @@
       "py": "",
       "abbr": ""
     },
-    "uscris": {
-      "code": "cris",
-      "market": "us",
-      "type": "美",
-      "name": "居里",
-      "name_en": "Curis, Inc. - Common Stock",
-      "py": "juli",
-      "abbr": "jl"
-    },
     "uscrk": {
       "code": "crk",
       "market": "us",
@@ -24444,15 +24210,6 @@
       "name_en": "Skyline Builders Group Holding Limited - Class A Ordinary Shares",
       "py": "",
       "abbr": ""
-    },
-    "uscrmt": {
-      "code": "crmt",
-      "market": "us",
-      "type": "美",
-      "name": "美国汽车行",
-      "name_en": "America's Car-Mart, Inc. - Common Stock",
-      "py": "meiguoqichexing",
-      "abbr": "mgqcx"
     },
     "uscrmx": {
       "code": "crmx",
@@ -24982,15 +24739,6 @@
       "type": "美",
       "name": "Cohen & Steers Short Duration Preferred and Income Active ETF",
       "name_en": "Cohen & Steers Short Duration Preferred and Income Active ETF",
-      "py": "",
-      "abbr": ""
-    },
-    "uscste": {
-      "code": "cste",
-      "market": "us",
-      "type": "美",
-      "name": "Caesarstone Ltd. - Ordinary Shares",
-      "name_en": "Caesarstone Ltd. - Ordinary Shares",
       "py": "",
       "abbr": ""
     },
@@ -25939,6 +25687,15 @@
       "py": "liangbeizuoduohushenzhongguohulianwanggupiaoetf-direxion",
       "abbr": "lbzdhszghlwgpetf-direxion"
     },
+    "uscwem": {
+      "code": "cwem",
+      "market": "us",
+      "type": "美",
+      "name": "Causeway Emerging Markets Equity ETF",
+      "name_en": "Causeway Emerging Markets Equity ETF",
+      "py": "",
+      "abbr": ""
+    },
     "uscwen": {
       "code": "cwen",
       "market": "us",
@@ -25965,6 +25722,15 @@
       "name_en": "State Street SPDR MSCI ACWI ex-US ETF",
       "py": "spdrmsciquanqiu-chumeiguoetf",
       "abbr": "spdrmsciqq-cmgetf"
+    },
+    "uscwie": {
+      "code": "cwie",
+      "market": "us",
+      "type": "美",
+      "name": "Causeway International Equity ETF",
+      "name_en": "Causeway International Equity ETF",
+      "py": "",
+      "abbr": ""
     },
     "uscwk": {
       "code": "cwk",
@@ -26026,15 +25792,6 @@
       "type": "美",
       "name": "Tradr 2X Long CRWV Daily ETF",
       "name_en": "Tradr 2X Long CRWV Daily ETF",
-      "py": "",
-      "abbr": ""
-    },
-    "uscwy": {
-      "code": "cwy",
-      "market": "us",
-      "type": "美",
-      "name": "GraniteShares YieldBOOST CRWV ETF",
-      "name_en": "GraniteShares YieldBOOST CRWV ETF",
       "py": "",
       "abbr": ""
     },
@@ -27163,6 +26920,15 @@
       "py": "",
       "abbr": ""
     },
+    "usddrx": {
+      "code": "ddrx",
+      "market": "us",
+      "type": "美",
+      "name": "Themes Memory ETF",
+      "name_en": "Themes Memory ETF",
+      "py": "",
+      "abbr": ""
+    },
     "usdds": {
       "code": "dds",
       "market": "us",
@@ -27448,15 +27214,6 @@
       "type": "美",
       "name": "Xtrackers FTSE Developed ex US Multifactor ETF",
       "name_en": "Xtrackers FTSE Developed ex US Multifactor ETF",
-      "py": "",
-      "abbr": ""
-    },
-    "usdeep": {
-      "code": "deep",
-      "market": "us",
-      "type": "美",
-      "name": "Acquirers Small and Micro Deep Value ETF",
-      "name_en": "Acquirers Small and Micro Deep Value ETF",
       "py": "",
       "abbr": ""
     },
@@ -28450,6 +28207,15 @@
       "py": "",
       "abbr": ""
     },
+    "usdi": {
+      "code": "di",
+      "market": "us",
+      "type": "美",
+      "name": "Corgi Bloomberg 500 Dividend ETF",
+      "name_en": "Corgi Bloomberg 500 Dividend ETF",
+      "py": "",
+      "abbr": ""
+    },
     "usdia": {
       "code": "dia",
       "market": "us",
@@ -28531,6 +28297,15 @@
       "py": "",
       "abbr": ""
     },
+    "usdink": {
+      "code": "dink",
+      "market": "us",
+      "type": "美",
+      "name": "Roundhill S&P 500 Defensive Income ETF",
+      "name_en": "Roundhill S&P 500 Defensive Income ETF",
+      "py": "",
+      "abbr": ""
+    },
     "usdino": {
       "code": "dino",
       "market": "us",
@@ -28573,6 +28348,15 @@
       "type": "美",
       "name": "YieldMax Short NVDA Option Income Strategy ETF",
       "name_en": "YieldMax Short NVDA Option Income Strategy ETF",
+      "py": "",
+      "abbr": ""
+    },
+    "usdirt": {
+      "code": "dirt",
+      "market": "us",
+      "type": "美",
+      "name": "Northern Trust Rare Earth & Critical Metals ETF",
+      "name_en": "Northern Trust Rare Earth & Critical Metals ETF",
       "py": "",
       "abbr": ""
     },
@@ -28742,8 +28526,8 @@
       "code": "divz",
       "market": "us",
       "type": "美",
-      "name": "Polen Dividend Income ETF",
-      "name_en": "Polen Dividend Income ETF",
+      "name": "Pathfinder Quality Dividend ETF",
+      "name_en": "Pathfinder Quality Dividend ETF",
       "py": "",
       "abbr": ""
     },
@@ -29665,6 +29449,15 @@
       "py": "daquanxinnengyuan",
       "abbr": "dqxny"
     },
+    "usdqde": {
+      "code": "dqde",
+      "market": "us",
+      "type": "美",
+      "name": "FT Vest Nasdaq-100 Dual Directional Buffer ETF - December",
+      "name_en": "FT Vest Nasdaq-100 Dual Directional Buffer ETF - December",
+      "py": "",
+      "abbr": ""
+    },
     "usdqjn": {
       "code": "dqjn",
       "market": "us",
@@ -29773,6 +29566,15 @@
       "py": "",
       "abbr": ""
     },
+    "usdrft": {
+      "code": "drft",
+      "market": "us",
+      "type": "美",
+      "name": "The Sector Rotation Long/Short ETF",
+      "name_en": "The Sector Rotation Long/Short ETF",
+      "py": "",
+      "abbr": ""
+    },
     "usdrgn": {
       "code": "drgn",
       "market": "us",
@@ -29854,15 +29656,6 @@
       "py": "",
       "abbr": ""
     },
-    "usdrma": {
-      "code": "drma",
-      "market": "us",
-      "type": "美",
-      "name": "Dermata Therapeutics, Inc. - Common Stock",
-      "name_en": "Dermata Therapeutics, Inc. - Common Stock",
-      "py": "",
-      "abbr": ""
-    },
     "usdrmp": {
       "code": "drmp",
       "market": "us",
@@ -29917,6 +29710,15 @@
       "py": "",
       "abbr": ""
     },
+    "usdrtg": {
+      "code": "drtg",
+      "market": "us",
+      "type": "美",
+      "name": "WisdomTree Structured Gold Fund",
+      "name_en": "WisdomTree Structured Gold Fund",
+      "py": "",
+      "abbr": ""
+    },
     "usdrts": {
       "code": "drts",
       "market": "us",
@@ -29932,6 +29734,24 @@
       "type": "美",
       "name": "Alpha Tau Medical Ltd. - Warrant",
       "name_en": "Alpha Tau Medical Ltd. - Warrant",
+      "py": "",
+      "abbr": ""
+    },
+    "usdrtu": {
+      "code": "drtu",
+      "market": "us",
+      "type": "美",
+      "name": "WisdomTree Unconstrained Defined Outcome Fund",
+      "name_en": "WisdomTree Unconstrained Defined Outcome Fund",
+      "py": "",
+      "abbr": ""
+    },
+    "usdrtw": {
+      "code": "drtw",
+      "market": "us",
+      "type": "美",
+      "name": "WisdomTree U.S. Core Defined Outcome Fund",
+      "name_en": "WisdomTree U.S. Core Defined Outcome Fund",
       "py": "",
       "abbr": ""
     },
@@ -30040,15 +29860,6 @@
       "type": "美",
       "name": "Design Therapeutics, Inc. - Common Stock",
       "name_en": "Design Therapeutics, Inc. - Common Stock",
-      "py": "",
-      "abbr": ""
-    },
-    "usdsgr": {
-      "code": "dsgr",
-      "market": "us",
-      "type": "美",
-      "name": "Distribution Solutions Group, Inc. - Common Stock",
-      "name_en": "Distribution Solutions Group, Inc. - Common Stock",
       "py": "",
       "abbr": ""
     },
@@ -30184,15 +29995,6 @@
       "type": "美",
       "name": "Diana Shipping Inc. Perpetual Preferred Shares Series B (Marshall Islands)",
       "name_en": "Diana Shipping Inc. Perpetual Preferred Shares Series B (Marshall Islands)",
-      "py": "",
-      "abbr": ""
-    },
-    "usdsx_ws": {
-      "code": "dsx_ws",
-      "market": "us",
-      "type": "美",
-      "name": "Diana Shipping inc. Warrants",
-      "name_en": "Diana Shipping inc. Warrants",
       "py": "",
       "abbr": ""
     },
@@ -30826,6 +30628,15 @@
       "py": "daosenditan",
       "abbr": "dsdt"
     },
+    "usdwts": {
+      "code": "dwts",
+      "market": "us",
+      "type": "美",
+      "name": "Medium-Term Senior Notes, Series N, REX 3x Inverse Crude Oil No K-1 ETNs linked to the MerQube WTI Crude Futures Enhanced Index due December 7, 2046",
+      "name_en": "Medium-Term Senior Notes, Series N, REX 3x Inverse Crude Oil No K-1 ETNs linked to the MerQube WTI Crude Futures Enhanced Index due December 7, 2046",
+      "py": "",
+      "abbr": ""
+    },
     "usdwtx": {
       "code": "dwtx",
       "market": "us",
@@ -31372,15 +31183,6 @@
       "type": "美",
       "name": "Eagle Point Credit Company 6.75% Series D Preferred Stock",
       "name_en": "Eagle Point Credit Company 6.75% Series D Preferred Stock",
-      "py": "",
-      "abbr": ""
-    },
-    "useccc": {
-      "code": "eccc",
-      "market": "us",
-      "type": "美",
-      "name": "Eagle Point Credit Company 6.50% Series C Term Preferred Stock due 2031",
-      "name_en": "Eagle Point Credit Company 6.50% Series C Term Preferred Stock due 2031",
       "py": "",
       "abbr": ""
     },
@@ -32284,6 +32086,15 @@
       "py": "",
       "abbr": ""
     },
+    "useggz": {
+      "code": "eggz",
+      "market": "us",
+      "type": "美",
+      "name": "NestYield Active Treasury Income ETF",
+      "name_en": "NestYield Active Treasury Income ETF",
+      "py": "",
+      "abbr": ""
+    },
     "usegha": {
       "code": "egha",
       "market": "us",
@@ -32396,8 +32207,8 @@
       "code": "ehgo",
       "market": "us",
       "type": "美",
-      "name": "Eshallgo Inc. - Class A Ordinary Shares",
-      "name_en": "Eshallgo Inc. - Class A Ordinary Shares",
+      "name": "Eshallgo International Inc - Class A Ordinary Shares",
+      "name_en": "Eshallgo International Inc - Class A Ordinary Shares",
       "py": "",
       "abbr": ""
     },
@@ -32803,6 +32614,24 @@
       "type": "美",
       "name": "Elong Power Holding Limited - Class A Ordinary Shares",
       "name_en": "Elong Power Holding Limited - Class A Ordinary Shares",
+      "py": "",
+      "abbr": ""
+    },
+    "uselry": {
+      "code": "elry",
+      "market": "us",
+      "type": "美",
+      "name": "Elroy Air, Inc. - Common Stock",
+      "name_en": "Elroy Air, Inc. - Common Stock",
+      "py": "",
+      "abbr": ""
+    },
+    "uselryw": {
+      "code": "elryw",
+      "market": "us",
+      "type": "美",
+      "name": "Elroy Air, Inc. - Warrant",
+      "name_en": "Elroy Air, Inc. - Warrant",
       "py": "",
       "abbr": ""
     },
@@ -33433,6 +33262,15 @@
       "type": "美",
       "name": "Energys Group Limited - Ordinary Shares",
       "name_en": "Energys Group Limited - Ordinary Shares",
+      "py": "",
+      "abbr": ""
+    },
+    "usengy": {
+      "code": "engy",
+      "market": "us",
+      "type": "美",
+      "name": "Expion Energy, Inc. - Common Stock",
+      "name_en": "Expion Energy, Inc. - Common Stock",
       "py": "",
       "abbr": ""
     },
@@ -34255,6 +34093,15 @@
       "py": "",
       "abbr": ""
     },
+    "useqw": {
+      "code": "eqw",
+      "market": "us",
+      "type": "美",
+      "name": "Corgi Bloomberg 500 Equal Weight ETF",
+      "name_en": "Corgi Bloomberg 500 Equal Weight ETF",
+      "py": "",
+      "abbr": ""
+    },
     "useqwl": {
       "code": "eqwl",
       "market": "us",
@@ -34846,6 +34693,15 @@
       "type": "美",
       "name": "Grayscale Ethereum Staking ETF Shares",
       "name_en": "Grayscale Ethereum Staking ETF Shares",
+      "py": "",
+      "abbr": ""
+    },
+    "usethk": {
+      "code": "ethk",
+      "market": "us",
+      "type": "美",
+      "name": "3x Ether ETF",
+      "name_en": "3x Ether ETF",
       "py": "",
       "abbr": ""
     },
@@ -35537,8 +35393,8 @@
       "code": "evrl",
       "market": "us",
       "type": "美",
-      "name": "Everli Global Holdings - Class A Ordinary Shares",
-      "name_en": "Everli Global Holdings - Class A Ordinary Shares",
+      "name": "Everli Global Holdings - Class A Common Stock",
+      "name_en": "Everli Global Holdings - Class A Common Stock",
       "py": "",
       "abbr": ""
     },
@@ -36172,6 +36028,15 @@
       "py": "nanfeigushietf",
       "abbr": "nfgsetf"
     },
+    "usezai": {
+      "code": "ezai",
+      "market": "us",
+      "type": "美",
+      "name": "AlphaDroid NextGen Defensive Momentum ETF",
+      "name_en": "AlphaDroid NextGen Defensive Momentum ETF",
+      "py": "",
+      "abbr": ""
+    },
     "usezbc": {
       "code": "ezbc",
       "market": "us",
@@ -36250,6 +36115,15 @@
       "type": "美",
       "name": "AlphaDroid Defensive Sector Rotation ETF",
       "name_en": "AlphaDroid Defensive Sector Rotation ETF",
+      "py": "",
+      "abbr": ""
+    },
+    "usezsx": {
+      "code": "ezsx",
+      "market": "us",
+      "type": "美",
+      "name": "AlphaDroid Sweet 16 Stocks & Defensive Asset Rotation ETF",
+      "name_en": "AlphaDroid Sweet 16 Stocks & Defensive Asset Rotation ETF",
       "py": "",
       "abbr": ""
     },
@@ -36667,6 +36541,33 @@
       "py": "",
       "abbr": ""
     },
+    "usfbll": {
+      "code": "fbll",
+      "market": "us",
+      "type": "美",
+      "name": "Football Manager SPAC Inc. - Class A ordinary shares",
+      "name_en": "Football Manager SPAC Inc. - Class A ordinary shares",
+      "py": "",
+      "abbr": ""
+    },
+    "usfbllu": {
+      "code": "fbllu",
+      "market": "us",
+      "type": "美",
+      "name": "Football Manager SPAC Inc. - Units",
+      "name_en": "Football Manager SPAC Inc. - Units",
+      "py": "",
+      "abbr": ""
+    },
+    "usfbllw": {
+      "code": "fbllw",
+      "market": "us",
+      "type": "美",
+      "name": "Football Manager SPAC Inc. - Warrants",
+      "name_en": "Football Manager SPAC Inc. - Warrants",
+      "py": "",
+      "abbr": ""
+    },
     "usfbnc": {
       "code": "fbnc",
       "market": "us",
@@ -36793,15 +36694,6 @@
       "py": "",
       "abbr": ""
     },
-    "usfbyy": {
-      "code": "fbyy",
-      "market": "us",
-      "type": "美",
-      "name": "GraniteShares YieldBOOST META ETF",
-      "name_en": "GraniteShares YieldBOOST META ETF",
-      "py": "",
-      "abbr": ""
-    },
     "usfc": {
       "code": "fc",
       "market": "us",
@@ -36900,6 +36792,15 @@
       "name_en": "FuelCell Energy, Inc. - Common Stock",
       "py": "ranliaodianchinengyuan",
       "abbr": "rldcny"
+    },
+    "usfcex": {
+      "code": "fcex",
+      "market": "us",
+      "type": "美",
+      "name": "Tradr 2X Long FCEL Daily ETF",
+      "name_en": "Tradr 2X Long FCEL Daily ETF",
+      "py": "",
+      "abbr": ""
     },
     "usfcf": {
       "code": "fcf",
@@ -37483,6 +37384,15 @@
       "type": "美",
       "name": "Federated Hermes U.S. Strategic Dividend ETF",
       "name_en": "Federated Hermes U.S. Strategic Dividend ETF",
+      "py": "",
+      "abbr": ""
+    },
+    "usfdvs": {
+      "code": "fdvs",
+      "market": "us",
+      "type": "美",
+      "name": "Foodverse Holding Limited - Class A Ordinary Shares",
+      "name_en": "Foodverse Holding Limited - Class A Ordinary Shares",
       "py": "",
       "abbr": ""
     },
@@ -38107,6 +38017,15 @@
       "py": "",
       "abbr": ""
     },
+    "usffm": {
+      "code": "ffm",
+      "market": "us",
+      "type": "美",
+      "name": "Fairmount Biotech Opportunities Corp. - Class A Ordinary Shares",
+      "name_en": "Fairmount Biotech Opportunities Corp. - Class A Ordinary Shares",
+      "py": "",
+      "abbr": ""
+    },
     "usffnd": {
       "code": "ffnd",
       "market": "us",
@@ -38629,6 +38548,15 @@
       "py": "",
       "abbr": ""
     },
+    "usfii": {
+      "code": "fii",
+      "market": "us",
+      "type": "美",
+      "name": "REX FANG & Innovation Growth & Income ETF",
+      "name_en": "REX FANG & Innovation Growth & Income ETF",
+      "py": "",
+      "abbr": ""
+    },
     "usfiig": {
       "code": "fiig",
       "market": "us",
@@ -38698,15 +38626,6 @@
       "type": "美",
       "name": "Global X FinTech ETF",
       "name_en": "Global X FinTech ETF",
-      "py": "",
-      "abbr": ""
-    },
-    "usfiny": {
-      "code": "finy",
-      "market": "us",
-      "type": "美",
-      "name": "GraniteShares YieldBOOST Financials ETF",
-      "name_en": "GraniteShares YieldBOOST Financials ETF",
       "py": "",
       "abbr": ""
     },
@@ -38845,6 +38764,15 @@
       "py": "",
       "abbr": ""
     },
+    "usfiv": {
+      "code": "fiv",
+      "market": "us",
+      "type": "美",
+      "name": "Corgi Bloomberg 500 ETF",
+      "name_en": "Corgi Bloomberg 500 ETF",
+      "py": "",
+      "abbr": ""
+    },
     "usfiva": {
       "code": "fiva",
       "market": "us",
@@ -38863,12 +38791,30 @@
       "py": "",
       "abbr": ""
     },
+    "usfivg": {
+      "code": "fivg",
+      "market": "us",
+      "type": "美",
+      "name": "Corgi Bloomberg 500 Growth ETF",
+      "name_en": "Corgi Bloomberg 500 Growth ETF",
+      "py": "",
+      "abbr": ""
+    },
     "usfivn": {
       "code": "fivn",
       "market": "us",
       "type": "美",
       "name": "Five9, Inc. - Common Stock",
       "name_en": "Five9, Inc. - Common Stock",
+      "py": "",
+      "abbr": ""
+    },
+    "usfivv": {
+      "code": "fivv",
+      "market": "us",
+      "type": "美",
+      "name": "Corgi Bloomberg 500 Value ETF",
+      "name_en": "Corgi Bloomberg 500 Value ETF",
       "py": "",
       "abbr": ""
     },
@@ -38923,15 +38869,6 @@
       "type": "美",
       "name": "Leverage Shares 2X Long FIX Daily ETF",
       "name_en": "Leverage Shares 2X Long FIX Daily ETF",
-      "py": "",
-      "abbr": ""
-    },
-    "usfiyy": {
-      "code": "fiyy",
-      "market": "us",
-      "type": "美",
-      "name": "GraniteShares YieldBOOST 20Y Treasuries ETF",
-      "name_en": "GraniteShares YieldBOOST 20Y Treasuries ETF",
       "py": "",
       "abbr": ""
     },
@@ -39268,6 +39205,15 @@
       "py": "weichuangliguoji",
       "abbr": "wclgj"
     },
+    "usflexv": {
+      "code": "flexv",
+      "market": "us",
+      "type": "美",
+      "name": "Flex Ltd. - Ex Distribution When Issued Ordinary Shares",
+      "name_en": "Flex Ltd. - Ex Distribution When Issued Ordinary Shares",
+      "py": "",
+      "abbr": ""
+    },
     "usflg": {
       "code": "flg",
       "market": "us",
@@ -39524,8 +39470,8 @@
       "code": "flql",
       "market": "us",
       "type": "美",
-      "name": "Franklin U.S. Large Cap Multifactor Index ETF",
-      "name_en": "Franklin U.S. Large Cap Multifactor Index ETF",
+      "name": "Franklin Core U.S. Enhanced Equity ETF",
+      "name_en": "Franklin Core U.S. Enhanced Equity ETF",
       "py": "",
       "abbr": ""
     },
@@ -40012,6 +39958,15 @@
       "type": "美",
       "name": "Farmers National Banc Corp. - Common Stock",
       "name_en": "Farmers National Banc Corp. - Common Stock",
+      "py": "",
+      "abbr": ""
+    },
+    "usfmnd": {
+      "code": "fmnd",
+      "market": "us",
+      "type": "美",
+      "name": "Formind Group Inc. - Class A Ordinary Shares",
+      "name_en": "Formind Group Inc. - Class A Ordinary Shares",
       "py": "",
       "abbr": ""
     },
@@ -41608,15 +41563,6 @@
       "py": "",
       "abbr": ""
     },
-    "usfthm": {
-      "code": "fthm",
-      "market": "us",
-      "type": "美",
-      "name": "Fathom Holdings Inc. - Common Stock",
-      "name_en": "Fathom Holdings Inc. - Common Stock",
-      "py": "",
-      "abbr": ""
-    },
     "usfthy": {
       "code": "fthy",
       "market": "us",
@@ -42004,15 +41950,6 @@
       "py": "fule",
       "abbr": "fl"
     },
-    "usfulc": {
-      "code": "fulc",
-      "market": "us",
-      "type": "美",
-      "name": "Fulcrum Therapeutics, Inc. - Common Stock",
-      "name_en": "Fulcrum Therapeutics, Inc. - Common Stock",
-      "py": "",
-      "abbr": ""
-    },
     "usfult": {
       "code": "fult",
       "market": "us",
@@ -42217,15 +42154,6 @@
       "type": "美",
       "name": "Future Vision II Acquisition Corporation - Right",
       "name_en": "Future Vision II Acquisition Corporation - Right",
-      "py": "",
-      "abbr": ""
-    },
-    "usfvnnu": {
-      "code": "fvnnu",
-      "market": "us",
-      "type": "美",
-      "name": "Future Vision II Acquisition Corporation - Units",
-      "name_en": "Future Vision II Acquisition Corporation - Units",
       "py": "",
       "abbr": ""
     },
@@ -42562,6 +42490,15 @@
       "py": "",
       "abbr": ""
     },
+    "usfyeg": {
+      "code": "fyeg",
+      "market": "us",
+      "type": "美",
+      "name": "Fidelity Yield Enhanced Gold ETF",
+      "name_en": "Fidelity Yield Enhanced Gold ETF",
+      "py": "",
+      "abbr": ""
+    },
     "usfyld": {
       "code": "fyld",
       "market": "us",
@@ -42868,6 +42805,15 @@
       "py": "",
       "abbr": ""
     },
+    "usgatr": {
+      "code": "gatr",
+      "market": "us",
+      "type": "美",
+      "name": "Gator Capital Long/Short ETF",
+      "name_en": "Gator Capital Long/Short ETF",
+      "py": "",
+      "abbr": ""
+    },
     "usgatx": {
       "code": "gatx",
       "market": "us",
@@ -42955,15 +42901,6 @@
       "type": "美",
       "name": "GBank Financial Holdings Inc. - Common Stock",
       "name_en": "GBank Financial Holdings Inc. - Common Stock",
-      "py": "",
-      "abbr": ""
-    },
-    "usgbhi": {
-      "code": "gbhi",
-      "market": "us",
-      "type": "美",
-      "name": "Gabelli High Income ETF",
-      "name_en": "Gabelli High Income ETF",
       "py": "",
       "abbr": ""
     },
@@ -44290,6 +44227,15 @@
       "py": "",
       "abbr": ""
     },
+    "usgicp": {
+      "code": "gicp",
+      "market": "us",
+      "type": "美",
+      "name": "Guggenheim Core Plus Bond ETF",
+      "name_en": "Guggenheim Core Plus Bond ETF",
+      "py": "",
+      "abbr": ""
+    },
     "usgieq": {
       "code": "gieq",
       "market": "us",
@@ -44695,15 +44641,6 @@
       "py": "",
       "abbr": ""
     },
-    "usglcr": {
-      "code": "glcr",
-      "market": "us",
-      "type": "美",
-      "name": "GlacierShares Nasdaq Iceland ETF",
-      "name_en": "GlacierShares Nasdaq Iceland ETF",
-      "py": "",
-      "abbr": ""
-    },
     "usgld": {
       "code": "gld",
       "market": "us",
@@ -44758,12 +44695,12 @@
       "py": "",
       "abbr": ""
     },
-    "usgldw": {
-      "code": "gldw",
+    "usgldu": {
+      "code": "gldu",
       "market": "us",
       "type": "美",
-      "name": "Roundhill Gold WeeklyPay ETF",
-      "name_en": "Roundhill Gold WeeklyPay ETF",
+      "name": "3x Gold ETF",
+      "name_en": "3x Gold ETF",
       "py": "",
       "abbr": ""
     },
@@ -46036,24 +45973,6 @@
       "py": "",
       "abbr": ""
     },
-    "usgpmt": {
-      "code": "gpmt",
-      "market": "us",
-      "type": "美",
-      "name": "Granite Point Mortgage Trust Inc. Common Stock",
-      "name_en": "Granite Point Mortgage Trust Inc. Common Stock",
-      "py": "",
-      "abbr": ""
-    },
-    "usgpmt_a": {
-      "code": "gpmt_a",
-      "market": "us",
-      "type": "美",
-      "name": "Granite Point Mortgage Trust Inc. 7.00% Series A Fixed-to-Floating Rate Cumulative Redeemable Preferred Stock",
-      "name_en": "Granite Point Mortgage Trust Inc. 7.00% Series A Fixed-to-Floating Rate Cumulative Redeemable Preferred Stock",
-      "py": "",
-      "abbr": ""
-    },
     "usgpn": {
       "code": "gpn",
       "market": "us",
@@ -46204,15 +46123,6 @@
       "type": "美",
       "name": "Grab Holdings Limited - Class A Ordinary Shares",
       "name_en": "Grab Holdings Limited - Class A Ordinary Shares",
-      "py": "",
-      "abbr": ""
-    },
-    "usgrabw": {
-      "code": "grabw",
-      "market": "us",
-      "type": "美",
-      "name": "Grab Holdings Limited - Warrant",
-      "name_en": "Grab Holdings Limited - Warrant",
       "py": "",
       "abbr": ""
     },
@@ -46684,6 +46594,15 @@
       "py": "",
       "abbr": ""
     },
+    "usgsef": {
+      "code": "gsef",
+      "market": "us",
+      "type": "美",
+      "name": "GuideStone Funds Equity Index ETF",
+      "name_en": "GuideStone Funds Equity Index ETF",
+      "py": "",
+      "abbr": ""
+    },
     "usgsep": {
       "code": "gsep",
       "market": "us",
@@ -46719,6 +46638,15 @@
       "name_en": "iShares GSCI Commodity-Indexed Trust Fund",
       "py": "dazongshangpinetf",
       "abbr": "dzspetf"
+    },
+    "usgsgf": {
+      "code": "gsgf",
+      "market": "us",
+      "type": "美",
+      "name": "GuideStone Funds Growth Equity Index ETF",
+      "name_en": "GuideStone Funds Growth Equity Index ETF",
+      "py": "",
+      "abbr": ""
     },
     "usgsgo": {
       "code": "gsgo",
@@ -46990,12 +46918,30 @@
       "py": "",
       "abbr": ""
     },
+    "usgsvf": {
+      "code": "gsvf",
+      "market": "us",
+      "type": "美",
+      "name": "GuideStone Funds Value Equity Index ETF",
+      "name_en": "GuideStone Funds Value Equity Index ETF",
+      "py": "",
+      "abbr": ""
+    },
     "usgswo": {
       "code": "gswo",
       "market": "us",
       "type": "美",
       "name": "Goldman Sachs ActiveBeta World Equity ETF",
       "name_en": "Goldman Sachs ActiveBeta World Equity ETF",
+      "py": "",
+      "abbr": ""
+    },
+    "usgsxf": {
+      "code": "gsxf",
+      "market": "us",
+      "type": "美",
+      "name": "GuideStone Funds International Equity Index ETF",
+      "name_en": "GuideStone Funds International Equity Index ETF",
       "py": "",
       "abbr": ""
     },
@@ -47431,6 +47377,15 @@
       "py": "huagangyanjianzhu",
       "abbr": "hgyjz"
     },
+    "usgvai": {
+      "code": "gvai",
+      "market": "us",
+      "type": "美",
+      "name": "Goodvision AI Holding Limited - Class A Ordinary shares",
+      "name_en": "Goodvision AI Holding Limited - Class A Ordinary shares",
+      "py": "",
+      "abbr": ""
+    },
     "usgval": {
       "code": "gval",
       "market": "us",
@@ -47518,6 +47473,15 @@
       "type": "美",
       "name": "Global Water Resources, Inc. - common stock",
       "name_en": "Global Water Resources, Inc. - common stock",
+      "py": "",
+      "abbr": ""
+    },
+    "usgwtt": {
+      "code": "gwtt",
+      "market": "us",
+      "type": "美",
+      "name": "Northern Trust US Gigawatt ETF",
+      "name_en": "Northern Trust US Gigawatt ETF",
       "py": "",
       "abbr": ""
     },
@@ -48061,15 +48025,6 @@
       "py": "hafushengwukexue",
       "abbr": "hfswkx"
     },
-    "ushbit": {
-      "code": "hbit",
-      "market": "us",
-      "type": "美",
-      "name": "Hedgeye Hedged Bitcoin ETF",
-      "name_en": "Hedgeye Hedged Bitcoin ETF",
-      "py": "",
-      "abbr": ""
-    },
     "ushbm": {
       "code": "hbm",
       "market": "us",
@@ -48421,15 +48376,6 @@
       "py": "tehaiguoji",
       "abbr": "thgj"
     },
-    "ushdlb": {
-      "code": "hdlb",
-      "market": "us",
-      "type": "美",
-      "name": "ETRACS Monthly Pay 2xLeveraged US High Dividend Low Volatility ETN Series B due September 30, 2044",
-      "name_en": "ETRACS Monthly Pay 2xLeveraged US High Dividend Low Volatility ETN Series B due September 30, 2044",
-      "py": "",
-      "abbr": ""
-    },
     "ushdmv": {
       "code": "hdmv",
       "market": "us",
@@ -48745,6 +48691,15 @@
       "py": "hfdiya",
       "abbr": "hfdy"
     },
+    "ushfa": {
+      "code": "hfa",
+      "market": "us",
+      "type": "美",
+      "name": "NAA Allocation ETF",
+      "name_en": "NAA Allocation ETF",
+      "py": "",
+      "abbr": ""
+    },
     "ushfbl": {
       "code": "hfbl",
       "market": "us",
@@ -48850,15 +48805,6 @@
       "type": "美",
       "name": "Hartford Strategic Income ETF",
       "name_en": "Hartford Strategic Income ETF",
-      "py": "",
-      "abbr": ""
-    },
-    "ushfsp": {
-      "code": "hfsp",
-      "market": "us",
-      "type": "美",
-      "name": "TradersAI Large Cap Equity & Cash ETF",
-      "name_en": "TradersAI Large Cap Equity & Cash ETF",
       "py": "",
       "abbr": ""
     },
@@ -49276,15 +49222,6 @@
       "py": "hekelakuangye",
       "abbr": "hklky"
     },
-    "ushl_b": {
-      "code": "hl_b",
-      "market": "us",
-      "type": "美",
-      "name": "Hecla Mining Company Preferred Stock",
-      "name_en": "Hecla Mining Company Preferred Stock",
-      "py": "",
-      "abbr": ""
-    },
     "ushlal": {
       "code": "hlal",
       "market": "us",
@@ -49464,15 +49401,6 @@
       "name_en": "Harmony Gold Mining Company Limited",
       "py": "hamonihuangjin",
       "abbr": "hmnhj"
-    },
-    "ushmyy": {
-      "code": "hmyy",
-      "market": "us",
-      "type": "美",
-      "name": "GraniteShares YieldBoost HIMS ETF",
-      "name_en": "GraniteShares YieldBoost HIMS ETF",
-      "py": "",
-      "abbr": ""
     },
     "ushndl": {
       "code": "hndl",
@@ -49930,15 +49858,6 @@
       "type": "美",
       "name": "Raub Brock Dividend Growth ETF",
       "name_en": "Raub Brock Dividend Growth ETF",
-      "py": "",
-      "abbr": ""
-    },
-    "ushqgo": {
-      "code": "hqgo",
-      "market": "us",
-      "type": "美",
-      "name": "Hartford US Quality Growth ETF",
-      "name_en": "Hartford US Quality Growth ETF",
       "py": "",
       "abbr": ""
     },
@@ -50716,6 +50635,15 @@
       "py": "",
       "abbr": ""
     },
+    "ushwhy": {
+      "code": "hwhy",
+      "market": "us",
+      "type": "美",
+      "name": "Hotchkis & Wiley High Yield Fund",
+      "name_en": "Hotchkis & Wiley High Yield Fund",
+      "py": "",
+      "abbr": ""
+    },
     "ushwiv": {
       "code": "hwiv",
       "market": "us",
@@ -51229,6 +51157,15 @@
       "py": "",
       "abbr": ""
     },
+    "ushyug": {
+      "code": "hyug",
+      "market": "us",
+      "type": "美",
+      "name": "Leverage Shares Hyundai Group ETF",
+      "name_en": "Leverage Shares Hyundai Group ETF",
+      "py": "",
+      "abbr": ""
+    },
     "ushyup": {
       "code": "hyup",
       "market": "us",
@@ -51264,15 +51201,6 @@
       "name_en": "Bright Horizon Energy Corporation Common Stock",
       "py": "",
       "abbr": ""
-    },
-    "ushzo": {
-      "code": "hzo",
-      "market": "us",
-      "type": "美",
-      "name": "海上麦斯服务",
-      "name_en": "MarineMax, Inc.  (FL) Common Stock",
-      "py": "haishangmaisifuwu",
-      "abbr": "hsmsfw"
     },
     "usia": {
       "code": "ia",
@@ -51571,15 +51499,6 @@
       "py": "",
       "abbr": ""
     },
-    "usibdr": {
-      "code": "ibdr",
-      "market": "us",
-      "type": "美",
-      "name": "iShares iBonds Dec 2026 Term Corporate ETF",
-      "name_en": "iShares iBonds Dec 2026 Term Corporate ETF",
-      "py": "",
-      "abbr": ""
-    },
     "usibds": {
       "code": "ibds",
       "market": "us",
@@ -51730,15 +51649,6 @@
       "type": "美",
       "name": "iShares iBonds Dec 2056 Term Treasury ETF",
       "name_en": "iShares iBonds Dec 2056 Term Treasury ETF",
-      "py": "",
-      "abbr": ""
-    },
-    "usibhf": {
-      "code": "ibhf",
-      "market": "us",
-      "type": "美",
-      "name": "iShares iBonds 2026 Term High Yield and Income ETF",
-      "name_en": "iShares iBonds 2026 Term High Yield and Income ETF",
       "py": "",
       "abbr": ""
     },
@@ -51949,15 +51859,6 @@
       "py": "",
       "abbr": ""
     },
-    "usibmo": {
-      "code": "ibmo",
-      "market": "us",
-      "type": "美",
-      "name": "iShares iBonds Dec 2026 Term Muni Bond ETF",
-      "name_en": "iShares iBonds Dec 2026 Term Muni Bond ETF",
-      "py": "",
-      "abbr": ""
-    },
     "usibmp": {
       "code": "ibmp",
       "market": "us",
@@ -52108,15 +52009,6 @@
       "type": "美",
       "name": "Ibotta, Inc. Class A Common Stock",
       "name_en": "Ibotta, Inc. Class A Common Stock",
-      "py": "",
-      "abbr": ""
-    },
-    "usibtg": {
-      "code": "ibtg",
-      "market": "us",
-      "type": "美",
-      "name": "iShares iBonds Dec 2026 Term Treasury ETF",
-      "name_en": "iShares iBonds Dec 2026 Term Treasury ETF",
       "py": "",
       "abbr": ""
     },
@@ -52754,8 +52646,8 @@
       "code": "idvz",
       "market": "us",
       "type": "美",
-      "name": "Polen International Dividend Income Fund",
-      "name_en": "Polen International Dividend Income Fund",
+      "name": "Pathfinder International Quality Dividend ETF",
+      "name_en": "Pathfinder International Quality Dividend ETF",
       "py": "",
       "abbr": ""
     },
@@ -52963,15 +52855,6 @@
       "type": "美",
       "name": "Innovator International Developed Power Buffer ETF  February",
       "name_en": "Innovator International Developed Power Buffer ETF  February",
-      "py": "",
-      "abbr": ""
-    },
-    "usifed": {
-      "code": "ifed",
-      "market": "us",
-      "type": "美",
-      "name": "ETRACS IFED Invest with the Fed TR Index ETN",
-      "name_en": "ETRACS IFED Invest with the Fed TR Index ETN",
       "py": "",
       "abbr": ""
     },
@@ -54766,15 +54649,6 @@
       "py": "",
       "abbr": ""
     },
-    "usinv": {
-      "code": "inv",
-      "market": "us",
-      "type": "美",
-      "name": "Innventure, Inc. - Common Stock",
-      "name_en": "Innventure, Inc. - Common Stock",
-      "py": "",
-      "abbr": ""
-    },
     "usinva": {
       "code": "inva",
       "market": "us",
@@ -55243,30 +55117,30 @@
       "py": "",
       "abbr": ""
     },
-    "usipxg": {
-      "code": "ipxg",
+    "usipxx": {
+      "code": "ipxx",
       "market": "us",
       "type": "美",
-      "name": "Inection Point Acquisition Corp. VII  - Class A Ordinary Shares",
-      "name_en": "Inection Point Acquisition Corp. VII  - Class A Ordinary Shares",
+      "name": "Inflection Point Mach X Bleichroeder Corp - Class A Ordinary Shares",
+      "name_en": "Inflection Point Mach X Bleichroeder Corp - Class A Ordinary Shares",
       "py": "",
       "abbr": ""
     },
-    "usipxgu": {
-      "code": "ipxgu",
+    "usipxxu": {
+      "code": "ipxxu",
       "market": "us",
       "type": "美",
-      "name": "Inection Point Acquisition Corp. VII  - Unit",
-      "name_en": "Inection Point Acquisition Corp. VII  - Unit",
+      "name": "Inflection Point Mach X Bleichroeder Corp - Units",
+      "name_en": "Inflection Point Mach X Bleichroeder Corp - Units",
       "py": "",
       "abbr": ""
     },
-    "usipxgw": {
-      "code": "ipxgw",
+    "usipxxw": {
+      "code": "ipxxw",
       "market": "us",
       "type": "美",
-      "name": "Inection Point Acquisition Corp. VII  - Warrant",
-      "name_en": "Inection Point Acquisition Corp. VII  - Warrant",
+      "name": "Inflection Point Mach X Bleichroeder Corp - Warrant",
+      "name_en": "Inflection Point Mach X Bleichroeder Corp - Warrant",
       "py": "",
       "abbr": ""
     },
@@ -55540,15 +55414,6 @@
       "py": "",
       "abbr": ""
     },
-    "usirdm": {
-      "code": "irdm",
-      "market": "us",
-      "type": "美",
-      "name": "铱星通讯",
-      "name_en": "Iridium Communications Inc - Common Stock",
-      "py": "yixingtongxun",
-      "abbr": "yxtx"
-    },
     "usire": {
       "code": "ire",
       "market": "us",
@@ -55780,6 +55645,15 @@
       "type": "美",
       "name": "PGIM High Yield Bond Fund, Inc.",
       "name_en": "PGIM High Yield Bond Fund, Inc.",
+      "py": "",
+      "abbr": ""
+    },
+    "usisem": {
+      "code": "isem",
+      "market": "us",
+      "type": "美",
+      "name": "IncomeQ Semiconductor Premium Income ETF",
+      "name_en": "IncomeQ Semiconductor Premium Income ETF",
       "py": "",
       "abbr": ""
     },
@@ -56998,33 +56872,6 @@
       "py": "",
       "abbr": ""
     },
-    "usjacs": {
-      "code": "jacs",
-      "market": "us",
-      "type": "美",
-      "name": "Jackson Acquisition Company II Class A Ordinary Shares",
-      "name_en": "Jackson Acquisition Company II Class A Ordinary Shares",
-      "py": "",
-      "abbr": ""
-    },
-    "usjacs_u": {
-      "code": "jacs_u",
-      "market": "us",
-      "type": "美",
-      "name": "Jackson Acquisition Company II Units, each consisting of one Class A ordinary share and one right to acquire one-tenth (1/10) of one Class A ordinary share",
-      "name_en": "Jackson Acquisition Company II Units, each consisting of one Class A ordinary share and one right to acquire one-tenth (1/10) of one Class A ordinary share",
-      "py": "",
-      "abbr": ""
-    },
-    "usjacsr": {
-      "code": "jacsr",
-      "market": "us",
-      "type": "美",
-      "name": "Jackson Acquisition Company II Rights, each right to acquire one-tenth (1/10) of one Class A ordinary share",
-      "name_en": "Jackson Acquisition Company II Rights, each right to acquire one-tenth (1/10) of one Class A ordinary share",
-      "py": "",
-      "abbr": ""
-    },
     "usjadb": {
       "code": "jadb",
       "market": "us",
@@ -57205,15 +57052,6 @@
       "py": "",
       "abbr": ""
     },
-    "usjatt": {
-      "code": "jatt",
-      "market": "us",
-      "type": "美",
-      "name": "JATT II Acquisition Corp - Ordinary Shares",
-      "name_en": "JATT II Acquisition Corp - Ordinary Shares",
-      "py": "",
-      "abbr": ""
-    },
     "usjava": {
       "code": "java",
       "market": "us",
@@ -57232,21 +57070,21 @@
       "py": "jueshizhiyao",
       "abbr": "jszy"
     },
+    "usjbai": {
+      "code": "jbai",
+      "market": "us",
+      "type": "美",
+      "name": "Bitwise Janus Henderson AI Infrastructure Credit ETF",
+      "name_en": "Bitwise Janus Henderson AI Infrastructure Credit ETF",
+      "py": "",
+      "abbr": ""
+    },
     "usjbbb": {
       "code": "jbbb",
       "market": "us",
       "type": "美",
       "name": "Janus Henderson B-BBB CLO ETF",
       "name_en": "Janus Henderson B-BBB CLO ETF",
-      "py": "",
-      "abbr": ""
-    },
-    "usjbdi": {
-      "code": "jbdi",
-      "market": "us",
-      "type": "美",
-      "name": "JBDI Holdings Limited - Class A Ordinary Shares",
-      "name_en": "JBDI Holdings Limited - Class A Ordinary Shares",
       "py": "",
       "abbr": ""
     },
@@ -57493,6 +57331,15 @@
       "py": "",
       "abbr": ""
     },
+    "usjdvm": {
+      "code": "jdvm",
+      "market": "us",
+      "type": "美",
+      "name": "John Hancock Disciplined Value Mid Cap Select ETF",
+      "name_en": "John Hancock Disciplined Value Mid Cap Select ETF",
+      "py": "",
+      "abbr": ""
+    },
     "usjdzg": {
       "code": "jdzg",
       "market": "us",
@@ -57551,8 +57398,8 @@
       "code": "jem",
       "market": "us",
       "type": "美",
-      "name": "707 Cayman Holdings Limited - Ordinary Shares",
-      "name_en": "707 Cayman Holdings Limited - Ordinary Shares",
+      "name": "707 Cayman Holdings Limited - Class A Ordinary Shares",
+      "name_en": "707 Cayman Holdings Limited - Class A Ordinary Shares",
       "py": "",
       "abbr": ""
     },
@@ -57571,6 +57418,15 @@
       "type": "美",
       "name": "Janus Henderson Emerging Markets Debt Hard Currency ETF",
       "name_en": "Janus Henderson Emerging Markets Debt Hard Currency ETF",
+      "py": "",
+      "abbr": ""
+    },
+    "usjemp": {
+      "code": "jemp",
+      "market": "us",
+      "type": "美",
+      "name": "JOHCM Emerging Markets ETF",
+      "name_en": "JOHCM Emerging Markets ETF",
       "py": "",
       "abbr": ""
     },
@@ -57713,8 +57569,8 @@
       "code": "jgh",
       "market": "us",
       "type": "美",
-      "name": "Nuveen Global High Income Fund Common Shares of Beneficial Interest",
-      "name_en": "Nuveen Global High Income Fund Common Shares of Beneficial Interest",
+      "name": "Nuveen Global Credit Income Fund Common Shares of Beneficial Interest",
+      "name_en": "Nuveen Global Credit Income Fund Common Shares of Beneficial Interest",
       "py": "",
       "abbr": ""
     },
@@ -57862,6 +57718,15 @@
       "py": "",
       "abbr": ""
     },
+    "usjhmc": {
+      "code": "jhmc",
+      "market": "us",
+      "type": "美",
+      "name": "John Hancock Multi Asset Credit ETF",
+      "name_en": "John Hancock Multi Asset Credit ETF",
+      "py": "",
+      "abbr": ""
+    },
     "usjhmd": {
       "code": "jhmd",
       "market": "us",
@@ -57940,6 +57805,15 @@
       "type": "美",
       "name": "JPMorgan International Dynamic ETF",
       "name_en": "JPMorgan International Dynamic ETF",
+      "py": "",
+      "abbr": ""
+    },
+    "usjidg": {
+      "code": "jidg",
+      "market": "us",
+      "type": "美",
+      "name": "John Hancock International Dynamic Growth Select ETF",
+      "name_en": "John Hancock International Dynamic Growth Select ETF",
       "py": "",
       "abbr": ""
     },
@@ -58312,6 +58186,15 @@
       "py": "",
       "abbr": ""
     },
+    "usjohi": {
+      "code": "johi",
+      "market": "us",
+      "type": "美",
+      "name": "JOHCM International Opportunities ETF",
+      "name_en": "JOHCM International Opportunities ETF",
+      "py": "",
+      "abbr": ""
+    },
     "usjojo": {
       "code": "jojo",
       "market": "us",
@@ -58541,8 +58424,8 @@
       "code": "jpmb",
       "market": "us",
       "type": "美",
-      "name": "JPMorgan USD Emerging Markets Sovereign Bond ETF",
-      "name_en": "JPMorgan USD Emerging Markets Sovereign Bond ETF",
+      "name": "JPMorgan Active USD Emerging Markets Bond ETF",
+      "name_en": "JPMorgan Active USD Emerging Markets Bond ETF",
       "py": "",
       "abbr": ""
     },
@@ -59023,6 +58906,15 @@
       "py": "",
       "abbr": ""
     },
+    "usjuse": {
+      "code": "juse",
+      "market": "us",
+      "type": "美",
+      "name": "JPMorgan U.S. Analyst ETF",
+      "name_en": "JPMorgan U.S. Analyst ETF",
+      "py": "",
+      "abbr": ""
+    },
     "usjust": {
       "code": "just",
       "market": "us",
@@ -59139,6 +59031,15 @@
       "name_en": "Jiuzi Holdings, Inc. - Ordinary Shares",
       "py": "jiuzixinneng",
       "abbr": "jzxn"
+    },
+    "uskacq_u": {
+      "code": "kacq_u",
+      "market": "us",
+      "type": "美",
+      "name": "Kartoon Studios Acquisition Corp. Units, each consisting of one Class A ordinary share and one redeemable warrant",
+      "name_en": "Kartoon Studios Acquisition Corp. Units, each consisting of one Class A ordinary share and one redeemable warrant",
+      "py": "",
+      "abbr": ""
     },
     "uskai": {
       "code": "kai",
@@ -59419,33 +59320,6 @@
       "py": "jinshanyun",
       "abbr": "jsy"
     },
-    "uskca_u": {
-      "code": "kca_u",
-      "market": "us",
-      "type": "美",
-      "name": "Kensington Capital Acquisition Corp. VI New Units, each consisting of one Class A Ordinary Share and three-quarters of one Class 2 Redeemable Warrant",
-      "name_en": "Kensington Capital Acquisition Corp. VI New Units, each consisting of one Class A Ordinary Share and three-quarters of one Class 2 Redeemable Warrant",
-      "py": "",
-      "abbr": ""
-    },
-    "uskcac_u": {
-      "code": "kcac_u",
-      "market": "us",
-      "type": "美",
-      "name": "Kensington Capital Acquisition Corp. VI Units, each consisting of one Class A ordinary share, one-quarter of one Class 1 redeemable warrant and three-quarters of one Class 2 redeemable warrant",
-      "name_en": "Kensington Capital Acquisition Corp. VI Units, each consisting of one Class A ordinary share, one-quarter of one Class 1 redeemable warrant and three-quarters of one Class 2 redeemable warrant",
-      "py": "",
-      "abbr": ""
-    },
-    "uskcac_ws": {
-      "code": "kcac_ws",
-      "market": "us",
-      "type": "美",
-      "name": "Kensington Capital Acquisition Corp. VI Class 1 redeemable warrants, each exercisable for one Class A ordinary share at an exercise price of $11.50",
-      "name_en": "Kensington Capital Acquisition Corp. VI Class 1 redeemable warrants, each exercisable for one Class A ordinary share at an exercise price of $11.50",
-      "py": "",
-      "abbr": ""
-    },
     "uskcca": {
       "code": "kcca",
       "market": "us",
@@ -59617,6 +59491,15 @@
       "py": "",
       "abbr": ""
     },
+    "uskei": {
+      "code": "kei",
+      "market": "us",
+      "type": "美",
+      "name": "Kayne Energy Equity ETF",
+      "name_en": "Kayne Energy Equity ETF",
+      "py": "",
+      "abbr": ""
+    },
     "uskelya": {
       "code": "kelya",
       "market": "us",
@@ -59704,15 +59587,6 @@
       "type": "美",
       "name": "KeyCorp Common Stock",
       "name_en": "KeyCorp Common Stock",
-      "py": "",
-      "abbr": ""
-    },
-    "uskey_i": {
-      "code": "key_i",
-      "market": "us",
-      "type": "美",
-      "name": "KeyCorp Depositary Shares Each Representing a 1/40th Ownership Interest in a Share of Fixed-to-Floating Rate Perpetual Non-Cumulative Preferred Stock, Series E",
-      "name_en": "KeyCorp Depositary Shares Each Representing a 1/40th Ownership Interest in a Share of Fixed-to-Floating Rate Perpetual Non-Cumulative Preferred Stock, Series E",
       "py": "",
       "abbr": ""
     },
@@ -59902,6 +59776,15 @@
       "type": "美",
       "name": "Kurv Gold Enhanced Income ETF",
       "name_en": "Kurv Gold Enhanced Income ETF",
+      "py": "",
+      "abbr": ""
+    },
+    "uskgrd": {
+      "code": "kgrd",
+      "market": "us",
+      "type": "美",
+      "name": "Kayne Power Equity ETF",
+      "name_en": "Kayne Power Equity ETF",
       "py": "",
       "abbr": ""
     },
@@ -60742,33 +60625,6 @@
       "py": "keluoge",
       "abbr": "klg"
     },
-    "uskraq": {
-      "code": "kraq",
-      "market": "us",
-      "type": "美",
-      "name": "KRAKacquisition Corp - Class A Ordinary Shares",
-      "name_en": "KRAKacquisition Corp - Class A Ordinary Shares",
-      "py": "",
-      "abbr": ""
-    },
-    "uskraqu": {
-      "code": "kraqu",
-      "market": "us",
-      "type": "美",
-      "name": "KRAKacquisition Corp - Unit",
-      "name_en": "KRAKacquisition Corp - Unit",
-      "py": "",
-      "abbr": ""
-    },
-    "uskraqw": {
-      "code": "kraqw",
-      "market": "us",
-      "type": "美",
-      "name": "KRAKacquisition Corp - Warrants",
-      "name_en": "KRAKacquisition Corp - Warrants",
-      "py": "",
-      "abbr": ""
-    },
     "uskrbn": {
       "code": "krbn",
       "market": "us",
@@ -60917,8 +60773,8 @@
       "code": "krsa",
       "market": "us",
       "type": "美",
-      "name": "Korsana Biosciences, Inc. - Common Stock",
-      "name_en": "Korsana Biosciences, Inc. - Common Stock",
+      "name": "Korsana Biosciences, Inc. - Ordinary Shares",
+      "name_en": "Korsana Biosciences, Inc. - Ordinary Shares",
       "py": "",
       "abbr": ""
     },
@@ -61408,15 +61264,6 @@
       "py": "luosigongsi",
       "abbr": "lsgs"
     },
-    "uslab": {
-      "code": "lab",
-      "market": "us",
-      "type": "美",
-      "name": "Standard BioTools Inc. - Common Stock",
-      "name_en": "Standard BioTools Inc. - Common Stock",
-      "py": "",
-      "abbr": ""
-    },
     "uslabd": {
       "code": "labd",
       "market": "us",
@@ -61615,6 +61462,15 @@
       "py": "landemakeyinhang",
       "abbr": "ldmkyh"
     },
+    "uslarsu": {
+      "code": "larsu",
+      "market": "us",
+      "type": "美",
+      "name": "Laris Growth Acquisition Corp. - Units",
+      "name_en": "Laris Growth Acquisition Corp. - Units",
+      "py": "",
+      "abbr": ""
+    },
     "uslasc": {
       "code": "lasc",
       "market": "us",
@@ -61693,15 +61549,6 @@
       "type": "美",
       "name": "CS Disco, Inc. Common Stock",
       "name_en": "CS Disco, Inc. Common Stock",
-      "py": "",
-      "abbr": ""
-    },
-    "uslawr": {
-      "code": "lawr",
-      "market": "us",
-      "type": "美",
-      "name": "Robot Consulting Co., Ltd. - ADS",
-      "name_en": "Robot Consulting Co., Ltd. - ADS",
       "py": "",
       "abbr": ""
     },
@@ -62992,6 +62839,15 @@
       "py": "",
       "abbr": ""
     },
+    "uslis": {
+      "code": "lis",
+      "market": "us",
+      "type": "美",
+      "name": "LIS Technologies Inc. - Common Stock",
+      "name_en": "LIS Technologies Inc. - Common Stock",
+      "py": "",
+      "abbr": ""
+    },
     "uslit": {
       "code": "lit",
       "market": "us",
@@ -63439,6 +63295,15 @@
       "type": "美",
       "name": "LanzaTech Global, Inc. - Warrant",
       "name_en": "LanzaTech Global, Inc. - Warrant",
+      "py": "",
+      "abbr": ""
+    },
+    "uslo": {
+      "code": "lo",
+      "market": "us",
+      "type": "美",
+      "name": "Corgi Bloomberg U.S. Low Volatility ETF",
+      "name_en": "Corgi Bloomberg U.S. Low Volatility ETF",
       "py": "",
       "abbr": ""
     },
@@ -64045,15 +63910,6 @@
       "py": "fanlinjituan",
       "abbr": "fljt"
     },
-    "uslre": {
-      "code": "lre",
-      "market": "us",
-      "type": "美",
-      "name": "Lead Real Estate Co., Ltd - American Depositary Shares",
-      "name_en": "Lead Real Estate Co., Ltd - American Depositary Shares",
-      "py": "",
-      "abbr": ""
-    },
     "uslrgc": {
       "code": "lrgc",
       "market": "us",
@@ -64648,15 +64504,6 @@
       "py": "jinshajituan",
       "abbr": "jsjt"
     },
-    "uslvwr": {
-      "code": "lvwr",
-      "market": "us",
-      "type": "美",
-      "name": "LiveWire Group, Inc. Common Stock",
-      "name_en": "LiveWire Group, Inc. Common Stock",
-      "py": "",
-      "abbr": ""
-    },
     "uslw": {
       "code": "lw",
       "market": "us",
@@ -64987,15 +64834,6 @@
       "type": "美",
       "name": "Truth Social America First ETF",
       "name_en": "Truth Social America First ETF",
-      "py": "",
-      "abbr": ""
-    },
-    "usmagc": {
-      "code": "magc",
-      "market": "us",
-      "type": "美",
-      "name": "Roundhill China Magnificent Seven ETF",
-      "name_en": "Roundhill China Magnificent Seven ETF",
       "py": "",
       "abbr": ""
     },
@@ -65764,6 +65602,15 @@
       "py": "",
       "abbr": ""
     },
+    "usmca": {
+      "code": "mca",
+      "market": "us",
+      "type": "美",
+      "name": "Corgi Bloomberg U.S. Mid Cap ETF",
+      "name_en": "Corgi Bloomberg U.S. Mid Cap ETF",
+      "py": "",
+      "abbr": ""
+    },
     "usmcah": {
       "code": "mcah",
       "market": "us",
@@ -65923,15 +65770,6 @@
       "type": "美",
       "name": "Matthews China Innovators Active ETF",
       "name_en": "Matthews China Innovators Active ETF",
-      "py": "",
-      "abbr": ""
-    },
-    "usmchu": {
-      "code": "mchu",
-      "market": "us",
-      "type": "美",
-      "name": "Tradr 2X Long MCHP Daily ETF",
-      "name_en": "Tradr 2X Long MCHP Daily ETF",
       "py": "",
       "abbr": ""
     },
@@ -66465,6 +66303,15 @@
       "name_en": "Matthews Emerging Markets Discovery Active ETF",
       "py": "meixinbandaoti",
       "abbr": "mxbdt"
+    },
+    "usmemt": {
+      "code": "memt",
+      "market": "us",
+      "type": "美",
+      "name": "Tradr Triple Threat 2X Long Memory Daily ETF",
+      "name_en": "Tradr Triple Threat 2X Long Memory Daily ETF",
+      "py": "",
+      "abbr": ""
     },
     "usmemx": {
       "code": "memx",
@@ -67699,6 +67546,24 @@
       "py": "",
       "abbr": ""
     },
+    "usmitt_d": {
+      "code": "mitt_d",
+      "market": "us",
+      "type": "美",
+      "name": "TPG Mortgage Investment Trust, Inc. 8.20% Series D Cumulative Redeemable Preferred Stock",
+      "name_en": "TPG Mortgage Investment Trust, Inc. 8.20% Series D Cumulative Redeemable Preferred Stock",
+      "py": "",
+      "abbr": ""
+    },
+    "usmitt_e": {
+      "code": "mitt_e",
+      "market": "us",
+      "type": "美",
+      "name": "TPG Mortgage Investment Trust, Inc. 8.250% Series E Floating Rate Cumulative Redeemable Preferred Stock",
+      "name_en": "TPG Mortgage Investment Trust, Inc. 8.250% Series E Floating Rate Cumulative Redeemable Preferred Stock",
+      "py": "",
+      "abbr": ""
+    },
     "usmivl": {
       "code": "mivl",
       "market": "us",
@@ -67858,15 +67723,6 @@
       "type": "美",
       "name": "MarketWise, Inc. - Class A Common Stock",
       "name_en": "MarketWise, Inc. - Class A Common Stock",
-      "py": "",
-      "abbr": ""
-    },
-    "usmktx": {
-      "code": "mktx",
-      "market": "us",
-      "type": "美",
-      "name": "MarketAxess Holdings, Inc. - Common Stock",
-      "name_en": "MarketAxess Holdings, Inc. - Common Stock",
       "py": "",
       "abbr": ""
     },
@@ -68050,15 +67906,6 @@
       "py": "",
       "abbr": ""
     },
-    "usmlpr": {
-      "code": "mlpr",
-      "market": "us",
-      "type": "美",
-      "name": "MLP指数1.5倍做多ETN",
-      "name_en": "ETRACS Quarterly Pay 1.5X Leveraged Alerian MLP Index ETN",
-      "py": "mlpzhishu1.5beizuoduoetn",
-      "abbr": "mlpzs1.5bzdetn"
-    },
     "usmlpx": {
       "code": "mlpx",
       "market": "us",
@@ -68083,6 +67930,15 @@
       "type": "美",
       "name": "iShares MSCI USA ETF",
       "name_en": "iShares MSCI USA ETF",
+      "py": "",
+      "abbr": ""
+    },
+    "usmlrx": {
+      "code": "mlrx",
+      "market": "us",
+      "type": "美",
+      "name": "iShares MSCI USA Select Screened ETF",
+      "name_en": "iShares MSCI USA Select Screened ETF",
       "py": "",
       "abbr": ""
     },
@@ -68752,6 +68608,15 @@
       "py": "",
       "abbr": ""
     },
+    "usmome": {
+      "code": "mome",
+      "market": "us",
+      "type": "美",
+      "name": "Corgi Bloomberg U.S. Momentum ETF",
+      "name_en": "Corgi Bloomberg U.S. Momentum ETF",
+      "py": "",
+      "abbr": ""
+    },
     "usmomo": {
       "code": "momo",
       "market": "us",
@@ -69094,15 +68959,6 @@
       "py": "",
       "abbr": ""
     },
-    "usmrax": {
-      "code": "mrax",
-      "market": "us",
-      "type": "美",
-      "name": "Tradr 2X Long MRAM Daily ETF",
-      "name_en": "Tradr 2X Long MRAM Daily ETF",
-      "py": "",
-      "abbr": ""
-    },
     "usmrbk": {
       "code": "mrbk",
       "market": "us",
@@ -69327,6 +69183,15 @@
       "name_en": "Marvell Technology, Inc. - Common Stock",
       "py": "maiweierkeji",
       "abbr": "mwekj"
+    },
+    "usmrvq": {
+      "code": "mrvq",
+      "market": "us",
+      "type": "美",
+      "name": "Tradr 2X Short MRVL Daily ETF",
+      "name_en": "Tradr 2X Short MRVL Daily ETF",
+      "py": "",
+      "abbr": ""
     },
     "usmrvu": {
       "code": "mrvu",
@@ -69687,6 +69552,15 @@
       "name_en": "Motorola Solutions, Inc. Common Stock",
       "py": "motuoluola",
       "abbr": "mtll"
+    },
+    "usmsib": {
+      "code": "msib",
+      "market": "us",
+      "type": "美",
+      "name": "Direxion MSFT Defined Income Boost ETF",
+      "name_en": "Direxion MSFT Defined Income Boost ETF",
+      "py": "",
+      "abbr": ""
     },
     "usmsif": {
       "code": "msif",
@@ -70201,6 +70075,15 @@
       "py": "",
       "abbr": ""
     },
+    "usmtlx": {
+      "code": "mtlx",
+      "market": "us",
+      "type": "美",
+      "name": "Direxion Daily Rare Earth & Strategic Metals Bull 2X ETF",
+      "name_en": "Direxion Daily Rare Earth & Strategic Metals Bull 2X ETF",
+      "py": "",
+      "abbr": ""
+    },
     "usmtn": {
       "code": "mtn",
       "market": "us",
@@ -70354,12 +70237,12 @@
       "py": "",
       "abbr": ""
     },
-    "usmtyy": {
-      "code": "mtyy",
+    "usmtxl": {
+      "code": "mtxl",
       "market": "us",
       "type": "美",
-      "name": "GraniteShares YieldBOOST MSTR ETF",
-      "name_en": "GraniteShares YieldBOOST MSTR ETF",
+      "name": "Eos SENOLYTIX, Inc.  - Common Stock",
+      "name_en": "Eos SENOLYTIX, Inc.  - Common Stock",
       "py": "",
       "abbr": ""
     },
@@ -70452,6 +70335,15 @@
       "name_en": "Blackrock MuniHoldings New Jersey Quality Fund, Inc. Common Stock",
       "py": "heiyanxinzexibaoxianjijin",
       "abbr": "hyxzxbxjj"
+    },
+    "usmul": {
+      "code": "mul",
+      "market": "us",
+      "type": "美",
+      "name": "Corgi Bloomberg U.S. Multifactor ETF",
+      "name_en": "Corgi Bloomberg U.S. Multifactor ETF",
+      "py": "",
+      "abbr": ""
     },
     "usmull": {
       "code": "mull",
@@ -70741,15 +70633,6 @@
       "py": "",
       "abbr": ""
     },
-    "usmvrl": {
-      "code": "mvrl",
-      "market": "us",
-      "type": "美",
-      "name": "房地产指数1.5倍做多ETN",
-      "name_en": "ETRACS Monthly Pay 1.5X Leveraged Mortgage REIT ETN",
-      "py": "fangdichanzhishu1.5beizuoduoetn",
-      "abbr": "fdczs1.5bzdetn"
-    },
     "usmvst": {
       "code": "mvst",
       "market": "us",
@@ -70891,15 +70774,6 @@
       "type": "美",
       "name": "Leverage Shares 2X Long MXL Daily ETF",
       "name_en": "Leverage Shares 2X Long MXL Daily ETF",
-      "py": "",
-      "abbr": ""
-    },
-    "usmycf": {
-      "code": "mycf",
-      "market": "us",
-      "type": "美",
-      "name": "State Street My2026 Corporate Bond ETF",
-      "name_en": "State Street My2026 Corporate Bond ETF",
       "py": "",
       "abbr": ""
     },
@@ -71092,15 +70966,6 @@
       "py": "",
       "abbr": ""
     },
-    "usmymf": {
-      "code": "mymf",
-      "market": "us",
-      "type": "美",
-      "name": "State Street My2026 Municipal Bond ETF",
-      "name_en": "State Street My2026 Municipal Bond ETF",
-      "py": "",
-      "abbr": ""
-    },
     "usmymg": {
       "code": "mymg",
       "market": "us",
@@ -71168,8 +71033,8 @@
       "code": "mynd",
       "market": "us",
       "type": "美",
-      "name": "Mynd.ai, Inc. American Depositary Shares",
-      "name_en": "Mynd.ai, Inc. American Depositary Shares",
+      "name": "Mynd.ai, Inc. American Depositary Shares, each representing seventy-five (75) Class A Ordinary Shares",
+      "name_en": "Mynd.ai, Inc. American Depositary Shares, each representing seventy-five (75) Class A Ordinary Shares",
       "py": "",
       "abbr": ""
     },
@@ -71344,6 +71209,15 @@
       "py": "nacguxijijin",
       "abbr": "nacgxjj"
     },
+    "usnacb": {
+      "code": "nacb",
+      "market": "us",
+      "type": "美",
+      "name": "National Capital Bancorp, Inc. - Common Stock",
+      "name_en": "National Capital Bancorp, Inc. - Common Stock",
+      "py": "",
+      "abbr": ""
+    },
     "usnacp": {
       "code": "nacp",
       "market": "us",
@@ -71358,7 +71232,7 @@
       "market": "us",
       "type": "美",
       "name": "NAD股息市政基金",
-      "name_en": "Nuveen Quality Municipal Income Fund Common Stock",
+      "name_en": "Nuveen Municipal Income Fund Shares of Beneficial Interest",
       "py": "nadguxishizhengjijin",
       "abbr": "nadgxszjj"
     },
@@ -71559,6 +71433,15 @@
       "name_en": "Nature's Sunshine Products, Inc. - Common Stock",
       "py": "tianranyangguangchanpin",
       "abbr": "trygcp"
+    },
+    "usnatx": {
+      "code": "natx",
+      "market": "us",
+      "type": "美",
+      "name": "3x Natural Gas ETF",
+      "name_en": "3x Natural Gas ETF",
+      "py": "",
+      "abbr": ""
     },
     "usnaug": {
       "code": "naug",
@@ -72190,6 +72073,15 @@
       "py": "",
       "abbr": ""
     },
+    "usndii": {
+      "code": "ndii",
+      "market": "us",
+      "type": "美",
+      "name": "REX Nasdaq-100 Growth & Income ETF",
+      "name_en": "REX Nasdaq-100 Growth & Income ETF",
+      "py": "",
+      "abbr": ""
+    },
     "usndiv": {
       "code": "ndiv",
       "market": "us",
@@ -72275,8 +72167,8 @@
       "code": "nea",
       "market": "us",
       "type": "美",
-      "name": "Nuveen AMT-Free Quality Municipal Income Fund Common Shares of Beneficial Interest Par Value $.01",
-      "name_en": "Nuveen AMT-Free Quality Municipal Income Fund Common Shares of Beneficial Interest Par Value $.01",
+      "name": "Nuveen AMT-Free Municipal Income Fund Common Shares of Beneficial Interest",
+      "name_en": "Nuveen AMT-Free Municipal Income Fund Common Shares of Beneficial Interest",
       "py": "",
       "abbr": ""
     },
@@ -72484,15 +72376,6 @@
       "type": "美",
       "name": "Nephros, Inc. - Common Stock",
       "name_en": "Nephros, Inc. - Common Stock",
-      "py": "",
-      "abbr": ""
-    },
-    "usnerd": {
-      "code": "nerd",
-      "market": "us",
-      "type": "美",
-      "name": "Roundhill Video Games ETF",
-      "name_en": "Roundhill Video Games ETF",
       "py": "",
       "abbr": ""
     },
@@ -72766,15 +72649,6 @@
       "py": "",
       "abbr": ""
     },
-    "usnflw": {
-      "code": "nflw",
-      "market": "us",
-      "type": "美",
-      "name": "Roundhill NFLX WeeklyPay ETF",
-      "name_en": "Roundhill NFLX WeeklyPay ETF",
-      "py": "",
-      "abbr": ""
-    },
     "usnflx": {
       "code": "nflx",
       "market": "us",
@@ -72852,7 +72726,7 @@
       "market": "us",
       "type": "美",
       "name": "诺华黄金",
-      "name_en": "Novagold Resources Inc.",
+      "name_en": "NovaGold Corp Voting Common Stock",
       "py": "nuohuahuangjin",
       "abbr": "nhhj"
     },
@@ -73220,8 +73094,8 @@
       "code": "nivf",
       "market": "us",
       "type": "美",
-      "name": "NewGenIvf Group Limited - Class A Ordinary Shares",
-      "name_en": "NewGenIvf Group Limited - Class A Ordinary Shares",
+      "name": "NewGen Global Limited - Class A Ordinary Shares",
+      "name_en": "NewGen Global Limited - Class A Ordinary Shares",
       "py": "",
       "abbr": ""
     },
@@ -73229,8 +73103,8 @@
       "code": "nivfw",
       "market": "us",
       "type": "美",
-      "name": "NewGenIvf Group Limited - Warrants",
-      "name_en": "NewGenIvf Group Limited - Warrants",
+      "name": "NewGen Global Limited - Warrants",
+      "name_en": "NewGen Global Limited - Warrants",
       "py": "",
       "abbr": ""
     },
@@ -73396,6 +73270,15 @@
       "py": "",
       "abbr": ""
     },
+    "usnlst": {
+      "code": "nlst",
+      "market": "us",
+      "type": "美",
+      "name": "Netlist, Inc. - Common Stock",
+      "name_en": "Netlist, Inc. - Common Stock",
+      "py": "",
+      "abbr": ""
+    },
     "usnly": {
       "code": "nly",
       "market": "us",
@@ -73536,7 +73419,7 @@
       "market": "us",
       "type": "美",
       "name": "纽文市政收益基金",
-      "name_en": "Nuveen Municipal Income Fund, Inc. Common Stock",
+      "name_en": "Nuveen Municipal High Income Fund, Inc. Common Stock",
       "py": "niuwenshizhengshouyijijin",
       "abbr": "nwszsyjj"
     },
@@ -73654,15 +73537,6 @@
       "type": "美",
       "name": "Nuveen Municipal High Income Opportunity Fund Common Stock, $0.01 par value, per share",
       "name_en": "Nuveen Municipal High Income Opportunity Fund Common Stock, $0.01 par value, per share",
-      "py": "",
-      "abbr": ""
-    },
-    "usnmzr": {
-      "code": "nmzr",
-      "market": "us",
-      "type": "美",
-      "name": "Nuveen Municipal High Income Opportunity Fund Rights (expiring December 2, 2026) Rights",
-      "name_en": "Nuveen Municipal High Income Opportunity Fund Rights (expiring December 2, 2026) Rights",
       "py": "",
       "abbr": ""
     },
@@ -74066,8 +73940,8 @@
       "code": "npct",
       "market": "us",
       "type": "美",
-      "name": "Nuveen Core Plus Impact Fund Common Shares of Beneficial Interest",
-      "name_en": "Nuveen Core Plus Impact Fund Common Shares of Beneficial Interest",
+      "name": "Nuveen Credit and Impact Bond Fund Common Shares of Beneficial Interest",
+      "name_en": "Nuveen Credit and Impact Bond Fund Common Shares of Beneficial Interest",
       "py": "",
       "abbr": ""
     },
@@ -74584,6 +74458,33 @@
       "py": "meiguowangcun",
       "abbr": "mgwc"
     },
+    "usntaq": {
+      "code": "ntaq",
+      "market": "us",
+      "type": "美",
+      "name": "KRAKacquisition Corp - Class A Ordinary Shares",
+      "name_en": "KRAKacquisition Corp - Class A Ordinary Shares",
+      "py": "",
+      "abbr": ""
+    },
+    "usntaqu": {
+      "code": "ntaqu",
+      "market": "us",
+      "type": "美",
+      "name": "KRAKacquisition Corp - Unit",
+      "name_en": "KRAKacquisition Corp - Unit",
+      "py": "",
+      "abbr": ""
+    },
+    "usntaqw": {
+      "code": "ntaqw",
+      "market": "us",
+      "type": "美",
+      "name": "KRAKacquisition Corp - Warrants",
+      "name_en": "KRAKacquisition Corp - Warrants",
+      "py": "",
+      "abbr": ""
+    },
     "usntb": {
       "code": "ntb",
       "market": "us",
@@ -74635,6 +74536,24 @@
       "type": "美",
       "name": "NETGEAR, Inc. - Common Stock",
       "name_en": "NETGEAR, Inc. - Common Stock",
+      "py": "",
+      "abbr": ""
+    },
+    "usnth": {
+      "code": "nth",
+      "market": "us",
+      "type": "美",
+      "name": "Nth Cycle Holdings, Inc. Common Stock",
+      "name_en": "Nth Cycle Holdings, Inc. Common Stock",
+      "py": "",
+      "abbr": ""
+    },
+    "usnth_ws": {
+      "code": "nth_ws",
+      "market": "us",
+      "type": "美",
+      "name": "Nth Cycle Holdings, Inc. Class 1 redeemable warrants, each exercisable for one Class A ordinary share at an exercise price of $11.50",
+      "name_en": "Nth Cycle Holdings, Inc. Class 1 redeemable warrants, each exercisable for one Class A ordinary share at an exercise price of $11.50",
       "py": "",
       "abbr": ""
     },
@@ -74833,6 +74752,15 @@
       "type": "美",
       "name": "Newbury Street II Acquisition Corp - Warrant",
       "name_en": "Newbury Street II Acquisition Corp - Warrant",
+      "py": "",
+      "abbr": ""
+    },
+    "usntz": {
+      "code": "ntz",
+      "market": "us",
+      "type": "美",
+      "name": "Natuzzi S.p.A. American Depositary Shares (each representing five Ordinary Shares)",
+      "name_en": "Natuzzi S.p.A. American Depositary Shares (each representing five Ordinary Shares)",
       "py": "",
       "abbr": ""
     },
@@ -75380,8 +75308,8 @@
       "code": "nvgs",
       "market": "us",
       "type": "美",
-      "name": "Navigator Holdings Ltd. Ordinary Shares (Marshall Islands)",
-      "name_en": "Navigator Holdings Ltd. Ordinary Shares (Marshall Islands)",
+      "name": "Navigator Gas plc Ordinary Shares",
+      "name_en": "Navigator Gas plc Ordinary Shares",
       "py": "",
       "abbr": ""
     },
@@ -75799,15 +75727,6 @@
       "py": "",
       "abbr": ""
     },
-    "usnxglw": {
-      "code": "nxglw",
-      "market": "us",
-      "type": "美",
-      "name": "NexGel, Inc - Warrant",
-      "name_en": "NexGel, Inc - Warrant",
-      "py": "",
-      "abbr": ""
-    },
     "usnxh": {
       "code": "nxh",
       "market": "us",
@@ -75886,15 +75805,6 @@
       "type": "美",
       "name": "Nextpower Inc. - Common Stock",
       "name_en": "Nextpower Inc. - Common Stock",
-      "py": "",
-      "abbr": ""
-    },
-    "usnxtc": {
-      "code": "nxtc",
-      "market": "us",
-      "type": "美",
-      "name": "NextCure, Inc. - Common Stock",
-      "name_en": "NextCure, Inc. - Common Stock",
       "py": "",
       "abbr": ""
     },
@@ -76005,6 +75915,15 @@
       "name_en": "New York Times Company (The) Common Stock",
       "py": "niuyueshibao",
       "abbr": "nysb"
+    },
+    "usnyv": {
+      "code": "nyv",
+      "market": "us",
+      "type": "美",
+      "name": "VanEck New York 0-5 Year Muni Ladder ETF",
+      "name_en": "VanEck New York 0-5 Year Muni Ladder ETF",
+      "py": "",
+      "abbr": ""
     },
     "usnyxh": {
       "code": "nyxh",
@@ -76150,12 +76069,30 @@
       "py": "",
       "abbr": ""
     },
+    "usoakb": {
+      "code": "oakb",
+      "market": "us",
+      "type": "美",
+      "name": "Oakmark Bond Fund: ETF Class Shares",
+      "name_en": "Oakmark Bond Fund: ETF Class Shares",
+      "py": "",
+      "abbr": ""
+    },
     "usoakg": {
       "code": "oakg",
       "market": "us",
       "type": "美",
       "name": "Oakmark Global Large Cap ETF",
       "name_en": "Oakmark Global Large Cap ETF",
+      "py": "",
+      "abbr": ""
+    },
+    "usoakh": {
+      "code": "oakh",
+      "market": "us",
+      "type": "美",
+      "name": "Oak Hill Bio Inc. - Common Stock",
+      "name_en": "Oak Hill Bio Inc. - Common Stock",
       "py": "",
       "abbr": ""
     },
@@ -76933,15 +76870,6 @@
       "py": "",
       "abbr": ""
     },
-    "usogn": {
-      "code": "ogn",
-      "market": "us",
-      "type": "美",
-      "name": "Organon & Co. Common Stock",
-      "name_en": "Organon & Co. Common Stock",
-      "py": "",
-      "abbr": ""
-    },
     "usogs": {
       "code": "ogs",
       "market": "us",
@@ -77076,6 +77004,15 @@
       "name_en": "MicroSectors Oil & Gas Exp. & Prod. 3x Leveraged ETN",
       "py": "kantanheshengchan3beizuoduo",
       "abbr": "kthsc3bzd"
+    },
+    "usoily": {
+      "code": "oily",
+      "market": "us",
+      "type": "美",
+      "name": "3x Crude Oil ETF",
+      "name_en": "3x Crude Oil ETF",
+      "py": "",
+      "abbr": ""
     },
     "usoim": {
       "code": "oim",
@@ -77329,15 +77266,6 @@
       "py": "aomailuozhiyao",
       "abbr": "amlzy"
     },
-    "usomex": {
-      "code": "omex",
-      "market": "us",
-      "type": "美",
-      "name": "奥德赛海洋探索",
-      "name_en": "Odyssey Marine Exploration, Inc. - Common Stock",
-      "py": "aodesaihaiyangtansuo",
-      "abbr": "adshyts"
-    },
     "usomf": {
       "code": "omf",
       "market": "us",
@@ -77365,21 +77293,21 @@
       "py": "",
       "abbr": ""
     },
-    "usomh": {
-      "code": "omh",
-      "market": "us",
-      "type": "美",
-      "name": "Ohmyhome Limited - Class A Ordinary Shares",
-      "name_en": "Ohmyhome Limited - Class A Ordinary Shares",
-      "py": "",
-      "abbr": ""
-    },
     "usomse": {
       "code": "omse",
       "market": "us",
       "type": "美",
       "name": "OMS Energy Technologies Inc. - Ordinary Shares",
       "name_en": "OMS Energy Technologies Inc. - Ordinary Shares",
+      "py": "",
+      "abbr": ""
+    },
+    "usomsw": {
+      "code": "omsw",
+      "market": "us",
+      "type": "美",
+      "name": "Ohmyswift Limited - Class A Ordinary Shares",
+      "name_en": "Ohmyswift Limited - Class A Ordinary Shares",
       "py": "",
       "abbr": ""
     },
@@ -77734,6 +77662,15 @@
       "py": "",
       "abbr": ""
     },
+    "usoooo": {
+      "code": "oooo",
+      "market": "us",
+      "type": "美",
+      "name": "Corgi Bloomberg 3000 ETF",
+      "name_en": "Corgi Bloomberg 3000 ETF",
+      "py": "",
+      "abbr": ""
+    },
     "usoosp": {
       "code": "oosp",
       "market": "us",
@@ -77828,8 +77765,8 @@
       "code": "ophi",
       "market": "us",
       "type": "美",
-      "name": "CollPlant Biotechnologies Ltd. - Ordinary Shares",
-      "name_en": "CollPlant Biotechnologies Ltd. - Ordinary Shares",
+      "name": "OptiPhi Computing Ltd. - Ordinary Shares",
+      "name_en": "OptiPhi Computing Ltd. - Ordinary Shares",
       "py": "",
       "abbr": ""
     },
@@ -77937,7 +77874,7 @@
       "market": "us",
       "type": "美",
       "name": "欧朋",
-      "name_en": "Opera Limited - American Depositary Shares",
+      "name_en": "Opera Limited - Ordinary Shares",
       "py": "oupeng",
       "abbr": "op"
     },
@@ -77956,6 +77893,15 @@
       "type": "美",
       "name": "OptimizeRx Corporation - Common Stock",
       "name_en": "OptimizeRx Corporation - Common Stock",
+      "py": "",
+      "abbr": ""
+    },
+    "usoptc": {
+      "code": "optc",
+      "market": "us",
+      "type": "美",
+      "name": "Themes Optical ETF",
+      "name_en": "Themes Optical ETF",
       "py": "",
       "abbr": ""
     },
@@ -78397,15 +78343,6 @@
       "type": "美",
       "name": "One Stop Systems, Inc. - Common Stock",
       "name_en": "One Stop Systems, Inc. - Common Stock",
-      "py": "",
-      "abbr": ""
-    },
-    "usossl": {
-      "code": "ossl",
-      "market": "us",
-      "type": "美",
-      "name": "Defiance Daily Target 2X Long OSS ETF",
-      "name_en": "Defiance Daily Target 2X Long OSS ETF",
       "py": "",
       "abbr": ""
     },
@@ -78867,15 +78804,6 @@
       "name_en": "Oxford Lane Capital Corp. - Preferred Stock Shares, 6.00% Series 2029",
       "py": "oxlcyouxiangu2023nianqi",
       "abbr": "oxlcyxg2023nq"
-    },
-    "usoxlcz": {
-      "code": "oxlcz",
-      "market": "us",
-      "type": "美",
-      "name": "Oxford Lane Capital Corp. - 5.00% Notes due 2027",
-      "name_en": "Oxford Lane Capital Corp. - 5.00% Notes due 2027",
-      "py": "",
-      "abbr": ""
     },
     "usoxm": {
       "code": "oxm",
@@ -79849,15 +79777,6 @@
       "py": "",
       "abbr": ""
     },
-    "uspbk": {
-      "code": "pbk",
-      "market": "us",
-      "type": "美",
-      "name": "PowerBank Corporation - Common Stock",
-      "name_en": "PowerBank Corporation - Common Stock",
-      "py": "",
-      "abbr": ""
-    },
     "uspbl": {
       "code": "pbl",
       "market": "us",
@@ -80016,7 +79935,7 @@
       "market": "us",
       "type": "美",
       "name": "帕米亚盆地皇室信托",
-      "name_en": "Permian Basin Royalty Trust Common Stock",
+      "name_en": "PBT Land and Minerals, Inc. Class A Common Stock",
       "py": "pamiyapendihuangshixintuo",
       "abbr": "pmypdhsxt"
     },
@@ -80251,15 +80170,6 @@
       "type": "美",
       "name": "PG&E Corp 6.000% Series A Mandatory Convertible Preferred Stock",
       "name_en": "PG&E Corp 6.000% Series A Mandatory Convertible Preferred Stock",
-      "py": "",
-      "abbr": ""
-    },
-    "uspchi": {
-      "code": "pchi",
-      "market": "us",
-      "type": "美",
-      "name": "Polen High Income ETF",
-      "name_en": "Polen High Income ETF",
       "py": "",
       "abbr": ""
     },
@@ -81073,6 +80983,15 @@
       "py": "",
       "abbr": ""
     },
+    "uspfdm": {
+      "code": "pfdm",
+      "market": "us",
+      "type": "美",
+      "name": "Pathfinder Disciplined Midcap Equity ETF",
+      "name_en": "Pathfinder Disciplined Midcap Equity ETF",
+      "py": "",
+      "abbr": ""
+    },
     "uspfe": {
       "code": "pfe",
       "market": "us",
@@ -81115,15 +81034,6 @@
       "type": "美",
       "name": "Global X U.S. Preferred ETF",
       "name_en": "Global X U.S. Preferred ETF",
-      "py": "",
-      "abbr": ""
-    },
-    "uspffl": {
-      "code": "pffl",
-      "market": "us",
-      "type": "美",
-      "name": "ETRACS 2xMonthly Pay Leveraged Preferred Stock Index ETN due September 25, 2048",
-      "name_en": "ETRACS 2xMonthly Pay Leveraged Preferred Stock Index ETN due September 25, 2048",
       "py": "",
       "abbr": ""
     },
@@ -81635,8 +81545,8 @@
       "code": "phoe",
       "market": "us",
       "type": "美",
-      "name": "Phoenix Asia Holdings Limited - Ordinary Shares",
-      "name_en": "Phoenix Asia Holdings Limited - Ordinary Shares",
+      "name": "Phoenix Asia Holdings Limited - Class A Ordinary Shares",
+      "name_en": "Phoenix Asia Holdings Limited - Class A Ordinary Shares",
       "py": "",
       "abbr": ""
     },
@@ -81808,15 +81718,6 @@
       "type": "美",
       "name": "P3 Health Partners Inc. - Class A Common Stock",
       "name_en": "P3 Health Partners Inc. - Class A Common Stock",
-      "py": "",
-      "abbr": ""
-    },
-    "uspiiiw": {
-      "code": "piiiw",
-      "market": "us",
-      "type": "美",
-      "name": "P3 Health Partners Inc. - Warrant",
-      "name_en": "P3 Health Partners Inc. - Warrant",
       "py": "",
       "abbr": ""
     },
@@ -83197,6 +83098,15 @@
       "py": "",
       "abbr": ""
     },
+    "uspols": {
+      "code": "pols",
+      "market": "us",
+      "type": "美",
+      "name": "Quantify Quiver Political Capital ETF",
+      "name_en": "Quantify Quiver Political Capital ETF",
+      "py": "",
+      "abbr": ""
+    },
     "uspom": {
       "code": "pom",
       "market": "us",
@@ -83320,6 +83230,15 @@
       "type": "美",
       "name": "Invesco Bloomberg Pricing Power ETF",
       "name_en": "Invesco Bloomberg Pricing Power ETF",
+      "py": "",
+      "abbr": ""
+    },
+    "uspowb": {
+      "code": "powb",
+      "market": "us",
+      "type": "美",
+      "name": "PowerBank Corporation - Common Stock",
+      "name_en": "PowerBank Corporation - Common Stock",
       "py": "",
       "abbr": ""
     },
@@ -83734,6 +83653,15 @@
       "type": "美",
       "name": "Principal Spectrum Preferred Securities Active ETF",
       "name_en": "Principal Spectrum Preferred Securities Active ETF",
+      "py": "",
+      "abbr": ""
+    },
+    "usprei": {
+      "code": "prei",
+      "market": "us",
+      "type": "美",
+      "name": "PGIM US Real Estate ETF",
+      "name_en": "PGIM US Real Estate ETF",
       "py": "",
       "abbr": ""
     },
@@ -84727,15 +84655,6 @@
       "py": "",
       "abbr": ""
     },
-    "uspsnl": {
-      "code": "psnl",
-      "market": "us",
-      "type": "美",
-      "name": "Personalis, Inc. - Common Stock",
-      "name_en": "Personalis, Inc. - Common Stock",
-      "py": "",
-      "abbr": ""
-    },
     "uspsny": {
       "code": "psny",
       "market": "us",
@@ -85201,15 +85120,6 @@
       "type": "美",
       "name": "GraniteShares 2x Long P Daily ETF",
       "name_en": "GraniteShares 2x Long P Daily ETF",
-      "py": "",
-      "abbr": ""
-    },
-    "uspulm": {
-      "code": "pulm",
-      "market": "us",
-      "type": "美",
-      "name": "Pulmatrix, Inc. - Common Stock",
-      "name_en": "Pulmatrix, Inc. - Common Stock",
       "py": "",
       "abbr": ""
     },
@@ -85915,6 +85825,15 @@
       "py": "",
       "abbr": ""
     },
+    "usqc": {
+      "code": "qc",
+      "market": "us",
+      "type": "美",
+      "name": "Roundhill Quantum Computing ETF",
+      "name_en": "Roundhill Quantum Computing ETF",
+      "py": "",
+      "abbr": ""
+    },
     "usqcap": {
       "code": "qcap",
       "market": "us",
@@ -86515,6 +86434,24 @@
       "type": "美",
       "name": "Quantum eMotion Corp. Common Shares",
       "name_en": "Quantum eMotion Corp. Common Shares",
+      "py": "",
+      "abbr": ""
+    },
+    "usqndb": {
+      "code": "qndb",
+      "market": "us",
+      "type": "美",
+      "name": "State Street Nasdaq 100 Laddered 10% Buffer ETF",
+      "name_en": "State Street Nasdaq 100 Laddered 10% Buffer ETF",
+      "py": "",
+      "abbr": ""
+    },
+    "usqndp": {
+      "code": "qndp",
+      "market": "us",
+      "type": "美",
+      "name": "State Street Nasdaq Equity Premium Yield ETF",
+      "name_en": "State Street Nasdaq Equity Premium Yield ETF",
       "py": "",
       "abbr": ""
     },
@@ -87256,6 +87193,15 @@
       "py": "",
       "abbr": ""
     },
+    "usqu": {
+      "code": "qu",
+      "market": "us",
+      "type": "美",
+      "name": "Corgi Bloomberg U.S. Quality ETF",
+      "name_en": "Corgi Bloomberg U.S. Quality ETF",
+      "py": "",
+      "abbr": ""
+    },
     "usqua": {
       "code": "qua",
       "market": "us",
@@ -87280,6 +87226,15 @@
       "type": "美",
       "name": "iShares MSCI USA Quality Factor ETF",
       "name_en": "iShares MSCI USA Quality Factor ETF",
+      "py": "",
+      "abbr": ""
+    },
+    "usquat": {
+      "code": "quat",
+      "market": "us",
+      "type": "美",
+      "name": "Tradr Triple Threat 2X Long Quantum Daily ETF",
+      "name_en": "Tradr Triple Threat 2X Long Quantum Daily ETF",
       "py": "",
       "abbr": ""
     },
@@ -87616,15 +87571,6 @@
       "py": "",
       "abbr": ""
     },
-    "usracc": {
-      "code": "racc",
-      "market": "us",
-      "type": "美",
-      "name": "Research Alliance Corporation III - Class A Ordinary Shares",
-      "name_en": "Research Alliance Corporation III - Class A Ordinary Shares",
-      "py": "",
-      "abbr": ""
-    },
     "usracd": {
       "code": "racd",
       "market": "us",
@@ -87649,6 +87595,15 @@
       "type": "美",
       "name": "VanEck Data Center Supply Chain ETF",
       "name_en": "VanEck Data Center Supply Chain ETF",
+      "py": "",
+      "abbr": ""
+    },
+    "usracv": {
+      "code": "racv",
+      "market": "us",
+      "type": "美",
+      "name": "Research Alliance Corporation V - Ordinary Shares",
+      "name_en": "Research Alliance Corporation V - Ordinary Shares",
       "py": "",
       "abbr": ""
     },
@@ -88603,15 +88558,6 @@
       "type": "美",
       "name": "Chicago Atlantic Real Estate Finance, Inc. - Common Stock",
       "name_en": "Chicago Atlantic Real Estate Finance, Inc. - Common Stock",
-      "py": "",
-      "abbr": ""
-    },
-    "usrefr": {
-      "code": "refr",
-      "market": "us",
-      "type": "美",
-      "name": "Research Frontiers Incorporated - Common Stock",
-      "name_en": "Research Frontiers Incorporated - Common Stock",
       "py": "",
       "abbr": ""
     },
@@ -89713,6 +89659,15 @@
       "py": "",
       "abbr": ""
     },
+    "usritr": {
+      "code": "ritr",
+      "market": "us",
+      "type": "美",
+      "name": "Reitar Logtech Holdings Limited - Class A Ordinary Shares",
+      "name_en": "Reitar Logtech Holdings Limited - Class A Ordinary Shares",
+      "py": "",
+      "abbr": ""
+    },
     "usriv": {
       "code": "riv",
       "market": "us",
@@ -90748,15 +90703,6 @@
       "py": "",
       "abbr": ""
     },
-    "usrpid": {
-      "code": "rpid",
-      "market": "us",
-      "type": "美",
-      "name": "Rapid Micro Biosystems, Inc. - Class A Common Stock",
-      "name_en": "Rapid Micro Biosystems, Inc. - Class A Common Stock",
-      "py": "",
-      "abbr": ""
-    },
     "usrpm": {
       "code": "rpm",
       "market": "us",
@@ -91477,15 +91423,6 @@
       "py": "",
       "abbr": ""
     },
-    "usrvmdw": {
-      "code": "rvmdw",
-      "market": "us",
-      "type": "美",
-      "name": "Revolution Medicines, Inc. - Warrant",
-      "name_en": "Revolution Medicines, Inc. - Warrant",
-      "py": "",
-      "abbr": ""
-    },
     "usrvnl": {
       "code": "rvnl",
       "market": "us",
@@ -91702,6 +91639,15 @@
       "py": "",
       "abbr": ""
     },
+    "usrwt_b": {
+      "code": "rwt_b",
+      "market": "us",
+      "type": "美",
+      "name": "Redwood Trust, Inc. 12.00% Junior Series B Participating Cumulative Redeemable Preferred Stock",
+      "name_en": "Redwood Trust, Inc. 12.00% Junior Series B Participating Cumulative Redeemable Preferred Stock",
+      "py": "",
+      "abbr": ""
+    },
     "usrwtn": {
       "code": "rwtn",
       "market": "us",
@@ -91863,15 +91809,6 @@
       "name_en": "Ryde Group Ltd. Class A Ordinary Shares",
       "py": "",
       "abbr": ""
-    },
-    "usryet": {
-      "code": "ryet",
-      "market": "us",
-      "type": "美",
-      "name": "软云科技",
-      "name_en": "Ruanyun Edai Technology Inc. - Ordinary shares",
-      "py": "ruanyunkeji",
-      "abbr": "rykj"
     },
     "usryld": {
       "code": "ryld",
@@ -92347,6 +92284,15 @@
       "type": "美",
       "name": "Strategas Macro Thematic Opportunities ETF",
       "name_en": "Strategas Macro Thematic Opportunities ETF",
+      "py": "",
+      "abbr": ""
+    },
+    "ussamu": {
+      "code": "samu",
+      "market": "us",
+      "type": "美",
+      "name": "Leverage Shares Samsung Group ETF",
+      "name_en": "Leverage Shares Samsung Group ETF",
       "py": "",
       "abbr": ""
     },
@@ -93052,6 +92998,15 @@
       "py": "",
       "abbr": ""
     },
+    "usscfl": {
+      "code": "scfl",
+      "market": "us",
+      "type": "美",
+      "name": "Sterling Capital Large Cap Value Focused Factor ETF",
+      "name_en": "Sterling Capital Large Cap Value Focused Factor ETF",
+      "py": "",
+      "abbr": ""
+    },
     "usscha": {
       "code": "scha",
       "market": "us",
@@ -93421,6 +93376,15 @@
       "py": "",
       "abbr": ""
     },
+    "usscnc": {
+      "code": "scnc",
+      "market": "us",
+      "type": "美",
+      "name": "Sterling Capital North Carolina Intermediate Tax-Free ETF",
+      "name_en": "Sterling Capital North Carolina Intermediate Tax-Free ETF",
+      "py": "",
+      "abbr": ""
+    },
     "usscni": {
       "code": "scni",
       "market": "us",
@@ -93574,6 +93538,15 @@
       "py": "",
       "abbr": ""
     },
+    "usscsv": {
+      "code": "scsv",
+      "market": "us",
+      "type": "美",
+      "name": "Sterling Capital Small Cap Value ETF",
+      "name_en": "Sterling Capital Small Cap Value ETF",
+      "py": "",
+      "abbr": ""
+    },
     "ussctx": {
       "code": "sctx",
       "market": "us",
@@ -93598,6 +93571,15 @@
       "type": "美",
       "name": "Schwab Ultra-Short Income ETF",
       "name_en": "Schwab Ultra-Short Income ETF",
+      "py": "",
+      "abbr": ""
+    },
+    "usscva": {
+      "code": "scva",
+      "market": "us",
+      "type": "美",
+      "name": "Sterling Capital Virginia Intermediate Tax-Free ETF",
+      "name_en": "Sterling Capital Virginia Intermediate Tax-Free ETF",
       "py": "",
       "abbr": ""
     },
@@ -94280,8 +94262,8 @@
       "code": "sepq",
       "market": "us",
       "type": "美",
-      "name": "STF Tactical Growth & Income ETF",
-      "name_en": "STF Tactical Growth & Income ETF",
+      "name": "Shelton Tactical Growth & Income ETF",
+      "name_en": "Shelton Tactical Growth & Income ETF",
       "py": "",
       "abbr": ""
     },
@@ -94707,6 +94689,15 @@
       "name_en": "Somnigroup International Inc. Common Stock",
       "py": "shisuankeji",
       "abbr": "sskj"
+    },
+    "ussgiv": {
+      "code": "sgiv",
+      "market": "us",
+      "type": "美",
+      "name": "Significance Capital Enhanced Alpha ETF",
+      "name_en": "Significance Capital Enhanced Alpha ETF",
+      "py": "",
+      "abbr": ""
     },
     "ussglc": {
       "code": "sglc",
@@ -95405,8 +95396,8 @@
       "code": "silo",
       "market": "us",
       "type": "美",
-      "name": "Silo Pharma, Inc. - Common Stock",
-      "name_en": "Silo Pharma, Inc. - Common Stock",
+      "name": "Silo Innovations, Inc. - Common Stock",
+      "name_en": "Silo Innovations, Inc. - Common Stock",
       "py": "",
       "abbr": ""
     },
@@ -95535,15 +95526,6 @@
       "name_en": "SiriusXM Holdings Inc. - Common Stock",
       "py": "tianlangxingxm",
       "abbr": "tlxxm"
-    },
-    "ussitc": {
-      "code": "sitc",
-      "market": "us",
-      "type": "美",
-      "name": "SITE Centers Corp. Common Stock",
-      "name_en": "SITE Centers Corp. Common Stock",
-      "py": "",
-      "abbr": ""
     },
     "ussite": {
       "code": "site",
@@ -95787,6 +95769,15 @@
       "name_en": "ProShares UltraShort Financials",
       "py": "jinrongguzhishuetf-prosharesliangbeizuokong",
       "abbr": "jrgzsetf-proshareslbzk"
+    },
+    "usskhh": {
+      "code": "skhh",
+      "market": "us",
+      "type": "美",
+      "name": "Leverage Shares SK Group ETF",
+      "name_en": "Leverage Shares SK Group ETF",
+      "py": "",
+      "abbr": ""
     },
     "usskhl": {
       "code": "skhl",
@@ -96085,15 +96076,6 @@
       "py": "",
       "abbr": ""
     },
-    "ussldpw": {
-      "code": "sldpw",
-      "market": "us",
-      "type": "美",
-      "name": "Solid Power, Inc. - Warrant",
-      "name_en": "Solid Power, Inc. - Warrant",
-      "py": "",
-      "abbr": ""
-    },
     "ussldr": {
       "code": "sldr",
       "market": "us",
@@ -96102,15 +96084,6 @@
       "name_en": "Global X Short-Term Treasury Ladder ETF",
       "py": "",
       "abbr": ""
-    },
-    "ussle": {
-      "code": "sle",
-      "market": "us",
-      "type": "美",
-      "name": "萨拉李",
-      "name_en": "Super League Enterprise, Inc. - Common Stock",
-      "py": "salali",
-      "abbr": "sll"
     },
     "usslf": {
       "code": "slf",
@@ -96337,6 +96310,15 @@
       "py": "",
       "abbr": ""
     },
+    "usslte": {
+      "code": "slte",
+      "market": "us",
+      "type": "美",
+      "name": "Slate Medicines, Inc. - Common Stock",
+      "name_en": "Slate Medicines, Inc. - Common Stock",
+      "py": "",
+      "abbr": ""
+    },
     "usslty": {
       "code": "slty",
       "market": "us",
@@ -96361,6 +96343,15 @@
       "type": "美",
       "name": "NEOS Silver High Income ETF",
       "name_en": "NEOS Silver High Income ETF",
+      "py": "",
+      "abbr": ""
+    },
+    "usslvk": {
+      "code": "slvk",
+      "market": "us",
+      "type": "美",
+      "name": "3x Silver ETF",
+      "name_en": "3x Silver ETF",
       "py": "",
       "abbr": ""
     },
@@ -96652,6 +96643,15 @@
       "py": "",
       "abbr": ""
     },
+    "ussmds": {
+      "code": "smds",
+      "market": "us",
+      "type": "美",
+      "name": "DS Smith plc American Depositary Shares, each representing five (5) ordinary shares",
+      "name_en": "DS Smith plc American Depositary Shares, each representing five (5) ordinary shares",
+      "py": "",
+      "abbr": ""
+    },
     "ussmdv": {
       "code": "smdv",
       "market": "us",
@@ -96696,15 +96696,6 @@
       "name_en": "VanEck Semiconductor ETF",
       "py": "bandaotizhishuetf-holdrs",
       "abbr": "bdtzsetf-holdrs"
-    },
-    "ussmhb": {
-      "code": "smhb",
-      "market": "us",
-      "type": "美",
-      "name": "ETRACS Monthly Pay 2x Leveraged Small Cap High Dividend ETN Series B",
-      "name_en": "ETRACS Monthly Pay 2x Leveraged Small Cap High Dividend ETN Series B",
-      "py": "",
-      "abbr": ""
     },
     "ussmhc": {
       "code": "smhc",
@@ -97462,15 +97453,6 @@
       "py": "",
       "abbr": ""
     },
-    "ussnus_h": {
-      "code": "snus_h",
-      "market": "us",
-      "type": "美",
-      "name": "Santander Holdings USA, Inc. Depositary Shares, Each Representing a 1/1,000th Interest in a Share of Fixed-Rate Reset Non-Cumulative Perpetual Preferred Stock, Series H",
-      "name_en": "Santander Holdings USA, Inc. Depositary Shares, Each Representing a 1/1,000th Interest in a Share of Fixed-Rate Reset Non-Cumulative Perpetual Preferred Stock, Series H",
-      "py": "",
-      "abbr": ""
-    },
     "ussnwv": {
       "code": "snwv",
       "market": "us",
@@ -97921,15 +97903,6 @@
       "py": "",
       "abbr": ""
     },
-    "ussovf": {
-      "code": "sovf",
-      "market": "us",
-      "type": "美",
-      "name": "Aligned Pathway Flourishing ETF",
-      "name_en": "Aligned Pathway Flourishing ETF",
-      "py": "",
-      "abbr": ""
-    },
     "ussowg": {
       "code": "sowg",
       "market": "us",
@@ -98035,6 +98008,15 @@
       "type": "美",
       "name": "Horizon Kinetics SPAC Active ETF",
       "name_en": "Horizon Kinetics SPAC Active ETF",
+      "py": "",
+      "abbr": ""
+    },
+    "usspat": {
+      "code": "spat",
+      "market": "us",
+      "type": "美",
+      "name": "Tradr Triple Threat 2X Long Space Daily ETF",
+      "name_en": "Tradr Triple Threat 2X Long Space Daily ETF",
       "py": "",
       "abbr": ""
     },
@@ -99019,6 +99001,15 @@
       "py": "",
       "abbr": ""
     },
+    "usspyb": {
+      "code": "spyb",
+      "market": "us",
+      "type": "美",
+      "name": "State Street S&P 500 Laddered 10% Buffer ETF",
+      "name_en": "State Street S&P 500 Laddered 10% Buffer ETF",
+      "py": "",
+      "abbr": ""
+    },
     "usspyc": {
       "code": "spyc",
       "market": "us",
@@ -99070,6 +99061,15 @@
       "type": "美",
       "name": "State Street SPDR Portfolio S&P 500 ETF",
       "name_en": "State Street SPDR Portfolio S&P 500 ETF",
+      "py": "",
+      "abbr": ""
+    },
+    "usspyp": {
+      "code": "spyp",
+      "market": "us",
+      "type": "美",
+      "name": "State Street US Equity Premium Yield ETF",
+      "name_en": "State Street US Equity Premium Yield ETF",
       "py": "",
       "abbr": ""
     },
@@ -99437,8 +99437,8 @@
       "code": "srv",
       "market": "us",
       "type": "美",
-      "name": "NXG Cushing Midstream Energy Fund Common Shares of Beneficial Interest",
-      "name_en": "NXG Cushing Midstream Energy Fund Common Shares of Beneficial Interest",
+      "name": "NXG Cushing Energy Infrastructure Fund Common Shares of Beneficial Interest",
+      "name_en": "NXG Cushing Energy Infrastructure Fund Common Shares of Beneficial Interest",
       "py": "",
       "abbr": ""
     },
@@ -99703,15 +99703,6 @@
       "py": "",
       "abbr": ""
     },
-    "ussst": {
-      "code": "sst",
-      "market": "us",
-      "type": "美",
-      "name": "System1, Inc. Class A Common Stock",
-      "name_en": "System1, Inc. Class A Common Stock",
-      "py": "",
-      "abbr": ""
-    },
     "ussstk": {
       "code": "sstk",
       "market": "us",
@@ -99855,15 +99846,6 @@
       "name_en": "STERIS plc (Ireland) Ordinary Shares",
       "py": "sitairuiyiliao",
       "abbr": "stryl"
-    },
-    "usstem": {
-      "code": "stem",
-      "market": "us",
-      "type": "美",
-      "name": "Stem, Inc. Class A Common Stock",
-      "name_en": "Stem, Inc. Class A Common Stock",
-      "py": "",
-      "abbr": ""
     },
     "ussten": {
       "code": "sten",
@@ -100270,6 +100252,15 @@
       "py": "",
       "abbr": ""
     },
+    "usstsy": {
+      "code": "stsy",
+      "market": "us",
+      "type": "美",
+      "name": "iShares Systematic Treasury Active ETF",
+      "name_en": "iShares Systematic Treasury Active ETF",
+      "py": "",
+      "abbr": ""
+    },
     "usstt": {
       "code": "stt",
       "market": "us",
@@ -100591,6 +100582,15 @@
       "type": "美",
       "name": "Sunrise Realty Trust, Inc. - Common Stock",
       "name_en": "Sunrise Realty Trust, Inc. - Common Stock",
+      "py": "",
+      "abbr": ""
+    },
+    "ussupa": {
+      "code": "supa",
+      "market": "us",
+      "type": "美",
+      "name": "Superplanet, Inc. - Common Stock",
+      "name_en": "Superplanet, Inc. - Common Stock",
       "py": "",
       "abbr": ""
     },
@@ -101247,7 +101247,7 @@
       "market": "us",
       "type": "美",
       "name": "西思科公司",
-      "name_en": "Sysco Corporation Common Stock",
+      "name_en": "Sysco Holdings Corporation Common Stock",
       "py": "xisikegongsi",
       "abbr": "xskgs"
     },
@@ -101372,8 +101372,8 @@
       "code": "tack",
       "market": "us",
       "type": "美",
-      "name": "Fairlead Tactical Sector ETF",
-      "name_en": "Fairlead Tactical Sector ETF",
+      "name": "Amplify Fairlead Tactical Sector ETF",
+      "name_en": "Amplify Fairlead Tactical Sector ETF",
       "py": "",
       "abbr": ""
     },
@@ -101482,6 +101482,15 @@
       "type": "美",
       "name": "Cambria Tail Risk ETF",
       "name_en": "Cambria Tail Risk ETF",
+      "py": "",
+      "abbr": ""
+    },
+    "ustaiv": {
+      "code": "taiv",
+      "market": "us",
+      "type": "美",
+      "name": "Transamerica International Equity Active ETF",
+      "name_en": "Transamerica International Equity Active ETF",
       "py": "",
       "abbr": ""
     },
@@ -101878,6 +101887,15 @@
       "type": "美",
       "name": "F/m US Treasury 3 Month Bill Fund",
       "name_en": "F/m US Treasury 3 Month Bill Fund",
+      "py": "",
+      "abbr": ""
+    },
+    "ustbit": {
+      "code": "tbit",
+      "market": "us",
+      "type": "美",
+      "name": "21shares Bitcoin ETF",
+      "name_en": "21shares Bitcoin ETF",
       "py": "",
       "abbr": ""
     },
@@ -102547,15 +102565,6 @@
       "py": "",
       "abbr": ""
     },
-    "ustech": {
-      "code": "tech",
-      "market": "us",
-      "type": "美",
-      "name": "Bio-Techne Corp - Common Stock",
-      "name_en": "Bio-Techne Corp - Common Stock",
-      "py": "",
-      "abbr": ""
-    },
     "usteck": {
       "code": "teck",
       "market": "us",
@@ -102589,15 +102598,6 @@
       "type": "美",
       "name": "Tectonic Therapeutic, Inc. - Common Stock",
       "name_en": "Tectonic Therapeutic, Inc. - Common Stock",
-      "py": "",
-      "abbr": ""
-    },
-    "ustecy": {
-      "code": "tecy",
-      "market": "us",
-      "type": "美",
-      "name": "GraniteShares YieldBOOST Technology ETF",
-      "name_en": "GraniteShares YieldBOOST Technology ETF",
       "py": "",
       "abbr": ""
     },
@@ -103132,24 +103132,6 @@
       "py": "",
       "abbr": ""
     },
-    "ustghl": {
-      "code": "tghl",
-      "market": "us",
-      "type": "美",
-      "name": "The GrowHub Limited - Class A Ordinary Shares",
-      "name_en": "The GrowHub Limited - Class A Ordinary Shares",
-      "py": "",
-      "abbr": ""
-    },
-    "ustgl": {
-      "code": "tgl",
-      "market": "us",
-      "type": "美",
-      "name": "Treasure Global Inc. - Common Stock",
-      "name_en": "Treasure Global Inc. - Common Stock",
-      "py": "",
-      "abbr": ""
-    },
     "ustglb": {
       "code": "tglb",
       "market": "us",
@@ -103390,15 +103372,6 @@
       "type": "美",
       "name": "ROBO Global Artificial Intelligence ETF",
       "name_en": "ROBO Global Artificial Intelligence ETF",
-      "py": "",
-      "abbr": ""
-    },
-    "usthnr": {
-      "code": "thnr",
-      "market": "us",
-      "type": "美",
-      "name": "Amplify Weight Loss Drug & Treatment ETF",
-      "name_en": "Amplify Weight Loss Drug & Treatment ETF",
       "py": "",
       "abbr": ""
     },
@@ -104203,6 +104176,15 @@
       "py": "",
       "abbr": ""
     },
+    "ustlwr": {
+      "code": "tlwr",
+      "market": "us",
+      "type": "美",
+      "name": "Talawar Tx Inc. - Common stock",
+      "name_en": "Talawar Tx Inc. - Common stock",
+      "py": "",
+      "abbr": ""
+    },
     "ustlx": {
       "code": "tlx",
       "market": "us",
@@ -104419,6 +104401,15 @@
       "py": "",
       "abbr": ""
     },
+    "ustmkr": {
+      "code": "tmkr",
+      "market": "us",
+      "type": "美",
+      "name": "TIME Korea Active ETF",
+      "name_en": "TIME Korea Active ETF",
+      "py": "",
+      "abbr": ""
+    },
     "ustmlp": {
       "code": "tmlp",
       "market": "us",
@@ -104473,12 +104464,30 @@
       "py": "",
       "abbr": ""
     },
+    "ustmqq": {
+      "code": "tmqq",
+      "market": "us",
+      "type": "美",
+      "name": "TIME Nasdaq Active ETF",
+      "name_en": "TIME Nasdaq Active ETF",
+      "py": "",
+      "abbr": ""
+    },
     "ustms": {
       "code": "tms",
       "market": "us",
       "type": "美",
       "name": "Teamshares Inc. - Common Stock",
       "name_en": "Teamshares Inc. - Common Stock",
+      "py": "",
+      "abbr": ""
+    },
+    "ustmsd": {
+      "code": "tmsd",
+      "market": "us",
+      "type": "美",
+      "name": "Thornburg Short Municipal Income ETF",
+      "name_en": "Thornburg Short Municipal Income ETF",
       "py": "",
       "abbr": ""
     },
@@ -104497,15 +104506,6 @@
       "type": "美",
       "name": "T. Rowe Price Small-Mid Cap ETF",
       "name_en": "T. Rowe Price Small-Mid Cap ETF",
-      "py": "",
-      "abbr": ""
-    },
-    "ustmsww": {
-      "code": "tmsww",
-      "market": "us",
-      "type": "美",
-      "name": "Teamshares Inc. - Warrants",
-      "name_en": "Teamshares Inc. - Warrants",
       "py": "",
       "abbr": ""
     },
@@ -104533,6 +104533,15 @@
       "type": "美",
       "name": "Spartacus Acquisition Corp. II - Warrants",
       "name_en": "Spartacus Acquisition Corp. II - Warrants",
+      "py": "",
+      "abbr": ""
+    },
+    "ustmun": {
+      "code": "tmun",
+      "market": "us",
+      "type": "美",
+      "name": "Thornburg Municipal Income ETF",
+      "name_en": "Thornburg Municipal Income ETF",
       "py": "",
       "abbr": ""
     },
@@ -104587,15 +104596,6 @@
       "type": "美",
       "name": "Thrivent Mid Cap Value ETF",
       "name_en": "Thrivent Mid Cap Value ETF",
-      "py": "",
-      "abbr": ""
-    },
-    "ustmyy": {
-      "code": "tmyy",
-      "market": "us",
-      "type": "美",
-      "name": "GraniteShares YieldBOOST TSM ETF",
-      "name_en": "GraniteShares YieldBOOST TSM ETF",
       "py": "",
       "abbr": ""
     },
@@ -104866,6 +104866,15 @@
       "type": "美",
       "name": "Kartoon Studios, Inc. Common Stock",
       "name_en": "Kartoon Studios, Inc. Common Stock",
+      "py": "",
+      "abbr": ""
+    },
+    "ustooo": {
+      "code": "tooo",
+      "market": "us",
+      "type": "美",
+      "name": "Corgi Bloomberg 2000 ETF",
+      "name_en": "Corgi Bloomberg 2000 ETF",
       "py": "",
       "abbr": ""
     },
@@ -105499,15 +105508,6 @@
       "py": "tangmuxun-lutou",
       "abbr": "tmx-lt"
     },
-    "ustrib": {
-      "code": "trib",
-      "market": "us",
-      "type": "美",
-      "name": "Trinity Biotech plc - American Depositary Shares",
-      "name_en": "Trinity Biotech plc - American Depositary Shares",
-      "py": "",
-      "abbr": ""
-    },
     "ustril": {
       "code": "tril",
       "market": "us",
@@ -105550,6 +105550,15 @@
       "type": "美",
       "name": "Direxion Trillions ETF",
       "name_en": "Direxion Trillions ETF",
+      "py": "",
+      "abbr": ""
+    },
+    "ustrln": {
+      "code": "trln",
+      "market": "us",
+      "type": "美",
+      "name": "Treeline Biosciences, Inc.  - Common Stock",
+      "name_en": "Treeline Biosciences, Inc.  - Common Stock",
       "py": "",
       "abbr": ""
     },
@@ -106165,6 +106174,15 @@
       "py": "",
       "abbr": ""
     },
+    "ustsgb": {
+      "code": "tsgb",
+      "market": "us",
+      "type": "美",
+      "name": "Treasure Global Inc. - Common Stock",
+      "name_en": "Treasure Global Inc. - Common Stock",
+      "py": "",
+      "abbr": ""
+    },
     "ustsha": {
       "code": "tsha",
       "market": "us",
@@ -106525,15 +106543,6 @@
       "py": "",
       "abbr": ""
     },
-    "ustsyw": {
-      "code": "tsyw",
-      "market": "us",
-      "type": "美",
-      "name": "Roundhill Treasury Bond WeeklyPay ETF",
-      "name_en": "Roundhill Treasury Bond WeeklyPay ETF",
-      "py": "",
-      "abbr": ""
-    },
     "ustsyx": {
       "code": "tsyx",
       "market": "us",
@@ -106756,15 +106765,6 @@
       "type": "美",
       "name": "Simplify Short Term Treasury Futures Strategy ETF",
       "name_en": "Simplify Short Term Treasury Futures Strategy ETF",
-      "py": "",
-      "abbr": ""
-    },
-    "ustug": {
-      "code": "tug",
-      "market": "us",
-      "type": "美",
-      "name": "STF Tactical Growth ETF",
-      "name_en": "STF Tactical Growth ETF",
       "py": "",
       "abbr": ""
     },
@@ -107587,15 +107587,6 @@
       "py": "youbu",
       "abbr": "yb"
     },
-    "usubew": {
-      "code": "ubew",
-      "market": "us",
-      "type": "美",
-      "name": "Roundhill UBER WeeklyPay ETF",
-      "name_en": "Roundhill UBER WeeklyPay ETF",
-      "py": "",
-      "abbr": ""
-    },
     "usubiq": {
       "code": "ubiq",
       "market": "us",
@@ -107722,15 +107713,6 @@
       "py": "",
       "abbr": ""
     },
-    "usucib": {
-      "code": "ucib",
-      "market": "us",
-      "type": "美",
-      "name": "ETRACS UBS Bloomberg Constant Maturity Commodity Index (CMCI) Total Return ETN Series B due April 5, 2038",
-      "name_en": "ETRACS UBS Bloomberg Constant Maturity Commodity Index (CMCI) Total Return ETN Series B due April 5, 2038",
-      "py": "",
-      "abbr": ""
-    },
     "usucl": {
       "code": "ucl",
       "market": "us",
@@ -107800,15 +107782,6 @@
       "type": "美",
       "name": "Innovator U.S. Equity Ultra Buffer ETF - December",
       "name_en": "Innovator U.S. Equity Ultra Buffer ETF - December",
-      "py": "",
-      "abbr": ""
-    },
-    "usudi": {
-      "code": "udi",
-      "market": "us",
-      "type": "美",
-      "name": "USCF Dividend Income Fund",
-      "name_en": "USCF Dividend Income Fund",
       "py": "",
       "abbr": ""
     },
@@ -108307,15 +108280,6 @@
       "py": "liandian",
       "abbr": "ld"
     },
-    "usumcu": {
-      "code": "umcu",
-      "market": "us",
-      "type": "美",
-      "name": "Tradr 2X Long UMC Daily ETF",
-      "name_en": "Tradr 2X Long UMC Daily ETF",
-      "py": "",
-      "abbr": ""
-    },
     "usumcx": {
       "code": "umcx",
       "market": "us",
@@ -108448,15 +108412,6 @@
       "type": "美",
       "name": "Direxion Daily UNH Bull 2X ETF",
       "name_en": "Direxion Daily UNH Bull 2X ETF",
-      "py": "",
-      "abbr": ""
-    },
-    "usunhw": {
-      "code": "unhw",
-      "market": "us",
-      "type": "美",
-      "name": "Roundhill UNH WeeklyPay ETF",
-      "name_en": "Roundhill UNH WeeklyPay ETF",
       "py": "",
       "abbr": ""
     },
@@ -108637,15 +108592,6 @@
       "type": "美",
       "name": "Xtrackers US Green Infrastructure Select Equity ETF",
       "name_en": "Xtrackers US Green Infrastructure Select Equity ETF",
-      "py": "",
-      "abbr": ""
-    },
-    "usupld": {
-      "code": "upld",
-      "market": "us",
-      "type": "美",
-      "name": "Upland Software, Inc. - Common Stock",
-      "name_en": "Upland Software, Inc. - Common Stock",
       "py": "",
       "abbr": ""
     },
@@ -109711,12 +109657,12 @@
       "py": "",
       "abbr": ""
     },
-    "usux": {
-      "code": "ux",
+    "usuwtu": {
+      "code": "uwtu",
       "market": "us",
       "type": "美",
-      "name": "Roundhill Uranium ETF",
-      "name_en": "Roundhill Uranium ETF",
+      "name": "Medium-Term Senior Notes, Series N, REX 3x Long Crude Oil No K-1 ETNs linked to the MerQube WTI Crude Futures Enhanced Index due December 7, 2046",
+      "name_en": "Medium-Term Senior Notes, Series N, REX 3x Long Crude Oil No K-1 ETNs linked to the MerQube WTI Crude Futures Enhanced Index due December 7, 2046",
       "py": "",
       "abbr": ""
     },
@@ -109933,24 +109879,6 @@
       "type": "美",
       "name": "VegaShares US Equity Autocallable Income ETF",
       "name_en": "VegaShares US Equity Autocallable Income ETF",
-      "py": "",
-      "abbr": ""
-    },
-    "usval": {
-      "code": "val",
-      "market": "us",
-      "type": "美",
-      "name": "华仕伯",
-      "name_en": "Valaris Limited Common Shares",
-      "py": "huashibo",
-      "abbr": "hsb"
-    },
-    "usval_ws": {
-      "code": "val_ws",
-      "market": "us",
-      "type": "美",
-      "name": "Valaris Limited Warrants",
-      "name_en": "Valaris Limited Warrants",
       "py": "",
       "abbr": ""
     },
@@ -110554,15 +110482,6 @@
       "type": "美",
       "name": "Velocity Financial, Inc. Common Stock",
       "name_en": "Velocity Financial, Inc. Common Stock",
-      "py": "",
-      "abbr": ""
-    },
-    "usvell": {
-      "code": "vell",
-      "market": "us",
-      "type": "美",
-      "name": "Defiance Daily Target 2X Long VELO ETF",
-      "name_en": "Defiance Daily Target 2X Long VELO ETF",
       "py": "",
       "abbr": ""
     },
@@ -111430,6 +111349,15 @@
       "py": "",
       "abbr": ""
     },
+    "usvlox": {
+      "code": "vlox",
+      "market": "us",
+      "type": "美",
+      "name": "Tradr 2X Long VLO Daily ETF",
+      "name_en": "Tradr 2X Long VLO Daily ETF",
+      "py": "",
+      "abbr": ""
+    },
     "usvlrs": {
       "code": "vlrs",
       "market": "us",
@@ -111517,15 +111445,6 @@
       "type": "美",
       "name": "Vision Marine Technologies Inc. - Common Shares",
       "name_en": "Vision Marine Technologies Inc. - Common Shares",
-      "py": "",
-      "abbr": ""
-    },
-    "usvmax": {
-      "code": "vmax",
-      "market": "us",
-      "type": "美",
-      "name": "Hartford US Value ETF",
-      "name_en": "Hartford US Value ETF",
       "py": "",
       "abbr": ""
     },
@@ -112780,6 +112699,15 @@
       "py": "",
       "abbr": ""
     },
+    "usvusm": {
+      "code": "vusm",
+      "market": "us",
+      "type": "美",
+      "name": "Vanguard U.S. Small-Mid Cap Active ETF",
+      "name_en": "Vanguard U.S. Small-Mid Cap Active ETF",
+      "py": "",
+      "abbr": ""
+    },
     "usvusv": {
       "code": "vusv",
       "market": "us",
@@ -113058,6 +112986,15 @@
       "name_en": "Wah Fu Education & Technology Group Ltd. - Ordinary Shares",
       "py": "huafujiaoyukeji",
       "abbr": "hfjykj"
+    },
+    "uswagi": {
+      "code": "wagi",
+      "market": "us",
+      "type": "美",
+      "name": "WisdomTree AI Infrastructure Fund",
+      "name_en": "WisdomTree AI Infrastructure Fund",
+      "py": "",
+      "abbr": ""
     },
     "uswagn": {
       "code": "wagn",
@@ -113626,15 +113563,6 @@
       "py": "weizhounengyuan",
       "abbr": "wzny"
     },
-    "usweed": {
-      "code": "weed",
-      "market": "us",
-      "type": "美",
-      "name": "Roundhill Cannabis ETF",
-      "name_en": "Roundhill Cannabis ETF",
-      "py": "",
-      "abbr": ""
-    },
     "usweei": {
       "code": "weei",
       "market": "us",
@@ -113974,15 +113902,6 @@
       "type": "美",
       "name": "WhiteHorse Finance, Inc. - Closed End Fund",
       "name_en": "WhiteHorse Finance, Inc. - Closed End Fund",
-      "py": "",
-      "abbr": ""
-    },
-    "uswhfcl": {
-      "code": "whfcl",
-      "market": "us",
-      "type": "美",
-      "name": "WhiteHorse Finance, Inc. - 7.875% Notes due 2028",
-      "name_en": "WhiteHorse Finance, Inc. - 7.875% Notes due 2028",
       "py": "",
       "abbr": ""
     },
@@ -114472,6 +114391,15 @@
       "py": "",
       "abbr": ""
     },
+    "uswntn": {
+      "code": "wntn",
+      "market": "us",
+      "type": "美",
+      "name": "Winton Managed Futures ETF",
+      "name_en": "Winton Managed Futures ETF",
+      "py": "",
+      "abbr": ""
+    },
     "uswntr": {
       "code": "wntr",
       "market": "us",
@@ -114613,6 +114541,15 @@
       "type": "美",
       "name": "WISeQey Corp - Ordinary Shares",
       "name_en": "WISeQey Corp - Ordinary Shares",
+      "py": "",
+      "abbr": ""
+    },
+    "uswqlc": {
+      "code": "wqlc",
+      "market": "us",
+      "type": "美",
+      "name": "Wermers Quantitative U.S. Large Cap ETF",
+      "name_en": "Wermers Quantitative U.S. Large Cap ETF",
       "py": "",
       "abbr": ""
     },
@@ -115219,6 +115156,15 @@
       "py": "",
       "abbr": ""
     },
+    "uswun": {
+      "code": "wun",
+      "market": "us",
+      "type": "美",
+      "name": "Corgi Bloomberg U.S. 100 ETF",
+      "name_en": "Corgi Bloomberg U.S. 100 ETF",
+      "py": "",
+      "abbr": ""
+    },
     "uswve": {
       "code": "wve",
       "market": "us",
@@ -115342,15 +115288,6 @@
       "type": "美",
       "name": "WhiteFiber, Inc. - Ordinary Shares",
       "name_en": "WhiteFiber, Inc. - Ordinary Shares",
-      "py": "",
-      "abbr": ""
-    },
-    "uswyfl": {
-      "code": "wyfl",
-      "market": "us",
-      "type": "美",
-      "name": "Defiance Daily Target 2X Long WYFI ETF",
-      "name_en": "Defiance Daily Target 2X Long WYFI ETF",
       "py": "",
       "abbr": ""
     },
@@ -115579,15 +115516,6 @@
       "py": "",
       "abbr": ""
     },
-    "usxbox": {
-      "code": "xbox",
-      "market": "us",
-      "type": "美",
-      "name": "Roundhill Ultra Short Duration No Dividend Target ETF",
-      "name_en": "Roundhill Ultra Short Duration No Dividend Target ETF",
-      "py": "",
-      "abbr": ""
-    },
     "usxbp": {
       "code": "xbp",
       "market": "us",
@@ -115684,6 +115612,15 @@
       "type": "美",
       "name": "AB US Equity ETF",
       "name_en": "AB US Equity ETF",
+      "py": "",
+      "abbr": ""
+    },
+    "usxclo": {
+      "code": "xclo",
+      "market": "us",
+      "type": "美",
+      "name": "PGIM Investment Grade CLO ETF",
+      "name_en": "PGIM Investment Grade CLO ETF",
       "py": "",
       "abbr": ""
     },
@@ -115891,15 +115828,6 @@
       "type": "美",
       "name": "Corgi Europe Equities 2x Daily ETF",
       "name_en": "Corgi Europe Equities 2x Daily ETF",
-      "py": "",
-      "abbr": ""
-    },
-    "usxey": {
-      "code": "xey",
-      "market": "us",
-      "type": "美",
-      "name": "GraniteShares YieldBOOST Ether ETF",
-      "name_en": "GraniteShares YieldBOOST Ether ETF",
       "py": "",
       "abbr": ""
     },
@@ -116992,15 +116920,6 @@
       "py": "",
       "abbr": ""
     },
-    "usxpon": {
-      "code": "xpon",
-      "market": "us",
-      "type": "美",
-      "name": "Expion Energy, Inc. - Common Stock",
-      "name_en": "Expion Energy, Inc. - Common Stock",
-      "py": "",
-      "abbr": ""
-    },
     "usxpp": {
       "code": "xpp",
       "market": "us",
@@ -117016,6 +116935,15 @@
       "type": "美",
       "name": "Expro Ltd Ordinary Shares",
       "name_en": "Expro Ltd Ordinary Shares",
+      "py": "",
+      "abbr": ""
+    },
+    "usxpu": {
+      "code": "xpu",
+      "market": "us",
+      "type": "美",
+      "name": "KICK CPU Index ETF",
+      "name_en": "KICK CPU Index ETF",
       "py": "",
       "abbr": ""
     },
@@ -117122,8 +117050,8 @@
       "code": "xrpi",
       "market": "us",
       "type": "美",
-      "name": "Volatility Shares Trust XRP ETF",
-      "name_en": "Volatility Shares Trust XRP ETF",
+      "name": "XRP ETF",
+      "name_en": "XRP ETF",
       "py": "",
       "abbr": ""
     },
@@ -117595,6 +117523,15 @@
       "py": "",
       "abbr": ""
     },
+    "usxvai": {
+      "code": "xvai",
+      "market": "us",
+      "type": "美",
+      "name": "FT Vest ANT & Target Income ETF",
+      "name_en": "FT Vest ANT & Target Income ETF",
+      "py": "",
+      "abbr": ""
+    },
     "usxvap": {
       "code": "xvap",
       "market": "us",
@@ -117937,30 +117874,12 @@
       "py": "",
       "abbr": ""
     },
-    "usybst": {
-      "code": "ybst",
-      "market": "us",
-      "type": "美",
-      "name": "GraniteShares YieldBoost Single Stock Universe ETF",
-      "name_en": "GraniteShares YieldBoost Single Stock Universe ETF",
-      "py": "",
-      "abbr": ""
-    },
     "usybtc": {
       "code": "ybtc",
       "market": "us",
       "type": "美",
       "name": "Roundhill Bitcoin Covered Call Strategy ETF",
       "name_en": "Roundhill Bitcoin Covered Call Strategy ETF",
-      "py": "",
-      "abbr": ""
-    },
-    "usybty": {
-      "code": "ybty",
-      "market": "us",
-      "type": "美",
-      "name": "GraniteShares YieldBoost TopYielders ETF",
-      "name_en": "GraniteShares YieldBoost TopYielders ETF",
       "py": "",
       "abbr": ""
     },
@@ -119428,6 +119347,15 @@
       "type": "美",
       "name": "Zymeworks Inc. - Common Stock",
       "name_en": "Zymeworks Inc. - Common Stock",
+      "py": "",
+      "abbr": ""
+    },
+    "uszymx": {
+      "code": "zymx",
+      "market": "us",
+      "type": "美",
+      "name": "JBDI Holdings Limited - Class A Ordinary Shares",
+      "name_en": "JBDI Holdings Limited - Class A Ordinary Shares",
       "py": "",
       "abbr": ""
     },

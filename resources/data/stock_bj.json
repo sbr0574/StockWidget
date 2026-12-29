@@ -1,5 +1,5 @@
 {
-  "last_update": "2026-11-30",
+  "last_update": "2026-12-25",
   "codes": {
     "bj920000": {
       "code": "920000",
@@ -649,6 +649,15 @@
       "py": "jiachenzhineng",
       "abbr": "jczn"
     },
+    "bj920097": {
+      "code": "920097",
+      "market": "bj",
+      "type": "京",
+      "name": "泓毅股份",
+      "name_en": "",
+      "py": "hongyigufen",
+      "abbr": "hygf"
+    },
     "bj920098": {
       "code": "920098",
       "market": "bj",
@@ -738,6 +747,15 @@
       "name_en": "BALANCE",
       "py": "balanshi",
       "abbr": "bls"
+    },
+    "bj920113": {
+      "code": "920113",
+      "market": "bj",
+      "type": "京",
+      "name": "邦泽创科",
+      "name_en": "",
+      "py": "bangzechuangke",
+      "abbr": "bzck"
     },
     "bj920116": {
       "code": "920116",
@@ -1391,10 +1409,10 @@
       "code": "920229",
       "market": "bj",
       "type": "京",
-      "name": "XD世纪数",
+      "name": "世纪数码",
       "name_en": "",
-      "py": "xdshijishu",
-      "abbr": "xdsjs"
+      "py": "shijishuma",
+      "abbr": "sjsm"
     },
     "bj920230": {
       "code": "920230",
@@ -1710,6 +1728,15 @@
       "name_en": "",
       "py": "julegufen",
       "abbr": "jlgf"
+    },
+    "bj920319": {
+      "code": "920319",
+      "market": "bj",
+      "type": "京",
+      "name": "天广实",
+      "name_en": "",
+      "py": "tianguangshi",
+      "abbr": "tgs"
     },
     "bj920339": {
       "code": "920339",
