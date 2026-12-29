@@ -230,34 +230,22 @@ class StorageSettingsTests(SettingsTestCase):
         self.assertTrue((target / "cache" / "history.sqlite3").is_file())
         self.assertTrue(history.database.is_file())
 
-    def test_reselect_current_directory_consolidates_old_cache_and_allows_clear_before_restart(self):
-        from stockwidget.core import config_store
-
-        target = Path(config_store.config_paths()).resolve()
-        legacy = target.parent / "旧缓存"
-        self.enterContext(patch.object(config_store, "_active_cache_root", str(legacy)))
-        self.enterContext(patch("stockwidget.app.config_paths", return_value=str(target)))
+    def test_reselect_current_directory_skips_copy_and_restart_notice(self):
         owner = StorageApp()
         self.addCleanup(delete, owner)
         dialog, owner.win = self._make_dialog(app=owner)
-        history = owner.win.history.cache
-        self.assertEqual(history.directory, legacy / "cache")
-        self.assertIn("旧版", dialog.ui.data_directory_status.text())
-        history.fetcher = Mock(return_value=BarResult(sample_bars()))
-        history.get(A_SHARE, "daily")
-        with (patch.object(config_store, "_save_location") as save,
-              patch("stockwidget.ui.settings.groups.QFileDialog.getExistingDirectory", return_value=str(target)),
-              patch.object(QMessageBox, "warning") as warning):
-            dialog.ui.btn_data_directory.click()
-            warning.assert_not_called()
-            save.assert_called_once_with(target)
-        self.assertIn("重启", dialog.ui.data_directory_status.text())
-        self.assertEqual(owner.pending_data_directory, str(target))
-        self.assertTrue((target / "cache" / "history.sqlite3").is_file())
-        self.assertTrue(history.database.is_file())
-        dialog.ui.btn_clear_cache.click()
-        self.assertFalse((target / "cache" / "history.sqlite3").exists())
-        self.assertFalse(history.database.exists())
+        for pending in (None, str(owner.win.history.cache.directory.parent.parent / "新目录")):
+            owner.pending_data_directory = pending
+            owner.save_state_changed.emit()
+            current = dialog.ui.data_directory.text()
+            message = dialog.ui.data_directory_status.text()
+            with (patch.object(owner, "change_data_directory") as change,
+                  patch("stockwidget.ui.settings.groups.QFileDialog.getExistingDirectory", return_value=current)):
+                dialog.ui.btn_data_directory.click()
+                change.assert_not_called()
+            self.assertEqual(owner.pending_data_directory, pending)
+            self.assertEqual(dialog.ui.data_directory_status.text(), message)
+            self.assertEqual("重启" in message, bool(pending))
 
     def test_migration_runs_off_gui_and_commits_latest_preferences_after_copy(self):
         from stockwidget.core import config_store

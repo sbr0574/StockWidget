@@ -55,11 +55,11 @@ Function .onInit
   !endif
   StrCpy $DataDir "$APPDATA\StockWidget"
   ${If} ${FileExists} "$INSTDIR\${LOCATION}"
-    ReadINIStr $DataDir "$INSTDIR\${LOCATION}" "StockWidget" "Configuration"
+    ReadINIStr $DataDir "$INSTDIR\${LOCATION}" "StockWidget" "DataDirectory"
   ${EndIf}
   ${GetParameters} $0
   ClearErrors
-  ${GetOptions} $0 "/CONFIG=" $1
+  ${GetOptions} $0 "/DATA=" $1
   ${IfNot} ${Errors}
     StrCpy $DataDir $1
   ${EndIf}
@@ -160,17 +160,10 @@ Section "StockWidget"
   Call ValidateStorage
   SetOutPath "$INSTDIR"
   File /r "${PAYLOAD}\*"
-  ; 原地重装时保留旧版位置记录，待用户在应用中合并已有缓存。
-  StrCpy $0 ""
-  ${If} ${FileExists} "$INSTDIR\${LOCATION}"
-    ReadINIStr $0 "$INSTDIR\${LOCATION}" "StockWidget" "Configuration"
-  ${EndIf}
   ClearErrors
-  ${If} $0 != $DataDir
-    FileOpen $0 "$INSTDIR\${LOCATION}" w
-    FileWriteUTF16LE /BOM $0 "[StockWidget]$\r$\nConfiguration=$DataDir$\r$\n"
-    FileClose $0
-  ${EndIf}
+  FileOpen $0 "$INSTDIR\${LOCATION}" w
+  FileWriteUTF16LE /BOM $0 "[StockWidget]$\r$\nDataDirectory=$DataDir$\r$\n"
+  FileClose $0
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   ${If} ${Errors}
     MessageBox MB_OK|MB_ICONSTOP "无法写入安装信息，请检查目录权限与剩余空间。" /SD IDOK

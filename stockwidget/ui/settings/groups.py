@@ -25,7 +25,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from stockwidget.core.config_store import cache_root, config_paths, format_byte_size
+from stockwidget.core.config_store import config_paths, format_byte_size
 from stockwidget.core.updates import DEVELOPMENT, STABLE
 from stockwidget.core.view_options import (
     MAX_TASKBAR_ROWS,
@@ -689,8 +689,6 @@ class DataDirectorySettings(_SettingsGroup):
         message = self.app.save_error if self.app is not None else ""
         if not message and pending:
             message = "目录已复制，重启后使用新位置。重启前的缓存和日志仍保存在原目录。"
-        elif not message and cache_root() != config_paths():
-            message = "正在使用旧版的独立缓存。重新选择数据目录即可合并，原文件会保留。"
         self.status.setText(message)
         self.status.setVisible(bool(self.status.text()))
         self._refresh_cache_size()
@@ -699,7 +697,7 @@ class DataDirectorySettings(_SettingsGroup):
         if self._moving:
             return
         path = QFileDialog.getExistingDirectory(self.group, "选择数据目录", self.path.text())
-        if not path:
+        if not path or os.path.normcase(path) == os.path.normcase(self.path.text()):
             return
         self._moving = True
         self.group.setEnabled(False)

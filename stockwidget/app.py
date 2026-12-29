@@ -16,7 +16,7 @@ import resources.resources_rc  # noqa: F401  加载 Qt 内嵌资源（图标、�
 
 from stockwidget.constants import APP_NAME, APP_VERSION, CONFIG_FILE, DEFAULT_APP_ICON
 from stockwidget.core.config_store import (
-    CLEAR_BACKUP, CONFIG_BACKUP, INSTALL_LOCATION, ConfigurationReadError, cache_root, config_paths, history_cache_dir,
+    CLEAR_BACKUP, CONFIG_BACKUP, INSTALL_LOCATION, ConfigurationReadError, config_paths,
     load_startup_configuration, prepare_data_directory, save_file,
 )
 from stockwidget.core.window_rules import best_screen
@@ -424,11 +424,10 @@ class App(QApplication):
         save_file(self.current_config(), CLEAR_BACKUP, directory=self.pending_data_directory)
 
     def change_data_directory(self, directory: str, *, run_copy=None):
-        """统一迁移配置和缓存，重选当前目录也可合并旧版分开的缓存。"""
+        """迁移数据后，将后续设置保存到下次启动使用的目录。"""
         directory = os.path.realpath(os.path.expanduser(directory))
         cfg = prepare_data_directory(directory, self.current_config, run_copy=run_copy)
-        changed = any(os.path.normcase(directory) != os.path.normcase(os.path.realpath(root))
-                      for root in (config_paths(), cache_root()))
+        changed = os.path.normcase(directory) != os.path.normcase(os.path.realpath(config_paths()))
         self.pending_data_directory = directory if changed else None
         self._custom_icon_path = cfg.get("custom_icon_path", "")
         self.save_error = ""
@@ -438,9 +437,7 @@ class App(QApplication):
     def clear_history_cache(self) -> bool:
         cleared = self.win.history.clear_cache()
         if self.pending_data_directory:
-            pending = os.path.join(self.pending_data_directory, "cache")
-            if os.path.normcase(os.path.realpath(pending)) != os.path.normcase(os.path.realpath(history_cache_dir())):
-                cleared = BarCache(pending).clear() and cleared
+            cleared = BarCache(os.path.join(self.pending_data_directory, "cache")).clear() and cleared
         return cleared
 
     def set_app_icon(self, choice):

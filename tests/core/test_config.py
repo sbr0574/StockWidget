@@ -94,7 +94,6 @@ class DataDirectoryTests(unittest.TestCase):
         self.default, self.program = self.root / "default", self.root / "program"
         self.target = self.root / "selected"
         self.enterContext(patch.object(store, "_active_directory", None))
-        self.enterContext(patch.object(store, "_active_cache_root", None))
         self.enterContext(patch.object(store, "default_data_directory", return_value=str(self.default)))
         self.enterContext(patch.object(store, "program_directory", return_value=self.program))
         self.enterContext(patch.object(store.sys, "platform", "win32"))
@@ -126,28 +125,27 @@ class DataDirectoryTests(unittest.TestCase):
         self.assertEqual(Path(config_paths()), self.default)
         self.assertFalse((self.program / store._LOCATION_FILE).exists())
 
-    def test_legacy_installer_paths_merge_on_change_without_affecting_zip(self):
+    def test_installer_uses_one_data_directory_without_affecting_zip(self):
         self.program.mkdir()
         install = self.program / store.INSTALL_LOCATION
-        cache = self.root / "独立 100%缓存"
-        config = self.root / "用户设置"
+        data = self.root / "用户 数据 100%"
         store._save_location(self.default)
-        install.write_text(f"[StockWidget]\nConfiguration={config}\nCache={cache}\n", encoding="utf-16")
+        install.write_text(f"[StockWidget]\nDataDirectory={data}\n", encoding="utf-16")
         self.assertEqual(store.load_startup_configuration(), {})
-        self.assertEqual(Path(config_paths()), config)
-        self.assertFalse((config / CONFIG_FILE).exists())
-        self.assertEqual(Path(history_cache_dir()), cache / "cache")
+        self.assertEqual(Path(config_paths()), data)
+        self.assertFalse((data / CONFIG_FILE).exists())
+        self.assertEqual(Path(history_cache_dir()), data / "cache")
+        self.assertEqual(Path(store.data_cache_dir()), data / "data")
         save_file({"codes": {"sh600000": {}}}, "stock_sh.json", directory=store.data_cache_dir())
         store.prepare_data_directory(str(self.target), {"watchlist": {"sh600000": {}}})
-        self.assertNotIn("Cache=", install.read_text(encoding="utf-16"))
+        self.assertEqual(install.read_text(encoding="utf-16"), f"[StockWidget]\nDataDirectory={self.target}\n")
         self.assertEqual(store.load_startup_configuration()["watchlist"], {"sh600000": {}})
         self.assertEqual(Path(config_paths()), self.target)
-        self.assertEqual(Path(store.cache_root()), self.target)
         self.assertEqual(Path(history_cache_dir()), self.target / "cache")
         self.assertEqual((self.target / "data" / "stock_sh.json").read_bytes(),
-                         (cache / "data" / "stock_sh.json").read_bytes())
+                         (data / "data" / "stock_sh.json").read_bytes())
         self.assertEqual(load_file(store._LOCATION_FILE, directory=str(self.default))["directory"], str(self.default))
-        install.write_text("[StockWidget]\nConfiguration=relative\nCache=\n", encoding="utf-16")
+        install.write_text("[StockWidget]\nDataDirectory=relative\n", encoding="utf-16")
         with self.assertRaises(store.ConfigurationReadError):
             store.load_startup_configuration()
         self.assertFalse((self.default / CONFIG_FILE).exists())
@@ -336,42 +334,16 @@ class DataDirectoryTests(unittest.TestCase):
         self.assertEqual(Path(store.data_cache_dir()), self.target / "data")
         self.assertEqual(Path(history_cache_dir()), self.target / "cache")
 
-    def test_reselecting_current_directory_merges_legacy_cache_after_successful_copy_only(self):
-        cache_root = self.root / "缓存 目录"
+    def test_existing_location_record_keeps_configuration_and_all_caches_together(self):
         config = {"watchlist": {"sh600000": {}}}
         save_file(config, CONFIG_FILE, directory=self.target)
-        save_file({"version": 1, "directory": str(self.target), "cache_directory": str(cache_root)},
-                  store._LOCATION_FILE, directory=self.default)
+        record = {"version": 1, "directory": str(self.target), "portable": False}
+        save_file(record, store._LOCATION_FILE, directory=self.default)
         self.assertEqual(store.load_startup_configuration(), config)
-        history = Path(store.history_cache_dir())
-        codes = Path(store.data_cache_dir())
-        self.assertEqual(history, cache_root / "cache")
-        self.assertEqual(codes, cache_root / "data")
-        codes.mkdir(parents=True)
-        history.mkdir()
-        (codes / "codes.json").write_text("data")
-        db = sqlite3.connect(history / "history.sqlite3")
-        self.addCleanup(db.close)
-        db.execute("PRAGMA journal_mode=WAL")
-        db.execute("CREATE TABLE test (value TEXT)")
-        db.execute("INSERT INTO test VALUES ('ok')")
-        db.commit()
-        with patch.object(store, "_save_location", side_effect=PermissionError()), self.assertRaises(OSError):
-            store.prepare_data_directory(str(self.target), {"watchlist": {"changed": {}}})
-        self.assertFalse((self.target / "data").exists())
-        self.assertFalse((self.target / "cache").exists())
-        self.assertEqual(store.load_startup_configuration(), config)
-        self.assertEqual(Path(store.cache_root()), cache_root)
-        store.prepare_data_directory(str(self.target), config)
-        self.assertEqual(Path(store.cache_root()), cache_root)
-        self.assertNotIn("cache_directory", load_file(store._LOCATION_FILE, directory=self.default))
-        self.assertEqual(store.load_startup_configuration(), config)
-        self.assertEqual(Path(store.cache_root()), self.target)
-        self.assertEqual((self.target / "data" / "codes.json").read_text(), "data")
-        copy = sqlite3.connect(self.target / "cache" / "history.sqlite3")
-        self.addCleanup(copy.close)
-        self.assertEqual(copy.execute("SELECT * FROM test").fetchall(), [("ok",)])
-        self.assertTrue((cache_root / "cache" / "history.sqlite3").exists())
+        self.assertEqual(Path(config_paths()), self.target)
+        self.assertEqual(Path(store.data_cache_dir()), self.target / "data")
+        self.assertEqual(Path(history_cache_dir()), self.target / "cache")
+        self.assertEqual(load_file(store._LOCATION_FILE, directory=self.default), record)
 
     def test_existing_destination_is_backed_up_before_replacement(self):
         store.activate_data_directory()
