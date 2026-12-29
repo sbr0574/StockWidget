@@ -1,5 +1,6 @@
 """Trading-period aggregation, long daily downloads and the shared disk cache."""
 
+from contextlib import closing
 from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 import sqlite3
@@ -71,7 +72,7 @@ class ExtendedCacheTests(unittest.TestCase):
     def test_extend_legacy_entry_once_and_share_it_after_restart(self):
         self.fetch.return_value = BarResult(self.bars[-100:])
         self.cache.get(A_SHARE, "daily")
-        with sqlite3.connect(self.cache.database) as db:
+        with closing(sqlite3.connect(self.cache.database)) as db, db:
             db.execute("ALTER TABLE entries DROP COLUMN expanded")
         self.fetch.return_value = BarResult(self.bars[:-1])
         self.assertEqual(self.cache.get(A_SHARE, "weekly").bars, aggregate_candles(self.bars, "weekly"))
