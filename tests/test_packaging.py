@@ -21,6 +21,7 @@ ROOT = Path(__file__).resolve().parents[1]
 BUILD_CHECK = runpy.run_path(str(ROOT / ".github/scripts/verify-build.py"))
 DMG_PACKAGER = runpy.run_path(str(ROOT / ".github/scripts/package-dmg.py"))
 WINDOWS_PACKAGER = runpy.run_path(str(ROOT / ".github/scripts/package-windows.py"))
+WINDOWS_VERIFIER = runpy.run_path(str(ROOT / ".github/scripts/verify-windows-installer.py"))
 
 
 class BuildVerificationTests(unittest.TestCase):
@@ -28,7 +29,7 @@ class BuildVerificationTests(unittest.TestCase):
         self.directory = Path(self.enterContext(tempfile.TemporaryDirectory()))
 
     def test_installer_verification_normalizes_the_runner_temp_directory(self):
-        verify = runpy.run_path(str(ROOT / ".github/scripts/verify-windows-installer.py"))["verify"]
+        verify = WINDOWS_VERIFIER["verify"]
         # 用同一目录的另一种写法模拟 Windows 短路径，无需创建特权符号链接。
         alias = self.directory / "runner"
         alias.mkdir()
@@ -43,6 +44,22 @@ class BuildVerificationTests(unittest.TestCase):
             verify("x64")
         self.assertEqual(paths, [(root / "安装 程序", root / "用户 数据"),
                                  (root / "嵌套目录", root / "嵌套目录" / "用户 数据")])
+
+    def test_installer_verification_waits_for_temporary_uninstaller_lock(self):
+        cleanup = WINDOWS_VERIFIER["cleanup_test_uninstaller"]
+        path = self.directory / "Uninstall.exe"
+        cleanup(path)  # 卸载程序已自行删除。
+        locked = PermissionError()
+        locked.winerror = 5
+        with (patch.object(Path, "unlink", side_effect=[locked, None]) as unlink,
+              patch("time.sleep") as pause):
+            cleanup(path)
+            self.assertEqual(unlink.call_count, 2)
+            pause.assert_called_once()
+        with (patch.object(Path, "unlink", side_effect=locked),
+              patch("time.monotonic", side_effect=[0, 6]),
+              self.assertRaises(PermissionError)):
+            cleanup(path)
 
     def test_installer_uninstalls_only_build_inventory_and_empty_directories(self):
         generate = WINDOWS_PACKAGER["uninstall_commands"]

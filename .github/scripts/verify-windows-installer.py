@@ -6,6 +6,7 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import time
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -34,6 +35,19 @@ def verify(arch):
         verify_paths(setup, arch, nested, nested / "用户 数据")
 
 
+def cleanup_test_uninstaller(path):
+    # _?= 让 NSIS 原地运行卸载程序。进程退出后 Windows 仍可能短暂占用该文件。
+    deadline = time.monotonic() + 5
+    while True:
+        try:
+            path.unlink(missing_ok=True)
+            return
+        except PermissionError as error:
+            if getattr(error, "winerror", None) not in (5, 32) or time.monotonic() >= deadline:
+                raise
+            time.sleep(0.1)
+
+
 def verify_paths(setup, arch, install, data):
     # NSIS 要求 /D 和 _?= 始终位于末尾且不加引号。
     sample = {"watchlist": {"test": {}}}
@@ -58,11 +72,13 @@ def verify_paths(setup, arch, install, data):
             (data / "cache").mkdir()
             (data / "cache" / "notes.txt").write_text("private")
             (install / "user.txt").write_text("private")
-    subprocess.run(f'"{install / "Uninstall.exe"}" /S _?={install}', check=True, timeout=120)
+    uninstaller = install / "Uninstall.exe"
+    subprocess.run(f'"{uninstaller}" /S _?={install}', check=True, timeout=120)
     if ((install / EXECUTABLE).exists() or location.exists()
             or (install / "user.txt").read_text() != "private" or (data / "cache" / "notes.txt").read_text() != "private"
             or config_store.load_file(CONFIG_FILE, directory=str(data)) != sample):
         raise RuntimeError("卸载文件范围不正确")
+    cleanup_test_uninstaller(uninstaller)
 
 
 if __name__ == "__main__":
