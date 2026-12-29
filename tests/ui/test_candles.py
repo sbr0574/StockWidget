@@ -3,7 +3,7 @@
 from dataclasses import replace
 from unittest.mock import Mock, patch
 
-from PySide6.QtCore import QEvent, QPoint, QPointF, Qt
+from PySide6.QtCore import QEvent, QPoint, QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QHelpEvent, QWheelEvent
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QToolTip
@@ -101,7 +101,10 @@ class CandleViewTests(HistoryTestCase):
         self.assertEqual(chart.bars, source[-100:])
         chart.set_data(source, "daily", chart.instrument)
         self.assertEqual(chart.bars, source)
-        chart.reset_viewport()
+        self.assertTrue(chart.reset_button.isVisible())
+        chart.reset_button.click()
+        self.assertTrue(chart.reset_button.isHidden())
+        self.assertEqual(chart.bars, source[-30:])
         chart.set_data(source[-100:], "daily", chart.instrument)
         chart.grab()
         chart.begin_pan()
@@ -113,6 +116,7 @@ class CandleViewTests(HistoryTestCase):
         self.assertEqual(chart.bars, dragged)
         chart.end_pan(restore=True)
         self.assertEqual(chart.bars, source[-30:])
+        self.assertTrue(chart.reset_button.isHidden())
 
     def open_candles(self):
         _, window = self.make_window(chart_enabled=True)
@@ -264,6 +268,7 @@ class CandleViewTests(HistoryTestCase):
         QTest.mouseDClick(chart, Qt.LeftButton, pos=chart._plot.center().toPoint())
         self.assertTrue(dialog.isVisible())
         self.assertEqual(chart.bars, original)
+        self.assertTrue(chart.reset_button.isHidden())
         start = dialog.title.rect().center()
         end = start + QPoint(40, 0)
         QTest.mousePress(dialog.title, Qt.LeftButton, pos=start)
@@ -273,6 +278,81 @@ class CandleViewTests(HistoryTestCase):
         self.assertNotEqual(dialog.pos(), before)
         self.assertEqual(chart.bars, original)
         self.assertEqual(window.history.cache.get.call_count, calls)
+
+    def test_icon_resets_pan_and_zoom_in_each_candle_view_without_refetching(self):
+        window, dialog = self.open_candles()
+        chart = dialog.chart
+        button = chart.reset_button
+        self.assertEqual((button.text(), button.toolTip()), ("", ""))
+        self.assertIn("重置", button.accessibleName())
+        self.assertFalse(button.icon().isNull())
+        calls = window.history.cache.get.call_count
+        for view in ("daily", "weekly", "monthly"):
+            with self.subTest(view=view):
+                dialog.set_view(view)
+                self.wait_ready(window)
+                dialog.resize(dialog.minimumSize())
+                self.app.processEvents()
+                chart.grab()
+                original = chart.bars
+                right = chart._plot.right()
+                self.assertTrue(button.isHidden())
+                self.drag(chart, 55)
+                self.assertTrue(button.isVisible())
+                self.assertLess(chart.bars[-1].time, original[-1].time)
+                chart.grab()
+                # 回看不同价位时左侧刻度宽度会变化，按钮不应挤动绘图区右边界。
+                self.assertEqual(chart._plot.right(), right)
+                self.assertLess(chart._daily_centers[-1], button.x())
+                self.assertTrue(chart._plot.contains(QRectF(button.geometry())))
+                self.assertLess(chart._plot.right() - button.geometry().right(), 10)
+                self.assertLess(button.y() - chart._plot.top(), 10)
+                dialog.resize(550, 390)
+                self.app.processEvents()
+                chart.grab()
+                self.assertLess(chart._plot.right() - button.geometry().right(), 10)
+                geometry = dialog.geometry(), chart.geometry()
+                for operation in ("pan", "zoom"):
+                    if operation == "zoom":
+                        self.wheel(chart, -3)
+                        self.assertGreater(len(chart.bars), 30)
+                    self.assertTrue(button.isVisible())
+                    chart.grab()
+                    _, width, lefts = chart._daily_slot_layout(chart._plot, len(chart.bars), chart.devicePixelRatioF())
+                    self.assertLess(lefts[-1] + width, button.x() * chart.devicePixelRatioF())
+                    pos = button.mapTo(dialog, button.rect().center())
+                    self.assertIs(dialog.childAt(pos), button)
+                    QTest.mouseClick(dialog.windowHandle(), Qt.LeftButton, pos=pos)
+                    self.app.processEvents()
+                    self.assertEqual(chart.bars, original)
+                    self.assertTrue(button.isHidden())
+                    self.assertIsNone(dialog._gesture)
+                    self.assertFalse(chart.panning)
+                    self.assertTrue(dialog.isVisible())
+                    self.assertEqual((dialog.geometry(), chart.geometry()), geometry)
+        self.assertEqual(window.history.cache.get.call_count, calls)
+
+    def test_reset_icon_only_appears_for_a_changed_visible_range(self):
+        window, dialog = self.open_candles()
+        chart = dialog.chart
+        chart.grab()
+        self.drag(chart, 60, cancel=True)
+        self.assertTrue(chart.reset_button.isHidden())
+        self.drag(chart, 60)
+        self.assertTrue(chart.reset_button.isVisible())
+        self.drag(chart, -150)
+        self.assertTrue(chart.reset_button.isHidden())
+        chart.set_data(chart.bars[-3:], "daily", chart.instrument)
+        self.wheel(chart, -3)
+        self.assertTrue(chart.reset_button.isHidden())
+        dialog.set_view("weekly")
+        self.wait_ready(window)
+        self.wheel(chart, 2)
+        self.assertTrue(chart.reset_button.isVisible())
+        for view in ("intraday", "five_day", "monthly"):
+            dialog.set_view(view)
+            self.wait_ready(window)
+            self.assertTrue(chart.reset_button.isHidden())
 
     def test_offline_warning_visible_at_minimum_width_and_clears_on_success(self):
         window, dialog = self.open_candles()

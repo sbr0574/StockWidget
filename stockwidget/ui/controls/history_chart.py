@@ -5,9 +5,9 @@ from dataclasses import replace
 import math
 from datetime import datetime, timezone
 
-from PySide6.QtCore import QPointF, QRectF, Qt, Signal
+from PySide6.QtCore import QEvent, QPointF, QRectF, QSize, Qt, Signal
 from PySide6.QtGui import QColor, QFont, QFontInfo, QFontMetrics, QImage, QPainter, QPainterPath, QPen
-from PySide6.QtWidgets import QWidget
+from PySide6.QtWidgets import QToolButton, QWidget
 
 from stockwidget.core.candles import CANDLE_VIEWS, CandleViewport
 from stockwidget.core.quote_presentation import format_value, price_precision, should_use_english_units, volume_lot_size
@@ -16,6 +16,7 @@ from stockwidget.data.bars import (
     _number, _stamp_trading_date, five_minute_bars, history_day, intraday_average,
     intraday_timeline, market_now, moving_average, trading_date, volume_directions,
 )
+from stockwidget.ui.controls.style import candle_reset_icon
 
 
 MA_COLORS = ("#e3ac28", "#ba6ee0", "#2a9fd6", "#d97839", "#6fa84c")
@@ -24,6 +25,11 @@ VOLUME_HEIGHT_RATIO = 0.26
 CARD_RADIUS = 10.0
 CROSSHAIR_BADGE_RADIUS = 5.0
 AXIS_FONT_SCALE = 0.85
+PLOT_INSET = 10
+RESET_SIZE = 22
+RESET_GAP = 4
+# 始终留出相同的右侧间距，按钮显隐时 K 线与成交量不会横跳。
+CANDLE_END_PAD = RESET_SIZE + 2 * RESET_GAP
 
 
 def render_crosshair_badge_image(
@@ -128,6 +134,33 @@ class HistoryChart(QWidget):
         self._native_crosshair_badges = False
         self._crosshair_badge_callback = None
         self._last_crosshair_badges = ()
+        self.reset_button = QToolButton(self)
+        self.reset_button.setObjectName("candle_reset")
+        self.reset_button.setAccessibleName("重置 K 线视图")
+        self.reset_button.setFocusPolicy(Qt.NoFocus)
+        self.reset_button.setAttribute(Qt.WA_NoMousePropagation)
+        self.reset_button.setCursor(Qt.PointingHandCursor)
+        self.reset_button.setFixedSize(RESET_SIZE, RESET_SIZE)
+        self.reset_button.setIconSize(QSize(16, 16))
+        self.reset_button.setIcon(candle_reset_icon(self.devicePixelRatioF(), self.palette()))
+        self.reset_button.clicked.connect(self.reset_viewport)
+        self.reset_button.installEventFilter(self)
+        self.reset_button.hide()
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        inset = PLOT_INSET + RESET_GAP
+        self.reset_button.move(self.width() - RESET_SIZE - inset, inset)
+
+    def changeEvent(self, event):
+        super().changeEvent(event)
+        if event.type() in (QEvent.PaletteChange, QEvent.DevicePixelRatioChange):
+            self.reset_button.setIcon(candle_reset_icon(self.devicePixelRatioF(), self.palette()))
+
+    def eventFilter(self, obj, event):
+        if obj is self.reset_button and event.type() == QEvent.Enter:
+            self.set_pointer(None)
+        return super().eventFilter(obj, event)
 
     def set_native_crosshair_badges(self, enabled: bool, callback=None):
         want = bool(enabled) and callback is not None
@@ -330,6 +363,7 @@ class HistoryChart(QWidget):
             # 回看时仍接收末尾报价。只有可见 K 线或计算均线所需的前置数据变化才重绘。
             old, old_start = self.viewport.source, self.viewport.start
             self.viewport.load(minutes)
+            self.reset_button.setVisible(not self.viewport.at_default)
             start = self.viewport.start
             if self.panning and start != old_start:
                 # 历史在拖动途中补齐时，拖动原点也随前置数据平移。
@@ -351,6 +385,7 @@ class HistoryChart(QWidget):
             self.averages = {period: moving_average(self.viewport.with_warmup(period), period)[-len(self.bars):]
                              for period in MA_PERIODS}
         else:
+            self.reset_button.hide()
             self.bars = five_minute_bars(minutes, instrument) if view == "five_day" else minutes
             self.averages = {}
         self.minute_averages = ([bar.average for bar in self.bars] if view == "five_day" else
@@ -520,7 +555,7 @@ class HistoryChart(QWidget):
         if count <= 0:
             return stroke, 1, ()
         inner_left = round(plot.left() * ratio) + stroke
-        inner_right = round(plot.right() * ratio) - stroke
+        inner_right = round((plot.right() - CANDLE_END_PAD) * ratio) - stroke
         inner_w = max(1, inner_right - inner_left)
         if count == 1:
             bar_w = cls._choose_daily_bar_width(inner_w, stroke)
@@ -617,10 +652,10 @@ class HistoryChart(QWidget):
         card_pad = 4 if not self.flat else 0
         left = max(42, max(axis_metrics.horizontalAdvance(label) for label in labels) + 8) + card_pad
         right = (max(axis_metrics.horizontalAdvance(self._percent(price))
-                     for price in (low, high, reference)) + 8 if reference else 10) + card_pad
+                     for price in (low, high, reference)) + 8 if reference else PLOT_INSET) + card_pad
         label_height = axis_metrics.height() + 3
         time_height = axis_metrics.height() + 4
-        height = max(1, self.height() - 10 - time_height - 6)
+        height = max(1, self.height() - PLOT_INSET - time_height - 6)
         if self.show_volume:
             volume_gap = min(VOLUME_GAP, max(4, height // 8))
             usable = max(2, height - volume_gap)
@@ -630,7 +665,7 @@ class HistoryChart(QWidget):
             volume_gap = 0
             volume_height = 0.0
             plot_height = float(height)
-        plot = self._plot = QRectF(left, 10, max(1, self.width() - left - right), plot_height)
+        plot = self._plot = QRectF(left, PLOT_INSET, max(1, self.width() - left - right), plot_height)
         volume_rect = self._volume_plot = QRectF(plot.left(), plot.bottom() + volume_gap, plot.width(), volume_height)
         step = plot.width() / len(self._time_axis)
         ratio = self.devicePixelRatioF()
@@ -872,8 +907,11 @@ class HistoryChart(QWidget):
         self._wheel_remainder = 0.0
         self._update_viewport()
 
+    def _series_width(self):
+        return max(1, self._plot.width() - (CANDLE_END_PAD if self.navigable else 0))
+
     def begin_pan(self):
-        pitch = self._plot.width() / max(1, self.viewport.count)
+        pitch = self._series_width() / max(1, self.viewport.count)
         if len(self._daily_centers) > 1:
             pitch = (self._daily_centers[-1] - self._daily_centers[0]) / (len(self._daily_centers) - 1)
         self._pan = self.viewport.start, self.viewport.anchor, max(.001, pitch)
@@ -916,7 +954,7 @@ class HistoryChart(QWidget):
         self._wheel_remainder -= steps
         if steps < 0:
             self._browse_older()
-        fraction = (event.position().x() - self._plot.left()) / max(1, self._plot.width())
+        fraction = (event.position().x() - self._plot.left()) / self._series_width()
         if self.viewport.zoom(steps, fraction):
             self._cursor_pos = event.position()
             self._update_viewport()
@@ -945,7 +983,7 @@ class HistoryChart(QWidget):
             self._hover_slot = slot
         else:
             self._hover_slot = min(len(self._time_axis) - 1, max(0, int(
-                (self._cursor_pos.x() - self._plot.left()) / self._plot.width() * len(self._time_axis))))
+                (self._cursor_pos.x() - self._plot.left()) / self._series_width() * len(self._time_axis))))
         self._hover = self._indices.get(self._hover_slot)
 
     def _emit_readout(self):

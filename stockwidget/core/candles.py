@@ -74,13 +74,19 @@ class CandlePeriods:
 class CandleViewport:
     """An index range over real candles, following the tail only while at the right edge."""
 
+    DEFAULT_LENGTH = 30
+
     def __init__(self):
         self.source = ()
         self.reset()
 
     def reset(self):
-        self.length = 30
+        self.length = self.DEFAULT_LENGTH
         self.start = max(0, len(self.source) - self.length)
+
+    @property
+    def at_default(self):
+        return self.stop == len(self.source) and self.count == min(self.DEFAULT_LENGTH, len(self.source))
 
     @property
     def stop(self):

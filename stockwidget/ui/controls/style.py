@@ -139,6 +139,10 @@ def navigation_arrow_icon(direction: int, device_pixel_ratio: float = 1.0, palet
     return _line_icon(path, 14, device_pixel_ratio, palette)
 
 
+def candle_reset_icon(device_pixel_ratio: float = 1.0, palette=None) -> QIcon:
+    return _line_icon('M4 10a8.3 8.3 0 1 1 1.2 6.8M4 4.5V10h5.5', 16, device_pixel_ratio, palette)
+
+
 def details_icon(device_pixel_ratio: float = 1.0, palette=None) -> QIcon:
     return _line_icon('M4 5h16v14H4zM4 10h16M12 10v9', 14, device_pixel_ratio, palette)
 
@@ -1055,7 +1059,18 @@ def apply_history_theme(widget, dark, palette, foreground=None, background=None)
                             (QPalette.Button, button), (QPalette.Mid, mid),
                             (QPalette.PlaceholderText, placeholder)):
             palette.setColor(role, QColor(color))
-    extra = "QToolButton#status { padding: 0; border: none; background: transparent; }"
+    surface = palette.color(QPalette.Base)
+    extra = f"""
+QToolButton#status {{ padding: 0; border: none; background: transparent; }}
+QToolButton#candle_reset {{
+    padding: 0;
+    border: 1px solid rgba(128, 128, 128, 0.40);
+    border-radius: 6px;
+    background-color: rgba({surface.red()}, {surface.green()}, {surface.blue()}, 0.90);
+}}
+QToolButton#candle_reset:hover {{ border-color: palette(highlight); background-color: {surface.name()}; }}
+QToolButton#candle_reset:pressed {{ border-color: palette(window-text); }}
+"""
     if floating:
         # Floating foreground and background are independent of the settings theme.
         extra += "QPushButton:disabled { color: palette(button-text); }"
