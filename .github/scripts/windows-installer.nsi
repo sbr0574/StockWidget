@@ -34,10 +34,8 @@ Page custom StoragePage StorageLeave
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "SimpChinese"
 
-Var ConfigDir
-Var CacheDir
-Var ConfigField
-Var CacheField
+Var DataDir
+Var DataField
 Var StorageDialog
 
 Function .onInit
@@ -55,86 +53,58 @@ Function .onInit
       Abort
     ${EndIf}
   !endif
-  StrCpy $ConfigDir "$APPDATA\StockWidget"
-  StrCpy $CacheDir ""
+  StrCpy $DataDir "$APPDATA\StockWidget"
   ${If} ${FileExists} "$INSTDIR\${LOCATION}"
-    ReadINIStr $ConfigDir "$INSTDIR\${LOCATION}" "StockWidget" "Configuration"
-    ReadINIStr $CacheDir "$INSTDIR\${LOCATION}" "StockWidget" "Cache"
+    ReadINIStr $DataDir "$INSTDIR\${LOCATION}" "StockWidget" "Configuration"
   ${EndIf}
   ${GetParameters} $0
   ClearErrors
   ${GetOptions} $0 "/CONFIG=" $1
   ${IfNot} ${Errors}
-    StrCpy $ConfigDir $1
-  ${EndIf}
-  ClearErrors
-  ${GetOptions} $0 "/CACHE=" $1
-  ${IfNot} ${Errors}
-    StrCpy $CacheDir $1
+    StrCpy $DataDir $1
   ${EndIf}
 FunctionEnd
 
 Function StoragePage
-  !insertmacro MUI_HEADER_TEXT "配置与行情缓存" "可分别选择保存位置，安装不会清空已有数据。"
+  !insertmacro MUI_HEADER_TEXT "选择数据目录" "设置、自选列表和行情缓存共用一个目录。"
   nsDialogs::Create 1018
   Pop $StorageDialog
   ${If} $StorageDialog == error
     Abort
   ${EndIf}
-  ${NSD_CreateLabel} 0 3u 100% 12u "配置、自选列表、图标、日志和更新包"
+  ${NSD_CreateLabel} 0 3u 100% 12u "数据保存位置"
   Pop $0
-  ${NSD_CreateDirRequest} 0 19u 78% 14u "$ConfigDir"
-  Pop $ConfigField
+  ${NSD_CreateDirRequest} 0 19u 78% 14u "$DataDir"
+  Pop $DataField
   ${NSD_CreateBrowseButton} 80% 18u 20% 16u "浏览…"
   Pop $0
-  ${NSD_OnClick} $0 BrowseConfig
-  ${NSD_CreateLabel} 0 48u 100% 12u "行情缓存（代码列表与图表历史，留空时跟随配置目录）"
-  Pop $0
-  ${NSD_CreateDirRequest} 0 64u 78% 14u "$CacheDir"
-  Pop $CacheField
-  ${NSD_CreateBrowseButton} 80% 63u 20% 16u "浏览…"
-  Pop $0
-  ${NSD_OnClick} $0 BrowseCache
-  ${NSD_CreateLabel} 0 95u 100% 38u "可在程序的“设置 → 常规”中迁移已有数据。安装时选择新目录会直接使用该位置，卸载时保留配置和缓存。"
+  ${NSD_OnClick} $0 BrowseData
+  ${NSD_CreateLabel} 0 48u 100% 40u "安装时直接使用所选目录，卸载时保留数据。要迁移已有数据，请在安装后打开“设置 → 常规 → 数据目录”。"
   Pop $0
   nsDialogs::Show
 FunctionEnd
 
-!macro BrowseHandler NAME FIELD TITLE
-Function ${NAME}
+Function BrowseData
   Pop $0
-  ${NSD_GetText} ${FIELD} $1
-  nsDialogs::SelectFolderDialog "${TITLE}" "$1"
+  ${NSD_GetText} $DataField $1
+  nsDialogs::SelectFolderDialog "选择数据目录" "$1"
   Pop $0
   ${If} $0 != error
-    ${NSD_SetText} ${FIELD} $0
+    ${NSD_SetText} $DataField $0
   ${EndIf}
 FunctionEnd
-!macroend
-!insertmacro BrowseHandler BrowseConfig $ConfigField "选择配置目录"
-!insertmacro BrowseHandler BrowseCache $CacheField "选择行情缓存目录"
 
 Function StorageLeave
-  ${NSD_GetText} $ConfigField $ConfigDir
-  ${NSD_GetText} $CacheField $CacheDir
+  ${NSD_GetText} $DataField $DataDir
   Call ValidateStorage
 FunctionEnd
 
 Function ValidateStorage
-  ${If} $ConfigDir == ""
-    MessageBox MB_OK|MB_ICONEXCLAMATION "请选择配置目录。" /SD IDOK
+  ${If} $DataDir == ""
+    MessageBox MB_OK|MB_ICONEXCLAMATION "请选择数据目录。" /SD IDOK
     Abort
   ${EndIf}
-  Push $ConfigDir
-  Call ValidatePath
-  ${If} $CacheDir != ""
-    Push $CacheDir
-    Call ValidatePath
-  ${EndIf}
-FunctionEnd
-
-Function ValidatePath
-  Pop $0
+  StrCpy $0 $DataDir
   System::Call 'shlwapi::PathIsRelativeW(w r0)i.r1'
   StrCpy $2 $0 2
   StrCpy $3 $0 2 1
@@ -184,16 +154,23 @@ Function ValidateInstallDirectory
 FunctionEnd
 
 Section "StockWidget"
-  ; 静默与交互安装均先检查程序目录，再创建配置和缓存目录。
+  ; 静默与交互安装均先检查程序目录，再创建数据目录。
   Call ValidateInstallDirectory
   StrCpy $StorageDialog ""
   Call ValidateStorage
   SetOutPath "$INSTDIR"
   File /r "${PAYLOAD}\*"
+  ; 原地重装时保留旧版位置记录，待用户在应用中合并已有缓存。
+  StrCpy $0 ""
+  ${If} ${FileExists} "$INSTDIR\${LOCATION}"
+    ReadINIStr $0 "$INSTDIR\${LOCATION}" "StockWidget" "Configuration"
+  ${EndIf}
   ClearErrors
-  FileOpen $0 "$INSTDIR\${LOCATION}" w
-  FileWriteUTF16LE /BOM $0 "[StockWidget]$\r$\nConfiguration=$ConfigDir$\r$\nCache=$CacheDir$\r$\n"
-  FileClose $0
+  ${If} $0 != $DataDir
+    FileOpen $0 "$INSTDIR\${LOCATION}" w
+    FileWriteUTF16LE /BOM $0 "[StockWidget]$\r$\nConfiguration=$DataDir$\r$\n"
+    FileClose $0
+  ${EndIf}
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   ${If} ${Errors}
     MessageBox MB_OK|MB_ICONSTOP "无法写入安装信息，请检查目录权限与剩余空间。" /SD IDOK
