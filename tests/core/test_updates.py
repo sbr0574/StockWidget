@@ -303,8 +303,6 @@ class ChangelogAndReleaseWorkflowTests(unittest.TestCase):
             for arch in ("x64", "arm64"):
                 for extension in formats:
                     (tmp / f"StockWidget-{platform}-{arch}.{extension}").write_bytes(b"package")
-                if platform == "Windows":
-                    (tmp / f"StockWidget-Windows-{arch}-Setup.exe").write_bytes(b"installer")
         (tmp / "update.json.sig").write_bytes(b"signature")
         commands = tmp / "commands"
 
@@ -324,12 +322,24 @@ class ChangelogAndReleaseWorkflowTests(unittest.TestCase):
                     call = commands.read_text().splitlines()[1]
                     self.assertTrue(call.startswith(f"release {verb} v2.3 "))
                     self.assertIn(f"--prerelease={flag}", call.split())
+                    self.assertNotIn("-Setup.exe", commands.read_text())
                     for arch in ("x64", "arm64"):
-                        self.assertIn(f"StockWidget-Windows-{arch}-Setup.exe", commands.read_text())
+                        self.assertIn(f"StockWidget-Windows-{arch}.zip", commands.read_text())
         for tag, preview, flag in (("v2.4", True, "true"), ("v2.3", True, "false"),
                                    ("v2.3", "false", "false"), ("v2.3", False, "")):
             self.assertNotEqual(publish(tag, preview, flag).returncode, 0)
             self.assertEqual(commands.read_text(), "")
+        (tmp / "StockWidget-Windows-arm64.zip").unlink()
+        self.assertNotEqual(publish("v2.3", False, "false").returncode, 0)
+        self.assertEqual(commands.read_text(), "")
+
+    def test_windows_workflow_only_builds_portable_packages(self):
+        workflow = (self.root / ".github/workflows/build-windows.yml").read_text(encoding="utf-8")
+        self.assertIn("StockWidget-Windows-${{ matrix.arch }}.zip", workflow)
+        self.assertIn("StockWidget.files.json", workflow)
+        self.assertIn("verify-build.py", workflow)
+        for installer in ("-Setup.exe", "nsis", "package-windows.py", "verify-windows-installer.py"):
+            self.assertNotIn(installer, workflow)
 
     def test_release_workflow_wires_all_platforms_and_auto_release(self):
         linux_wf = (self.root / ".github/workflows/build-linux.yml").read_text(encoding="utf-8")
@@ -343,15 +353,14 @@ class ChangelogAndReleaseWorkflowTests(unittest.TestCase):
         self.assertNotIn("inputs.prerelease", release_wf)
         self.assertNotIn("isPrerelease", release_wf)
         self.assertNotIn("needs.sign.outputs.prerelease", release_wf)
-        self.assertIn("pattern: StockWidget-Windows-*", release_wf)
+        self.assertIn("pattern: StockWidget-Windows-*.zip", release_wf)
+        self.assertNotIn("-Setup.exe", release_wf)
         self.assertIn("pattern: StockWidget-macOS-*", release_wf)
         self.assertIn("extract-changelog.py", release_wf)
         self.assertIn("contents: write", release_wf)
         for asset in (
             "StockWidget-Windows-x64.zip",
             "StockWidget-Windows-arm64.zip",
-            "StockWidget-Windows-x64-Setup.exe",
-            "StockWidget-Windows-arm64-Setup.exe",
             "StockWidget-macOS-x64.dmg",
             "StockWidget-macOS-arm64.dmg",
             "StockWidget-Linux-x64.zip",

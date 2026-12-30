@@ -212,8 +212,8 @@ Windows 需先开启“保持在屏幕内”。Linux - Wayland 下无法可靠�
 
 | 平台与处理器 | 系统版本要求 | 发布包 |
 | --- | --- | --- |
-| Windows，Intel / AMD 64位 | Windows 10 1809及以上，或 Windows 11 | `StockWidget-Windows-x64-Setup.exe` 或 `StockWidget-Windows-x64.zip` |
-| Windows，ARM64 | Windows 11 ARM64 | `StockWidget-Windows-arm64-Setup.exe` 或 `StockWidget-Windows-arm64.zip` |
+| Windows，Intel / AMD 64位 | Windows 10 1809及以上，或 Windows 11 | `StockWidget-Windows-x64.zip` |
+| Windows，ARM64 | Windows 11 ARM64 | `StockWidget-Windows-arm64.zip` |
 | macOS，Intel | macOS 13 Ventura及以上 | `StockWidget-macOS-x64.dmg` |
 | macOS，Apple Silicon（M系列） | macOS 13 Ventura及以上 | `StockWidget-macOS-arm64.dmg` |
 | Linux，Intel / AMD 64位 | Ubuntu 22.04及以上，或提供 glibc 2.35及以上的同类发行版 | `StockWidget-Linux-x64.zip` |
@@ -221,8 +221,7 @@ Windows 需先开启“保持在屏幕内”。Linux - Wayland 下无法可靠�
 
 `x64`（也写作 `x86_64`、`amd64`）与 `arm64`（也写作 `aarch64`）是两种不同的 64 位处理器架构，请同时匹配操作系统和处理器类型。
 
-- Windows 安装版通过 `Setup.exe` 为当前用户安装。可分别指定程序安装位置和数据目录，设置、自选列表和行情缓存共用数据目录。安装时直接使用所选目录，迁移已有数据请在程序设置中更改路径。可从开始菜单启动，卸载后保留数据。
-- Windows ZIP 版解压后运行 `StockWidget.exe`。两种版本均通过 ZIP 更新程序文件。
+- Windows 提供 ZIP 便携包，完整解压后运行 `StockWidget.exe`。
 - macOS：双击挂载 `.dmg` 镜像，在弹出窗口中将 `StockWidget.app` 拖入 `Applications`（应用程序）文件夹完成安装，随后从“应用程序”或启动台运行。
 - Linux：解压后在该文件夹的终端运行 `./StockWidget`；两种架构同时提供同名的 `.deb`、`.rpm` 安装包，例如 `StockWidget-Linux-x64.deb`、`StockWidget-Linux-arm64.deb`。安装包会检查对应的 glibc 最低版本。
 
@@ -233,8 +232,6 @@ Windows 需先开启“保持在屏幕内”。Linux - Wayland 下无法可靠�
 然后编译资源文件：`pyside6-rcc resources/resources.qrc -o resources/resources_rc.py`
 
 最后直接运行 `python main.py` 或打包使用 `python package.py`（macOS 下同时在 `dist/` 生成 `StockWidget.app` 与 `StockWidget.dmg`）
-
-在 Windows 上生成目录版后，安装 NSIS 3 并将 `makensis` 加入 PATH。执行 `python .github/scripts/package-windows.py --arch x64` 生成安装包，ARM64 构建使用 `--arch arm64`。
 
 ### 程序更新
 

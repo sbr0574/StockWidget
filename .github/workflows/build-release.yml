@@ -134,8 +134,6 @@ jobs:
           assets=(
             "$ASSETS_DIR/StockWidget-Windows-x64.zip"
             "$ASSETS_DIR/StockWidget-Windows-arm64.zip"
-            "$ASSETS_DIR/StockWidget-Windows-x64-Setup.exe"
-            "$ASSETS_DIR/StockWidget-Windows-arm64-Setup.exe"
             "$ASSETS_DIR/StockWidget-macOS-x64.dmg"
             "$ASSETS_DIR/StockWidget-macOS-arm64.dmg"
             "$ASSETS_DIR/StockWidget-Linux-x64.zip"
