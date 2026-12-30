@@ -185,7 +185,7 @@ class HistoryGestureTests(HistoryTestCase):
                         self.assertTrue(window.widget_visible)
                         self.assertEqual(chart.bars, bars)
 
-    def test_button_click_with_small_motion_stays_local_but_double_click_hides_all(self):
+    def test_button_click_with_small_motion_and_double_click_stay_local(self):
         window, popup = self.open_popup()
         handle, button = popup.windowHandle(), popup.pin_button
         start = button.mapTo(popup, button.rect().center())
@@ -203,24 +203,65 @@ class HistoryGestureTests(HistoryTestCase):
         self.assertTrue(popup.isVisible())
         self.assertTrue(window.widget_visible)
         self.assertEqual(popup.geometry(), geometry)
+        hidden = QSignalSpy(popup.hide_quotes_requested)
         QTest.mouseDClick(handle, Qt.LeftButton, pos=start)
-        self.assertFalse(popup.isVisible())
-        self.assertFalse(window.widget_visible)
+        self.assertEqual(hidden.count(), 0)
+        self.assertEqual(clicked.count(), 2)
+        self.assertTrue(popup.isVisible())
+        self.assertTrue(window.widget_visible)
         self.assertFalse(button.isDown())
         self.assertIsNone(popup._gesture)
 
-    def test_double_click_close_hides_all_and_does_not_close_restored_chart(self):
+    def test_close_button_immediately_closes_only_the_chart(self):
         window, popup = self.open_popup()
         popup.pin_button.setChecked(True)
         button = popup.close_button
         clicked = QSignalSpy(button.clicked)
-        QTest.mouseDClick(popup.windowHandle(), Qt.LeftButton, pos=button.mapTo(popup, button.rect().center()))
-        self.assertFalse(window.widget_visible)
+        QTest.mouseClick(popup.windowHandle(), Qt.LeftButton, pos=button.mapTo(popup, button.rect().center()))
+        self.assertEqual(clicked.count(), 1)
         self.assertFalse(popup.isVisible())
-        window.set_widget_visible(True)
-        QTest.qWait(QApplication.doubleClickInterval() + 30)
+        self.assertTrue(window.widget_visible)
+
+    def test_double_click_ignores_disabled_button_but_hides_on_clickable_header(self):
+        window, popup = self.open_popup()
+        popup.set_view("daily")
+        popup.details_button.click()
+        self.wait_ready(window)
+        button, header = popup.order_book_button, popup.quote_header
+        self.assertTrue(button.isVisible())
+        self.assertFalse(button.isEnabled())
+        point = button.mapTo(popup, button.rect().center())
+        QTest.mouseDClick(popup.windowHandle(), Qt.LeftButton, pos=point)
         self.assertTrue(popup.isVisible())
-        self.assertEqual(clicked.count(), 0)
+        self.assertTrue(window.widget_visible)
+
+        point = header.metrics_rect().center().toPoint()
+        self.assertTrue(header.is_interactive_pos(point))
+        QTest.mouseDClick(popup.windowHandle(), Qt.LeftButton, pos=header.mapTo(popup, point))
+        self.assertFalse(popup.isVisible())
+        self.assertFalse(window.widget_visible)
+
+    def test_double_click_on_disappearing_reset_button_does_not_hide_windows(self):
+        window, popup = self.open_popup()
+        popup.set_view("daily")
+        self.wait_ready(window)
+        chart = popup.chart
+        chart.grab()
+        self.assertTrue(self.wheel(chart, chart._plot.center()))
+        button = chart.reset_button
+        self.assertTrue(button.isVisible())
+        point = button.mapTo(popup, button.rect().center())
+        hidden = QSignalSpy(popup.hide_quotes_requested)
+        QTest.mouseDClick(popup.windowHandle(), Qt.LeftButton, pos=point)
+        self.assertTrue(button.isHidden())
+        self.assertEqual(hidden.count(), 0)
+        self.assertTrue(popup.isVisible())
+        self.assertTrue(window.widget_visible)
+        self.assertIsNone(popup._gesture)
+        QTest.mouseDClick(popup.windowHandle(), Qt.LeftButton, pos=point)
+        self.assertEqual(hidden.count(), 1)
+        self.assertFalse(popup.isVisible())
+        self.assertFalse(window.widget_visible)
 
     def test_escape_cancels_close_button_drag_and_next_click_works(self):
         _, popup = self.open_popup()
@@ -237,7 +278,7 @@ class HistoryGestureTests(HistoryTestCase):
         self.assertEqual(popup.geometry(), geometry)
         self.assertIsNone(popup._gesture)
         QTest.mouseClick(handle, Qt.LeftButton, pos=start)
-        self.wait_until(lambda: not popup.isVisible())
+        self.assertFalse(popup.isVisible())
 
     def test_button_release_outside_or_after_focus_loss_is_not_a_click(self):
         _, popup = self.open_popup()

@@ -138,6 +138,7 @@ class HistoryDialog(QDialog):
         self._saved_size = None
         self._preferred_size = None
         self._gesture = None
+        self._last_button_rect = QRect()
         self._outside_grab = False
         self._context_menu = None
         self._native_resize_cursor = False
@@ -201,10 +202,6 @@ class HistoryDialog(QDialog):
             button.setFixedWidth(button.fontMetrics().horizontalAdvance(button.text()) + 12)
         self.view_group.buttonToggled.connect(self._view_changed)
         self.close_button.clicked.connect(self.close)
-        self._close_click = QTimer(self)
-        self._close_click.setSingleShot(True)
-        self._close_click.setTimerType(Qt.PreciseTimer)
-        self._close_click.timeout.connect(self.close_button.click)
         for control, key in ((self.order_book_button, "chart_order_book_enabled"),
                              (self.details_button, "chart_details_enabled"),
                              (self.volume_button, "chart_volume_enabled")):
@@ -704,7 +701,7 @@ class HistoryDialog(QDialog):
 
     def hideEvent(self, event):
         QApplication.instance().removeEventFilter(self)
-        self._close_click.stop()
+        self._last_button_rect = QRect()
         self._sync_outside_grab(closing=True)
         if menu := self._context_menu:
             menu.setAttribute(Qt.WA_NoMouseReplay)
@@ -959,8 +956,16 @@ class HistoryDialog(QDialog):
 
     def _left_press(self, event, point):
         child = self.childAt(point)
-        edges = self._edges(point)
         over_button = isinstance(child, QAbstractButton)
+        if event.type() == QEvent.MouseButtonDblClick:
+            # 重置按钮在第一击后就会消失，第二击仍属于原按钮区域。
+            on_previous_button = self._last_button_rect.contains(event.globalPosition().toPoint())
+            self._last_button_rect = QRect()
+            if not (over_button or on_previous_button):
+                self.hide_quotes_requested.emit()
+            return True
+        self._last_button_rect = QRect(child.mapToGlobal(QPoint()), child.size()) if over_button else QRect()
+        edges = self._edges(point)
         over_header = child is self.quote_header or (child is not None and self.quote_header.isAncestorOf(child))
         header = over_header and self.quote_header.is_interactive_pos(self.quote_header.mapFrom(self, point))
         over_extended = (child is self.extended_details
@@ -1067,11 +1072,7 @@ class HistoryDialog(QDialog):
                 if gesture.button is not None:
                     distance = (release - gesture.start).manhattanLength()
                     if distance < QApplication.startDragDistance() and self.childAt(local_pos) is gesture.button:
-                        if gesture.button is self.close_button:
-                            # 第一次松开就关闭窗口会让第二击落到下面的应用。
-                            self._close_click.start(QApplication.doubleClickInterval())
-                        else:
-                            gesture.button.click()
+                        gesture.button.click()
                 elif (gesture.header and self.quote_header.isVisible()
                         and self.quote_header.geometry().contains(local_pos)
                         and self.quote_header.is_interactive_pos(self.quote_header.mapFrom(self, local_pos))):
@@ -1177,10 +1178,6 @@ class HistoryDialog(QDialog):
             elif event.button() == Qt.LeftButton and not (
                 sys.platform == "darwin" and bool(event.modifiers() & Qt.MetaModifier)
             ):
-                self._close_click.stop()
-                if kind == QEvent.MouseButtonDblClick:
-                    self.hide_quotes_requested.emit()
-                    return True
                 return self._left_press(event, point)
             return False
         if not inside or obj is self:

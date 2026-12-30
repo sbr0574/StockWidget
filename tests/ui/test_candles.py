@@ -414,7 +414,7 @@ class CandleViewTests(HistoryTestCase):
                 self.assertTrue(chart.reset_button.isVisible())
                 self.assertLess(chart.bars[-1].time, source[-1].time)
                 close()
-                self.wait_until(lambda: not dialog.isVisible())
+                self.assertFalse(dialog.isVisible())
                 self.assertEqual(chart.bars, source[-30:])
                 self.assertFalse(chart.browsing_history)
                 history.open_row("float", 0)

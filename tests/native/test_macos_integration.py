@@ -870,7 +870,7 @@ class CocoaBackgroundBlurTests(QtTestCase):
 
             send_ns_mouse(dialog, 1, close_pt)
             send_ns_mouse(dialog, 2, close_pt)
-            wait_ms(QApplication.doubleClickInterval() + 80)
+            self.app.processEvents()  # Deliver the queued Cocoa events without waiting for a double click.
             self.assertFalse(dialog.isVisible())
             self.assertTrue(window.widget_visible)
 
@@ -900,14 +900,19 @@ class CocoaBackgroundBlurTests(QtTestCase):
             self.assertIsNone(dialog._gesture)
             self.assertEqual(QApplication.mouseButtons(), Qt.MouseButton.NoButton)
 
-            # A double click must still reach the chart after the first release over Close.
-            close_pt = dialog.close_button.mapTo(dialog, dialog.close_button.rect().center())
-            for clicks in (1, 2):
-                if clicks == 2:
-                    wait_ms(40)  # Qt distinguishes the two presses by their millisecond timestamps.
-                send_ns_mouse(dialog, 1, close_pt, clicks=clicks)
-                send_ns_mouse(dialog, 2, close_pt, clicks=clicks)
-            wait_ms(80)
+            def double_click(control):
+                point = control.mapTo(dialog, control.rect().center())
+                for clicks in (1, 2):
+                    if clicks == 2:
+                        wait_ms(40)  # Qt distinguishes the two presses by their millisecond timestamps.
+                    send_ns_mouse(dialog, 1, point, clicks=clicks)
+                    send_ns_mouse(dialog, 2, point, clicks=clicks)
+                    self.app.processEvents()
+
+            double_click(dialog.view_buttons[dialog.view])
+            self.assertTrue(dialog.isVisible())
+            self.assertTrue(window.widget_visible)
+            double_click(dialog.title)
             self.assertFalse(dialog.isVisible())
             self.assertFalse(window.widget_visible)
 
