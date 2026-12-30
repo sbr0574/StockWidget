@@ -643,7 +643,8 @@ class HistoryUITests(HistoryTestCase):
         self.assertTrue(window.widget_visible)
         window.history.open_row("float", 1)
         QTest.mouseClick(popup.close_button, Qt.LeftButton)
-        self.assertFalse(popup.isVisible())
+        self.wait_until(lambda: not popup.isVisible())
+        self.assertTrue(window.widget_visible)
 
     def test_popup_edges_apply_native_cursor_and_clear_it_off_edges(self):
         _, window = self.make_window(chart_enabled=True)
