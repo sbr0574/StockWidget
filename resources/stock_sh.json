@@ -1,5 +1,5 @@
 {
-  "last_update": "2026-12-29",
+  "last_update": "2026-12-30",
   "codes": {
     "sh600000": {
       "code": "600000",
@@ -6233,10 +6233,10 @@
       "code": "600909",
       "market": "sh",
       "type": "沪",
-      "name": "华安证券",
+      "name": "XD华安证",
       "name_en": "",
-      "py": "huaanzhengquan",
-      "abbr": "hazq"
+      "py": "xdhuaanzheng",
+      "abbr": "xdhaz"
     },
     "sh600916": {
       "code": "600916",
@@ -9545,10 +9545,10 @@
       "code": "603100",
       "market": "sh",
       "type": "沪",
-      "name": "川仪股份",
+      "name": "XD川仪股",
       "name_en": "",
-      "py": "chuanyigufen",
-      "abbr": "cygf"
+      "py": "xdchuanyigu",
+      "abbr": "xdcyg"
     },
     "sh603101": {
       "code": "603101",
@@ -15890,10 +15890,10 @@
       "code": "688076",
       "market": "sh",
       "type": "科",
-      "name": "ST诺泰",
+      "name": "诺泰生物",
       "name_en": "",
-      "py": "stnuotai",
-      "abbr": "stnt"
+      "py": "nuotaishengwu",
+      "abbr": "ntsw"
     },
     "sh688077": {
       "code": "688077",
@@ -20822,10 +20822,10 @@
       "code": "688835",
       "market": "sh",
       "type": "科",
-      "name": "XD高凯技",
+      "name": "高凯技术",
       "name_en": "",
-      "py": "xdgaokaiji",
-      "abbr": "xdgkj"
+      "py": "gaokaijishu",
+      "abbr": "gkjs"
     },
     "sh688836": {
       "code": "688836",

@@ -1,5 +1,5 @@
 {
-  "last_update": "2026-12-29",
+  "last_update": "2026-12-30",
   "codes": {
     "hk00001": {
       "code": "00001",
@@ -2553,7 +2553,7 @@
       "market": "hk",
       "type": "港",
       "name": "中国智能健康",
-      "name_en": "CHINAHEALTHWISE",
+      "name_en": "CHEALTHWISE-NEW",
       "py": "zhongguozhinengjiankang",
       "abbr": "zgznjk"
     },
@@ -10211,10 +10211,10 @@
       "code": "01543",
       "market": "hk",
       "type": "港",
-      "name": "中盈盛达融资担保",
+      "name": "中盈盛达投资集团",
       "name_en": "JOIN-SHARE",
-      "py": "zhongyingshengdarongzidanbao",
-      "abbr": "zysdrzdb"
+      "py": "zhongyingshengdatouzijituan",
+      "abbr": "zysdtzjt"
     },
     "hk01545": {
       "code": "01545",
@@ -17888,10 +17888,10 @@
       "code": "02814",
       "market": "hk",
       "type": "基",
-      "name": "三星FANG",
-      "name_en": "SAMSUNG FANG",
-      "py": "sanxingfang",
-      "abbr": "sxfang"
+      "name": "三星美科十强",
+      "name_en": "SSUSBIGTECH10",
+      "py": "sanxingmeikeshiqiang",
+      "abbr": "sxmksq"
     },
     "hk02815": {
       "code": "02815",
@@ -18145,15 +18145,6 @@
       "py": "anshuohushensanbai",
       "abbr": "ashssb"
     },
-    "hk02848": {
-      "code": "02848",
-      "market": "hk",
-      "type": "基",
-      "name": "TR 韩国",
-      "name_en": "TRMSCIKOREA",
-      "py": "trhanguo",
-      "abbr": "trhg"
-    },
     "hk02858": {
       "code": "02858",
       "market": "hk",
@@ -18357,7 +18348,7 @@
       "market": "hk",
       "type": "港",
       "name": "中国智能健康",
-      "name_en": "CHINAHEALTHWISE",
+      "name_en": "CHEALTHWISE-OLD",
       "py": "zhongguozhinengjiankang",
       "abbr": "zgznjk"
     },
@@ -18433,15 +18424,6 @@
       "py": "milanzhan",
       "abbr": "mlz"
     },
-    "hk02990": {
-      "code": "02990",
-      "market": "hk",
-      "type": "港",
-      "name": "雅高控股股权",
-      "name_en": "ARTGO HOLD RTS",
-      "py": "yagaokongguguquan",
-      "abbr": "ygkggq"
-    },
     "hk02994": {
       "code": "02994",
       "market": "hk",
@@ -18514,15 +18496,6 @@
       "py": "agxaikeji",
       "abbr": "agxaikj"
     },
-    "hk03007": {
-      "code": "03007",
-      "market": "hk",
-      "type": "基",
-      "name": "TRMSCI中国",
-      "name_en": "TR MSCI CHINA A",
-      "py": "trmscizhongguo",
-      "abbr": "trmscizg"
-    },
     "hk03008": {
       "code": "03008",
       "market": "hk",
@@ -18567,24 +18540,6 @@
       "name_en": "GXCOPPERMINER",
       "py": "gxtongkuangchanye",
       "abbr": "gxtkcy"
-    },
-    "hk03015": {
-      "code": "03015",
-      "market": "hk",
-      "type": "基",
-      "name": "XTRN50印度",
-      "name_en": "X TRNIFTY50",
-      "py": "xtrn50yindu",
-      "abbr": "xtrn50yd"
-    },
-    "hk03020": {
-      "code": "03020",
-      "market": "hk",
-      "type": "基",
-      "name": "XTR 美国",
-      "name_en": "X TRMSCIUSA",
-      "py": "xtrmeiguo",
-      "abbr": "xtrmg"
     },
     "hk03024": {
       "code": "03024",
@@ -18648,15 +18603,6 @@
       "name_en": "CSOP NASDAQ100",
       "py": "nanfangnazhiyibai",
       "abbr": "nfnzyb"
-    },
-    "hk03036": {
-      "code": "03036",
-      "market": "hk",
-      "type": "基",
-      "name": "TR 台湾",
-      "name_en": "TRMSCITAIWAN",
-      "py": "trtaiwan",
-      "abbr": "trtw"
     },
     "hk03037": {
       "code": "03037",
@@ -18891,15 +18837,6 @@
       "name_en": "CAM NASDAQ100",
       "py": "huaxianazhi",
       "abbr": "hxnz"
-    },
-    "hk03087": {
-      "code": "03087",
-      "market": "hk",
-      "type": "基",
-      "name": "XTR 越南",
-      "name_en": "X TRVIET",
-      "py": "xtryuenan",
-      "abbr": "xtryn"
     },
     "hk03088": {
       "code": "03088",
@@ -22285,6 +22222,15 @@
       "py": "haerbinyinhang",
       "abbr": "hebyh"
     },
+    "hk06155": {
+      "code": "06155",
+      "market": "hk",
+      "type": "港",
+      "name": "曦华科技",
+      "name_en": "CVA INNOVATION",
+      "py": "xihuakeji",
+      "abbr": "xhkj"
+    },
     "hk06158": {
       "code": "06158",
       "market": "hk",
@@ -22752,6 +22698,15 @@
       "name_en": "SINO-OCEAN SERV",
       "py": "yuanyangfuwu",
       "abbr": "yyfw"
+    },
+    "hk06678": {
+      "code": "06678",
+      "market": "hk",
+      "type": "港",
+      "name": "芯天下",
+      "name_en": "XTX",
+      "py": "xintianxia",
+      "abbr": "xtx"
     },
     "hk06680": {
       "code": "06680",
@@ -26551,6 +26506,24 @@
       "py": "lijiandejituan",
       "abbr": "ljdjt"
     },
+    "hk08592": {
+      "code": "08592",
+      "market": "hk",
+      "type": "港",
+      "name": "中资国际控股",
+      "name_en": "ZHONGZI INTL H",
+      "py": "zhongziguojikonggu",
+      "abbr": "zzgjkg"
+    },
+    "hk08593": {
+      "code": "08593",
+      "market": "hk",
+      "type": "港",
+      "name": "皓文控股",
+      "name_en": "HAO WEN HLDGS",
+      "py": "haowenkonggu",
+      "abbr": "hwkg"
+    },
     "hk08601": {
       "code": "08601",
       "market": "hk",
@@ -27806,10 +27779,10 @@
       "code": "09814",
       "market": "hk",
       "type": "基",
-      "name": "三星FANG-U",
-      "name_en": "SAMSUNG FANG-U",
-      "py": "sanxingfang-u",
-      "abbr": "sxfang-u"
+      "name": "三星美科十强-U",
+      "name_en": "SSUSBIGTECH10-U",
+      "py": "sanxingmeikeshiqiang-u",
+      "abbr": "sxmksq-u"
     },
     "hk09817": {
       "code": "09817",

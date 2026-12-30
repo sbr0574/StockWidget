@@ -1,5 +1,5 @@
 {
-  "last_update": "2026-12-29",
+  "last_update": "2026-12-30",
   "codes": {
     "usa": {
       "code": "a",
@@ -4948,6 +4948,15 @@
       "type": "美",
       "name": "Amber International Holding Limited - American Depositary Shares",
       "name_en": "Amber International Holding Limited - American Depositary Shares",
+      "py": "",
+      "abbr": ""
+    },
+    "usambx": {
+      "code": "ambx",
+      "market": "us",
+      "type": "美",
+      "name": "Ambros Therapeutics, Inc.  - Common Stock",
+      "name_en": "Ambros Therapeutics, Inc.  - Common Stock",
       "py": "",
       "abbr": ""
     },
@@ -18315,6 +18324,15 @@
       "name_en": "CB Financial Services, Inc. - Common Stock",
       "py": "cbjinrongfuwu",
       "abbr": "cbjrfw"
+    },
+    "uscbif": {
+      "code": "cbif",
+      "market": "us",
+      "type": "美",
+      "name": "Manning & Napier Callodine BDC Income ETF",
+      "name_en": "Manning & Napier Callodine BDC Income ETF",
+      "py": "",
+      "abbr": ""
     },
     "uscbil": {
       "code": "cbil",
@@ -32284,6 +32302,24 @@
       "py": "employerskonggu",
       "abbr": "employerskg"
     },
+    "useigq": {
+      "code": "eigq",
+      "market": "us",
+      "type": "美",
+      "name": "EigenQ Holdings, Inc. - Common Stock",
+      "name_en": "EigenQ Holdings, Inc. - Common Stock",
+      "py": "",
+      "abbr": ""
+    },
+    "useigqw": {
+      "code": "eigqw",
+      "market": "us",
+      "type": "美",
+      "name": "EigenQ Holdings, Inc. - Warrants",
+      "name_en": "EigenQ Holdings, Inc. - Warrants",
+      "py": "",
+      "abbr": ""
+    },
     "useiia": {
       "code": "eiia",
       "market": "us",
@@ -36529,15 +36565,6 @@
       "type": "美",
       "name": "FB Bancorp, Inc. - Common Stock",
       "name_en": "FB Bancorp, Inc. - Common Stock",
-      "py": "",
-      "abbr": ""
-    },
-    "usfblg": {
-      "code": "fblg",
-      "market": "us",
-      "type": "美",
-      "name": "FibroBiologics, Inc. - Common Stock",
-      "name_en": "FibroBiologics, Inc. - Common Stock",
       "py": "",
       "abbr": ""
     },
@@ -44956,6 +44983,15 @@
       "py": "",
       "abbr": ""
     },
+    "usgltk": {
+      "code": "gltk",
+      "market": "us",
+      "type": "美",
+      "name": "GlobalTech Corporation - Common Stock",
+      "name_en": "GlobalTech Corporation - Common Stock",
+      "py": "",
+      "abbr": ""
+    },
     "usgltr": {
       "code": "gltr",
       "market": "us",
@@ -49708,15 +49744,6 @@
       "py": "",
       "abbr": ""
     },
-    "ushowl": {
-      "code": "howl",
-      "market": "us",
-      "type": "美",
-      "name": "Werewolf Therapeutics, Inc. - Common Stock",
-      "name_en": "Werewolf Therapeutics, Inc. - Common Stock",
-      "py": "",
-      "abbr": ""
-    },
     "ushoyy": {
       "code": "hoyy",
       "market": "us",
@@ -50167,15 +50194,6 @@
       "py": "",
       "abbr": ""
     },
-    "ushtco": {
-      "code": "htco",
-      "market": "us",
-      "type": "美",
-      "name": "希科科技",
-      "name_en": "High-Trend International Group - Class A Ordinary Shares",
-      "py": "xikekeji",
-      "abbr": "xkkj"
-    },
     "ushtcr": {
       "code": "htcr",
       "market": "us",
@@ -50247,6 +50265,15 @@
       "name_en": "H World Group Limited - American Depositary Shares",
       "py": "huazhujiudianjituan",
       "abbr": "hzjdjt"
+    },
+    "ushti": {
+      "code": "hti",
+      "market": "us",
+      "type": "美",
+      "name": "High-Trend International Group - Class A Ordinary Shares",
+      "name_en": "High-Trend International Group - Class A Ordinary Shares",
+      "py": "",
+      "abbr": ""
     },
     "ushtld": {
       "code": "htld",
@@ -59247,6 +59274,15 @@
       "name_en": "KBR, Inc. Common Stock",
       "py": "kbrkeji",
       "abbr": "kbrkj"
+    },
+    "uskbrw": {
+      "code": "kbrw",
+      "market": "us",
+      "type": "美",
+      "name": "KBR, Inc. Common Stock When-Issued",
+      "name_en": "KBR, Inc. Common Stock When-Issued",
+      "py": "",
+      "abbr": ""
     },
     "uskbsx": {
       "code": "kbsx",
@@ -91198,15 +91234,6 @@
       "py": "",
       "abbr": ""
     },
-    "usrtai": {
-      "code": "rtai",
-      "market": "us",
-      "type": "美",
-      "name": "Rareview Tax Advantaged Income ETF",
-      "name_en": "Rareview Tax Advantaged Income ETF",
-      "py": "",
-      "abbr": ""
-    },
     "usrtb": {
       "code": "rtb",
       "market": "us",
@@ -91519,15 +91546,6 @@
       "type": "美",
       "name": "Runway Growth Finance Corp. - 7.25% Notes due 2031",
       "name_en": "Runway Growth Finance Corp. - 7.25% Notes due 2031",
-      "py": "",
-      "abbr": ""
-    },
-    "usrwayl": {
-      "code": "rwayl",
-      "market": "us",
-      "type": "美",
-      "name": "Runway Growth Finance Corp. - 7.50% Notes due 2027",
-      "name_en": "Runway Growth Finance Corp. - 7.50% Notes due 2027",
       "py": "",
       "abbr": ""
     },
@@ -96044,8 +96062,8 @@
       "code": "slbt",
       "market": "us",
       "type": "美",
-      "name": "SL Science Holding Limited - Ordinary Shares",
-      "name_en": "SL Science Holding Limited - Ordinary Shares",
+      "name": "SL Science Holding Limited - Class A Ordinary Shares",
+      "name_en": "SL Science Holding Limited - Class A Ordinary Shares",
       "py": "",
       "abbr": ""
     },
@@ -96199,15 +96217,6 @@
       "type": "美",
       "name": "Southland Holdings, Inc. Common Stock",
       "name_en": "Southland Holdings, Inc. Common Stock",
-      "py": "",
-      "abbr": ""
-    },
-    "usslnd_ws": {
-      "code": "slnd_ws",
-      "market": "us",
-      "type": "美",
-      "name": "Southland Holdings, Inc. Warrants",
-      "name_en": "Southland Holdings, Inc. Warrants",
       "py": "",
       "abbr": ""
     },
@@ -97020,15 +97029,6 @@
       "name_en": "ALPS Smith Core Plus Bond ETF",
       "py": "shimisidiandongche",
       "abbr": "smsddc"
-    },
-    "ussmti": {
-      "code": "smti",
-      "market": "us",
-      "type": "美",
-      "name": "Sanara MedTech Inc. - Common Stock",
-      "name_en": "Sanara MedTech Inc. - Common Stock",
-      "py": "",
-      "abbr": ""
     },
     "ussmtj": {
       "code": "smtj",
@@ -98227,6 +98227,15 @@
       "py": "",
       "abbr": ""
     },
+    "usspdi": {
+      "code": "spdi",
+      "market": "us",
+      "type": "美",
+      "name": "SP Funds Equity Income ETF",
+      "name_en": "SP Funds Equity Income ETF",
+      "py": "",
+      "abbr": ""
+    },
     "usspdn": {
       "code": "spdn",
       "market": "us",
@@ -98809,6 +98818,15 @@
       "type": "美",
       "name": "Simplify US Equity Income ETF",
       "name_en": "Simplify US Equity Income ETF",
+      "py": "",
+      "abbr": ""
+    },
+    "usspur": {
+      "code": "spur",
+      "market": "us",
+      "type": "美",
+      "name": "SP Funds S&P U.S. Small Cap ETF",
+      "name_en": "SP Funds S&P U.S. Small Cap ETF",
       "py": "",
       "abbr": ""
     },
@@ -100717,33 +100735,6 @@
       "type": "美",
       "name": "iShares US Small Cap Value Factor ETF",
       "name_en": "iShares US Small Cap Value Factor ETF",
-      "py": "",
-      "abbr": ""
-    },
-    "ussvaq": {
-      "code": "svaq",
-      "market": "us",
-      "type": "美",
-      "name": "Silicon Valley Acquisition Corp. - Class A Ordinary Shares",
-      "name_en": "Silicon Valley Acquisition Corp. - Class A Ordinary Shares",
-      "py": "",
-      "abbr": ""
-    },
-    "ussvaqu": {
-      "code": "svaqu",
-      "market": "us",
-      "type": "美",
-      "name": "Silicon Valley Acquisition Corp. - Units",
-      "name_en": "Silicon Valley Acquisition Corp. - Units",
-      "py": "",
-      "abbr": ""
-    },
-    "ussvaqw": {
-      "code": "svaqw",
-      "market": "us",
-      "type": "美",
-      "name": "Silicon Valley Acquisition Corp. - Warrants",
-      "name_en": "Silicon Valley Acquisition Corp. - Warrants",
       "py": "",
       "abbr": ""
     },
@@ -107434,6 +107425,15 @@
       "py": "luosu2000zhishuetf-direxionsanbeizuokong",
       "abbr": "ls2000zsetf-direxionsbzk"
     },
+    "ustzicw": {
+      "code": "tzicw",
+      "market": "us",
+      "type": "美",
+      "name": "Trinzic, Inc. Common Stock When-Issued",
+      "name_en": "Trinzic, Inc. Common Stock When-Issued",
+      "py": "",
+      "abbr": ""
+    },
     "ustzoo": {
       "code": "tzoo",
       "market": "us",
@@ -112093,15 +112093,6 @@
       "type": "美",
       "name": "Vroom, Inc. - Common Stock",
       "name_en": "Vroom, Inc. - Common Stock",
-      "py": "",
-      "abbr": ""
-    },
-    "usvrns": {
-      "code": "vrns",
-      "market": "us",
-      "type": "美",
-      "name": "Varonis Systems, Inc. - Common Stock",
-      "name_en": "Varonis Systems, Inc. - Common Stock",
       "py": "",
       "abbr": ""
     },

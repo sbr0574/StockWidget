@@ -1,5 +1,5 @@
 {
-  "last_update": "2026-12-29",
+  "last_update": "2026-12-30",
   "codes": {
     "sh501001": {
       "code": "501001",
@@ -10341,6 +10341,15 @@
       "name_en": "",
       "py": "kechuangzongzhietfnanfang",
       "abbr": "kczzetfnf"
+    },
+    "sh589670": {
+      "code": "589670",
+      "market": "sh",
+      "type": "基",
+      "name": "科创新材料ETF华夏",
+      "name_en": "",
+      "py": "kechuangxincailiaoetfhuaxia",
+      "abbr": "kcxcletfhx"
     },
     "sh589680": {
       "code": "589680",
