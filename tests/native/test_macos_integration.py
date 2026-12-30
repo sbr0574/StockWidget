@@ -758,7 +758,7 @@ class CocoaBackgroundBlurTests(QtTestCase):
             QTimer.singleShot(ms, loop.quit)
             loop.exec()
 
-        def send_ns_mouse(widget, ev_type: int, local_qt_pt: QPoint, modifiers: int = 0):
+        def send_ns_mouse(widget, ev_type: int, local_qt_pt: QPoint, modifiers: int = 0, *, clicks=1):
             ns_view = ctypes.c_void_p(int(widget.winId()))
             ns_win = bridge["ptr"](ns_view, sel(b"window"))
             wnum = bridge["long"](ns_win, sel(b"windowNumber"))
@@ -775,7 +775,7 @@ class CocoaBackgroundBlurTests(QtTestCase):
                 wnum,
                 None,
                 1,
-                1,
+                clicks,
                 1.0,
             )
             bridge["void_ptr"](ns_win, sel(b"sendEvent:"), ev)
@@ -870,8 +870,9 @@ class CocoaBackgroundBlurTests(QtTestCase):
 
             send_ns_mouse(dialog, 1, close_pt)
             send_ns_mouse(dialog, 2, close_pt)
-            wait_ms(80)
+            wait_ms(QApplication.doubleClickInterval() + 80)
             self.assertFalse(dialog.isVisible())
+            self.assertTrue(window.widget_visible)
 
             # Real rightMouseDown on FloatLabel (even when child QNSView `panel` is native!) must keep row clicks working.
             row_pt = window.table.viewport().mapTo(window, QPoint(20, 10))
@@ -898,8 +899,17 @@ class CocoaBackgroundBlurTests(QtTestCase):
             wait_ms(260)
             self.assertIsNone(dialog._gesture)
             self.assertEqual(QApplication.mouseButtons(), Qt.MouseButton.NoButton)
-            dialog.close()
-            self.app.processEvents()
+
+            # A double click must still reach the chart after the first release over Close.
+            close_pt = dialog.close_button.mapTo(dialog, dialog.close_button.rect().center())
+            for clicks in (1, 2):
+                if clicks == 2:
+                    wait_ms(40)  # Qt distinguishes the two presses by their millisecond timestamps.
+                send_ns_mouse(dialog, 1, close_pt, clicks=clicks)
+                send_ns_mouse(dialog, 2, close_pt, clicks=clicks)
+            wait_ms(80)
+            self.assertFalse(dialog.isVisible())
+            self.assertFalse(window.widget_visible)
 
     def test_real_right_click_native_nsmenu_dismissed_while_dragging_keeps_float_draggable(self):
         import ctypes
