@@ -1,5 +1,5 @@
 {
-  "last_update": "2026-12-30",
+  "last_update": "2026-12-31",
   "codes": {
     "sh600000": {
       "code": "600000",
@@ -6233,10 +6233,10 @@
       "code": "600909",
       "market": "sh",
       "type": "沪",
-      "name": "XD华安证",
+      "name": "华安证券",
       "name_en": "",
-      "py": "xdhuaanzheng",
-      "abbr": "xdhaz"
+      "py": "huaanzhengquan",
+      "abbr": "hazq"
     },
     "sh600916": {
       "code": "600916",
@@ -8510,10 +8510,10 @@
       "code": "601918",
       "market": "sh",
       "type": "沪",
-      "name": "新集能源",
+      "name": "XD新集能",
       "name_en": "",
-      "py": "xinjinengyuan",
-      "abbr": "xjny"
+      "py": "xdxinjineng",
+      "abbr": "xdxjn"
     },
     "sh601919": {
       "code": "601919",
@@ -9545,10 +9545,10 @@
       "code": "603100",
       "market": "sh",
       "type": "沪",
-      "name": "XD川仪股",
+      "name": "川仪股份",
       "name_en": "",
-      "py": "xdchuanyigu",
-      "abbr": "xdcyg"
+      "py": "chuanyigufen",
+      "abbr": "cygf"
     },
     "sh603101": {
       "code": "603101",

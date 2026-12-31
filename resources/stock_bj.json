@@ -1,5 +1,5 @@
 {
-  "last_update": "2026-12-25",
+  "last_update": "2026-12-31",
   "codes": {
     "bj920000": {
       "code": "920000",
@@ -438,7 +438,7 @@
       "market": "bj",
       "type": "京",
       "name": "华晟智能",
-      "name_en": "",
+      "name_en": "HUASHINE INTELLIGENT",
       "py": "huachengzhineng",
       "abbr": "hczn"
     },
@@ -564,7 +564,7 @@
       "market": "bj",
       "type": "京",
       "name": "森峰激光",
-      "name_en": "",
+      "name_en": "SFJG",
       "py": "senfengjiguang",
       "abbr": "sfjg"
     },
@@ -1239,7 +1239,7 @@
       "market": "bj",
       "type": "京",
       "name": "南方乳业",
-      "name_en": "",
+      "name_en": "NANFANG DAIRY",
       "py": "nanfangruye",
       "abbr": "nfry"
     },
@@ -1436,10 +1436,10 @@
       "code": "920238",
       "market": "bj",
       "type": "京",
-      "name": "长鹰硬科",
+      "name": "XD长鹰硬",
       "name_en": "",
-      "py": "zhangyingyingke",
-      "abbr": "zyyk"
+      "py": "xdzhangyingying",
+      "abbr": "xdzyy"
     },
     "bj920239": {
       "code": "920239",
@@ -1671,7 +1671,7 @@
       "market": "bj",
       "type": "京",
       "name": "文峰光电",
-      "name_en": "",
+      "name_en": "WENFENG OPTRONIC",
       "py": "wenfengguangdian",
       "abbr": "wfgd"
     },
@@ -1725,16 +1725,25 @@
       "market": "bj",
       "type": "京",
       "name": "菊乐股份",
-      "name_en": "",
+      "name_en": "JULE FOOD",
       "py": "julegufen",
       "abbr": "jlgf"
+    },
+    "bj920316": {
+      "code": "920316",
+      "market": "bj",
+      "type": "京",
+      "name": "N鑫巨宏",
+      "name_en": "",
+      "py": "nxinjuhong",
+      "abbr": "nxjh"
     },
     "bj920319": {
       "code": "920319",
       "market": "bj",
       "type": "京",
       "name": "天广实",
-      "name_en": "",
+      "name_en": "MABWORKS BIOTECH",
       "py": "tianguangshi",
       "abbr": "tgs"
     },

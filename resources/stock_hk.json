@@ -1,5 +1,5 @@
 {
-  "last_update": "2026-12-30",
+  "last_update": "2026-12-31",
   "codes": {
     "hk00001": {
       "code": "00001",
@@ -1779,7 +1779,7 @@
       "market": "hk",
       "type": "港",
       "name": "阿里健康",
-      "name_en": "ALI HEALTH-500",
+      "name_en": "ALI HEALTH",
       "py": "alijiankang",
       "abbr": "aljk"
     },
@@ -7782,7 +7782,7 @@
       "market": "hk",
       "type": "港",
       "name": "米兰站",
-      "name_en": "MILAN STATION",
+      "name_en": "MILAN STA-NEW",
       "py": "milanzhan",
       "abbr": "mlz"
     },
@@ -18343,6 +18343,15 @@
       "py": "buluke(sanbai)",
       "abbr": "blk(sb)"
     },
+    "hk02904": {
+      "code": "02904",
+      "market": "hk",
+      "type": "港",
+      "name": "米兰站股权",
+      "name_en": "MILAN STA RTS",
+      "py": "milanzhanguquan",
+      "abbr": "mlzgq"
+    },
     "hk02931": {
       "code": "02931",
       "market": "hk",
@@ -18388,15 +18397,6 @@
       "py": "zhongguoqianyan(liuqian)",
       "abbr": "zgqy(lq)"
     },
-    "hk02985": {
-      "code": "02985",
-      "market": "hk",
-      "type": "港",
-      "name": "阿里健康(二千)",
-      "name_en": "ALI HEALTH-2000",
-      "py": "alijiankang(erqian)",
-      "abbr": "aljk(eq)"
-    },
     "hk02986": {
       "code": "02986",
       "market": "hk",
@@ -18420,7 +18420,7 @@
       "market": "hk",
       "type": "港",
       "name": "米兰站",
-      "name_en": "MILAN STATION",
+      "name_en": "MILAN STA-OLD",
       "py": "milanzhan",
       "abbr": "mlz"
     },
@@ -25818,7 +25818,7 @@
       "market": "hk",
       "type": "港",
       "name": "华夏水务集团",
-      "name_en": "HUA XIA-NEW",
+      "name_en": "HUA XIA WATER",
       "py": "huaxiashuiwujituan",
       "abbr": "hxswjt"
     },
@@ -26478,15 +26478,6 @@
       "name_en": "GOLDEN LEAF INT",
       "py": "jinyeguojijituan",
       "abbr": "jygjjt"
-    },
-    "hk08586": {
-      "code": "08586",
-      "market": "hk",
-      "type": "港",
-      "name": "华夏水务集团",
-      "name_en": "HUA XIA-OLD",
-      "py": "huaxiashuiwujituan",
-      "abbr": "hxswjt"
     },
     "hk08590": {
       "code": "08590",

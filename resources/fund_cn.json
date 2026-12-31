@@ -1,5 +1,5 @@
 {
-  "last_update": "2026-12-30",
+  "last_update": "2026-12-31",
   "codes": {
     "sh501001": {
       "code": "501001",
@@ -6278,10 +6278,10 @@
       "code": "530080",
       "market": "sh",
       "type": "基",
-      "name": "上证180ETF天弘",
+      "name": "180指基",
       "name_en": "",
-      "py": "shangzheng180etftianhong",
-      "abbr": "sz180etfth"
+      "py": "180zhiji",
+      "abbr": "180zj"
     },
     "sh530100": {
       "code": "530100",
@@ -11043,6 +11043,24 @@
       "name_en": "",
       "py": "chuangyebandianchietfhuitianfu",
       "abbr": "cybdcetfhtf"
+    },
+    "sz158092": {
+      "code": "158092",
+      "market": "sz",
+      "type": "基",
+      "name": "创业板电池ETF招商",
+      "name_en": "",
+      "py": "chuangyebandianchietfzhaoshang",
+      "abbr": "cybdcetfzs"
+    },
+    "sz158102": {
+      "code": "158102",
+      "market": "sz",
+      "type": "基",
+      "name": "化工ETF南方",
+      "name_en": "",
+      "py": "huagongetfnanfang",
+      "abbr": "hgetfnf"
     },
     "sz158109": {
       "code": "158109",

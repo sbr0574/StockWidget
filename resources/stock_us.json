@@ -1,5 +1,5 @@
 {
-  "last_update": "2026-12-30",
+  "last_update": "2026-12-31",
   "codes": {
     "usa": {
       "code": "a",
@@ -4039,15 +4039,6 @@
       "type": "美",
       "name": "a.k.a. Brands Holding Corp. Common Stock",
       "name_en": "a.k.a. Brands Holding Corp. Common Stock",
-      "py": "",
-      "abbr": ""
-    },
-    "usakaf": {
-      "code": "akaf",
-      "market": "us",
-      "type": "美",
-      "name": "The Frontier Economic Fund",
-      "name_en": "The Frontier Economic Fund",
       "py": "",
       "abbr": ""
     },
@@ -63397,15 +63388,6 @@
       "py": "",
       "abbr": ""
     },
-    "uslocl": {
-      "code": "locl",
-      "market": "us",
-      "type": "美",
-      "name": "Local Bounti Corporation Common Stock",
-      "name_en": "Local Bounti Corporation Common Stock",
-      "py": "",
-      "abbr": ""
-    },
     "usloco": {
       "code": "loco",
       "market": "us",
@@ -66724,15 +66706,6 @@
       "type": "美",
       "name": "MidCap Financial Investment Corporation - Closed End Fund",
       "name_en": "MidCap Financial Investment Corporation - Closed End Fund",
-      "py": "",
-      "abbr": ""
-    },
-    "usmficl": {
-      "code": "mficl",
-      "market": "us",
-      "type": "美",
-      "name": "MidCap Financial Investment Corporation - 8.00% Notes due 2028",
-      "name_en": "MidCap Financial Investment Corporation - 8.00% Notes due 2028",
       "py": "",
       "abbr": ""
     },
@@ -74404,15 +74377,6 @@
       "py": "",
       "abbr": ""
     },
-    "usnslrl": {
-      "code": "nslrl",
-      "market": "us",
-      "type": "美",
-      "name": "Neostellar Capital Corp. - 6.00% Notes due 2026",
-      "name_en": "Neostellar Capital Corp. - 6.00% Notes due 2026",
-      "py": "",
-      "abbr": ""
-    },
     "usnsp": {
       "code": "nsp",
       "market": "us",
@@ -74556,6 +74520,15 @@
       "name_en": "NetScout Systems, Inc. - Common Stock",
       "py": "wangzhenxitong",
       "abbr": "wzxt"
+    },
+    "usnten": {
+      "code": "nten",
+      "market": "us",
+      "type": "美",
+      "name": "ALPS N10 Growth Momentum & Profitability ETF",
+      "name_en": "ALPS N10 Growth Momentum & Profitability ETF",
+      "py": "",
+      "abbr": ""
     },
     "usntes": {
       "code": "ntes",
@@ -76390,15 +76363,6 @@
       "type": "美",
       "name": "OFS Credit Company, Inc. - 7.875% Series F Term Preferred Stock",
       "name_en": "OFS Credit Company, Inc. - 7.875% Series F Term Preferred Stock",
-      "py": "",
-      "abbr": ""
-    },
-    "usoccin": {
-      "code": "occin",
-      "market": "us",
-      "type": "美",
-      "name": "OFS Credit Company, Inc. - 5.25% Series E Term Preferred Stock Due 2026",
-      "name_en": "OFS Credit Company, Inc. - 5.25% Series E Term Preferred Stock Due 2026",
       "py": "",
       "abbr": ""
     },
@@ -89479,15 +89443,6 @@
       "py": "",
       "abbr": ""
     },
-    "usrilyg": {
-      "code": "rilyg",
-      "market": "us",
-      "type": "美",
-      "name": "BRC Group Holdings, Inc. - 5.00% Senior Notes due 2026",
-      "name_en": "BRC Group Holdings, Inc. - 5.00% Senior Notes due 2026",
-      "py": "",
-      "abbr": ""
-    },
     "usrilyl": {
       "code": "rilyl",
       "market": "us",
@@ -92878,15 +92833,6 @@
       "type": "美",
       "name": "ProShares UltraShort Consumer Discretionary",
       "name_en": "ProShares UltraShort Consumer Discretionary",
-      "py": "",
-      "abbr": ""
-    },
-    "ussccd": {
-      "code": "sccd",
-      "market": "us",
-      "type": "美",
-      "name": "Sachem Capital Corp. 6.00% Notes due 2026",
-      "name_en": "Sachem Capital Corp. 6.00% Notes due 2026",
       "py": "",
       "abbr": ""
     },
@@ -101835,6 +101781,15 @@
       "name_en": "ProShares Short 20+ Year Treasury",
       "py": "zhaiquan20+guozhaizhishuetf-proshareszuokong",
       "abbr": "zq20+gzzsetf-proshareszk"
+    },
+    "ustbfb": {
+      "code": "tbfb",
+      "market": "us",
+      "type": "美",
+      "name": "The Brinsmere Fund - Balanced ETF",
+      "name_en": "The Brinsmere Fund - Balanced ETF",
+      "py": "",
+      "abbr": ""
     },
     "ustbfc": {
       "code": "tbfc",
