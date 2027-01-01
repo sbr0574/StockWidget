@@ -1,5 +1,5 @@
 {
-  "last_update": "2026-12-31",
+  "last_update": "2027-01-01",
   "codes": {
     "usa": {
       "code": "a",
@@ -1382,10 +1382,10 @@
       "code": "acor",
       "market": "us",
       "type": "美",
-      "name": "Allspring Large Cap Core Fund",
+      "name": "阿索尔达生物制药公司",
       "name_en": "Allspring Large Cap Core Fund",
-      "py": "",
-      "abbr": ""
+      "py": "asuoerdashengwuzhiyaogongsi",
+      "abbr": "asedswzygs"
     },
     "usacp": {
       "code": "acp",
@@ -2840,10 +2840,10 @@
       "code": "agii",
       "market": "us",
       "type": "美",
-      "name": "REX AI Growth & Income ETF",
+      "name": "堂堂加",
       "name_en": "REX AI Growth & Income ETF",
-      "py": "",
-      "abbr": ""
+      "py": "tangtangjia",
+      "abbr": "ttj"
     },
     "usagio": {
       "code": "agio",
@@ -3427,6 +3427,15 @@
       "type": "美",
       "name": "China AI ETF",
       "name_en": "China AI ETF",
+      "py": "",
+      "abbr": ""
+    },
+    "usaidi": {
+      "code": "aidi",
+      "market": "us",
+      "type": "美",
+      "name": "Vident International Equity Strategy ETF",
+      "name_en": "Vident International Equity Strategy ETF",
       "py": "",
       "abbr": ""
     },
@@ -7165,6 +7174,15 @@
       "py": "",
       "abbr": ""
     },
+    "usarkh": {
+      "code": "arkh",
+      "market": "us",
+      "type": "美",
+      "name": "ARK Biotech Innovation ETF",
+      "name_en": "ARK Biotech Innovation ETF",
+      "py": "",
+      "abbr": ""
+    },
     "usarki": {
       "code": "arki",
       "market": "us",
@@ -8755,6 +8773,24 @@
       "type": "美",
       "name": "Aurelion Inc.  - Class A Ordinary Shares",
       "name_en": "Aurelion Inc.  - Class A Ordinary Shares",
+      "py": "",
+      "abbr": ""
+    },
+    "usausb": {
+      "code": "ausb",
+      "market": "us",
+      "type": "美",
+      "name": "Vident U.S. Bond Strategy ETF",
+      "name_en": "Vident U.S. Bond Strategy ETF",
+      "py": "",
+      "abbr": ""
+    },
+    "usause": {
+      "code": "ause",
+      "market": "us",
+      "type": "美",
+      "name": "Vident U.S. Equity Strategy ETF",
+      "name_en": "Vident U.S. Equity Strategy ETF",
       "py": "",
       "abbr": ""
     },
@@ -11903,10 +11939,10 @@
       "code": "berk",
       "market": "us",
       "type": "美",
-      "name": "VistaShares Berkshire Select ETF",
+      "name": "波克夏银行",
       "name_en": "VistaShares Berkshire Select ETF",
-      "py": "",
-      "abbr": ""
+      "py": "bokexiayinhang",
+      "abbr": "bkxyh"
     },
     "usberz": {
       "code": "berz",
@@ -38570,10 +38606,10 @@
       "code": "fii",
       "market": "us",
       "type": "美",
-      "name": "REX FANG & Innovation Growth & Income ETF",
+      "name": "联邦投资",
       "name_en": "REX FANG & Innovation Growth & Income ETF",
-      "py": "",
-      "abbr": ""
+      "py": "lianbangtouzi",
+      "abbr": "lbtz"
     },
     "usfiig": {
       "code": "fiig",
@@ -55436,10 +55472,10 @@
       "code": "ire",
       "market": "us",
       "type": "美",
-      "name": "爱尔兰银行",
+      "name": "Defiance Daily Target 2X Long IREN ETF",
       "name_en": "Defiance Daily Target 2X Long IREN ETF",
-      "py": "aierlanyinhang",
-      "abbr": "aelyh"
+      "py": "",
+      "abbr": ""
     },
     "usirec": {
       "code": "irec",
@@ -62448,7 +62484,7 @@
       "market": "us",
       "type": "美",
       "name": "Legacy Reserves石油勘测",
-      "name_en": "Legacy Education Inc. Common Stock",
+      "name_en": "Legacy Education Inc. - Common Stock",
       "py": "legacyreservesshiyoukance",
       "abbr": "legacyreservessykc"
     },
@@ -63329,10 +63365,10 @@
       "code": "lo",
       "market": "us",
       "type": "美",
-      "name": "Corgi Bloomberg U.S. Low Volatility ETF",
+      "name": "罗瑞拉德",
       "name_en": "Corgi Bloomberg U.S. Low Volatility ETF",
-      "py": "",
-      "abbr": ""
+      "py": "luoruilade",
+      "abbr": "lrld"
     },
     "usloan": {
       "code": "loan",
@@ -65624,10 +65660,10 @@
       "code": "mca",
       "market": "us",
       "type": "美",
-      "name": "Corgi Bloomberg U.S. Mid Cap ETF",
+      "name": "黑岩加州基金",
       "name_en": "Corgi Bloomberg U.S. Mid Cap ETF",
-      "py": "",
-      "abbr": ""
+      "py": "heiyanjiazhoujijin",
+      "abbr": "hyjzjj"
     },
     "usmcah": {
       "code": "mcah",
@@ -74521,15 +74557,6 @@
       "py": "wangzhenxitong",
       "abbr": "wzxt"
     },
-    "usnten": {
-      "code": "nten",
-      "market": "us",
-      "type": "美",
-      "name": "ALPS N10 Growth Momentum & Profitability ETF",
-      "name_en": "ALPS N10 Growth Momentum & Profitability ETF",
-      "py": "",
-      "abbr": ""
-    },
     "usntes": {
       "code": "ntes",
       "market": "us",
@@ -74768,10 +74795,10 @@
       "code": "ntz",
       "market": "us",
       "type": "美",
-      "name": "Natuzzi S.p.A. American Depositary Shares (each representing five Ordinary Shares)",
+      "name": "纳图兹家具",
       "name_en": "Natuzzi S.p.A. American Depositary Shares (each representing five Ordinary Shares)",
-      "py": "",
-      "abbr": ""
+      "py": "natuzijiaju",
+      "abbr": "ntzjj"
     },
     "usnu": {
       "code": "nu",
@@ -96089,8 +96116,8 @@
       "code": "slgl",
       "market": "us",
       "type": "美",
-      "name": "Sol-Gel Technologies Ltd. - Ordinary Shares",
-      "name_en": "Sol-Gel Technologies Ltd. - Ordinary Shares",
+      "name": "Sol-Gel Therapeutics Ltd. - Ordinary Shares",
+      "name_en": "Sol-Gel Therapeutics Ltd. - Ordinary Shares",
       "py": "",
       "abbr": ""
     },
@@ -110062,15 +110089,6 @@
       "py": "",
       "abbr": ""
     },
-    "usvbnd": {
-      "code": "vbnd",
-      "market": "us",
-      "type": "美",
-      "name": "Vident U.S. Bond Strategy ETF",
-      "name_en": "Vident U.S. Bond Strategy ETF",
-      "py": "",
-      "abbr": ""
-    },
     "usvbr": {
       "code": "vbr",
       "market": "us",
@@ -110968,15 +110986,6 @@
       "type": "美",
       "name": "VIDA Global Inc. Class A Common Stock",
       "name_en": "VIDA Global Inc. Class A Common Stock",
-      "py": "",
-      "abbr": ""
-    },
-    "usvidi": {
-      "code": "vidi",
-      "market": "us",
-      "type": "美",
-      "name": "Vident International Equity Strategy ETF",
-      "name_en": "Vident International Equity Strategy ETF",
       "py": "",
       "abbr": ""
     },
@@ -112615,15 +112624,6 @@
       "type": "美",
       "name": "Vanguard Ultra-Short Bond ETF",
       "name_en": "Vanguard Ultra-Short Bond ETF",
-      "py": "",
-      "abbr": ""
-    },
-    "usvuse": {
-      "code": "vuse",
-      "market": "us",
-      "type": "美",
-      "name": "Vident U.S. Equity Strategy ETF",
-      "name_en": "Vident U.S. Equity Strategy ETF",
       "py": "",
       "abbr": ""
     },

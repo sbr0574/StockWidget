@@ -1,5 +1,5 @@
 {
-  "last_update": "2026-12-31",
+  "last_update": "2027-01-01",
   "codes": {
     "hk00001": {
       "code": "00001",
@@ -2301,7 +2301,7 @@
       "market": "hk",
       "type": "港",
       "name": "东方海外国际",
-      "name_en": "OOIL",
+      "name_en": "OOIL-100",
       "py": "dongfanghaiwaiguoji",
       "abbr": "dfhwgj"
     },
@@ -18352,6 +18352,24 @@
       "py": "milanzhanguquan",
       "abbr": "mlzgq"
     },
+    "hk02905": {
+      "code": "02905",
+      "market": "hk",
+      "type": "港",
+      "name": "东方海外(五百)",
+      "name_en": "OOIL-500",
+      "py": "dongfanghaiwai(wubai)",
+      "abbr": "dfhw(wb)"
+    },
+    "hk02910": {
+      "code": "02910",
+      "market": "hk",
+      "type": "港",
+      "name": "中国华君股权",
+      "name_en": "CHI HUAJUN RTS",
+      "py": "zhongguohuajunguquan",
+      "abbr": "zghjgq"
+    },
     "hk02931": {
       "code": "02931",
       "market": "hk",
@@ -21610,6 +21628,15 @@
       "py": "jinlijituan",
       "abbr": "jljt"
     },
+    "hk03927": {
+      "code": "03927",
+      "market": "hk",
+      "type": "港",
+      "name": "捷利交易宝",
+      "name_en": "TRADEGO",
+      "py": "jielijiaoyibao",
+      "abbr": "jljyb"
+    },
     "hk03928": {
       "code": "03928",
       "market": "hk",
@@ -24013,15 +24040,6 @@
       "py": "",
       "abbr": ""
     },
-    "hk08017": {
-      "code": "08017",
-      "market": "hk",
-      "type": "港",
-      "name": "捷利交易宝",
-      "name_en": "TRADEGO",
-      "py": "jielijiaoyibao",
-      "abbr": "jljyb"
-    },
     "hk08018": {
       "code": "08018",
       "market": "hk",
@@ -25791,7 +25809,7 @@
       "market": "hk",
       "type": "港",
       "name": "舍图控股",
-      "name_en": "SATU HOLDINGS",
+      "name_en": "SATU HLDGS-NEW",
       "py": "shetukonggu",
       "abbr": "stkg"
     },
@@ -26484,7 +26502,7 @@
       "market": "hk",
       "type": "港",
       "name": "舍图控股",
-      "name_en": "SATU HOLDINGS",
+      "name_en": "SATU HLDGS-OLD",
       "py": "shetukonggu",
       "abbr": "stkg"
     },
@@ -26514,6 +26532,15 @@
       "name_en": "HAO WEN HLDGS",
       "py": "haowenkonggu",
       "abbr": "hwkg"
+    },
+    "hk08594": {
+      "code": "08594",
+      "market": "hk",
+      "type": "港",
+      "name": "舍图控股股权",
+      "name_en": "SATU HLDGS RTS",
+      "py": "shetukongguguquan",
+      "abbr": "stkggq"
     },
     "hk08601": {
       "code": "08601",

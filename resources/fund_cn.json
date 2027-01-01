@@ -1,5 +1,5 @@
 {
-  "last_update": "2026-12-31",
+  "last_update": "2027-01-01",
   "codes": {
     "sh501001": {
       "code": "501001",
@@ -6273,15 +6273,6 @@
       "name_en": "",
       "py": "shangzhengzhishuetfyifangda",
       "abbr": "szzsetfyfd"
-    },
-    "sh530080": {
-      "code": "530080",
-      "market": "sh",
-      "type": "基",
-      "name": "180指基",
-      "name_en": "",
-      "py": "180zhiji",
-      "abbr": "180zj"
     },
     "sh530100": {
       "code": "530100",
